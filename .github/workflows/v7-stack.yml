@@ -336,6 +336,8 @@ jobs:
             echo "MCP_ALLOWED_ORIGINS=${{ vars.MCP_ALLOWED_ORIGINS }}" >> .env.${ENV_NAME}
             echo "MCP_FILES_PATH=${{ vars.MCP_FILES_PATH || '/Sjablonen' }}" >> .env.${ENV_NAME}
             echo "MCP_MAX_DOWNLOAD_BYTES=${{ vars.MCP_MAX_DOWNLOAD_BYTES || '262144' }}" >> .env.${ENV_NAME}
+            echo "MCP_SEARCH_FILE_PATHS=${{ vars.MCP_SEARCH_FILE_PATHS }}" >> .env.${ENV_NAME}
+            echo "MCP_MAX_SEARCH_FILES=${{ vars.MCP_MAX_SEARCH_FILES || '5' }}" >> .env.${ENV_NAME}
           fi
 
           docker compose --env-file .env.${ENV_NAME} pull

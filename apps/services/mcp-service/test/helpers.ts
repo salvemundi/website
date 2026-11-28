@@ -62,7 +62,7 @@ export const sourceOf = (pages: BijbelPage[], stale = false): BijbelSource => ({
     searchSet: (max) => Promise.resolve({ pages: pages.slice(0, max), totaal: pages.length, fetchedAt: FETCHED, stale }),
 });
 
-export async function makeApp(source: BijbelSource, over: NodeJS.ProcessEnv = {}, fetchFn?: typeof fetch, filesFor?: FileSourceFactory) {
+export async function makeApp(source: BijbelSource, over: NodeJS.ProcessEnv = {}, fetchFn?: typeof fetch, filesFor?: FileSourceFactory, docsFor?: FileSourceFactory) {
     const { publicKey } = await getKeys();
     const cfg = config(over);
     const verifier = createVerifier({
@@ -71,7 +71,7 @@ export async function makeApp(source: BijbelSource, over: NodeJS.ProcessEnv = {}
         requiredScope: cfg.MCP_REQUIRED_SCOPE,
         keyResolver: () => Promise.resolve(publicKey),
     });
-    return buildApp({ config: cfg, verifier, sourceFor: () => source, filesFor, logger: false, fetchFn });
+    return buildApp({ config: cfg, verifier, sourceFor: () => source, filesFor, docsFor, logger: false, fetchFn });
 }
 
 export type App = Awaited<ReturnType<typeof makeApp>>;
