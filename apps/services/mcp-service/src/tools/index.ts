@@ -27,13 +27,21 @@ export function searchPages(pages: BijbelPage[], tokens: string[]) {
             const matched = tokens.filter((t) => text.includes(t) || titleLc.includes(t));
             if (matched.length === 0) continue;
             const score = matched.length * 1000 + tokens.reduce((n, t) => n + count(text, t) + 3 * count(titleLc, t), 0);
-            // Fragment = letterlijke regel uit de bron met de eerste treffer.
-            const line = sectie.tekst.split('\n').find((l) => tokens.some((t) => l.toLowerCase().includes(t))) ?? sectie.tekst;
-            hits.push({ page, sectie, score, fragment: line.slice(0, FRAGMENT_MAX), afgekapt: line.length > FRAGMENT_MAX });
+            // Fragment = aaneengesloten letterlijke brontekst vanaf de eerste regel met een treffer (max. FRAGMENT_MAX),
+            // zodat een treffer op een kop ook de tekst eronder laat zien. Geen treffer in de tekst (alleen paginatitel):
+            // het begin van de sectie.
+            const lines = sectie.tekst.split('\n');
+            const at = Math.max(0, lines.findIndex((l) => tokens.some((t) => l.toLowerCase().includes(t))));
+            const rest = lines.slice(at).join('\n');
+            hits.push({ page, sectie, score, fragment: rest.slice(0, FRAGMENT_MAX), afgekapt: rest.length > FRAGMENT_MAX });
         }
     }
     return hits.sort((a, b) => b.score - a.score || a.page.id.localeCompare(b.page.id) || a.sectie.nummer - b.sectie.nummer);
 }
+
+/** Hogere waarden dan MCP_MAX_RESULTS worden begrensd (geen fout); vermeld dat, zodat de client volgende_cursor gebruikt. */
+const limitSchema = (cfg: Pick<Config, 'MCP_MAX_RESULTS'>) =>
+    z.number().int().min(1).max(25).optional().describe(`Aantal resultaten per keer; maximaal ${cfg.MCP_MAX_RESULTS} (hogere waarden worden begrensd). Gebruik volgende_cursor voor meer.`);
 
 const cursorSchema = z.string().regex(/^\d{1,7}$/).optional().describe('Ondoorzichtige cursor uit een vorig antwoord');
 
@@ -61,7 +69,7 @@ export function createMcpServer(source: BijbelSource, cfg: ToolCfg, files?: File
         {
             title: 'Lijst Samu Bijbel-pagina\'s',
             description: 'Geeft pagina-ID\'s, titels en bronlinks van gepubliceerde Samu Bijbel-pagina\'s (gepagineerd). Gebruik het pagina_id met lees_bijbel_pagina.',
-            inputSchema: { limit: z.number().int().min(1).max(25).optional(), cursor: cursorSchema },
+            inputSchema: { limit: limitSchema(cfg), cursor: cursorSchema },
             annotations: READ_ONLY,
         },
         ({ limit, cursor }) =>
@@ -95,7 +103,7 @@ export function createMcpServer(source: BijbelSource, cfg: ToolCfg, files?: File
                 `Zoekt (deterministisch, letterlijk op trefwoord) in maximaal ${cfg.MCP_MAX_SEARCH_PAGES} gepubliceerde Samu Bijbel-pagina's. Geeft letterlijke fragmenten met titel, bronlink en pagina-ID. Antwoord alleen op basis van de resultaten; bij "niet_gevonden" meld je dat expliciet, en bij zoekbereik_beperkt=true zijn niet alle pagina's doorzocht.`,
             inputSchema: {
                 query: z.string().trim().min(2).max(200),
-                limit: z.number().int().min(1).max(25).optional(),
+                limit: limitSchema(cfg),
                 cursor: cursorSchema,
             },
             annotations: READ_ONLY,
@@ -157,8 +165,12 @@ export function createMcpServer(source: BijbelSource, cfg: ToolCfg, files?: File
                 const r = await source.read(pagina_id);
                 if (!r) return notFound('Deze pagina bestaat niet of is niet beschikbaar.');
                 const { page } = r;
+                const plek = { pagina_id: page.id, titel: page.titel, bron_url: page.url };
+                if (page.secties.length === 0) {
+                    return notFound('Deze pagina bevat geen leesbare tekst (alleen tekstwebonderdelen van moderne pagina\'s worden gelezen, geen snelkoppelingen, afbeeldingen of andere webonderdelen); bekijk de pagina via bron_url.', plek);
+                }
                 const secties = sectie === undefined ? page.secties : page.secties.filter((s) => s.nummer === sectie);
-                if (secties.length === 0) return notFound('Deze sectie bestaat niet.');
+                if (secties.length === 0) return notFound(`Deze sectie bestaat niet; de pagina heeft ${page.secties.length} secties (1 t/m ${page.secties.length}).`, plek);
                 const full = secties.map((s) => (s.titel ? `[Sectie ${s.nummer}: ${s.titel}]` : `[Sectie ${s.nummer}]`) + `\n${s.tekst}`).join('\n\n');
                 const start = cursor ? Number(cursor) : 0;
                 if (start >= full.length) return notFound('Cursor ligt voorbij het einde van de tekst.');
@@ -256,7 +268,7 @@ function registerFileTools(server: McpServer, files: FileSource, cfg: ToolCfg): 
             title: 'Lijst sjabloonbestanden',
             description:
                 'Geeft de bestanden (sjablonen) uit de sjablonenmap van de Samu Bijbel, met bestand_id, naam, pad, type, grootte, wijzigingsdatum en bronlink (gepagineerd). Alleen Word (.docx/.dotx), PowerPoint (.pptx/.potx), pdf en tekstbestanden (.txt/.md/.csv) zijn als tekst leesbaar (leesbaar=true); andere bestanden kun je zo nodig met download_sjabloon ophalen. Gebruik het bestand_id met lees_sjabloon.',
-            inputSchema: { limit: z.number().int().min(1).max(25).optional(), cursor: cursorSchema },
+            inputSchema: { limit: limitSchema(cfg), cursor: cursorSchema },
             annotations: READ_ONLY,
         },
         ({ limit, cursor }) =>
