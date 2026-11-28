@@ -1,5 +1,6 @@
 import { request } from 'node:http';
 import { describe, expect, it } from 'vitest';
+import { fragmentStart } from '../src/tools/index.js';
 import { callTool, makeApp, page, rpc, sourceOf, token } from './helpers.js';
 
 type R = { pagina_id: string; titel: string; bron_url: string; gewijzigd: string; inhoud: string; sectie: { nummer: number } };
@@ -130,6 +131,25 @@ describe('kwaliteit van antwoorden', () => {
         const { data } = await callTool(app, 'zoek_in_bijbel', { query: 'begroting' });
         const r = (data?.resultaten as { inhoud: string }[])[0]!;
         expect(r.inhoud).toBe('Begroting\nElke commissie stuurt per semester een begroting.');
+    });
+    it('bij meerdere zoekwoorden begint het fragment bij de regel met de meeste woorden', async () => {
+        const lang = 'x'.repeat(480);
+        const p = page({ secties: [{ nummer: 1, titel: null, tekst: `a. Commissies\n${lang}\nvi. Een commissie heeft recht op 1 commissie uitje per schooljaar,\nhiervoor is 30 euro per commissielid beschikbaar gesteld.` }] });
+        const app = await makeApp(sourceOf([p]));
+        const r = ((await callTool(app, 'zoek_in_bijbel', { query: 'commissie uitje' })).data?.resultaten as { inhoud: string }[])[0]!;
+        expect(r.inhoud).toBe('vi. Een commissie heeft recht op 1 commissie uitje per schooljaar,\nhiervoor is 30 euro per commissielid beschikbaar gesteld.');
+    });
+    it('telt woorden die over twee regels lopen mee en begint niet midden in een zin', () => {
+        // "nuchter" en "rooster" staan pas samen als de volgende regel meetelt.
+        expect(fragmentStart(['Inleiding over nuchter zijn.', 'Er komt een nuchter', 'rooster per avond.'], ['nuchter', 'rooster'])).toBe(1);
+        // Regel 2 begint met een kleine letter (vervolg van een zin): één regel eerder beginnen.
+        expect(fragmentStart(['Artikel 5', '4. Het lid is geschorst. Een geschorst lid', 'heeft geen stemrecht.'], ['stemrecht'])).toBe(1);
+        // Lijstnummers met kleine letters ("vi.", "b.") zijn geen vervolg van een zin.
+        expect(fragmentStart(['Kop', 'vi. Een commissie heeft recht op een uitje.'], ['uitje'])).toBe(1);
+        expect(fragmentStart(['Kop', 'b. Alcohol en drugs'], ['alcohol'])).toBe(1);
+        // Eén zoekwoord: eerste regel met een treffer, zoals voorheen; geen treffer in de tekst: het begin.
+        expect(fragmentStart(['Begroting', 'Elke begroting.'], ['begroting'])).toBe(0);
+        expect(fragmentStart(['Alleen titel'], ['iets'])).toBe(0);
     });
     it('een pagina zonder leesbare tekst geeft een duidelijke melding met bronlink (niet "sectie bestaat niet")', async () => {
         const leeg = page({ secties: [] });

@@ -18,18 +18,46 @@ export function tokenize(q: string): string[] {
 
 const count = (hay: string, needle: string) => hay.split(needle).length - 1;
 
-/** Treffer in één stuk tekst (sectie, pdf-pagina of dia): score en een letterlijk fragment vanaf de eerste treffer. */
+/**
+ * Regel waar het fragment begint: de regel met een treffer waar (samen met de volgende regel, want zinnen lopen in
+ * pdf's vaak over twee regels) de meeste verschillende zoekwoorden staan; bij gelijkspel de regel die er zelf de
+ * meeste heeft, dan de eerste. Begint die regel midden in een zin (kleine letter, geen lijstnummer), dan één regel
+ * eerder. Geen treffer in de tekst (alleen titel): het begin.
+ */
+export function fragmentStart(lines: string[], tokens: string[]): number {
+    const count = (s: string) => tokens.filter((t) => s.includes(t)).length;
+    let best = { at: -1, n: 0, own: 0, text: '' };
+    let prev: { at: number; line: string; lc: string } | null = null;
+    const consider = (at: number, line: string, lc: string, nextLc: string) => {
+        const own = count(lc);
+        if (own === 0) return;
+        const n = count(`${lc} ${nextLc}`);
+        if (n > best.n || (n === best.n && own > best.own)) best = { at, n, own, text: line };
+    };
+    for (const [i, line] of lines.entries()) {
+        const lc = line.toLowerCase();
+        if (prev) consider(prev.at, prev.line, prev.lc, lc);
+        prev = { at: i, line, lc };
+    }
+    if (prev) consider(prev.at, prev.line, prev.lc, '');
+    if (best.at < 0) return 0;
+    const start = best.text.trimStart();
+    // Vervolg van een zin: kleine letter, maar geen lijstnummer zoals "a.", "vi." of "(b)".
+    const continuation = /^\p{Ll}/u.test(start) && !/^\(?[a-z]{1,4}[.)]\s/.test(start);
+    return best.at > 0 && continuation ? best.at - 1 : best.at;
+}
+
+/** Treffer in één stuk tekst (sectie, pdf-pagina of dia): score en een letterlijk fragment rond de beste treffer. */
 function matchText(tekst: string, title: string, tokens: string[]): { score: number; fragment: string; afgekapt: boolean } | null {
     const text = tekst.toLowerCase();
     const titleLc = title.toLowerCase();
     const matched = tokens.filter((t) => text.includes(t) || titleLc.includes(t));
     if (matched.length === 0) return null;
     const score = matched.length * 1000 + tokens.reduce((n, t) => n + count(text, t) + 3 * count(titleLc, t), 0);
-    // Fragment = aaneengesloten letterlijke brontekst vanaf de eerste regel met een treffer (max. FRAGMENT_MAX),
-    // zodat een treffer op een kop ook de tekst eronder laat zien. Geen treffer in de tekst (alleen titel): het begin.
+    // Fragment = aaneengesloten letterlijke brontekst vanaf de beste regel (max. FRAGMENT_MAX), zodat een treffer op
+    // een kop ook de tekst eronder laat zien.
     const lines = tekst.split('\n');
-    const at = Math.max(0, lines.findIndex((l) => tokens.some((t) => l.toLowerCase().includes(t))));
-    const rest = lines.slice(at).join('\n');
+    const rest = lines.slice(fragmentStart(lines, tokens)).join('\n');
     return { score, fragment: rest.slice(0, FRAGMENT_MAX), afgekapt: rest.length > FRAGMENT_MAX };
 }
 
