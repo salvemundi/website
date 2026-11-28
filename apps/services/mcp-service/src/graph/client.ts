@@ -20,7 +20,13 @@ export class GraphNotFoundError extends SourceUnavailableError {}
 
 const SITE_ID = /^[A-Za-z0-9.,-]+$/;
 const PAGE_ID = /^[0-9a-fA-F-]{36}$/;
-const SAFE_QUERY = /^[A-Za-z0-9$=&,_.%/ -]*$/;
+const SAFE_QUERY_CHARS = /^[A-Za-z0-9$=&,_.%/ -]*$/;
+/**
+ * De enige toegestane query met haakjes: de beschrijvingskolommen van een bestand meelezen. Alleen deze letterlijke
+ * tekst wordt uitgezonderd; alle andere query's mogen geen haakjes of andere tekens bevatten.
+ */
+export const FILE_FIELDS_EXPAND = '$expand=listItem($expand=fields($select=Beschrijving,Trefwoorden))';
+const safeQuery = (q: string) => SAFE_QUERY_CHARS.test(q.split(FILE_FIELDS_EXPAND).join(''));
 const LIST_ID = /^[0-9a-fA-F-]{36}$/;
 const ITEM_ID = /^[A-Za-z0-9!_-]{1,128}$/;
 const PATH_SEGMENT = /^[A-Za-z0-9%_~.-]{1,200}$/;
@@ -51,20 +57,20 @@ export function resolveGraphUrl(input: string): URL {
         if (parts.length < 4) throw new Error('Pad niet toegestaan');
         const [, root, site, pages, ...rest] = parts;
         if (pages === 'drive') {
-            if (root !== 'sites' || !SITE_ID.test(site) || !driveRestOk(rest) || !SAFE_QUERY.test(query)) throw new Error('Pad niet toegestaan');
+            if (root !== 'sites' || !SITE_ID.test(site) || !driveRestOk(rest) || !safeQuery(query)) throw new Error('Pad niet toegestaan');
             return new URL(GRAPH_BASE + input);
         }
         if (pages === 'lists') {
             // Documentbibliotheken van de site: alleen de lijst zelf en <lijst>/drive/<leesroutes>.
             const listsOk = rest.length === 0 || (LIST_ID.test(rest[0] ?? '') && rest[1] === 'drive' && driveRestOk(rest.slice(2)));
-            if (root !== 'sites' || !SITE_ID.test(site) || !listsOk || !SAFE_QUERY.test(query)) throw new Error('Pad niet toegestaan');
+            if (root !== 'sites' || !SITE_ID.test(site) || !listsOk || !safeQuery(query)) throw new Error('Pad niet toegestaan');
             return new URL(GRAPH_BASE + input);
         }
         const restOk =
             rest.length === 0 ||
             (rest.length === 1 && (rest[0] === 'microsoft.graph.sitePage' || PAGE_ID.test(rest[0] ?? ''))) ||
             (rest.length === 2 && PAGE_ID.test(rest[0] ?? '') && rest[1] === 'microsoft.graph.sitePage');
-        if (root !== 'sites' || !SITE_ID.test(site) || pages !== 'pages' || !restOk || !SAFE_QUERY.test(query)) {
+        if (root !== 'sites' || !SITE_ID.test(site) || pages !== 'pages' || !restOk || !safeQuery(query)) {
             throw new Error('Pad niet toegestaan');
         }
         return new URL(GRAPH_BASE + input);

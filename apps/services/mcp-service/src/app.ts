@@ -11,9 +11,14 @@ import { registerOAuthRoutes } from './oauth/proxy.js';
 import { Slots } from './slots.js';
 import { createMcpServer } from './tools/index.js';
 
-export interface Deps { config: Config; verifier: TokenVerifier; sourceFor: SourceFactory; filesFor?: FileSourceFactory; logger?: boolean; fetchFn?: typeof fetch }
+export interface Deps {
+    config: Config; verifier: TokenVerifier; sourceFor: SourceFactory; filesFor?: FileSourceFactory;
+    /** Doorzoekbare documentmappen (MCP_SEARCH_FILE_PATHS); zonder deze factory doorzoekt zoek_in_bijbel alleen pagina's. */
+    docsFor?: FileSourceFactory;
+    logger?: boolean; fetchFn?: typeof fetch;
+}
 
-export async function buildApp({ config, verifier, sourceFor, filesFor, logger = true, fetchFn }: Deps): Promise<FastifyInstance> {
+export async function buildApp({ config, verifier, sourceFor, filesFor, docsFor, logger = true, fetchFn }: Deps): Promise<FastifyInstance> {
     const app = Fastify({
         // Geen querystring in de logs: /oauth/callback?code=… bevat een Entra-autorisatiecode. Geen headers (tokens/cookies).
         logger: logger
@@ -119,7 +124,7 @@ export async function buildApp({ config, verifier, sourceFor, filesFor, logger =
             });
             try {
                 // Stateless: per verzoek een eigen server+transport, geen sessiedata.
-                server = createMcpServer(sourceFor(user), config, filesFor?.(user));
+                server = createMcpServer(sourceFor(user), config, filesFor?.(user), docsFor?.(user));
                 transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
                 await server.connect(transport);
                 await transport.handleRequest(req.raw, reply.raw, req.body);

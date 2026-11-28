@@ -291,6 +291,8 @@ services:
       - MCP_MAX_DOWNLOAD_BYTES=${MCP_MAX_DOWNLOAD_BYTES:-262144}
       # Heap onder mem_limit: bij te veel geheugen een nette fout/herstart i.p.v. een OOM-kill van de container.
       - NODE_OPTIONS=--max-old-space-size=384
+      - MCP_SEARCH_FILE_PATHS=${MCP_SEARCH_FILE_PATHS:-}
+      - MCP_MAX_SEARCH_FILES=${MCP_MAX_SEARCH_FILES:-5}
     read_only: true
     tmpfs:
       - /tmp
