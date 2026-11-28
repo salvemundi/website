@@ -5,7 +5,7 @@ import type { Config } from '../config.js';
 import { bronMeta, fail, notFound, ok, type ToolResult } from '../envelope.js';
 import { AccessDeniedError } from '../graph/client.js';
 import { FileUnreadableError } from '../graph/extract.js';
-import { FolderNotFoundError, type FileMeta, type FileSource } from '../graph/files.js';
+import { firstAvailable, FolderNotFoundError, type FileMeta, type FileSource } from '../graph/files.js';
 import type { BijbelPage, BijbelSource } from '../graph/source.js';
 import { SERVER_INSTRUCTIONS } from '../instructions.js';
 
@@ -57,7 +57,8 @@ export function documentScore(f: FileMeta, tokens: string[]): number {
         [f.naam.replace(/\.[^.]+$/, ''), 5],
         [f.trefwoorden ?? '', 5],
         [f.beschrijving ?? '', 3],
-        [f.pad.split('/').slice(0, -1).join(' '), 2],
+        // De ingestelde map (pad is daaraan relatief) plus eventuele submappen.
+        [[f.map, ...f.pad.split('/').slice(0, -1)].join(' '), 2],
     ];
     const lc = fields.map(([s, w]) => [s.toLowerCase(), w] as const);
     const matched = tokens.filter((t) => lc.some(([s]) => s.includes(t)));
@@ -109,7 +110,9 @@ async function searchDocuments(docs: FileSource, tokens: string[], max: number):
         }
         if (tekst !== null) gelezen++;
         const inhoud = tekst === null ? [] : documentParts(tekst).flatMap((p) => {
-            const m = matchText(p.tekst, `${file.naam} ${p.titel ?? ''}`, tokens);
+            // Alleen de tekst en de kop van het deel tellen; de bestandsnaam telt al mee bij het kiezen van kandidaten
+            // (anders wordt bij een treffer op de naam elke pagina een "treffer").
+            const m = matchText(p.tekst, p.titel ?? '', tokens);
             return m ? [{ file, sectie: { nummer: p.nummer, titel: p.titel }, score: m.score + meta, fragment: m.fragment, afgekapt: m.afgekapt, opInhoud: true }] : [];
         });
         if (inhoud.length) hits.push(...inhoud);
@@ -308,17 +311,13 @@ export function createMcpServer(source: BijbelSource, cfg: ToolCfg, files?: File
     return server;
 }
 
-/** Eerst de sjablonenmap, dan de documentmappen: een ID is leesbaar als het in één van beide staat. */
+/**
+ * Eerst de sjablonenmap, dan de documentmappen: een ID is leesbaar als het in één van beide staat. Een ontbrekende of
+ * ontoegankelijke sjablonenmap blokkeert de documentmappen niet; elke bron leest alleen uit zijn eigen map.
+ */
 function readableFrom(...sources: (FileSource | undefined)[]): Pick<FileSource, 'read' | 'bytes'> {
     const list = sources.filter((s): s is FileSource => Boolean(s));
-    const first = async <T>(fn: (s: FileSource) => Promise<T | null>) => {
-        for (const s of list) {
-            const r = await fn(s);
-            if (r) return r;
-        }
-        return null;
-    };
-    return { read: (id) => first((s) => s.read(id)), bytes: (id) => first((s) => s.bytes(id)) };
+    return { read: (id) => firstAvailable(list, (s) => s.read(id)), bytes: (id) => firstAvailable(list, (s) => s.bytes(id)) };
 }
 
 function fileItem(f: FileMeta) {
