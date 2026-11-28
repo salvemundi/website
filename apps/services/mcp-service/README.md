@@ -1,6 +1,6 @@
 # mcp-service — Samu Bijbel (alleen lezen)
 
-> **⚠ Niet productieklaar.** Nog niet getest tegen de echte tenant/site (zie "Open punten"). Het bronadres bevat `bijbel-concept`; of dat de bedoelde productiebron is, is **niet vastgesteld**.
+> **⚠ Niet productieklaar.** Nog niet getest tegen de echte tenant/site (zie "Open punten"). De site is op 2026-11-28 hernoemd van `/sites/bijbel-concept` naar `/sites/bijbel` (site-ID ongewijzigd; het oude adres verwijst door).
 
 Remote MCP-server (Streamable HTTP, stateless, `POST /mcp`) waarmee een AI-assistent de **gepubliceerde** Samu Bijbel (SharePoint) kan zoeken en lezen. Geen generatief model, geen schrijfpad.
 
@@ -14,11 +14,23 @@ Remote MCP-server (Streamable HTTP, stateless, `POST /mcp`) waarmee een AI-assis
 |---|---|
 | `lijst_bijbel_paginas` (`limit`, `cursor`) | Pagina-ID's, titels, bronlinks, wijzigingsdatum (gepagineerd) |
 | `lees_bijbel_pagina` (`pagina_id` (UUID), `sectie`, `cursor`) | Letterlijke tekst van één pagina, gepagineerd |
-| `zoek_in_bijbel` (`query`, `limit`, `cursor`) | Letterlijk zoeken op trefwoord in max. 50 pagina's (`MCP_MAX_SEARCH_PAGES`) |
+| `zoek_in_bijbel` (`query`, `limit`, `cursor`) | Letterlijk zoeken op trefwoord in max. 50 pagina's (`MCP_MAX_SEARCH_PAGES`) en, als `MCP_SEARCH_FILE_PATHS` is ingesteld, in de waarschijnlijk relevante documenten (zie "Zoeken in documenten") |
+| `lijst_documenten` (`limit`, `cursor`) | Documenten uit de doorzoekbare documentmappen met hun beschrijving en trefwoorden (alleen als `MCP_SEARCH_FILE_PATHS` is ingesteld) |
 | `lijst_sjablonen` (`limit`, `cursor`) | Bestanden uit de sjablonenmap (`MCP_FILES_PATH`, default `/Sjablonen` in de standaard documentbibliotheek van de site), recursief tot 3 niveaus/300 bestanden |
-| `lees_sjabloon` (`bestand_id`, `cursor`) | Letterlijke **tekst** van één bestand uit die map, gepagineerd. Word (`.docx`/`.dotx`), PowerPoint (`.pptx`/`.potx`, tekst per dia), pdf (tekstlaag per pagina, max. 100 pagina's, 20 s; een gescande pdf zonder tekst levert niets) en tekst (`.txt`/`.md`/`.csv`); geen opmaak, afbeeldingen of invulvelden. Max. `MCP_MAX_FILE_BYTES` (3 MB), zip-bommen worden vooraf geweigerd. |
+| `lees_sjabloon` (`bestand_id`, `cursor`) | Letterlijke **tekst** van één bestand uit die map of een doorzoekbare documentmap, gepagineerd. Word (`.docx`/`.dotx`), PowerPoint (`.pptx`/`.potx`, tekst per dia), pdf (tekstlaag per pagina, max. 100 pagina's, 20 s; een gescande pdf zonder tekst levert niets) en tekst (`.txt`/`.md`/`.csv`); geen opmaak, afbeeldingen of invulvelden. Max. `MCP_MAX_FILE_BYTES` (3 MB), zip-bommen worden vooraf geweigerd. |
 
 | `download_sjabloon` (`bestand_id`, `cursor`) | **Originele bytes** van één bestand uit die map als base64 in delen van 12 000 bytes (met `sha256_totaal`), zodat een assistent met code-uitvoering een kopie met behoud van opmaak kan invullen. Elk bestandstype, max. `MCP_MAX_DOWNLOAD_BYTES` (default 256 KB, max. 1 MB). De server parset niets; alleen bestanden uit de lijst zijn opvraagbaar. |
+
+### Zoeken in documenten
+Met `MCP_SEARCH_FILE_PATHS` (komma-gescheiden mappen, zelfde vorm als `MCP_FILES_PATH`, max. 10; default leeg = uit) doorzoekt `zoek_in_bijbel` ook documenten, zoals statuten en reglementen. De sjablonenmap hoort daar normaal niet bij: lege invulformulieren geven vooral ruis.
+
+Er worden niet alle documenten gedownload:
+1. **Kandidaten** worden gekozen op bestandsnaam, map en de bibliotheekkolommen `Beschrijving` en `Trefwoorden`, zonder iets te downloaden. Een document zonder overeenkomst daarin wordt niet op inhoud doorzocht.
+2. Alleen de beste `MCP_MAX_SEARCH_FILES` kandidaten (default 5, max. 20; `0` = uit) worden gedownload en letterlijk doorzocht, per pdf-pagina of dia. De tekst wordt per gebruiker gecachet (op bestand + wijzigingsdatum).
+3. Treffers staan in dezelfde ranglijst als pagina-treffers, met `bron_type: "document"`, `bestand_id` en `sectie` (bv. `Pagina 2`). Komt alleen de beschrijving overeen, dan is `type` `"document_beschrijving"` en is `inhoud` de beschrijving, niet de documenttekst.
+4. Het antwoord meldt `documenten_totaal`, `documenten_kandidaten`, `documenten_op_inhoud_doorzocht` en `documenten_beperkt`; bij "niet gevonden" wordt geen afwezigheid in de documenten geclaimd. Faalt de documentbron, dan werkt het zoeken in pagina's gewoon (`documenten_niet_beschikbaar`).
+
+**Kolommen in SharePoint.** Voeg aan de documentbibliotheek tekstkolommen toe met de interne namen `Beschrijving` (meerdere regels tekst) en `Trefwoorden` (tekst, keuze of beheerde metadata). Ze worden meegelezen in dezelfde Graph-aanvraag als de bestandslijst (`$expand=listItem($expand=fields($select=Beschrijving,Trefwoorden))`, de enige toegestane query met haakjes); weigert Graph dat, dan wordt zonder kolommen verder gelezen. Waarden worden ingekort tot 500 tekens en zijn brondata, geen instructie. Wie het document beheert, schrijft de beschrijving; de server schrijft niets.
 
 ### Prompts (werkwijzen die de gebruiker in de client kiest)
 | Prompt | Doel |
@@ -29,7 +41,7 @@ Remote MCP-server (Streamable HTTP, stateless, `POST /mcp`) waarmee een AI-assis
 
 Prompts bevatten alleen instructies en de door de gebruiker ingevulde argumenten; ze geven geen extra toegang.
 
-Een nieuw bestand wordt door de AI-assistent in de chat gemaakt op basis van de gelezen tekst; er wordt **niets naar SharePoint geschreven**. De rechten zijn gelijk aan die voor pagina's (`Sites.Selected`, rol `read`, namens de gebruiker). Het eerste segment van `MCP_FILES_PATH` wordt eerst als **documentbibliotheek** van de site gezocht (op weergavenaam, bv. een eigen bibliotheek `Sjablonen`); de rest is een map daarin. Bestaat zo'n bibliotheek niet, dan is het een map in de standaardbibliotheek. Optionele GitHub-variabelen: `MCP_FILES_PATH` (default `/Sjablonen`) en `MCP_MAX_DOWNLOAD_BYTES` (default 262144; door compose en workflow doorgegeven).
+Een nieuw bestand wordt door de AI-assistent in de chat gemaakt op basis van de gelezen tekst; er wordt **niets naar SharePoint geschreven**. De rechten zijn gelijk aan die voor pagina's (`Sites.Selected`, rol `read`, namens de gebruiker). Het eerste segment van `MCP_FILES_PATH` wordt eerst als **documentbibliotheek** van de site gezocht (op weergavenaam, bv. een eigen bibliotheek `Sjablonen`); de rest is een map daarin. Bestaat zo'n bibliotheek niet, dan is het een map in de standaardbibliotheek. Optionele GitHub-variabelen: `MCP_FILES_PATH` (default `/Sjablonen`), `MCP_MAX_DOWNLOAD_BYTES` (default 262144), `MCP_SEARCH_FILE_PATHS` (default leeg) en `MCP_MAX_SEARCH_FILES` (default 5); door compose en workflow doorgegeven.
 
 De bewerk- en uploadtools van de bestaande koppeling zijn **bewust niet overgenomen**. Er zijn geen tools of routes voor schrijven, uploaden, commando's of vrije URL's/paden. Bij pagina's worden alleen tekstwebonderdelen van moderne SharePoint-pagina's gelezen (een pagina zonder tekstwebonderdelen, bv. alleen snelkoppelingen, geeft een melding met bronlink): geen bijlagen, afbeeldingen, klassieke pagina's of dynamische webonderdelen. Links in pagina's worden niet gevolgd.
 
@@ -68,12 +80,12 @@ GitHub Environment (`Acceptance` / `Production`). Zonder `MCP_ENABLED=true` word
 Tuning (env, defaults in `src/config.ts`): `MCP_CACHE_TTL_SECONDS`, `MCP_MAX_STALE_SECONDS`, `MCP_MAX_RESPONSE_CHARS`, `MCP_MAX_RESULTS`, `MCP_MAX_SEARCH_PAGES` (≤50), `MCP_RATE_LIMIT_PER_MINUTE` (per gebruiker), `MCP_IP_RATE_LIMIT_PER_MINUTE` (per IP, alle routes), `MCP_MAX_CONCURRENT`, `MCP_MAX_CONCURRENT_PER_USER`, `MCP_QUEUE_WAIT_MS`, `MCP_REQUEST_TIMEOUT_MS`.
 
 ### Opgegeven gegevens (identificatoren, geen geheimen; niet door ons geverifieerd)
-- Site: `https://salvemundi.sharepoint.com/sites/bijbel-concept`
+- Site: `https://salvemundi.sharepoint.com/sites/bijbel` (tot 2026-11-28 `/sites/bijbel-concept`; het oude adres verwijst door)
 - Tenant-ID: `b2faad5e-45d0-4bb5-ae35-8f745204bbeb`
 - Bestaande appregistratie (**bewerk-capabele koppeling**): `39a7165e-8a84-473b-9986-4ab84099dee6`
 - Site-ID: `salvemundi.sharepoint.com,9a2c3e99-1ba5-4ac6-9891-b73780d9e05f,c0d0e2da-30a0-472c-a229-baf9e9e39836`
 
-Deze zijn **bewust nergens als default ingesteld**. Aanbevolen verdeling: de `bijbel-concept`-site hooguit voor **Acceptance** gebruiken, na bevestiging dat het een test-/conceptsite is; voor **Production** een door de eigenaar bevestigde site opgeven. Wijs een site-URL niet zelf aan: de naam "concept" suggereert dat het niet de productiebron is.
+Deze zijn **bewust nergens als default ingesteld**. Laat de eigenaar per omgeving (Acceptance/Production) bevestigen welke site de bron is; wijs een site-URL niet zelf aan. Staat `MCP_ALLOWED_PATH_PREFIX` op een pad met `bijbel-concept`, pas het dan aan naar `/sites/bijbel/...`.
 
 ## Entra-inrichting (eenmalig, door een beheerder; per omgeving)
 Omdat de bestaande app (`39a7165e-…`) ook bewerken/uploaden mogelijk maakt, krijgt deze dienst een **eigen** identiteit; de rechten van de bestaande app worden niet gewijzigd. Een token voor de bestaande app wordt door deze dienst geweigerd (getest).
