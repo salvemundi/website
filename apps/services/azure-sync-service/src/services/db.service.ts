@@ -1,5 +1,5 @@
 import { db, schema } from '@salvemundi/db';
-import { eq, sql, and } from 'drizzle-orm';
+import { eq, sql, and, isNotNull, isNull } from 'drizzle-orm';
 import { safeConsoleError } from '../utils/logger.js';
 
 export class DbService {
@@ -22,21 +22,34 @@ export class DbService {
     }
 
     static async hasPaymentBeenProcessed(paymentId: string): Promise<boolean> {
-        const rows = await db.select({ id: schema.system_logs.id })
-            .from(schema.system_logs)
+        if (!paymentId) return false;
+        const rows = await db.select({ id: schema.transactions.id })
+            .from(schema.transactions)
             .where(
                 and(
-                    eq(schema.system_logs.type, 'membership_renewal'),
-                    sql`${schema.system_logs.payload}->>'payment_id' = ${paymentId}`
+                    eq(schema.transactions.mollie_id, paymentId),
+                    isNotNull(schema.transactions.membership_processed_at)
                 )
             )
             .limit(1);
         return rows.length > 0;
     }
 
-    static async getTransactionByMollieId(mollieId: string) {
+    static async markPaymentProcessed(paymentId: string): Promise<void> {
+        if (!paymentId) return;
+        await db.update(schema.transactions)
+            .set({ membership_processed_at: new Date().toISOString() })
+            .where(
+                and(
+                    eq(schema.transactions.mollie_id, paymentId),
+                    isNull(schema.transactions.membership_processed_at)
+                )
+            );
+    }
+
+    static async getTransactionByMollieId(mollieId: string): Promise<typeof schema.transactions.$inferSelect | null> {
         const rows = await db.select().from(schema.transactions).where(eq(schema.transactions.mollie_id, mollieId)).limit(1);
-        return rows[0] || null;
+        return rows[0] ?? null;
     }
 
     static async updateUser(id: string, data: Partial<typeof schema.directus_users.$inferInsert>) {

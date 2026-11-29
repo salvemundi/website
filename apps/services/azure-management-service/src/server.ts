@@ -1,6 +1,7 @@
 import { safeConsoleError } from './utils/logger.js';
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
+import { client } from '@salvemundi/db';
 import redisPlugin from './plugins/redis.js';
 import provisioningRoutes from './routes/provisioning.js';
 import groupRoutes from './routes/groups.js';
@@ -34,8 +35,9 @@ fastify.get('/health', { logLevel: 'silent' }, () => {
     };
 });
 
-fastify.addHook('onClose', () => {
+fastify.addHook('onClose', async () => {
     ProvisionWorkerService.stop();
+    await client.end();
 });
 
 const start = async () => {

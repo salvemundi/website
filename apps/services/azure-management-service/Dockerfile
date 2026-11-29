@@ -16,6 +16,7 @@ COPY apps/services/mobile-notification-service/package.json ./apps/services/mobi
 COPY apps/services/monitoring-service/package.json ./apps/services/monitoring-service/
 COPY packages/validations/package.json ./packages/validations/
 COPY packages/db/package.json ./packages/db/
+COPY packages/logging/package.json ./packages/logging/
 
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter=@salvemundi/azure-management-service...
 
@@ -24,6 +25,9 @@ RUN pnpm --filter=@salvemundi/db build
 
 COPY packages/validations ./packages/validations
 RUN pnpm --filter=@salvemundi/validations build
+
+COPY packages/logging ./packages/logging
+RUN pnpm --filter=@salvemundi/logging build
 
 COPY apps/services/azure-management-service ./apps/services/azure-management-service
 RUN pnpm --filter=@salvemundi/azure-management-service build

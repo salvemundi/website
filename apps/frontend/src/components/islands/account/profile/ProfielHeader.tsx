@@ -5,7 +5,6 @@ import { Camera, Star } from 'lucide-react';
 import { Badge, Box, Center, FileButton, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { Tile } from './ProfielUI';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { getImageUrl } from '@/lib/utils/image-utils';
 import { formatDate } from '@/shared/lib/utils/date';
 
 interface Committee {
@@ -87,7 +86,7 @@ export default function ProfielHeader({ user, membershipStatus }: ProfielHeaderP
                             >
                                 {user.avatar ? (
                                     <MediaAsset
-                                        asset={getImageUrl(user.avatar, { width: 250, height: 250, fit: 'cover' }) || ''}
+                                        asset={user.avatar}
                                         alt="avatar"
                                         width={128}
                                         height={128}

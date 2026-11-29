@@ -6,6 +6,9 @@ const config = {
       next: {
         entry: ["src/app/**/*.{ts,tsx}", "src/pages/**/*.{ts,tsx}", "next.config.ts"]
       },
+      ignore: [
+        "public/map/worker/**"
+      ],
       ignoreDependencies: [
         "@serwist/sw",
         "@serwist/webpack-plugin"
@@ -15,10 +18,11 @@ const config = {
     "apps/services/*": {
       entry: ["src/index.ts", "src/server.ts"]
     },
-    "packages/db": {},
-    "packages/validations": {
-      ignoreDependencies: ["directus-ts-typegen"]
-    }
+    "packages/db": {
+      entry: ["src/migrate.ts"]
+    },
+    "packages/logging": {},
+    "packages/validations": {}
   }
 };
 

@@ -113,7 +113,6 @@ export default function ReisFormSidebar({
                             alt="Preview"
                             fill
                             objectFit="contain"
-                            unoptimized
                         />
                         <Group gap="xs" pos="absolute" top={8} right={8}>
                             <ActionIcon

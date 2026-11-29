@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
@@ -43,27 +43,42 @@ export async function sendMembershipReminderAction(daysBeforeExpiry: number = 30
 
         if (!res.ok) {
             const errorText = await res.text().catch(() => 'Unknown Error');
-            await logAuditAction('admin_membership_reminder_sent', 'ERROR', {
-                context: 'lidmaatschap',
-                days_before_expiry: validated.data,
-                error: errorText
+            await logFrontendAdminAction({
+                action: 'leden.membership.reminder_failed',
+                resource: {
+                    type: 'membership_reminder',
+                    id: String(validated.data),
+                    label: `Herinnering (${validated.data} dagen)`,
+                },
+                errorMessage: errorText,
+                metadata: { days_before_expiry: validated.data },
             });
             return { success: false, error: "Service onbeschikbaar." };
         }
 
         const data = (await res.json()) as { sent?: number };
-        await logAuditAction('admin_membership_reminder_sent', 'SUCCESS', {
-            context: 'lidmaatschap',
-            days_before_expiry: validated.data,
-            recipient_count: data.sent || 0
+        await logFrontendAdminAction({
+            action: 'leden.membership.reminder_sent',
+            resource: {
+                type: 'membership_reminder',
+                id: String(validated.data),
+                label: `Herinnering (${validated.data} dagen, ${data.sent || 0} ontvangers)`,
+            },
+            metadata: { days_before_expiry: validated.data, recipient_count: data.sent || 0 },
         });
         return { success: true, count: data.sent || 0 };
     } catch (error: unknown) {
         safeConsoleError(`[beheer-leden-membership.actions.ts][sendMembershipReminderAction] Failed to send membership reminder:`, error);
-        await logAuditAction('admin_membership_reminder_sent', 'ERROR', {
-            context: 'lidmaatschap',
-            days_before_expiry: validated.data,
-            error: error instanceof Error ? error.message : String(error)
+        await logFrontendAdminAction({
+            action: 'leden.membership.reminder_failed',
+            resource: {
+                type: 'membership_reminder',
+                id: String(validated.data),
+                label: `Herinnering (${validated.data} dagen)`,
+            },
+            error,
+            errorMessage: error instanceof Error ? error.message : String(error),
+            metadata: { days_before_expiry: validated.data },
         });
         return { success: false, error: "Interne serverfout bij het versturen van herinneringen." };
     }
@@ -147,12 +162,13 @@ export async function renewMembershipAction(
         revalidatePath(`/beheer/leden/${encodeURIComponent(renewSlug)}`);
         revalidatePath('/beheer/leden');
 
-        await logAuditAction('admin_membership_renewed', 'SUCCESS', {
-            context: 'lidmaatschap',
-            member_id: directusUserId,
-            months_added: months,
-            old_expiry: user.membership_expiry || 'geen',
-            new_expiry: newExpiryStr
+        const memberLabel = `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || directusUserId;
+        await logFrontendAdminAction({
+            action: 'leden.membership.renewed',
+            resource: { type: 'member', id: directusUserId, label: memberLabel },
+            before: { membership_expiry: user.membership_expiry || 'geen' },
+            after: { membership_expiry: newExpiryStr },
+            metadata: { months_added: months },
         });
 
         return { success: true, newExpiry: newExpiryStr };

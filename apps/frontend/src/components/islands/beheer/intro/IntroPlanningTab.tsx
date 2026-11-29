@@ -67,7 +67,7 @@ export default function IntroPlanningTab({ planning, onSave, onDelete, saving, d
 
     const [planningImage, setPlanningImage] = useState<string | null>(initialPlanningImage);
     const [imagePreview, setImagePreview] = useState<string | null>(
-        initialPlanningImage ? getImageUrl(initialPlanningImage, { width: 1200, fit: 'inside' }) : null
+        initialPlanningImage ? getImageUrl(initialPlanningImage) : null
     );
     const [uploadingImage, setUploadingImage] = useState(false);
     const [imageUploadError, setImageUploadError] = useState<string | null>(null);
@@ -86,11 +86,11 @@ export default function IntroPlanningTab({ planning, onSave, onDelete, saving, d
 
         if (!result.success) {
             setImageUploadError(result.error);
-            setImagePreview(planningImage ? getImageUrl(planningImage, { width: 1200, fit: 'inside' }) : null);
+            setImagePreview(planningImage ? getImageUrl(planningImage) : null);
             return;
         }
         setPlanningImage(result.data);
-        setImagePreview(getImageUrl(result.data, { width: 1200, fit: 'inside' }));
+        setImagePreview(getImageUrl(result.data));
     };
 
     const handleRemovePlanningImage = async () => {
@@ -220,7 +220,7 @@ export default function IntroPlanningTab({ planning, onSave, onDelete, saving, d
                             }}
                         >
                             {imagePreview ? (
-                                <Image unoptimized src={imagePreview} alt="Voorbeeld" width={500} height={300} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <Image unoptimized={imagePreview.startsWith('blob:') || imagePreview.startsWith('data:')} src={imagePreview} alt="Voorbeeld" width={500} height={300} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             ) : (
                                 <ImageIcon size={24} opacity={0.4} />
                             )}

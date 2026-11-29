@@ -1,4 +1,4 @@
-import { safeConsoleError } from '../utils/logger.js';
+import { getFinanceLogger, safeConsoleError } from '../utils/logger.js';
 import { type FastifyInstance } from 'fastify';
 import { getMollieClient } from '../services/mollie.service.js';
 import { type FinanceMolliePaymentMetadata } from '../services/payment.service.js';
@@ -73,6 +73,11 @@ export default async function statusRoutes(fastify: FastifyInstance) {
                     }
                 } catch (mollieErr) {
                     fastify.log.error(mollieErr, `[STATUS] Failed to fetch live Mollie status for ${mollieId}`);
+                    await getFinanceLogger(fastify.db).error('finance.payment.failed', mollieErr, {
+                        resourceType: 'transaction',
+                        resourceId: mollieId,
+                        metadata: { stage: 'poll_live_status' }
+                    });
                 }
             }
 
@@ -83,6 +88,11 @@ export default async function statusRoutes(fastify: FastifyInstance) {
             };
         } catch (error) {
             safeConsoleError(`[status.routes.ts][statusRoutes] Error fetching status for ${id}:`, error);
+            await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
+                resourceType: 'transaction',
+                resourceId: id,
+                metadata: { stage: 'fetch_status' }
+            });
             return reply.status(500).send({ error: 'Internal server error' });
         }
     });

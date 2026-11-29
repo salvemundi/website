@@ -182,8 +182,8 @@ export default function CoboBoardPreferencesManager({
                                                     src={getImageUrl(pref.user.avatar)}
                                                     alt={memberName}
                                                     fill
+                                                    sizes="56px"
                                                     style={{ objectFit: 'cover' }}
-                                                    unoptimized
                                                 />
                                             ) : (
                                                 <Box p={8} style={{ width: '100%', height: '100%', opacity: 0.45, position: 'relative' }}>
