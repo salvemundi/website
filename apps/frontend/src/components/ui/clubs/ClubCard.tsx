@@ -44,8 +44,8 @@ export const ClubCard = ({ club, index = 0, isActiveMember = false }: ClubCardPr
                         src={imageUrl}
                         alt={club.name}
                         fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                         className="object-cover"
-                        unoptimized
                         priority={index < 4}
                     />
                 )}

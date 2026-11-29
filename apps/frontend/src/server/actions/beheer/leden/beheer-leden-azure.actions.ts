@@ -2,7 +2,7 @@
 
 import { revalidateTag, revalidatePath } from "next/cache";
 import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
@@ -42,12 +42,11 @@ export async function manageAzureMembershipAction(userId: string, azureGroupId: 
 
         if (!mgmtRes.ok) {
             const errorText = await mgmtRes.text().catch(() => 'Unknown Error');
-            await logAuditAction('admin_azure_membership_updated', 'ERROR', {
-                context: 'lidmaatschap',
-                member_id: directusUserId,
-                azure_group_id: azureGroupId,
-                action: action,
-                error: errorText
+            await logFrontendAdminAction({
+                action: 'leden.azure_membership.failed',
+                resource: { type: 'member', id: directusUserId, label: directusUserId },
+                errorMessage: errorText,
+                metadata: { azure_group_id: azureGroupId, action },
             });
             return { success: false, error: "Fout bij communicatie met de Azure Management service." };
         }
@@ -60,7 +59,7 @@ export async function manageAzureMembershipAction(userId: string, azureGroupId: 
         });
 
         const firstRevalRow = await db.query.directus_users.findFirst({
-            columns: { email: true },
+            columns: { email: true, first_name: true, last_name: true },
             where: eq(schema.directus_users.id, directusUserId)
         });
         const emailSlug = firstRevalRow?.email?.split('@')[0]?.replace(/\./g, '-') ?? directusUserId;
@@ -68,22 +67,23 @@ export async function manageAzureMembershipAction(userId: string, azureGroupId: 
         revalidateTag(`user_${directusUserId}`, 'max');
         revalidateTag(`user_committees_${directusUserId}`, 'max');
 
-        await logAuditAction('admin_azure_membership_updated', 'SUCCESS', {
-            context: 'lidmaatschap',
-            member_id: directusUserId,
-            azure_group_id: azureGroupId,
-            action: action
+        const memberLabel = `${firstRevalRow?.first_name ?? ''} ${firstRevalRow?.last_name ?? ''}`.trim() || directusUserId;
+        await logFrontendAdminAction({
+            action: 'leden.azure_membership.updated',
+            resource: { type: 'member', id: directusUserId, label: memberLabel },
+            before: { in_group: action === 'remove', azure_group_id: azureGroupId },
+            after: { in_group: action === 'add', azure_group_id: azureGroupId },
+            metadata: { azure_group_id: azureGroupId, action },
         });
 
         return { success: true };
     } catch (error: unknown) {
         safeConsoleError(`[beheer-leden-azure.actions.ts][manageAzureMembershipAction] Failed to manage Azure membership for ${directusUserId}:`, error);
-        await logAuditAction('admin_azure_membership_updated', 'ERROR', {
-            context: 'lidmaatschap',
-            member_id: directusUserId,
-            azure_group_id: azureGroupId,
-            action: action,
-            error: error instanceof Error ? error.message : String(error)
+        await logFrontendAdminAction({
+            action: 'leden.azure_membership.failed',
+            resource: { type: 'member', id: directusUserId, label: directusUserId },
+            error,
+            metadata: { azure_group_id: azureGroupId, action },
         });
         return { success: false, error: "Er is een fout opgetreden bij het bijwerken in Azure." };
     }
@@ -124,10 +124,12 @@ export async function provisionAzureAccountAction(directusUserId: string) {
         const provisionSlug = user.email.split('@')[0].replace(/\./g, '-');
         revalidatePath(`/beheer/leden/${encodeURIComponent(provisionSlug)}`);
 
-        await logAuditAction('admin_azure_provisioning', 'SUCCESS', {
-            context: 'lidmaatschap',
-            member_id: directusUserId,
-            email: user.email
+        const memberLabel = `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || directusUserId;
+        await logFrontendAdminAction({
+            action: 'leden.azure_membership.provisioned',
+            resource: { type: 'member', id: directusUserId, label: memberLabel },
+            after: { entra_provisioned: true },
+            metadata: { email: user.email },
         });
 
         return { success: true };

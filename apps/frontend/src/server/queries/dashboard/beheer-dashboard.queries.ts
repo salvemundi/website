@@ -12,7 +12,7 @@ export async function getDashboardStatsInternal(): Promise<DashboardStats> {
         const lastWeekStr = toLocalISOString(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), true) as string;
 
         const { db, schema } = await import('@/lib/database/db');
-        const { count, eq, and, gte, notInArray, isNull, or, sql } = await import('drizzle-orm');
+        const { count, eq, and, gte, notInArray, inArray, isNull, or, sql } = await import('drizzle-orm');
         const { directus_users, events, event_signups, intro_signups, coupons, system_logs, Stickers, pub_crawl_signups, pub_crawl_events, trips, trip_signups } = schema;
 
         const [
@@ -56,7 +56,14 @@ export async function getDashboardStatsInternal(): Promise<DashboardStats> {
                 )
             ),
             db.select({ count: count() }).from(system_logs).where(
-                eq(system_logs.status, 'FAILED')
+                and(
+                    or(
+                        eq(system_logs.stream, 'alert'),
+                        and(isNull(system_logs.stream), inArray(system_logs.status, ['ERROR', 'FAILED']))
+                    ),
+                    isNull(system_logs.acknowledged_at),
+                    isNull(system_logs.resolved_at)
+                )
             ),
             db.select({ count: count() }).from(Stickers),
             db.select({ count: count() }).from(Stickers).where(

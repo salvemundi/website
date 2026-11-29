@@ -12,14 +12,14 @@ interface IntroConfidantCardProps {
 
 export default function IntroConfidantCard({ confidant }: IntroConfidantCardProps) {
     const imageUrl = confidant.image
-        ? getImageUrl(confidant.image, { width: 640, height: 480, fit: 'cover' })
+        ? getImageUrl(confidant.image)
         : null;
 
     return (
         <Card h="100%" padding="md" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <CardSection pos="relative" bg="var(--mantine-color-body)" style={{ aspectRatio: '4 / 3', overflow: 'hidden' }}>
                 {imageUrl ? (
-                    <Image src={imageUrl} alt={confidant.name} fill unoptimized className="object-cover" style={{ objectPosition: 'top' }} />
+                    <Image src={imageUrl} alt={confidant.name} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" style={{ objectPosition: 'top' }} />
                 ) : (
                     <FallbackLogo alt={confidant.name} className="object-cover" />
                 )}

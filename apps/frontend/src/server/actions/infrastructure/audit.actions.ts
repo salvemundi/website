@@ -1,92 +1,59 @@
 'use server';
-import { safeConsoleError, logWarn } from '@/server/utils/logger';
-import { revalidateTag, revalidatePath, unstable_noStore as noStore } from "next/cache";
-import { canAccess } from "@/shared/lib/permissions";
-import { db, schema } from '@salvemundi/db';
-import { eq, sql } from 'drizzle-orm';
-import { isAccEnvironment } from '@/lib/config/feature-flags';
-import { getLookupPrefix } from '@/shared/audit.config';
-import {
-    getPendingSignupsInternal,
-    getSystemLogsInternal,
-    insertSystemLogInternal,
-    getDynamicIdNameLookup,
-    type SystemLog
-} from "@/server/queries/audit/audit.queries";
-import { type PendingSignup } from "@salvemundi/validations/schema/audit.zod";
-import { getEnrichedSession } from "@/server/auth/auth-utils";
 
-import { sanitizePayload } from "@/server/utils/log-sanitizer";
+import { revalidatePath, revalidateTag, unstable_noStore as noStore } from 'next/cache';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db, schema } from '@salvemundi/db';
+import {
+    AuditSettingsSchema,
+    LogDomainSchema,
+    LogFilterSchema,
+    LogSeveritySchema,
+    ResolveAlertSchema,
+    type AlertGroup,
+    type AuditSettings,
+    type LogDomain,
+    type LogFilterInput,
+    type LoggingStats,
+    type LogSeverity,
+    type PendingSignup,
+    type ResolveAlertInput,
+    type SystemLog,
+} from '@salvemundi/validations';
+import { canAccess } from '@/shared/lib/permissions';
+import { isAccEnvironment } from '@/lib/config/feature-flags';
+import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logWarn, safeConsoleError } from '@/server/utils/logger';
+import {
+    acknowledgeAlertsInternal,
+    getAlertGroupsInternal,
+    getCorrelatedLogsInternal,
+    getGroupedAlertsInternal,
+    getLogCorrelationsInternal,
+    getLoggingOverviewInternal,
+    getPendingSignupsInternal,
+    getStructuredLogsInternal,
+    getSystemLogByIdInternal,
+    resolveAlertsInternal,
+    type OverviewRange,
+} from '@/server/queries/audit/audit.queries';
 
 type ActionResponse<T> = { success: true; data: T } | { success: false; error: string };
-type LogsResponse = { success: true; data: SystemLog[]; totalCount: number; resolvedNames?: Record<string, string> } | { success: false; error: string };
 
 interface QueueStatusData {
     queues: {
         new_users: {
             count: number;
-            samples: {
-                retries: number;
-                maxRetries: number;
-                userId?: string | null;
-                email?: string | null;
-            }[];
+            samples: { retries: number; maxRetries: number; userId?: string | null; email?: string | null }[];
         };
         sync_existing: {
             count: number;
-            samples: {
-                retries: number;
-                maxRetries: number;
-                userId?: string | null;
-                email?: string | null;
-            }[];
+            samples: { retries: number; maxRetries: number; userId?: string | null; email?: string | null }[];
         };
     };
     timestamp: string;
     uptime: number;
-}
-
-export async function logAuditAction(type: string, status: 'SUCCESS' | 'ERROR' | 'INFO', payload?: unknown) {
-    try {
-        const session = await getEnrichedSession();
-        if (!session) {
-            return;
-        }
-
-        const safePayload = sanitizePayload(payload as { [key: string]: unknown });
-        const user = session.user;
-        const impersonatedBy = (session as { impersonatedBy?: { id: string; name: string } }).impersonatedBy;
-
-        const adminId = impersonatedBy?.id || user.id;
-        const adminName = impersonatedBy?.name || `${user.first_name || ''} ${user.last_name || ''}`.trim();
-
-        const payloadStr = JSON.stringify(safePayload);
-        if (payloadStr.length > 15000) {
-            logWarn('[audit.actions.ts][logAuditAction] Log payload too large, dropping.');
-            return;
-        }
-
-        const impersonationDetails = impersonatedBy ? {
-            impersonated_by_id: impersonatedBy.id,
-            impersonated_by_name: impersonatedBy.name,
-            impersonated_target_id: user.id,
-            impersonated_target_name: user.name || user.email
-        } : {};
-
-        await insertSystemLogInternal({
-            type,
-            status,
-            payload: {
-                ...(safePayload as { [key: string]: unknown }),
-                ...impersonationDetails,
-                admin_id: adminId,
-                admin_name: adminName,
-                timestamp: new Date().toISOString()
-            }
-        });
-    } catch (error) {
-        safeConsoleError('[audit.actions.ts][logAuditAction] Failed to log admin action:', error);
-    }
 }
 
 async function checkAuditAccess() {
@@ -98,23 +65,216 @@ async function checkAuditAccess() {
     return session;
 }
 
+function actorLabelOf(session: NonNullable<Awaited<ReturnType<typeof checkAuditAccess>>>): string {
+    const user = session.user;
+    return `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.name || user.email;
+}
+
+export async function getLoggingOverviewAction(
+    range: OverviewRange = '7d'
+): Promise<ActionResponse<LoggingStats>> {
+    noStore();
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    try {
+        const stats = await getLoggingOverviewInternal(range);
+        return { success: true, data: stats };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][getLoggingOverviewAction] Failed to fetch overview:', error);
+        return { success: false, error: 'Kon statistieken niet ophalen.' };
+    }
+}
+
+export async function getLoggingStatsAction(): Promise<ActionResponse<LoggingStats>> {
+    return getLoggingOverviewAction('14d');
+}
+
+const GroupedAlertFilterSchema = z.object({
+    includeResolved: z.boolean().optional(),
+    domain: LogDomainSchema.optional(),
+    severity: LogSeveritySchema.optional(),
+    search: z.string().trim().optional(),
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+export async function getGroupedAlertsAction(options: {
+    includeResolved?: boolean;
+    domain?: LogDomain;
+    severity?: LogSeverity;
+    search?: string;
+    limit?: number;
+} = {}): Promise<ActionResponse<AlertGroup[]>> {
+    noStore();
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    const parsed = GroupedAlertFilterSchema.safeParse(options);
+    if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
+
+    try {
+        const groups = await getGroupedAlertsInternal(parsed.data);
+        return { success: true, data: groups };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][getGroupedAlertsAction] Failed to fetch grouped alerts:', error);
+        return { success: false, error: 'Kon meldingen niet ophalen.' };
+    }
+}
+
+export async function getAlertGroupsAction(options: {
+    includeResolved?: boolean;
+    domain?: LogDomain;
+    severity?: LogSeverity;
+    search?: string;
+    limit?: number;
+} = {}): Promise<ActionResponse<{ groups: AlertGroup[]; openCount: number }>> {
+    noStore();
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    const parsed = GroupedAlertFilterSchema.safeParse(options);
+    if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
+
+    try {
+        return { success: true, data: await getAlertGroupsInternal(parsed.data) };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][getAlertGroupsAction] Failed to fetch alerts:', error);
+        return { success: false, error: 'Kon meldingen niet ophalen.' };
+    }
+}
+
+export async function getStructuredLogsAction(
+    filters: LogFilterInput = {}
+): Promise<ActionResponse<{ logs: SystemLog[]; totalCount: number; hasMore: boolean }>> {
+    noStore();
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    const parsed = LogFilterSchema.safeParse(filters);
+    if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
+
+    try {
+        return { success: true, data: await getStructuredLogsInternal(parsed.data) };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][getStructuredLogsAction] Failed to fetch logs:', error);
+        return { success: false, error: 'Kon logs niet ophalen.' };
+    }
+}
+
+export async function getFilteredLogsAction(
+    input: LogFilterInput
+): Promise<ActionResponse<{ logs: SystemLog[]; totalCount: number }>> {
+    return getStructuredLogsAction(input);
+}
+
+export async function getLogCorrelationsAction(
+    id: string,
+    fingerprint?: string | null
+): Promise<ActionResponse<SystemLog[]>> {
+    noStore();
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+    if (!id && !fingerprint) return { success: true, data: [] };
+
+    try {
+        return { success: true, data: await getLogCorrelationsInternal(id, fingerprint) };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][getLogCorrelationsAction] Failed to fetch correlations:', error);
+        return { success: false, error: 'Kon gerelateerde meldingen niet ophalen.' };
+    }
+}
+
+export async function getCorrelatedLogsAction(fingerprint: string): Promise<ActionResponse<SystemLog[]>> {
+    noStore();
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+    if (!fingerprint) return { success: true, data: [] };
+
+    try {
+        return { success: true, data: await getCorrelatedLogsInternal(fingerprint) };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][getCorrelatedLogsAction] Failed to fetch correlated logs:', error);
+        return { success: false, error: 'Kon gerelateerde meldingen niet ophalen.' };
+    }
+}
+
+export async function getLogByIdAction(logId: string): Promise<ActionResponse<SystemLog | null>> {
+    noStore();
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    try {
+        return { success: true, data: await getSystemLogByIdInternal(logId) };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][getLogByIdAction] Failed to fetch log:', error);
+        return { success: false, error: 'Kon logregel niet ophalen.' };
+    }
+}
+
+export async function acknowledgeAlertAction(input: {
+    logId?: string;
+    fingerprint?: string;
+}): Promise<ActionResponse<{ updated: number; updatedCount: number }>> {
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+    if (!input.logId && !input.fingerprint) return { success: false, error: 'Geen melding opgegeven.' };
+
+    try {
+        const updated = await acknowledgeAlertsInternal(input);
+        revalidatePath('/beheer/logging');
+        revalidatePath('/beheer');
+        return { success: true, data: { updated, updatedCount: updated } };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][acknowledgeAlertAction] Failed to acknowledge alert:', error);
+        return { success: false, error: 'Markeren als gezien mislukt.' };
+    }
+}
+
+export async function resolveAlertAction(
+    input: ResolveAlertInput
+): Promise<ActionResponse<{ updated: number; updatedCount: number }>> {
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    const parsed = ResolveAlertSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: 'Ongeldige invoer.' };
+
+    try {
+        const updated = await resolveAlertsInternal({
+            logId: parsed.data.logId,
+            fingerprint: parsed.data.fingerprint,
+            resolvedBy: actorLabelOf(admin),
+            resolutionNote: parsed.data.resolution_note ?? null,
+        });
+        revalidatePath('/beheer/logging');
+        revalidatePath('/beheer');
+        return { success: true, data: { updated, updatedCount: updated } };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][resolveAlertAction] Failed to resolve alert:', error);
+        return { success: false, error: 'Oplossen van melding mislukt.' };
+    }
+}
+
 export async function getPendingSignupsAction(): Promise<ActionResponse<PendingSignup[]>> {
     noStore();
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
 
     try {
         const aggregated = await getPendingSignupsInternal();
         return { success: true, data: aggregated };
-    } catch (error) {
+    } catch (error: unknown) {
         safeConsoleError('[audit.actions.ts][getPendingSignupsAction] Failed to fetch pending signups:', error);
-        return { success: false, error: "Kon inschrijvingen niet ophalen." };
+        return { success: false, error: 'Kon inschrijvingen niet ophalen.' };
     }
 }
 
-export async function approveSignupAction(id: string, type: string) {
+export async function approveSignupAction(
+    id: string,
+    type: string
+): Promise<{ success: boolean; error?: string }> {
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
 
     try {
         const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
@@ -122,19 +282,20 @@ export async function approveSignupAction(id: string, type: string) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${internalToken}`
+                Authorization: `Bearer ${internalToken}`,
             },
-            body: JSON.stringify({ mollieId: id })
+            body: JSON.stringify({ mollieId: id }),
         });
 
         if (!res.ok) {
             let errorMsg = 'Goedkeuren mislukt.';
             try {
-                const responseData = await res.json() as { message?: string };
+                const responseData = (await res.json()) as { message?: string };
                 if (responseData.message) {
                     errorMsg = responseData.message;
                 }
             } catch {
+                // Keep default message
             }
             return { success: false, error: errorMsg };
         }
@@ -143,7 +304,7 @@ export async function approveSignupAction(id: string, type: string) {
         let email = '';
         const tx = await db.query.transactions.findFirst({
             columns: { user_id: true, email: true, first_name: true, last_name: true },
-            where: eq(schema.transactions.mollie_id, id)
+            where: eq(schema.transactions.mollie_id, id),
         });
 
         if (tx) {
@@ -153,60 +314,71 @@ export async function approveSignupAction(id: string, type: string) {
             }
         }
 
-        if (type === 'membership_renewal') {
-            if (tx?.user_id) {
-                const { renewMembershipAction } = await import('@/server/actions/beheer/leden/beheer-leden-membership.actions');
-                await renewMembershipAction(tx.user_id, 12);
-            }
+        if (type === 'membership_renewal' && tx?.user_id) {
+            const { renewMembershipAction } = await import('@/server/actions/beheer/leden/beheer-leden-membership.actions');
+            await renewMembershipAction(tx.user_id, 12);
         }
 
         await db.update(schema.transactions)
             .set({ approval_status: 'approved' })
             .where(eq(schema.transactions.mollie_id, id));
 
-        await logAuditAction('admin_signup_approved', 'SUCCESS', {
-            context: 'lidmaatschap',
-            signup_id: id,
-            type: type,
-            lid_naam: userName,
-            lid_email: email,
-            ...(type === 'membership_renewal' ? { duur: '12 maanden' } : {})
+        await logFrontendAdminAction({
+            action: 'leden.signup.approved',
+            resource: {
+                type: 'transaction',
+                id,
+                label: userName !== 'Onbekend' ? userName : id,
+            },
+            before: { approval_status: 'pending' },
+            after: { approval_status: 'approved' },
+            metadata: {
+                type,
+                lid_naam: userName,
+                lid_email: email,
+                ...(type === 'membership_renewal' ? { duur: '12 maanden' } : {}),
+            },
         });
 
         revalidatePath('/beheer/logging');
         return { success: true };
     } catch (error: unknown) {
         safeConsoleError(`[audit.actions.ts][approveSignupAction] Failed to approve signup ${id}:`, error);
-        return { success: false, error: "Goedkeuren mislukt." };
+        return { success: false, error: 'Goedkeuren mislukt.' };
     }
 }
 
-export async function rejectSignupAction(id: string, type: string) {
+export async function rejectSignupAction(
+    id: string,
+    type: string
+): Promise<{ success: boolean; error?: string }> {
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
 
     try {
         await db.update(schema.transactions)
             .set({ approval_status: 'rejected' })
             .where(eq(schema.transactions.mollie_id, id));
 
-        await logAuditAction('admin_signup_rejected', 'SUCCESS', {
-            context: 'lidmaatschap',
-            signup_id: id,
-            type: type
+        await logFrontendAdminAction({
+            action: 'leden.signup.rejected',
+            resource: { type: 'transaction', id, label: id },
+            before: { approval_status: 'pending' },
+            after: { approval_status: 'rejected' },
+            metadata: { type },
         });
 
         revalidatePath('/beheer/logging');
         return { success: true };
     } catch (error: unknown) {
         safeConsoleError(`[audit.actions.ts][rejectSignupAction] Failed to reject signup ${id}:`, error);
-        return { success: false, error: "Afwijzen mislukt." };
+        return { success: false, error: 'Afwijzen mislukt.' };
     }
 }
 
 export async function getAuditSettingsAction(): Promise<ActionResponse<{ manual_approval: boolean }>> {
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
 
     if (isAccEnvironment()) {
         return { success: true, data: { manual_approval: true } };
@@ -214,10 +386,10 @@ export async function getAuditSettingsAction(): Promise<ActionResponse<{ manual_
 
     try {
         const rows = await db.select({
-            is_active: schema.feature_flags.is_active
+            is_active: schema.feature_flags.is_active,
         }).from(schema.feature_flags)
-        .where(eq(schema.feature_flags.name, 'manual_approval'))
-        .limit(1);
+            .where(eq(schema.feature_flags.name, 'manual_approval'))
+            .limit(1);
         return { success: true, data: { manual_approval: rows.length > 0 ? !!rows[0].is_active : false } };
     } catch (error: unknown) {
         safeConsoleError('[audit.actions.ts][getAuditSettingsAction] Failed to fetch audit settings:', error);
@@ -225,113 +397,85 @@ export async function getAuditSettingsAction(): Promise<ActionResponse<{ manual_
     }
 }
 
-export async function updateAuditSettingsAction(manualApproval: boolean) {
+export async function updateAuditSettingsAction(
+    input: boolean | AuditSettings
+): Promise<{ success: boolean; error?: string }> {
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    let manualApproval: boolean;
+    if (typeof input === 'boolean') {
+        manualApproval = input;
+    } else {
+        const parsed = AuditSettingsSchema.safeParse(input);
+        if (!parsed.success) {
+            return { success: false, error: 'Ongeldige instellingen.' };
+        }
+        manualApproval = parsed.data.manual_approval;
+    }
 
     if (isAccEnvironment()) {
-        return { success: false, error: "Handmatige goedkeuring is verplicht op de acceptatie-omgeving." };
+        return { success: false, error: 'Handmatige goedkeuring is verplicht op de acceptatie-omgeving.' };
     }
 
     try {
         const rows = await db.select({
-            id: schema.feature_flags.id
+            id: schema.feature_flags.id,
+            is_active: schema.feature_flags.is_active,
         }).from(schema.feature_flags)
-        .where(eq(schema.feature_flags.name, 'manual_approval'))
-        .limit(1);
+            .where(eq(schema.feature_flags.name, 'manual_approval'))
+            .limit(1);
+
+        const oldStatus = rows.length > 0 ? !!rows[0].is_active : false;
 
         if (rows.length > 0) {
-            await db.update(schema.feature_flags).set({ is_active: manualApproval }).where(eq(schema.feature_flags.id, rows[0].id));
+            await db.update(schema.feature_flags)
+                .set({ is_active: manualApproval })
+                .where(eq(schema.feature_flags.id, rows[0].id));
         } else {
             await db.insert(schema.feature_flags).values({
                 name: 'manual_approval',
                 is_active: manualApproval,
-                route_match: 'SYSTEM'
+                route_match: 'SYSTEM',
             });
         }
 
-        await logAuditAction('admin_settings_change', 'SUCCESS', {
-            context: 'systeem',
-            setting: 'manual_approval',
-            value: manualApproval
+        await logFrontendAdminAction({
+            action: 'systeem.settings.updated',
+            resource: {
+                type: 'feature_flag',
+                id: rows[0]?.id ? String(rows[0].id) : 'manual_approval',
+                label: 'manual_approval',
+            },
+            before: { manual_approval: oldStatus },
+            after: { manual_approval: manualApproval },
         });
 
         revalidateTag('audit_settings', 'max');
         return { success: true };
     } catch (error: unknown) {
         safeConsoleError('[audit.actions.ts][updateAuditSettingsAction] Failed to update audit settings:', error);
-        return { success: false, error: "Bijwerken instellingen mislukt." };
-    }
-}
-
-export async function getSystemLogsAction(limit: number = 50, source: 'admin' | 'system' = 'admin', search: string = ''): Promise<LogsResponse> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
-
-    try {
-        const result = await getSystemLogsInternal(limit, source, search);
-        const logs = result.logs;
-
-        interface LogPayload {
-            context?: unknown;
-            [key: string]: unknown;
-        }
-
-        const idsToFetch: { prefix: string, id: string }[] = [];
-        for (const log of logs) {
-            const payload = log.payload as LogPayload | null;
-            if (!payload) continue;
-
-            const context = String(payload.context || '');
-            const logType = log.type;
-
-            for (const [key, value] of Object.entries(payload)) {
-                if (value === null || value === undefined) continue;
-
-                if (Array.isArray(value)) {
-                    for (const v of value) {
-                        const prefix = getLookupPrefix(key, context, logType);
-                        if (prefix) idsToFetch.push({ prefix, id: String(v) });
-                    }
-                } else {
-                    const prefix = getLookupPrefix(key, context, logType);
-                    if (prefix) idsToFetch.push({ prefix, id: String(value) });
-                }
-            }
-        }
-
-        const uniqueIdsMap = new Map<string, { prefix: string, id: string }>();
-        for (const item of idsToFetch) {
-            uniqueIdsMap.set(`${item.prefix}:${item.id}`, item);
-        }
-        
-        const uniqueIds = Array.from(uniqueIdsMap.values());
-        const resolvedNames = await getDynamicIdNameLookup(uniqueIds);
-
-        return { success: true, data: logs, totalCount: result.totalCount, resolvedNames };
-    } catch (error: unknown) {
-        safeConsoleError('[audit.actions.ts][getSystemLogsAction] Failed to fetch system logs:', error);
-        return { success: false, error: "Kon logs niet ophalen." };
+        return { success: false, error: 'Bijwerken instellingen mislukt.' };
     }
 }
 
 export async function getQueueStatusAction(): Promise<ActionResponse<QueueStatusData>> {
     noStore();
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
 
     const mgmtUrl = process.env.AZURE_MANAGEMENT_SERVICE_URL;
     if (!mgmtUrl) {
-        return { success: false, error: "Azure Management Service URL niet geconfigureerd." };
+        return { success: false, error: 'Azure Management Service URL niet geconfigureerd.' };
     }
 
     try {
         const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
         const res = await fetch(`${mgmtUrl}/api/monitoring/status`, {
             headers: {
-                'Authorization': `Bearer ${internalToken}`
+                Authorization: `Bearer ${internalToken}`,
             },
-            signal: AbortSignal.timeout(2000)
+            signal: AbortSignal.timeout(2000),
         });
 
         if (!res.ok) {
@@ -344,16 +488,19 @@ export async function getQueueStatusAction(): Promise<ActionResponse<QueueStatus
     } catch (error: unknown) {
         const errMsg = error instanceof Error ? error.message : String(error);
         logWarn(`[audit.actions.ts][getQueueStatusAction] Kon management service niet bereiken (VPN of container mogelijk niet actief): ${errMsg}`);
-        return { success: false, error: "Azure Management Service offline of niet bereikbaar." };
+        return { success: false, error: 'Azure Management Service offline of niet bereikbaar.' };
     }
 }
 
-async function bulkActionHelper(items: { id: string; type: string }[], actionFn: (id: string, type: string) => Promise<{ success: boolean; error?: string }>) {
+async function bulkActionHelper(
+    items: { id: string; type: string }[],
+    actionFn: (id: string, type: string) => Promise<{ success: boolean; error?: string }>
+): Promise<{ success: boolean; error?: string }> {
     const results = await Promise.allSettled(
-        items.map(item => actionFn(item.id, item.type))
+        items.map((item) => actionFn(item.id, item.type))
     );
 
-    const failures = results.filter(r => r.status === 'rejected' || !r.value.success);
+    const failures = results.filter((r) => r.status === 'rejected' || !r.value.success);
 
     revalidatePath('/beheer/logging');
 
@@ -364,30 +511,58 @@ async function bulkActionHelper(items: { id: string; type: string }[], actionFn:
     return { success: true };
 }
 
-export async function bulkApproveSignupsAction(items: { id: string; type: string }[]) {
+export async function bulkApproveSignupsAction(
+    items: { id: string; type: string }[]
+): Promise<{ success: boolean; error?: string }> {
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
     return bulkActionHelper(items, approveSignupAction);
 }
 
-export async function bulkRejectSignupsAction(items: { id: string; type: string }[]) {
+export async function bulkRejectSignupsAction(
+    items: { id: string; type: string }[]
+): Promise<{ success: boolean; error?: string }> {
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
     return bulkActionHelper(items, rejectSignupAction);
 }
 
-export async function acknowledgeSystemLogAction(logId: string) {
+/** @deprecated M4 compatibility shim; use getStructuredLogsAction instead. */
+export async function getSystemLogsAction(
+    limit: number = 50,
+    source: 'admin' | 'system' = 'admin',
+    search: string = ''
+): Promise<{ success: boolean; data?: SystemLog[]; totalCount?: number; resolvedNames?: { [key: string]: string }; error?: string }> {
+    noStore();
     const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    const parsed = LogFilterSchema.safeParse({
+        stream: source === 'admin' ? 'audit' : 'alert',
+        search: search.trim() || undefined,
+        limit: Math.min(Math.max(limit, 1), 200),
+        offset: 0,
+    });
+    if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
 
     try {
-        await db.update(schema.system_logs)
-            .set({ acknowledged_at: sql`NOW()` })
-            .where(eq(schema.system_logs.id, logId));
-        revalidatePath('/beheer/logging');
-        return { success: true };
+        const result = await getStructuredLogsInternal(parsed.data);
+        return {
+            success: true,
+            data: result.logs,
+            totalCount: result.totalCount,
+            resolvedNames: {},
+        };
     } catch (error: unknown) {
-        safeConsoleError(`[audit.actions.ts][acknowledgeSystemLogAction] Failed to acknowledge system log ${logId}:`, error);
-        return { success: false, error: "Markeren als gezien mislukt." };
+        safeConsoleError('[audit.actions.ts][getSystemLogsAction] Failed to fetch logs:', error);
+        return { success: false, error: 'Kon logs niet ophalen.' };
     }
+}
+
+/** @deprecated M4 compatibility shim; use acknowledgeAlertAction instead. */
+export async function acknowledgeSystemLogAction(
+    logId: string
+): Promise<{ success: boolean; error?: string }> {
+    const res = await acknowledgeAlertAction({ logId });
+    return res.success ? { success: true } : { success: false, error: res.error };
 }

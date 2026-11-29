@@ -442,7 +442,7 @@ export default function IntroPlanningLiveIsland({ planning, planningImageUrl }: 
                                 alt="Planning introweek"
                                 width={1600}
                                 height={2000}
-                                unoptimized
+                                sizes="(max-width: 1200px) 100vw, 1100px"
                                 style={{ width: '100%', height: 'auto', display: 'block' }}
                             />
                             <Box
@@ -779,7 +779,7 @@ export default function IntroPlanningLiveIsland({ planning, planningImageUrl }: 
                             src={planningImageUrl}
                             alt="Planning introweek"
                             fill
-                            unoptimized
+                            sizes="90vw"
                             style={{ objectFit: 'contain' }}
                         />
                     </Box>

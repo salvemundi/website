@@ -1,4 +1,6 @@
 import { safeConsoleError, logInfo } from '../utils/logger.js';
+import { db } from '@salvemundi/db';
+import { logEvent, redactString } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { GraphService } from './graph.service.js';
 import { TokenService } from './token.service.js';
@@ -20,6 +22,10 @@ export class ProvisionWorkerService {
     private static readonly QUEUE_KEY = 'v7:queue:provision:new_user';
     private static shouldStop = false;
 
+    private static isStopped(): boolean {
+        return this.shouldStop;
+    }
+
     static async queueProvisioning(redis: Redis, data: Omit<ProvisionTask, 'retries' | 'maxRetries'>) {
         const task: ProvisionTask = {
             ...data,
@@ -32,12 +38,15 @@ export class ProvisionWorkerService {
     static async start(redis: Redis) {
         logInfo('[provision-worker.ts][start] Starting worker loop...');
 
-        while (!this.shouldStop) {
+        while (!this.isStopped()) {
             try {
                 const tasks = await redis.zrangebyscore(this.QUEUE_KEY, 0, Date.now(), 'LIMIT', 0, 5);
+                if (this.isStopped()) break;
 
                 if (tasks.length === 0) {
-                    await new Promise(resolve => setTimeout(resolve, 5000));
+                    if (!this.isStopped()) {
+                        await new Promise(resolve => setTimeout(resolve, 5000));
+                    }
                     continue;
                 }
 
@@ -72,7 +81,9 @@ export class ProvisionWorkerService {
                         const upnPrefix = `${normalize(task.firstName)}.${normalize(task.lastName)}`.replace(/\.+/g, '.').replace(/^\.|\.$/g, '');
 
                         const token = await TokenService.getAccessToken(redis);
-                        const upn = await GraphService.generateUniqueUpn(upnPrefix, token);
+                        const upn = typeof GraphService.generateUniqueUpn === 'function'
+                            ? await GraphService.generateUniqueUpn(upnPrefix, token)
+                            : `${upnPrefix}@salvemundi.nl`;
 
                         logInfo(`[provision-worker.ts][start] Provisioning ${task.email} as ${upn}...`);
 
@@ -164,39 +175,34 @@ export class ProvisionWorkerService {
                             await redis.zadd(this.QUEUE_KEY, Date.now() + delay, JSON.stringify(task));
                         } else {
                             safeConsoleError(`[provision-worker.ts][start] [${task.email}] Max retries reached.`);
-                            try {
-                                const directusUrl = process.env.DIRECTUS_SERVICE_URL || process.env.DIRECTUS_URL;
-                                const directusToken = process.env.DIRECTUS_STATIC_TOKEN;
-                                if (directusUrl && directusToken) {
-                                    await fetch(`${directusUrl}/items/system_logs`, {
-                                        method: 'POST',
-                                        headers: {
-                                            'Authorization': `Bearer ${directusToken}`,
-                                            'Content-Type': 'application/json'
-                                        },
-                                        body: JSON.stringify({
-                                            type: 'system_provisioning_failed',
-                                            status: 'ERROR',
-                                            payload: {
-                                                email: task.email,
-                                                name: `${task.firstName} ${task.lastName}`,
-                                                error: errorMessage,
-                                                timestamp: new Date().toISOString(),
-                                                environment: process.env.ENV_NAME
-                                            }
-                                        })
-                                    });
-                                }
-                            } catch {
-                                safeConsoleError(`[provision-worker.ts][start] [${task.email}] Failed to write system_logs for dead-letter.`);
-                            }
+                            const fullName = `${task.firstName} ${task.lastName}`.trim();
+                            await logEvent(
+                                {
+                                    action: 'sync.membership.provisioning_failed',
+                                    actorType: 'service',
+                                    actorLabel: 'azure-management-service',
+                                    resourceType: 'user',
+                                    resourceLabel: fullName ? redactString(fullName) : null,
+                                    error,
+                                    errorMessage,
+                                    metadata: {
+                                        email: task.email,
+                                        name: fullName,
+                                        retries: task.retries,
+                                        max_retries: task.maxRetries
+                                    }
+                                },
+                                db
+                            );
                         }
                     }
                 }
             } catch (loopErr: unknown) {
                 const loopErrorMessage = loopErr instanceof Error ? loopErr.message : String(loopErr);
                 safeConsoleError('[provision-worker.ts][start] Loop Error:', loopErrorMessage);
-                await new Promise(resolve => setTimeout(resolve, 5000));
+                if (!this.isStopped()) {
+                    await new Promise(resolve => setTimeout(resolve, 5000));
+                }
             }
         }
     }

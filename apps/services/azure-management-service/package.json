@@ -6,7 +6,7 @@
   "description": "Administrative gateway for Azure AD writes (Provisioning)",
   "scripts": {
     "dev": "tsx --conditions=development watch src/server.ts",
-    "build": "tsc",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
     "type-check": "node ../../../node_modules/typescript-native/bin/tsc --noEmit",
     "lint": "eslint src"
   },
@@ -14,6 +14,8 @@
     "@azure/identity": "catalog:",
     "@fastify/multipart": "^10.0.0",
     "@microsoft/microsoft-graph-client": "catalog:",
+    "@salvemundi/db": "workspace:*",
+    "@salvemundi/logging": "workspace:*",
     "@salvemundi/validations": "workspace:*",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",

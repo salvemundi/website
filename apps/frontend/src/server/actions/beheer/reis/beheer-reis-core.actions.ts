@@ -10,7 +10,7 @@ import { FLAGS_CACHE_KEY, isAccEnvironment } from '@/lib/config/feature-flags';
 import { createTripDb, updateTripDb, deleteTripDb, fetchFullTripsDb, fetchTripByIdDb } from '@/server/internal/reis/reis-trip-db.utils';
 import { tripSchema, type Trip } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 
@@ -87,11 +87,10 @@ export async function createTrip(prevState: unknown, formData: FormData) {
         });
         if (!newId) throw new Error('Database insert failed');
 
-        await logAuditAction('admin_trip_created', 'SUCCESS', {
-            context: 'reis',
-            trip_id: newId,
-            name: validated.data.name,
-            data: validated.data
+        await logFrontendAdminAction({
+            action: 'reis.trip.created',
+            resource: { type: 'trip', id: String(newId), label: validated.data.name },
+            after: validated.data,
         });
 
         revalidatePath('/beheer/reis');
@@ -161,6 +160,7 @@ export async function updateTrip(prevState: unknown, formData: FormData) {
         const crewDiscount = validated.data.crew_discount !== undefined
             ? String(validated.data.crew_discount)
             : undefined;
+        const existing = await fetchTripByIdDb(id);
         const success = await updateTripDb(id, {
             ...validated.data,
             image: imageIdUpdate,
@@ -170,10 +170,33 @@ export async function updateTrip(prevState: unknown, formData: FormData) {
         });
         if (!success) throw new Error('Database update failed');
 
-        await logAuditAction('admin_trip_updated', 'SUCCESS', {
-            context: 'reis',
-            trip_id: id,
-            updates: validated.data
+        await logFrontendAdminAction({
+            action: 'reis.trip.updated',
+            resource: {
+                type: 'trip',
+                id: String(id),
+                label: validated.data.name ?? existing?.name ?? `Reis #${id}`,
+            },
+            before: existing
+                ? {
+                    name: existing.name,
+                    description: existing.description,
+                    registration_open: existing.registration_open,
+                    is_bus_trip: existing.is_bus_trip,
+                    allow_final_payments: existing.allow_final_payments,
+                    allow_deposit_payments: existing.allow_deposit_payments,
+                    max_participants: existing.max_participants,
+                    max_crew: existing.max_crew,
+                    base_price: existing.base_price,
+                    crew_discount: existing.crew_discount,
+                    deposit_amount: existing.deposit_amount,
+                    start_date: existing.start_date,
+                    registration_start_date: existing.registration_start_date,
+                    image: existing.image,
+                    end_date: existing.end_date,
+                }
+                : undefined,
+            after: validated.data,
         });
 
         revalidatePath('/beheer/reis');
@@ -196,11 +219,24 @@ export async function updateTrip(prevState: unknown, formData: FormData) {
 export async function deleteTrip(id: number) {
     await requireBeheerFeature('reis');
     try {
+        const existing = await fetchTripByIdDb(id);
         await deleteTripDb(id);
 
-        await logAuditAction('admin_trip_deleted', 'SUCCESS', {
-            context: 'reis',
-            trip_id: id
+        await logFrontendAdminAction({
+            action: 'reis.trip.deleted',
+            resource: {
+                type: 'trip',
+                id: String(id),
+                label: existing?.name ?? `Reis #${id}`,
+            },
+            before: existing
+                ? {
+                    name: existing.name,
+                    start_date: existing.start_date,
+                    end_date: existing.end_date,
+                    registration_open: existing.registration_open,
+                }
+                : undefined,
         });
 
         revalidatePath('/beheer/reis');
@@ -247,9 +283,15 @@ export async function toggleReisVisibility(): Promise<{ success: boolean; show?:
             });
         }
 
-        await logAuditAction('admin_trip_visibility_toggled', 'SUCCESS', {
-            context: 'reis',
-            show: newStatus
+        await logFrontendAdminAction({
+            action: 'reis.trip.visibility_toggled',
+            resource: {
+                type: 'feature_flag',
+                id: rows[0]?.id ? String(rows[0].id) : '/reis',
+                label: 'Reis module (/reis)',
+            },
+            before: { is_active: oldStatus },
+            after: { is_active: newStatus },
         });
 
         try {

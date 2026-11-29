@@ -16,7 +16,7 @@
   "scripts": {
     "dev": "pnpm --filter @salvemundi/frontend dev",
     "dev:services": "pnpm -r --parallel --if-present --filter './apps/services/*' dev",
-    "build:packages": "pnpm --filter @salvemundi/db --filter @salvemundi/validations build",
+    "build:packages": "pnpm --filter @salvemundi/db --filter @salvemundi/validations --filter @salvemundi/logging build",
     "dev:infra": "docker compose -f infrastructure/dev/docker-compose.yml up -d --wait",
     "dev:infra:down": "docker compose -f infrastructure/dev/docker-compose.yml down",
     "dev:db:init": "pnpm --filter @salvemundi/db dev:init",
