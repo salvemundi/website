@@ -283,6 +283,8 @@ jobs:
             echo "MOBILE_API_ENABLED=${{ vars.MOBILE_API_ENABLED || 'false' }}" >> .env.${ENV_NAME}
             echo "MOBILE_APNS_ALLOW_PRODUCTION=${{ vars.MOBILE_APNS_ALLOW_PRODUCTION || 'false' }}" >> .env.${ENV_NAME}
             echo "MOBILE_APPLE_TEAM_ID=${{ vars.MOBILE_APPLE_TEAM_ID }}" >> .env.${ENV_NAME}
+            # Pilot: only these directus_users UUIDs (approved ICT test accounts) may sign in. Empty = nobody.
+            echo "MOBILE_PILOT_ALLOWED_USER_IDS=${{ vars.MOBILE_PILOT_ALLOWED_USER_IDS }}" >> .env.${ENV_NAME}
           else
             echo "MOBILE_API_ENABLED=false" >> .env.${ENV_NAME}
           fi

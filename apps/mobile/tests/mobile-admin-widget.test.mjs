@@ -15,7 +15,8 @@ const nativeToken = `smi_${'A'.repeat(43)}`;
 
 async function harness() {
     const state = { active: true, expiresAt: new Date(Date.now() + 30 * 86400_000).toISOString(), committees: [], events: [], committeeReads: 0 };
-    const context = createContext({ Request, Response, Headers, URL, Buffer, console, process: { env: { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true' } } });
+    const env = { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true', MOBILE_PILOT_ALLOWED_USER_IDS: userID };
+    const context = createContext({ Request, Response, Headers, URL, Buffer, console, process: { env } });
     const modules = new Map();
     const redisValues = new Map();
     const redisWrites = [];
@@ -83,7 +84,7 @@ async function harness() {
     });
     const issue = async (token = nativeToken) => http.mobileRoute(entry.namespace.createAdminWidgetSession)(request(token, 'POST'));
     const counts = async token => http.mobileRoute(entry.namespace.adminWidgetActivities)(request(token));
-    return { state, redisValues, redisWrites, committee, event, issue, counts, request, native, admin, security };
+    return { env, state, redisValues, redisWrites, committee, event, issue, counts, request, native, admin, security };
 }
 
 test('widget grants are hashed in Redis, scoped-only and bounded by parent expiry', async () => {
@@ -132,6 +133,16 @@ test('a scoped grant loses access immediately after parent revocation, expiry, s
     h.state.expiresAt = new Date(Date.now() - 1000).toISOString();
     assert.equal((await h.counts(credential.token)).status, 401);
     assert.ok(h.state.committeeReads >= 3, 'permissions are freshly queried, not cached in the grant');
+});
+
+test('a scoped grant stops working as soon as the account leaves the pilot allowlist', async () => {
+    const h = await harness();
+    h.state.committees = [h.committee(1, 'FEEST')];
+    const { data: credential } = await (await h.issue()).json();
+    assert.equal((await h.counts(credential.token)).status, 200);
+    h.env.MOBILE_PILOT_ALLOWED_USER_IDS = '22222222-2222-4222-8222-222222222222';
+    const blocked = await h.counts(credential.token);
+    assert.equal(blocked.status, 403); assert.equal((await blocked.json()).error.code, 'pilot_not_allowed');
 });
 
 test('valid grants cannot expand to foreign committees and returned event count is capped', async () => {

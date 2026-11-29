@@ -25,7 +25,7 @@ const mappings = {
     snake: { userId: 'user_id', expiresAt: 'expires_at', createdAt: 'created_at', updatedAt: 'updated_at', userAgent: 'user_agent' }
 };
 
-async function harness(t, layout, { sessionOwner = userID, sessionUser = userID, expired = false, revoked = false } = {}) {
+async function harness(t, layout, { sessionOwner = userID, sessionUser = userID, expired = false, revoked = false, pilot = userID } = {}) {
     const columns = mappings[layout];
     const database = new DatabaseSync(':memory:');
     t.after(() => database.close());
@@ -83,10 +83,9 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
             return 'OK';
         }
     };
-    const context = createContext({
-        URL, Request, Response, Headers, Buffer, console,
-        process: { env: { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true', BETTER_AUTH_URL: 'https://acc.salvemundi.nl' } }
-    });
+    const env = { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true', BETTER_AUTH_URL: 'https://acc.salvemundi.nl' };
+    if (pilot !== null) env.MOBILE_PILOT_ALLOWED_USER_IDS = pilot;
+    const context = createContext({ URL, Request, Response, Headers, Buffer, console, process: { env } });
     const modules = new Map();
     function synthetic(identifier, exports) {
         const module = new SyntheticModule(Object.keys(exports), function () {
@@ -165,7 +164,7 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
         }));
     }
     return {
-        database, columns, begin, complete, exchange, redisValues, grants, session, http, schema, queries,
+        env, database, columns, begin, complete, exchange, redisValues, grants, session, http, schema, queries,
         logout: request => http.mobileRoute(auth.namespace.logoutMobileSession)(request),
         metadataCount: () => metadataQueries, failNextMetadata: () => { metadataFailures++; },
         devicesRemoved: () => removedDevices
@@ -206,6 +205,25 @@ for (const layout of ['camel', 'snake']) {
             assert.equal(h.redisValues.has(`mobile:login:${flow.flowID}`), true, 'failed identity check must not consume legitimate flow');
         });
     }
+    for (const [label, options] of [['missing', { pilot: null }], ['empty', { pilot: '' }], ['wildcard', { pilot: '*' }], ['other account', { pilot: otherUserID }], ['malformed', { pilot: `${userID},not-a-uuid` }]]) {
+        test(`${layout}: pilot allowlist ${label} blocks sign-in before a grant is issued`, async t => {
+            const h = await harness(t, layout, options);
+            const flow = await h.begin();
+            const response = await h.complete(flow);
+            assert.equal(response.status, 403, await response.clone().text());
+            assert.equal((await response.json()).error.code, 'pilot_not_allowed');
+            assert.equal(h.grants.length, 0);
+        });
+    }
+    test(`${layout}: removing an account from the pilot allowlist blocks its existing native session`, async t => {
+        const h = await harness(t, layout, { pilot: ` ${otherUserID} , ${userID.toUpperCase()} ` });
+        const code = new URL((await h.complete(await h.begin())).headers.get('location')).searchParams.get('code');
+        const { data: credentials } = await (await h.exchange(code)).json();
+        const request = new Request('https://acc.salvemundi.nl/api/mobile/v1/me', { headers: { Authorization: `Bearer ${credentials.token}` } });
+        assert.equal((await h.session.requireMobileUser(request)).id, userID);
+        h.env.MOBILE_PILOT_ALLOWED_USER_IDS = otherUserID;
+        await assert.rejects(h.session.requireMobileUser(request), error => error.status === 403 && error.code === 'pilot_not_allowed');
+    });
     test(`${layout}: wrong/missing browser nonce is rejected before identity lookup or flow consumption`, async t => {
         const h = await harness(t, layout); const flow = await h.begin();
         for (const cookie of ['web-auth=verified', 'sm_mobile_flow=wrong; web-auth=verified']) {
