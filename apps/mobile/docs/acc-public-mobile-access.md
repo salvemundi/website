@@ -33,6 +33,11 @@ filtering in NPM, because a network firewall cannot tell paths apart.
 | `/.well-known/apple-app-site-association` | Apple fetches it for app links | 300/min |
 | `/api/finance/webhook/mollie` (POST only) | Mollie calls it; was VPN-only before, so acc webhooks could not arrive | 300/min |
 
+Activity images reach the app through `/api/mobile/v1/activities/event:{id}/image`, which only
+serves the image of a published activity. `/api/assets/*` stays behind the VPN because it
+proxies any Directus file by ID. Admin views of draft or scheduled activities still use
+`/api/assets/*`, so those images only load on the VPN until the activity is published.
+
 Website Mollie returns (`/activiteiten/bevestiging`, `/lidmaatschap/bevestiging`, ...)
 stay behind the VPN: only VPN users start website payments on acc. Other `/api/auth/*`
 paths stay VPN-only; the app's sign-in starts server-side.
