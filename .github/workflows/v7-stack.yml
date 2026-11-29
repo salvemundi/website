@@ -13,7 +13,11 @@ on:
         type: boolean
         default: false
       mobile_shared_database_pilot_ack:
-        description: 'Explicit shared-DB single-account sandbox pilot; never migrate or claim isolation'
+        description: 'Explicit shared-DB single-account pilot; never migrate or claim isolation'
+        type: boolean
+        default: false
+      mobile_testflight_pilot:
+        description: 'Explicit single-account TestFlight APNs pilot (requires shared-DB acknowledgment)'
         type: boolean
         default: false
       mobile_test_user_ids:
@@ -89,6 +93,10 @@ jobs:
       - run: pnpm build:packages
       - name: Verify mobile activity administration and widget permissions
         run: node --experimental-vm-modules --test apps/mobile/tests/mobile-admin*.test.mjs apps/mobile/tests/mobile-notification-preferences.test.mjs
+      - name: Verify notification pilot isolation and TestFlight gates
+        run: |
+          node --test apps/services/mobile-notification-service/test/*.test.mjs
+          python3 -m unittest discover -s apps/mobile/deployment -p test_setup.py
       - run: pnpm type-check
       - run: pnpm lint
       - run: pnpm --filter=@salvemundi/mcp-service test
@@ -285,6 +293,8 @@ jobs:
             echo "MOBILE_API_ENABLED=${{ vars.MOBILE_API_ENABLED || 'false' }}" >> .env.${ENV_NAME}
             echo "MOBILE_APNS_ALLOW_PRODUCTION=${{ vars.MOBILE_APNS_ALLOW_PRODUCTION || 'false' }}" >> .env.${ENV_NAME}
             echo "MOBILE_APPLE_TEAM_ID=${{ vars.MOBILE_APPLE_TEAM_ID }}" >> .env.${ENV_NAME}
+            # Pilot: only these directus_users UUIDs (approved ICT test accounts) may sign in. Empty = nobody.
+            echo "MOBILE_PILOT_ALLOWED_USER_IDS=${{ vars.MOBILE_PILOT_ALLOWED_USER_IDS }}" >> .env.${ENV_NAME}
           else
             echo "MOBILE_API_ENABLED=false" >> .env.${ENV_NAME}
           fi
@@ -338,6 +348,8 @@ jobs:
             echo "MCP_ALLOWED_ORIGINS=${{ vars.MCP_ALLOWED_ORIGINS }}" >> .env.${ENV_NAME}
             echo "MCP_FILES_PATH=${{ vars.MCP_FILES_PATH || '/Sjablonen' }}" >> .env.${ENV_NAME}
             echo "MCP_MAX_DOWNLOAD_BYTES=${{ vars.MCP_MAX_DOWNLOAD_BYTES || '262144' }}" >> .env.${ENV_NAME}
+            echo "MCP_SEARCH_FILE_PATHS=${{ vars.MCP_SEARCH_FILE_PATHS }}" >> .env.${ENV_NAME}
+            echo "MCP_MAX_SEARCH_FILES=${{ vars.MCP_MAX_SEARCH_FILES || '5' }}" >> .env.${ENV_NAME}
           fi
 
           docker compose --env-file .env.${ENV_NAME} pull
@@ -371,4 +383,5 @@ jobs:
       confirm_isolation: ${{ inputs.mobile_confirm_isolation }}
       test_user_ids: ${{ inputs.mobile_test_user_ids }}
       shared_database_pilot_ack: ${{ inputs.mobile_shared_database_pilot_ack }}
+      testflight_pilot: ${{ inputs.mobile_testflight_pilot }}
     secrets: inherit

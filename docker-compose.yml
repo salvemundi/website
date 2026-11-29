@@ -294,6 +294,10 @@ services:
       - MCP_ALLOWED_ORIGINS=${MCP_ALLOWED_ORIGINS:-}
       - MCP_FILES_PATH=${MCP_FILES_PATH:-/Sjablonen}
       - MCP_MAX_DOWNLOAD_BYTES=${MCP_MAX_DOWNLOAD_BYTES:-262144}
+      # Heap onder mem_limit: bij te veel geheugen een nette fout/herstart i.p.v. een OOM-kill van de container.
+      - NODE_OPTIONS=--max-old-space-size=384
+      - MCP_SEARCH_FILE_PATHS=${MCP_SEARCH_FILE_PATHS:-}
+      - MCP_MAX_SEARCH_FILES=${MCP_MAX_SEARCH_FILES:-5}
     read_only: true
     tmpfs:
       - /tmp
@@ -301,7 +305,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: 0.5
     pids_limit: 128
     healthcheck:
