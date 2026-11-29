@@ -1,5 +1,6 @@
 const config = {
   exclude: ["exports", "types"],
+  ignore: ["tests/**", "apps/mobile/tests/**"],
   workspaces: {
     "apps/frontend": {
       entry: ["src/sw.ts"],
