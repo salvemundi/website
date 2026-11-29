@@ -14,7 +14,8 @@ import {
     BellRing,
     Settings2,
     Database,
-    RefreshCcw
+    RefreshCcw,
+    Gamepad2
 } from 'lucide-react';
 import {
     Alert,
@@ -234,6 +235,7 @@ export default function SystemManagementIsland({
                                             >
                                                 {setting.id === 'mail_expiry_check' ? <CalendarClock size={22} /> :
                                                     setting.id === 'auto_sync_nightly' ? <RefreshCcw size={22} /> :
+                                                    setting.id === 'mc_whitelist_sync' ? <Gamepad2 size={22} /> :
                                                         <BellRing size={22} />}
                                             </ThemeIcon>
                                             <Title order={3} size="h5">{setting.name}</Title>

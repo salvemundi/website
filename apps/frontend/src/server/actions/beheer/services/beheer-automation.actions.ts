@@ -13,7 +13,7 @@ export type AutomationSetting = {
     description: string;
 };
 
-const AUTOMATION_FLAGS = ['mail_expiry_check', 'mail_event_reminders', 'auto_sync_nightly', 'auto_upn_conversion'];
+const AUTOMATION_FLAGS = ['mail_expiry_check', 'mail_event_reminders', 'auto_sync_nightly', 'auto_upn_conversion', 'mc_whitelist_sync'];
 
 export async function getSystemAutomationSettings(): Promise<{ success: boolean; settings?: AutomationSetting[]; error?: string }> {
     await enforceFeatureAccess('sync');
@@ -58,6 +58,17 @@ export async function getSystemAutomationSettings(): Promise<{ success: boolean;
             });
         }
 
+        if (!foundFlags.includes('mc_whitelist_sync')) {
+            const mcWhitelistFlag = {
+                name: 'Minecraft Whitelist Sync',
+                route_match: 'mc_whitelist_sync',
+                is_active: false,
+                message: 'Synchroniseert elke ochtend om 07:30 de Minecraft-whitelist: leden met een geldig lidmaatschap worden toegevoegd, verlopen leden verwijderd. De eerste run synchroniseert alle bestaande accounts.'
+            };
+            await db.insert(schema.feature_flags).values(mcWhitelistFlag).onConflictDoNothing();
+            rows.push(mcWhitelistFlag);
+        }
+
         return {
             success: true,
             settings: rows.map((r) => ({
@@ -88,4 +99,4 @@ export async function toggleAutomationSetting(key: string) {
     } catch {
         return { success: false, error: 'Bijwerken instelling mislukt' };
     }
-}
+}
