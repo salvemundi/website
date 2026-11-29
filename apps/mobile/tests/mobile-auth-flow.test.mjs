@@ -25,7 +25,7 @@ const mappings = {
     snake: { userId: 'user_id', expiresAt: 'expires_at', createdAt: 'created_at', updatedAt: 'updated_at', userAgent: 'user_agent' }
 };
 
-async function harness(t, layout, { sessionOwner = userID, sessionUser = userID, expired = false, revoked = false, pilot = userID } = {}) {
+async function harness(t, layout, { sessionOwner = userID, sessionUser = userID, expired = false, revoked = false, pilot = userID, envName = 'acc' } = {}) {
     const columns = mappings[layout];
     const database = new DatabaseSync(':memory:');
     t.after(() => database.close());
@@ -83,7 +83,7 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
             return 'OK';
         }
     };
-    const env = { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true', BETTER_AUTH_URL: 'https://acc.salvemundi.nl' };
+    const env = { ENV_NAME: envName, MOBILE_API_ENABLED: 'true', BETTER_AUTH_URL: envName === 'prod' ? 'https://salvemundi.nl' : 'https://acc.salvemundi.nl' };
     if (pilot !== null) env.MOBILE_PILOT_ALLOWED_USER_IDS = pilot;
     const context = createContext({ URL, Request, Response, Headers, Buffer, console, process: { env } });
     const modules = new Map();
@@ -165,6 +165,7 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
     }
     return {
         env, database, columns, begin, complete, exchange, redisValues, grants, session, http, schema, queries,
+        startLogin: request => http.mobileRoute(auth.namespace.startMobileLogin)(request),
         logout: request => http.mobileRoute(auth.namespace.logoutMobileSession)(request),
         metadataCount: () => metadataQueries, failNextMetadata: () => { metadataFailures++; },
         devicesRemoved: () => removedDevices
@@ -215,6 +216,23 @@ for (const layout of ['camel', 'snake']) {
             assert.equal(h.grants.length, 0);
         });
     }
+    test(`${layout}: production has no pilot allowlist, every active account can sign in`, async t => {
+        const h = await harness(t, layout, { envName: 'prod', pilot: null });
+        const response = await h.complete(await h.begin());
+        assert.equal(response.status, 302, await response.clone().text());
+        const code = new URL(response.headers.get('location')).searchParams.get('code');
+        const { data: credentials } = await (await h.exchange(code)).json();
+        const request = new Request('https://salvemundi.nl/api/mobile/v1/me', { headers: { Authorization: `Bearer ${credentials.token}` } });
+        assert.equal((await h.session.requireMobileUser(request)).id, userID);
+    });
+    test(`${layout}: production login refuses the acceptance origin`, async t => {
+        const h = await harness(t, layout, { envName: 'prod', pilot: null });
+        h.env.BETTER_AUTH_URL = 'https://acc.salvemundi.nl';
+        const url = new URL('https://salvemundi.nl/api/mobile/v1/auth/start');
+        url.searchParams.set('code_challenge', 'x'.repeat(43)); url.searchParams.set('state', 'y'.repeat(43)); url.searchParams.set('redirect_uri', 'salvemundi://auth/callback');
+        const response = await h.startLogin(new Request(url));
+        assert.equal(response.status, 503);
+    });
     test(`${layout}: removing an account from the pilot allowlist blocks its existing native session`, async t => {
         const h = await harness(t, layout, { pilot: ` ${otherUserID} , ${userID.toUpperCase()} ` });
         const code = new URL((await h.complete(await h.begin())).headers.get('location')).searchParams.get('code');

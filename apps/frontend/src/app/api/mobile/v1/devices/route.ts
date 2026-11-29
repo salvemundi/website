@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { pool } from '@/lib/database/db';
 import { mobileError, mobileResponse, mobileRoute, readMobileJSON } from '@/server/mobile/http';
 import { requireMobileUser } from '@/server/mobile/session';
+import { mobileNotificationsAvailable } from '@/server/mobile/policy';
 
 const deviceSchema = z.object({
     token: z.string().regex(/^[a-fA-F0-9]{64,200}$/),
@@ -12,6 +13,10 @@ export const POST = mobileRoute(async (request: Request) => {
     const user = await requireMobileUser(request);
     const parsed = deviceSchema.safeParse(await readMobileJSON(request));
     if (!parsed.success) return mobileError('INVALID_DEVICE', 'Ongeldig apparaat.', 400);
+    // Same code the app already handles for disabled TestFlight pushes: notifications are an acceptance pilot.
+    if (!mobileNotificationsAvailable()) {
+        return mobileError('APNS_ENVIRONMENT_DISABLED', 'Notificaties zijn nog niet beschikbaar.', 409);
+    }
     if (parsed.data.environment === 'production' && process.env.MOBILE_APNS_ALLOW_PRODUCTION !== 'true') {
         return mobileError('APNS_ENVIRONMENT_DISABLED', 'TestFlight-notificaties zijn nog niet ingeschakeld.', 409);
     }
