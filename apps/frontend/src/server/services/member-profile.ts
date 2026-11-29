@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import { clearSessionCache } from '@/server/auth/session-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { sendWhitelistWebhook } from '@/server/actions/infrastructure/mcwhitelist.actions';
+import { sendWhitelistWebhook } from '@/server/actions/infrastructure/mc-whitelist.actions';
 interface AzureErrorResponse { details?: string; error?: { code?: string; message?: string }; code?: string; message?: string }
 export async function updateUserProfileForUser(data: z.infer<typeof updateProfileSchema>, user: { id: string; entra_id?: string | null }) {
 
@@ -64,12 +64,14 @@ export async function updateUserProfileForUser(data: z.infer<typeof updateProfil
         }
 
         const directusData: { minecraft_username?: string | null; phone_number?: string | null } = {};
+        let previousMinecraftUsername: string | null = null;
         if (parsed.data.minecraft_username !== undefined) {
+            const existing = await db.query.directus_users.findFirst({
+                columns: { minecraft_username: true },
+                where: eq(schema.directus_users.id, user.id),
+            });
+            previousMinecraftUsername = existing?.minecraft_username || null;
             directusData.minecraft_username = parsed.data.minecraft_username;
-            parsed.data.minecraft_username &&
-                await sendWhitelistWebhook(user.id, parsed.data.minecraft_username).catch((error: unknown) => {
-                    safeConsoleError(`[profiel-update.actions.ts][updateUserProfile] Error sending whitelist webhook:`, error);
-                });
         }
 
         // Always write the phone number to Directus to ensure it's saved locally immediately
@@ -81,6 +83,17 @@ export async function updateUserProfileForUser(data: z.infer<typeof updateProfil
             await db.update(schema.directus_users)
                 .set(directusData)
                 .where(eq(schema.directus_users.id, user.id));
+        }
+
+        // Only touch the whitelist once the database update has succeeded
+        if (parsed.data.minecraft_username !== undefined) {
+            const newUsername = parsed.data.minecraft_username || null;
+            if (previousMinecraftUsername && previousMinecraftUsername !== newUsername) {
+                await sendWhitelistWebhook('remove', user.id, previousMinecraftUsername);
+            }
+            if (newUsername && newUsername !== previousMinecraftUsername) {
+                await sendWhitelistWebhook('add', user.id, newUsername);
+            }
         }
 
         await clearSessionCache();

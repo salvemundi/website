@@ -5,9 +5,11 @@ import { safeConsoleError } from '@/server/utils/logger';
 const MC_WHITELIST_WEBHOOK_URL = process.env.MC_WHITELIST_WEBHOOK_URL;
 const MC_WHITELIST_WEBHOOK_TOKEN = process.env.MC_WHITELIST_WEBHOOK_TOKEN?.replace(/^"|"$/g, '').trim();
 
-export async function sendWhitelistWebhook(userId: string, username: string) {
+export type WhitelistAction = 'add' | 'remove';
+
+export async function sendWhitelistWebhook(action: WhitelistAction, userId: string, username: string): Promise<void> {
 	if (!MC_WHITELIST_WEBHOOK_URL || !MC_WHITELIST_WEBHOOK_TOKEN) {
-		safeConsoleError('[mcwhitelist.actions.ts][sendWhitelistWebhook] Missing webhook url or token env vars');
+		safeConsoleError('[mc-whitelist.actions.ts][sendWhitelistWebhook] Missing webhook url or token env vars');
 		return;
 	}
 
@@ -21,18 +23,18 @@ export async function sendWhitelistWebhook(userId: string, username: string) {
 				'Content-Type': 'application/json',
 				'X-Webhook-Id': webhookId
 			},
-			body: JSON.stringify({ userId, username }),
+			body: JSON.stringify({ action, userId, username }),
 			signal: AbortSignal.timeout(5000)
 		});
 
 		if (!res.ok) {
 			const bodyText = await res.text().catch(() => '');
 			safeConsoleError(
-				`[mcwhitelist.actions.ts][sendWhitelistWebhook] Webhook failed with status ${res.status}`,
+				`[mc-whitelist.actions.ts][sendWhitelistWebhook] Webhook (${action}) failed with status ${res.status}`,
 				bodyText
 			);
 		}
 	} catch (error) {
-		safeConsoleError('[mcwhitelist.actions.ts][sendWhitelistWebhook] Request failed', error);
+		safeConsoleError(`[mc-whitelist.actions.ts][sendWhitelistWebhook] Request (${action}) failed`, error);
 	}
 }
