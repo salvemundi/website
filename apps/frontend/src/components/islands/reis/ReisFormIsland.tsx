@@ -1,22 +1,23 @@
 'use client';
 
 import { useState } from 'react';
-import type { ReisTrip, ReisTripSignup } from '@salvemundi/validations/schema/trip.zod';
+import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
+import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import { authClient } from '@/lib/auth';
 import { ReisSignupStatus } from './ReisSignupStatus';
 import { ReisRegistrationForm } from './ReisRegistrationForm';
 import { RefreshCcw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { ActionIcon, Card, Group, Stack, Title } from '@mantine/core';
 import { revalidateReisAction } from '@/server/actions/events/reis/reis-public.actions';
-import { StandardFormCard } from '@/components/ui/forms/StandardFormCard';
 import { type EnrichedUser } from '@/types/auth';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface ReisFormIslandProps {
     isSignedUp?: boolean;
     isReisDisabled?: boolean;
-    nextTrip: ReisTrip | null;
-    userSignup: ReisTripSignup | null;
+    nextTrip: Trip | null;
+    userSignup: TripSignup | null;
     canSignUp: boolean;
     registrationStartText: string;
     participantsCount: number;
@@ -53,21 +54,24 @@ export function ReisFormIsland({
     };
 
     return (
-        <StandardFormCard
-            title={nextTrip?.name || 'Inschrijven'}
-            className="w-full lg:w-1/2"
-            headerActions={
-                <button
-                    onClick={() => { void handleRefresh(); }}
-                    disabled={refreshing}
-                    className="icon-button p-3 bg-purple-500/5 hover:bg-purple-500/10 rounded-2xl text-(--text-muted) hover:text-purple-500 transition-all disabled:opacity-50 active:scale-90"
-                    title="Gegevens vernieuwen"
-                >
-                    <RefreshCcw className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`} />
-                </button>
-            }
-        >
-            <div className="duration-700">
+        <Card padding="xl" shadow="xl" withBorder w={{ base: '100%', lg: '50%' }}>
+            <Stack gap="lg">
+                <Group justify="space-between" align="center" gap="md">
+                    <Title order={2} size="h2" c="brand">
+                        {nextTrip?.name || 'Inschrijven'}
+                    </Title>
+                    <ActionIcon
+                        type="button"
+                        size="xl"
+                        onClick={() => { void handleRefresh(); }}
+                        disabled={refreshing}
+                        title="Gegevens vernieuwen"
+                        aria-label="Gegevens vernieuwen"
+                    >
+                        <RefreshCcw size={18} style={refreshing ? { animation: 'spin 1s linear infinite' } : undefined} />
+                    </ActionIcon>
+                </Group>
+
                 {userSignup ? (
                     <ReisSignupStatus
                         userSignup={userSignup}
@@ -84,7 +88,7 @@ export function ReisFormIsland({
                         termsFileUrl={termsFileUrl}
                     />
                 )}
-            </div>
-        </StandardFormCard>
+            </Stack>
+        </Card>
     );
 }

@@ -1,17 +1,17 @@
 import { Metadata } from 'next';
+import Link from '@/components/ui/Link';
+import { ChevronLeft } from 'lucide-react';
+import { Button, Container, Divider, Grid, GridCol, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { getSyncStatusAction, type SyncStatus } from '@/server/actions/infrastructure/azure-sync/sync-monitoring.actions';
-import SyncControlIsland from '@/components/islands/admin/sync/SyncControlIsland';
-import SyncMonitorIsland from '@/components/islands/admin/sync/SyncMonitorIsland';
-import { SyncProvider } from '@/components/islands/admin/sync/SyncContext';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
+import SyncControlIsland from '@/components/islands/beheer/sync/SyncControlIsland';
+import SyncMonitorIsland from '@/components/islands/beheer/sync/SyncMonitorIsland';
+import { SyncProvider } from '@/components/islands/beheer/sync/SyncContext';
 
 export const metadata: Metadata = {
     title: 'Beheer Sync | SV Salve Mundi'
 };
 
-
 export default async function AzureSyncPage() {
-
     const statusData = await getSyncStatusAction();
     const initialStatus = !('success' in statusData)
         ? (statusData as SyncStatus)
@@ -21,51 +21,63 @@ export default async function AzureSyncPage() {
     const updatedCount = Math.max(0, (initialStatus?.successCount || 0) - (initialStatus?.createdCount || 0)) + (initialStatus?.movedExpiredCount || 0);
 
     return (
-        <AdminPageShell
-            title="Azure Sync Monitor"
-            backHref="/beheer"
-            actions={
-                <div className="flex items-center gap-4 bg-bg-soft px-4 py-2 rounded-2xl border border-border-color/50 shadow-sm">
-                    <div className="flex flex-col items-center px-2">
-                        <span className="text-[10px] font-semibold text-text-muted leading-none mb-1">Status</span>
-                        <span className={`text-sm font-bold leading-none ${initialStatus?.active ? 'text-beheer-active' : 'text-text-main'}`}>
-                            {initialStatus?.status || 'Idle'}
-                        </span>
-                    </div>
-                    <div className="w-px h-6 bg-border-color/20" />
-                    <div className="flex flex-col items-center px-2">
-                        <span className="text-[10px] font-semibold text-text-muted leading-none mb-1">Opgeslagen</span>
-                        <span className="text-sm font-bold text-text-main leading-none">{updatedCount}</span>
-                    </div>
-                    <div className="w-px h-6 bg-border-color/20" />
-                    <div className="flex flex-col items-center px-2">
-                        <span className="text-[10px] font-semibold text-text-muted leading-none mb-1">Issues</span>
-                        <span className={`text-sm font-bold leading-none ${issuesCount > 0 ? 'text-beheer-inactive' : 'text-text-main'}`}>
-                            {issuesCount}
-                        </span>
-                    </div>
-                    <div className="w-px h-6 bg-border-color/20" />
-                    <div className="flex flex-col items-center px-2">
-                        <span className="text-[10px] font-semibold text-text-muted leading-none mb-1">Nieuw</span>
-                        <span className="text-sm font-bold text-text-main leading-none">{initialStatus?.createdCount || 0}</span>
-                    </div>
-                </div>
-            }
-        >
-            <SyncProvider initialStatus={initialStatus}>
-                <div className="relative z-10">
-                    <div className="flex flex-col gap-6">
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                            <div className="lg:col-span-4 lg:sticky lg:top-8">
-                                <SyncControlIsland />
-                            </div>
-                            <div className="lg:col-span-8">
-                                <SyncMonitorIsland />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </SyncProvider>
-        </AdminPageShell>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <Group justify="space-between" wrap="wrap" gap="md">
+                    <Group gap="md" wrap="wrap">
+                        <Button
+                            component={Link}
+                            href="/beheer"
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Terug
+                        </Button>
+                        <Title order={1} size="h2" c="brand">
+                            Azure Sync Monitor
+                        </Title>
+                    </Group>
+
+                    <Paper withBorder px="md" py="xs">
+                        <Group gap="md" wrap="nowrap">
+                            <Stack gap={2} align="center" px={4}>
+                                <Text size="xs" c="dimmed" fw={600} lh={1}>Status</Text>
+                                <Text size="sm" fw={700} lh={1} c={initialStatus?.active ? 'success' : undefined}>
+                                    {initialStatus?.status || 'Idle'}
+                                </Text>
+                            </Stack>
+                            <Divider orientation="vertical" />
+                            <Stack gap={2} align="center" px={4}>
+                                <Text size="xs" c="dimmed" fw={600} lh={1}>Opgeslagen</Text>
+                                <Text size="sm" fw={700} lh={1}>{updatedCount}</Text>
+                            </Stack>
+                            <Divider orientation="vertical" />
+                            <Stack gap={2} align="center" px={4}>
+                                <Text size="xs" c="dimmed" fw={600} lh={1}>Issues</Text>
+                                <Text size="sm" fw={700} lh={1} c={issuesCount > 0 ? 'error' : undefined}>
+                                    {issuesCount}
+                                </Text>
+                            </Stack>
+                            <Divider orientation="vertical" />
+                            <Stack gap={2} align="center" px={4}>
+                                <Text size="xs" c="dimmed" fw={600} lh={1}>Nieuw</Text>
+                                <Text size="sm" fw={700} lh={1}>{initialStatus?.createdCount || 0}</Text>
+                            </Stack>
+                        </Group>
+                    </Paper>
+                </Group>
+
+                <SyncProvider initialStatus={initialStatus}>
+                    <Grid gap="lg" align="flex-start">
+                        <GridCol span={{ base: 12, lg: 4 }} pos={{ lg: 'sticky' }} top={{ lg: 32 }}>
+                            <SyncControlIsland />
+                        </GridCol>
+                        <GridCol span={{ base: 12, lg: 8 }}>
+                            <SyncMonitorIsland />
+                        </GridCol>
+                    </Grid>
+                </SyncProvider>
+            </Stack>
+        </Container>
     );
 }

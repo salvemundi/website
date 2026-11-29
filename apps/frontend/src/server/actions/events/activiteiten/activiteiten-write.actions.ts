@@ -5,11 +5,11 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import { db, schema } from "@salvemundi/db";
 import { eq, sql, and, ne } from "drizzle-orm";
 import { activityAdminSchema } from "@salvemundi/validations";
-import { logAdminAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { deleteEventDb } from "@/server/internal/activiteiten/activiteiten-db.utils";
-import { enforceFeatureAccess } from "@/server/actions/admin/admin-utils.actions";
+import { enforceFeatureAccess } from "@/server/actions/beheer/beheer-utils.actions";
 import { canAccess } from "@/shared/lib/permissions";
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 
@@ -49,10 +49,35 @@ export async function deleteActivity(eventId: number) {
     }
 
     try {
+        const existingRows = await db.select({
+            name: schema.events.name,
+            event_date: schema.events.event_date,
+            location: schema.events.location,
+            status: schema.events.status,
+            committee_id: schema.events.committee_id,
+        }).from(schema.events).where(eq(schema.events.id, eventId)).limit(1);
+        const existing = existingRows.at(0);
+
         const success = await deleteEventDb(eventId);
         if (!success) throw new Error("Deletion from database failed");
 
-        await logAdminAction('admin_activity_deleted', 'SUCCESS', { context: 'activiteit', id: eventId });
+        await logFrontendAdminAction({
+            action: 'activiteiten.activity.deleted',
+            resource: {
+                type: 'event',
+                id: String(eventId),
+                label: existing?.name ?? `Activiteit #${eventId}`,
+            },
+            before: existing
+                ? {
+                    name: existing.name,
+                    event_date: existing.event_date,
+                    location: existing.location,
+                    status: existing.status,
+                    committee_id: existing.committee_id,
+                }
+                : undefined,
+        });
 
         revalidateTag('events', 'max');
         revalidatePath('/beheer/activiteiten');
@@ -137,7 +162,15 @@ export async function createActivityAction(prevState: unknown, formData: FormDat
         const createdItems = await db.insert(schema.events).values(insertPayload).returning();
         const newItem = createdItems[0];
 
-        await logAdminAction('admin_activity_created', 'SUCCESS', { context: 'activiteit', context_name: data.name, id: newItem.id, data: insertPayload });
+        await logFrontendAdminAction({
+            action: 'activiteiten.activity.created',
+            resource: {
+                type: 'event',
+                id: String(newItem.id),
+                label: data.name,
+            },
+            after: insertPayload,
+        });
 
         revalidateTag('events', 'max');
         revalidatePath('/beheer/activiteiten');
@@ -148,11 +181,16 @@ export async function createActivityAction(prevState: unknown, formData: FormDat
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
         safeConsoleError('[activities-write.actions.ts][createActivityAction] ', `Drizzle createItem failed: ${typedError.message}`);
-        await logAdminAction('system_activity_create_failed', 'ERROR', {
-            context: 'activiteit',
-            context_name: data.name,
-            error: typedError.message,
-            payload: insertPayload
+        await logFrontendAdminAction({
+            action: 'activiteiten.activity.create_failed',
+            resource: {
+                type: 'event',
+                id: null,
+                label: data.name,
+            },
+            error: typedError,
+            errorMessage: typedError.message,
+            metadata: { payload: insertPayload },
         });
         return { success: false, error: 'Activiteit is niet aangemaakt.', initialData: rawData };
     }
@@ -247,7 +285,37 @@ export async function updateActivityAction(eventId: number, prevState: unknown, 
         try {
             await db.update(schema.events).set(updatePayload).where(eq(schema.events.id, eventId));
 
-            await logAdminAction('admin_activity_updated', 'SUCCESS', { context: 'activiteit', context_name: data.name, id: eventId, data: updatePayload });
+            await logFrontendAdminAction({
+                action: 'activiteiten.activity.updated',
+                resource: {
+                    type: 'event',
+                    id: String(eventId),
+                    label: data.name,
+                },
+                before: {
+                    name: existing.name,
+                    event_date: existing.event_date,
+                    description: existing.description,
+                    description_logged_in: existing.description_logged_in,
+                    price_members: String(existing.price_members),
+                    price_non_members: String(existing.price_non_members),
+                    max_sign_ups: existing.max_sign_ups,
+                    only_members: existing.only_members,
+                    committee_id: existing.committee_id,
+                    contact: existing.contact,
+                    event_time: existing.event_time,
+                    location: existing.location,
+                    event_time_end: existing.event_time_end,
+                    registration_deadline: existing.registration_deadline,
+                    publish_date: existing.publish_date,
+                    event_date_end: existing.event_date_end,
+                    custom_url: existing.custom_url,
+                    short_description: existing.short_description,
+                    status: existing.status,
+                    ...(imageId !== undefined && { image: existing.image }),
+                },
+                after: updatePayload,
+            });
 
             revalidateTag('events', 'max');
             revalidateTag(`event_${eventId}`, 'max');
@@ -259,10 +327,15 @@ export async function updateActivityAction(eventId: number, prevState: unknown, 
         } catch (error) {
             const typedError = error instanceof Error ? error : new Error(String(error));
             safeConsoleError('[activities-write.actions.ts][updateActivityAction] ', `Drizzle updateItem failed: ${typedError.message}`);
-            await logAdminAction('system_activity_update_failed', 'ERROR', {
-                context: 'activiteit',
-                id: eventId,
-                error: typedError.message
+            await logFrontendAdminAction({
+                action: 'activiteiten.activity.update_failed',
+                resource: {
+                    type: 'event',
+                    id: String(eventId),
+                    label: existing.name,
+                },
+                error: typedError,
+                errorMessage: typedError.message,
             });
             return { success: false, error: 'Wijzigingen zijn niet opgeslagen.' };
         }

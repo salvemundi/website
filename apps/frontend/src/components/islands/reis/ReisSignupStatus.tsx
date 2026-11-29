@@ -3,16 +3,18 @@
 import React from 'react';
 import Link from 'next/link';
 import { CheckCircle2, CreditCard, Utensils } from 'lucide-react';
-import type { ReisTrip, ReisTripSignup } from '@salvemundi/validations/schema/trip.zod';
+import { Alert, Button, Card, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
+import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 
 interface ReisSignupStatusProps {
-    userSignup: ReisTripSignup;
-    nextTrip: ReisTrip | null;
+    userSignup: TripSignup;
+    nextTrip: Trip | null;
     error: string | null;
 }
 
 export function ReisSignupStatus({ userSignup, nextTrip, error }: ReisSignupStatusProps) {
-    const getSignupStatusDisplay = (signup: ReisTripSignup) => {
+    const getSignupStatusDisplay = (signup: TripSignup) => {
         if (signup.status === 'waitlist') return 'Wachtrij';
         if (signup.status === 'cancelled') return 'Geannuleerd';
         if (signup.status === 'registered') return 'Geregistreerd';
@@ -26,80 +28,87 @@ export function ReisSignupStatus({ userSignup, nextTrip, error }: ReisSignupStat
     };
 
     return (
-        <div className="bg-linear-to-br from-theme-purple/5 to-theme-purple/10 rounded-2xl p-6 border border-theme-purple/20">
-            {error && (
-                <div className="bg-red-500/10 text-red-500 border border-red-500/20 px-4 py-3 rounded-xl mb-6 text-sm font-medium">
-                    {error}
-                </div>
-            )}
-            <div className="flex items-center gap-4 mb-6">
-                <div className="w-14 h-14 rounded-full bg-theme-purple/20 flex items-center justify-center">
-                    <CheckCircle2 className="h-8 w-8 text-theme-purple" />
-                </div>
-                <div>
-                    <h3 className="text-xl font-bold text-theme-purple dark:text-white">Huidige status</h3>
-                </div>
-            </div>
+        <Card
+            padding="lg"
+            withBorder
+            style={{
+                backgroundColor: 'var(--surface-subtle)',
+                borderColor: 'var(--surface-subtle-border)',
+            }}
+        >
+            <Stack gap="lg">
+                {error && (
+                    <Alert color="error">
+                        {error}
+                    </Alert>
+                )}
 
-            <div className="bg-white/50 dark:bg-black/5 rounded-2xl p-6 border border-theme-purple/10 mb-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p className="text-2xl sm:text-3xl font-bold text-theme-purple dark:text-white tracking-tight wrap-break-word">
+                <Group gap="md">
+                    <ThemeIcon size="xl">
+                        <CheckCircle2 size={30} />
+                    </ThemeIcon>
+                    <Title order={3} size="h4" c="brand">
+                        Huidige status
+                    </Title>
+                </Group>
+
+                <Paper p="lg" withBorder>
+                    <Stack gap={4}>
+                        <Title order={4} fz={{ base: '1.5rem', sm: '1.875rem' }} c="brand" style={{ wordBreak: 'break-word' }}>
                             {getSignupStatusDisplay(userSignup)}
-                        </p>
+                        </Title>
                         {userSignup.status === 'registered' && (
-                            <p className="text-xs text-text-muted mt-1 italic">
+                            <Text size="xs" c="dimmed" fs="italic">
                                 Je aanmelding wordt momenteel beoordeeld door de commissie.
-                            </p>
+                            </Text>
                         )}
-                    </div>
-                </div>
-            </div>
+                    </Stack>
+                </Paper>
 
-            {userSignup.status === 'confirmed' && !userSignup.full_payment_paid && (
-                <div className="mt-4 pt-4 border-t border-theme-purple/20 space-y-4">
-                    {!userSignup.deposit_paid ? (
-                        nextTrip?.allow_deposit_payments ? (
-                            <Link
-                                href={`/reis/betalen/aanbetaling?id=${userSignup.id}`}
-                                className="inline-flex items-center gap-2 px-6 py-2 bg-theme-purple text-white rounded-lg hover:bg-theme-purple-dark transition group"
-                            >
-                                <CreditCard className="h-5 w-5 group-hover:scale-110 transition-transform" />
-                                Ga naar aanbetaling
-                            </Link>
-                        ) : (
-                            <p className="text-xs italic text-text-muted leading-relaxed">
-                                De aanbetalingen zijn momenteel nog niet geopend voor deze reis. Je ontvangt een e-mail zodra je kunt betalen.
-                            </p>
-                        )
-                    ) : (
-                        <div className="space-y-4">
-                            {nextTrip?.allow_final_payments ? (
-                                <Link
+                {userSignup.status === 'confirmed' && !userSignup.full_payment_paid && (
+                    <>
+                        <Divider />
+                        <Stack gap="sm" align="flex-start">
+                            {!userSignup.deposit_paid ? (
+                                nextTrip?.allow_deposit_payments ? (
+                                    <Button
+                                        component={Link}
+                                        href={`/reis/betalen/aanbetaling?id=${userSignup.id}`}
+                                        leftSection={<CreditCard size={18} />}
+                                    >
+                                        Ga naar aanbetaling
+                                    </Button>
+                                ) : (
+                                    <Text size="xs" c="dimmed" fs="italic">
+                                        De aanbetalingen zijn momenteel nog niet geopend voor deze reis. Je ontvangt een e-mail zodra je kunt betalen.
+                                    </Text>
+                                )
+                            ) : nextTrip?.allow_final_payments ? (
+                                <Button
+                                    component={Link}
                                     href={`/reis/betalen/restbetaling?id=${userSignup.id}`}
-                                    className="inline-flex items-center gap-2 px-6 py-2 bg-theme-purple text-white rounded-lg hover:bg-theme-purple-dark transition group"
+                                    leftSection={<CreditCard size={18} />}
                                 >
-                                    <CreditCard className="h-5 w-5 group-hover:scale-110 transition-transform" />
-                                    Afronden & Betalen
-                                </Link>
+                                    Afronden &amp; Betalen
+                                </Button>
                             ) : (
                                 <>
-                                    <Link
+                                    <Button
+                                        component={Link}
                                         href={`/reis/betalen/restbetaling?id=${userSignup.id}`}
-                                        className="inline-flex items-center gap-2 px-6 py-2 bg-theme-purple text-white rounded-lg hover:bg-theme-purple-dark transition group"
+                                        leftSection={<Utensils size={18} />}
                                     >
-                                        <Utensils className="h-5 w-5 group-hover:scale-110 transition-transform" />
                                         Activiteiten beheren
-                                    </Link>
-                                    <p className="text-xs italic text-(--text-muted) leading-relaxed">
+                                    </Button>
+                                    <Text size="xs" c="dimmed" fs="italic">
                                         De restbetaling is momenteel nog niet geopend. Je kunt wel alvast je activiteiten doorgeven of wijzigen.
-                                    </p>
+                                    </Text>
                                 </>
                             )}
-                        </div>
-                    )}
-                </div>
-            )}
-        </div>
+                        </Stack>
+                    </>
+                )}
+            </Stack>
+        </Card>
     );
 }

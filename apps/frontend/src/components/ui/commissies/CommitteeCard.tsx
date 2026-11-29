@@ -1,11 +1,24 @@
-import NextLink from 'next/link';
-import { Users, History } from 'lucide-react';
+import NextLink from '@/components/ui/Link';
+import Image from 'next/image';
+import { ChevronRight, Users, History } from 'lucide-react';
+import {
+    Anchor,
+    Badge,
+    Box,
+    Button,
+    Card,
+    CardSection,
+    Divider,
+    Group,
+    Stack,
+    Text,
+    ThemeIcon,
+    Title,
+} from '@mantine/core';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { slugify } from '@/shared/lib/utils/slug';
 import type { Committee } from '@salvemundi/validations/schema/committees.zod';
-import Image from 'next/image';
-
-import { BRAND_CONFIG } from '@/lib/config/brand';
+import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
 
 interface CommitteeCardProps {
     committee?: Committee;
@@ -18,18 +31,18 @@ function cleanCommitteeName(name: string): string {
 
 export const CommitteeCard = ({
     committee = {} as Committee,
-    index = 0
+    index = 0,
 }: CommitteeCardProps) => {
     const cleanedName = cleanCommitteeName(committee.name || '');
     const isBestuur = cleanedName.toLowerCase().includes('bestuur');
     const slug = committee.commissie_token || slugify(cleanedName);
 
     const members = (committee.members || [])
-        .filter(m => m.is_visible && m.user_id?.avatar)
-        .map(m => ({
+        .filter((m) => m.is_visible && m.user_id?.avatar)
+        .map((m) => ({
             avatar: m.user_id?.avatar ? getImageUrl(m.user_id.avatar) : '',
             name: m.user_id?.first_name || '',
-            isLeader: m.is_leader
+            isLeader: m.is_leader,
         }));
 
     const hasHistory = (committee as Committee & { has_history?: boolean }).has_history ?? false;
@@ -37,106 +50,139 @@ export const CommitteeCard = ({
     const imageUrl = getImageUrl(committee.image);
 
     return (
-        <NextLink
-            href={`/commissies/${slug}`}
-            className={`group flex h-full flex-col overflow-hidden squircle-lg bg-bg-card dark:border dark:border-white/10 shadow-lg transition hover:-translate-y-1 hover:shadow-2xl 
-                ${isBestuur ? 'ring-4 ring-purple-500/20 shadow-purple-500/10' : ''}`}
-        >
-            <div className={`relative w-full overflow-hidden bg-linear-to-br from-purple-500/20 to-purple-900/40 ${isBestuur ? 'h-61 sm:h-72 md:h-80' : 'h-61'}`}>
-                {hasImage && isBestuur && (
-                    <Image
-                        src={imageUrl}
-                        alt=""
-                        fill
-                        className="object-cover blur-xl opacity-25 scale-105 select-none pointer-events-none"
-                        unoptimized
-                    />
-                )}
-                {!hasImage ? (
-                    <>
+        <Anchor component={NextLink} href={`/commissies/${slug}`} underline="never" h="100%" display="block">
+            <Card
+                h="100%"
+                padding="lg"
+                style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    outline: isBestuur ? '3px solid var(--mantine-color-brand-light)' : undefined,
+                }}
+            >
+                <CardSection
+                    pos="relative"
+                    h={isBestuur ? 300 : 244}
+                    style={{
+                        overflow: 'hidden',
+                        background: 'linear-gradient(135deg, var(--mantine-color-brand-light), var(--mantine-color-purple-filled))',
+                    }}
+                >
+                    {hasImage && isBestuur && (
                         <Image
-                            src={BRAND_CONFIG.logoFallbackLight}
-                            alt={committee.name || 'Committee'}
+                            src={imageUrl}
+                            alt=""
                             fill
-                            className="transition-all duration-500 object-contain p-12 opacity-40 dark:hidden"
-                            unoptimized
-                            priority={index < 4}
+                            className="object-cover"
+                            style={{ pointerEvents: 'none', opacity: 0.25, filter: 'blur(24px)', userSelect: 'none' }}
                         />
-                        <Image
-                            src={BRAND_CONFIG.logoFallbackDark}
-                            alt={committee.name || 'Committee'}
-                            fill
-                            className="transition-all duration-500 object-contain p-12 opacity-40 hidden dark:block"
-                            unoptimized
-                            priority={index < 4}
-                        />
-                    </>
-                ) : (
-                    <Image
-                        src={imageUrl}
-                        alt={committee.name || 'Committee'}
-                        fill
-                        className={`transition-all duration-500 ${isBestuur ? 'object-contain' : 'object-cover'}`}
-                        unoptimized
-                        priority={index < 4}
-                    />
-                )}
-                <div className="absolute inset-0 bg-linear-to-t from-black/20 via-transparent to-transparent pointer-events-none" />
-
-                {isBestuur && (
-                    <div className="absolute right-4 top-4 rounded-full bg-purple-100 px-3 py-1 text-xs font-bold text-purple-700 shadow-lg">
-                        Huidig Bestuur
-                    </div>
-                )}
-            </div>
-
-            <div className="flex flex-1 flex-col p-6 sm:p-8">
-                <div className="flex items-start justify-between gap-4 mb-4">
-                    <div className="flex-1 min-w-0">
-                        <h3 className="text-xl md:text-2xl lg:text-xl xl:text-2xl font-black tracking-tight text-theme-purple group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors wrap-break-word hyphens-auto">
-                            {cleanedName || 'Commissie'}
-                        </h3>
-
-                        <div className="flex items-center gap-2 mt-1">
-                            <div className="flex -space-x-2">
-                                {members.slice(0, 3).map((member, i) => (
-                                    <div key={i} className="relative h-6 w-6 rounded-full border-2 border-bg-card overflow-hidden bg-slate-200 dark:bg-slate-800">
-                                        {member.avatar ? (
-                                            <Image src={member.avatar} alt="Member" fill className="object-cover" unoptimized />
-                                        ) : (
-                                            <>
-                                                <Image src={BRAND_CONFIG.logoFallbackLight} alt="Member" fill className="object-cover dark:hidden" unoptimized />
-                                                <Image src={BRAND_CONFIG.logoFallbackDark} alt="Member" fill className="object-cover hidden dark:block" unoptimized />
-                                            </>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                            <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5 ml-1">
-                                <Users className="h-3 w-3" />
-                                {(committee.members?.length || 0)} Leden
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <p className="mb-8 line-clamp-3 text-sm leading-relaxed text-text-muted">
-                    {committee.short_description || `Maak kennis met de ${cleanedName} van SV Salve Mundi.`}
-                </p>
-
-                <div className="mt-auto flex items-center justify-between pt-6 border-t border-border-color/20">
-                    <span className="text-sm font-bold text-purple-500 decoration-2 underline-offset-4 group-hover:underline">
-                        Meer informatie
-                    </span>
-
-                    {hasHistory && !isBestuur && (
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-bg-soft text-text-muted transition" title="Historie">
-                            <History className="h-5 w-5" />
-                        </div>
                     )}
-                </div>
-            </div>
-        </NextLink>
+                    {!hasImage ? (
+                        <Box pos="relative" w="100%" h="100%" p={48} style={{ opacity: 0.4 }}>
+                            <FallbackLogo
+                                alt={committee.name || 'Committee'}
+                                className="object-contain"
+                                priority={index < 4}
+                            />
+                        </Box>
+                    ) : (
+                        <Image
+                            src={imageUrl}
+                            alt={committee.name || 'Committee'}
+                            fill
+                            className={isBestuur ? 'object-contain' : 'object-cover'}
+                            priority={index < 4}
+                        />
+                    )}
+                    <Box
+                        pos="absolute"
+                        inset={0}
+                        style={{
+                            pointerEvents: 'none',
+                            background: 'linear-gradient(to top, var(--overlay-scrim-subtle), transparent)',
+                        }}
+                    />
+
+                    {isBestuur && (
+                        <Badge pos="absolute" top={16} right={16} size="md">
+                            Huidig Bestuur
+                        </Badge>
+                    )}
+                </CardSection>
+
+                <Stack flex={1} justify="space-between" pt="lg" gap="md">
+                    <Stack gap="sm">
+                        <Box>
+                            <Title
+                                order={3}
+                                size="h3"
+                                c="brand"
+                                style={{ overflowWrap: 'break-word', hyphens: 'auto' }}
+                            >
+                                {cleanedName || 'Commissie'}
+                            </Title>
+
+                            <Group gap="xs" mt={6}>
+                                <Group gap={0}>
+                                    {members.slice(0, 3).map((member, i) => (
+                                        <Box
+                                            key={i}
+                                            pos="relative"
+                                            w={24}
+                                            h={24}
+                                            ml={i > 0 ? -8 : 0}
+                                            bg="var(--mantine-color-body)"
+                                            style={{
+                                                overflow: 'hidden',
+                                                borderRadius: '9999px',
+                                                border: '2px solid var(--mantine-color-default)',
+                                            }}
+                                        >
+                                            {member.avatar ? (
+                                                <Image src={member.avatar} alt="Member" fill className="object-cover" />
+                                            ) : (
+                                                <FallbackLogo alt="Member" className="object-cover" />
+                                            )}
+                                        </Box>
+                                    ))}
+                                </Group>
+                                <Group gap={6}>
+                                    <Text span c="dimmed" lh={1}>
+                                        <Users size={12} />
+                                    </Text>
+                                    <Text size="xs" fw={600} c="dimmed">
+                                        {committee.members?.length || 0} Leden
+                                    </Text>
+                                </Group>
+                            </Group>
+                        </Box>
+
+                        <Text size="sm" c="dimmed" lineClamp={3}>
+                            {committee.short_description || `Maak kennis met de ${cleanedName} van SV Salve Mundi.`}
+                        </Text>
+                    </Stack>
+
+                    <Stack gap="sm" mt="auto">
+                        <Divider />
+                        <Group justify="space-between" align="center">
+                            <Button
+                                component="div"
+                                size="sm"
+                                rightSection={<ChevronRight size={14} />}
+                            >
+                                Meer informatie
+                            </Button>
+
+                            {hasHistory && !isBestuur && (
+                                <ThemeIcon size="lg" title="Historie">
+                                    <History size={18} />
+                                </ThemeIcon>
+                            )}
+                        </Group>
+                    </Stack>
+                </Stack>
+            </Card>
+        </Anchor>
     );
 };
-

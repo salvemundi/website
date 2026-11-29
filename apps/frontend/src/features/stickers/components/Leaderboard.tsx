@@ -1,6 +1,7 @@
+import { Trophy, Medal, Award } from 'lucide-react';
+import { Box, Card, Center, Group, Paper, ScrollArea, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import type { StickerPublic } from '@salvemundi/validations';
 import type { EnrichedUser } from '@/types/auth';
-import { Trophy, Medal, Award } from 'lucide-react';
 
 type StickerCreator = {
     id?: string | number;
@@ -33,108 +34,151 @@ export default function Leaderboard({ stickers, currentUser }: LeaderboardProps)
 
     // Reorder for podium display: [2, 1, 3]
     const podiumDisplay = [
-        (podium[1] as typeof podium[0] | undefined) || null, // Silver
-        (podium[0] as typeof podium[0] | undefined) || null, // Gold
-        (podium[2] as typeof podium[0] | undefined) || null, // Bronze
+        (podium[1] as typeof podium[0] | undefined) || null,
+        (podium[0] as typeof podium[0] | undefined) || null,
+        (podium[2] as typeof podium[0] | undefined) || null,
     ];
 
     return (
-        <div className="bg-bg-card rounded-2xl md:rounded-3xl shadow-lg p-4 md:p-6 h-full flex flex-col border border-border-color/20">
-            <div className="flex items-center justify-between mb-3 md:mb-8">
-                <div>
-                    <h2 className="text-xl md:text-2xl font-black tracking-tight text-theme-purple mt-0.5">Leaderboard</h2>
-                </div>
-                <Trophy className="h-6 w-6 text-orange-500 animate-pulse" />
-            </div>
+        <Card h="100%" padding="lg">
+            <Stack h="100%" gap={0}>
+                <Group justify="space-between" mb="lg">
+                    <Title order={2} size="h3" c="brand">
+                        Leaderboard
+                    </Title>
+                    <Text span c="accent" lh={1}>
+                        <Trophy size={24} />
+                    </Text>
+                </Group>
 
-            {leaderboard.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center p-8 text-center border-2 border-dashed border-border-color/25 rounded-2xl">
-                    <p className="text-sm text-text-muted font-medium italic">Geen plakkers gevonden...</p>
-                </div>
-            ) : (
-                <>
-                    {/* Podium Section */}
-                    <div className="grid grid-cols-3 gap-2 items-end mb-4 md:mb-10 px-2">
-                        {podiumDisplay.map((user, idx) => {
-                            if (!user) return <div key={idx} />;
+                {leaderboard.length === 0 ? (
+                    <Center
+                        flex={1}
+                        p="xl"
+                        style={{
+                            borderRadius: 'var(--mantine-radius-md)',
+                            border: '2px dashed var(--mantine-color-default-border)',
+                        }}
+                    >
+                        <Text size="sm" fw={500} c="dimmed" fs="italic" ta="center">
+                            Geen plakkers gevonden...
+                        </Text>
+                    </Center>
+                ) : (
+                    <Stack flex={1} gap="lg" style={{ minHeight: 0 }}>
+                        <SimpleGrid cols={3} spacing="xs" style={{ alignItems: 'end' }}>
+                            {podiumDisplay.map((user, idx) => {
+                                if (!user) return <Box key={idx} />;
 
-                            const isGold = idx === 1;
-                            const isSilver = idx === 0;
-                            const isMe = Boolean(currentUser && String(user.id) === String(currentUser.id));
+                                const isGold = idx === 1;
+                                const isSilver = idx === 0;
+                                const isMe = Boolean(currentUser && String(user.id) === String(currentUser.id));
 
-                            return (
-                                <div key={user.id} className="flex flex-col items-center">
-                                    <div className="relative mb-3 group">
-                                        <div className={`
-                                            absolute inset-0 rounded-full blur-md opacity-40 group-hover:opacity-60 transition-opacity
-                                            ${isGold ? 'bg-yellow-400' : isSilver ? 'bg-slate-300' : 'bg-orange-400'}
-                                        `} />
-                                        <div className={`
-                                            relative w-12 h-12 md:w-16 md:h-16 rounded-full border-2 flex items-center justify-center text-white font-semibold text-base md:text-lg overflow-hidden
-                                            ${isGold ? 'border-yellow-400 bg-linear-to-br from-yellow-300 to-yellow-600 scale-110' :
-                                                isSilver ? 'border-slate-300 bg-linear-to-br from-slate-200 to-slate-400' :
-                                                    'border-orange-400 bg-linear-to-br from-orange-300 to-orange-500'}
-                                            ${isMe ? 'ring-2 ring-white ring-offset-2' : ''}
-                                        `}>
-                                            {user.name ? user.name.split(' ').map(x => x[0]).slice(0, 2).join('') : '#'}
-                                        </div>
-                                        <div className={`
-                                            absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center shadow-lg
-                                            ${isGold ? 'bg-yellow-500' : isSilver ? 'bg-slate-400' : 'bg-orange-500'}
-                                        `}>
-                                            {isGold ? <Trophy className="h-3 w-3 text-white" /> :
-                                                isSilver ? <Medal className="h-3 w-3 text-white" /> :
-                                                    <Award className="h-3 w-3 text-white" />}
-                                        </div>
-                                    </div>
-                                    <div className="text-center min-w-0 w-full px-1">
-                                        <div className="text-xs font-semibold truncate text-(--text-main)">
-                                            {user.name}
-                                        </div>
-                                        <div className={`text-[9px] md:text-[10px] font-bold ${isGold ? 'text-yellow-600' : isSilver ? 'text-slate-500' : 'text-orange-600'}`}>
-                                            {user.count} stickers
-                                        </div>
-                                    </div>
-                                    <div className={`
-                                        mt-2 w-full rounded-t-lg flex items-center justify-center font-bold text-white text-xs
-                                        ${isGold ? 'h-16 md:h-20 bg-linear-to-t from-yellow-500 to-yellow-400' :
-                                            isSilver ? 'h-12 md:h-16 bg-linear-to-t from-slate-400 to-slate-300' :
-                                                'h-8 md:h-12 bg-linear-to-t from-orange-500 to-orange-400'}
-                                    `}>
-                                        {isGold ? '1' : isSilver ? '2' : '3'}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                                const bgVar = isGold
+                                    ? 'var(--mantine-color-accent-filled)'
+                                    : isSilver
+                                        ? 'var(--mantine-color-lightPurple-filled)'
+                                        : 'var(--mantine-color-purple-filled)';
+                                const fgColor = isGold ? 'var(--mantine-color-darkBase-filled)' : 'var(--mantine-color-white)';
+                                const labelColor = isGold ? 'accent' : isSilver ? 'lightPurple' : 'brand';
 
-                    {/* Scrollable List */}
-                    <div className="flex-1 overflow-y-auto custom-scrollbar -mr-2 pr-2">
-                        <div className="space-y-1">
-                            {rest.map((c, idx) => {
-                                const isMe = Boolean(currentUser && String(c.id) === String(currentUser.id));
                                 return (
-                                    <div key={c.id} className={`group flex items-center justify-between p-2.5 rounded-xl transition-all duration-200 ${isMe ? 'bg-orange-500/10 border border-orange-500/20' : 'hover:bg-bg-main/50 border border-transparent'}`}>
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div className="min-w-0">
-                                                <div className="text-xs sm:text-sm font-medium text-text-main truncate group-hover:text-theme-purple transition-colors">
-                                                    {c.name}
-                                                </div>
-                                                <div className="text-[10px] font-normal text-text-muted mt-0.5">
-                                                    {c.count} sticker{c.count !== 1 ? 's' : ''}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="text-xs font-semibold text-text-muted/50 group-hover:text-text-muted/80 transition-colors">
-                                            #{idx + 4}
-                                        </div>
-                                    </div>
+                                    <Stack key={user.id} align="center" gap="xs">
+                                        <Box pos="relative">
+                                            <Center
+                                                w={{ base: 48, md: 64 }}
+                                                h={{ base: 48, md: 64 }}
+                                                bg={bgVar}
+                                                c={fgColor}
+                                                fw={700}
+                                                fz={{ base: 'md', md: 'lg' }}
+                                                style={{
+                                                    borderRadius: '9999px',
+                                                    border: isMe ? '3px solid var(--mantine-color-white)' : '2px solid transparent',
+                                                    transform: isGold ? 'scale(1.08)' : undefined,
+                                                    boxShadow: 'var(--mantine-shadow-md)',
+                                                }}
+                                            >
+                                                {user.name ? user.name.split(' ').map((x) => x[0]).slice(0, 2).join('') : '#'}
+                                            </Center>
+                                            <Center
+                                                pos="absolute"
+                                                bottom={-4}
+                                                right={-4}
+                                                w={24}
+                                                h={24}
+                                                bg={bgVar}
+                                                c={fgColor}
+                                                style={{
+                                                    borderRadius: '9999px',
+                                                    border: '2px solid var(--mantine-color-default)',
+                                                    boxShadow: 'var(--mantine-shadow-sm)',
+                                                }}
+                                            >
+                                                {isGold ? <Trophy size={12} /> : isSilver ? <Medal size={12} /> : <Award size={12} />}
+                                            </Center>
+                                        </Box>
+
+                                        <Stack gap={0} w="100%" px={4} align="center">
+                                            <Text size="xs" fw={600} truncate w="100%" ta="center">
+                                                {user.name}
+                                            </Text>
+                                            <Text size="xs" fw={700} c={labelColor}>
+                                                {user.count} stickers
+                                            </Text>
+                                        </Stack>
+
+                                        <Center
+                                            w="100%"
+                                            h={isGold ? { base: 64, md: 80 } : isSilver ? { base: 48, md: 64 } : { base: 32, md: 48 }}
+                                            bg={bgVar}
+                                            c={fgColor}
+                                            fw={700}
+                                            fz="xs"
+                                            style={{
+                                                borderTopLeftRadius: 'var(--mantine-radius-md)',
+                                                borderTopRightRadius: 'var(--mantine-radius-md)',
+                                            }}
+                                        >
+                                            {isGold ? '1' : isSilver ? '2' : '3'}
+                                        </Center>
+                                    </Stack>
                                 );
                             })}
-                        </div>
-                    </div>
-                </>
-            )}
-        </div>
+                        </SimpleGrid>
+
+                        <ScrollArea flex={1} offsetScrollbars="y" style={{ minHeight: 0 }}>
+                            <Stack gap={4}>
+                                {rest.map((c, idx) => {
+                                    const isMe = Boolean(currentUser && String(c.id) === String(currentUser.id));
+                                    return (
+                                        <Paper
+                                            key={c.id}
+                                            p="xs"
+                                            bg={isMe ? 'var(--mantine-color-accent-light)' : 'transparent'}
+                                            style={isMe ? { border: '1px solid var(--mantine-color-accent-outline)' } : undefined}
+                                        >
+                                            <Group justify="space-between" wrap="nowrap" gap="sm">
+                                                <Stack gap={0} miw={0} flex={1}>
+                                                    <Text size="sm" fw={500} truncate>
+                                                        {c.name}
+                                                    </Text>
+                                                    <Text size="xs" c="dimmed">
+                                                        {c.count} sticker{c.count !== 1 ? 's' : ''}
+                                                    </Text>
+                                                </Stack>
+                                                <Text size="xs" fw={600} c="dimmed">
+                                                    #{idx + 4}
+                                                </Text>
+                                            </Group>
+                                        </Paper>
+                                    );
+                                })}
+                            </Stack>
+                        </ScrollArea>
+                    </Stack>
+                )}
+            </Stack>
+        </Card>
     );
 }

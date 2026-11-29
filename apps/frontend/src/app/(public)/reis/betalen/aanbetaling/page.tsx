@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { Box } from '@mantine/core';
 import { getTripSignupByToken } from '@/server/actions/events/reis/reis-payment.actions';
 import ReisPaymentFlowIsland from '@/components/islands/reis/ReisPaymentFlowIsland';
 import { TripAccessDenied, TripWaitlisted } from '@/components/ui/reis/ReisPaymentStates';
@@ -21,7 +22,7 @@ export default async function AanbetalingPage({ searchParams }: PageProps) {
 
     const res = await getTripSignupByToken(signupId, token);
 
-    if (!res.success || !res.data) {
+    if (!res.success) {
         return <TripAccessDenied error={res.error} />;
     }
 
@@ -31,7 +32,7 @@ export default async function AanbetalingPage({ searchParams }: PageProps) {
         return <TripWaitlisted />;
     }
 
-    if (!trip.allow_deposit_payments && signup.role !== 'admin') {
+    if (!trip.allow_deposit_payments && signup.role !== 'crew') {
         return <TripAccessDenied error="De aanbetalingen zijn momenteel nog niet geopend voor deze reis. Je ontvangt een e-mail zodra je kunt betalen." />;
     }
 
@@ -40,7 +41,7 @@ export default async function AanbetalingPage({ searchParams }: PageProps) {
     }
 
     return (
-        <div className="w-full">
+        <Box w="100%">
             <ReisPaymentFlowIsland
                 signup={signup}
                 trip={trip}
@@ -49,6 +50,6 @@ export default async function AanbetalingPage({ searchParams }: PageProps) {
                 paymentType="deposit"
                 token={token}
             />
-        </div>
+        </Box>
     );
 }

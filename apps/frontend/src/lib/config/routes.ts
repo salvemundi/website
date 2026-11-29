@@ -1,4 +1,5 @@
-// Centrale routedefinities voor Salve Mundi V7 frontend
+import type { IconName } from '@/lib/utils/icons';
+
 export const ROUTES = {
     HOME: '/',
     INTRO: '/intro',
@@ -9,35 +10,64 @@ export const ROUTES = {
     CLUBS: '/clubs',
     PUB_CRAWL: '/kroegentocht',
     TRIP: '/reis',
-    WEBSHOP: '/webshop',
+    MERCH: '/merch',
     CONTACT: '/contact',
     ACCOUNT: '/profiel',
     STICKERS: '/stickers',
     SAFE_HAVENS: '/safe-havens',
     ADMIN: '/beheer',
-    BIJBANENBANK: '/bijbanenbank'
+    BIJBANENBANK: '/bijbanenbank',
+    COBO: '/cobo',
+    PIZZA: '/pizza',
+    CAMERA: '/camera',
+    QR_GENERATOR: '/qr-generator'
 } as const;
 
-// De routes die zonder inloggen toegankelijk zijn (de (public) groep in src/app)
+export interface SiteRoute {
+    name: string;
+    href: (typeof ROUTES)[keyof typeof ROUTES];
+    icon: IconName;
+}
+
+export const SITE_ROUTES: readonly SiteRoute[] = [
+    { name: 'Home', href: ROUTES.HOME, icon: 'Home' },
+    { name: 'Intro', href: ROUTES.INTRO, icon: 'Sparkles' },
+    { name: 'Merch', href: ROUTES.MERCH, icon: 'Shirt' },
+    { name: 'Lidmaatschap', href: ROUTES.MEMBERSHIP, icon: 'User' },
+    { name: 'Activiteiten', href: ROUTES.ACTIVITIES, icon: 'CalendarDays' },
+    { name: 'Commissies', href: ROUTES.COMMITTEES, icon: 'Users' },
+    { name: 'Clubs', href: ROUTES.CLUBS, icon: 'Users' },
+    { name: 'Kroegentocht', href: ROUTES.PUB_CRAWL, icon: 'Beer' },
+    { name: 'CoBo', href: ROUTES.COBO, icon: 'Wine' },
+    { name: 'Reis', href: ROUTES.TRIP, icon: 'Map' },
+    { name: 'Safe Havens', href: ROUTES.SAFE_HAVENS, icon: 'Shield' },
+    { name: 'Stickers', href: ROUTES.STICKERS, icon: 'MapPin' },
+    { name: 'Bijbanenbank', href: ROUTES.BIJBANENBANK, icon: 'Briefcase' },
+    { name: 'QR-generator', href: ROUTES.QR_GENERATOR, icon: 'QrCode' },
+    { name: 'Contact', href: ROUTES.CONTACT, icon: 'Mail' },
+];
+
+export function getPublicNavRoutes(disabledRoutes: string[] = []): SiteRoute[] {
+    const normalizedDisabled = new Set(
+        disabledRoutes.map((r) => {
+            const trimmed = r.trim().toLowerCase();
+            if (trimmed === '/') return '/';
+            const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+            return withSlash.endsWith('/') ? withSlash.slice(0, -1) : withSlash;
+        })
+    );
+
+    return SITE_ROUTES.filter((route) => !normalizedDisabled.has(route.href.toLowerCase()));
+}
+
 export const PUBLIC_ROUTES: string[] = [
-    ROUTES.HOME,
-    ROUTES.CONTACT,
-    ROUTES.STICKERS,
-    ROUTES.SAFE_HAVENS,
-    ROUTES.MEMBERSHIP,
-    ROUTES.COMMITTEES,
-    ROUTES.CLUBS,
-    ROUTES.ACTIVITIES,
-    ROUTES.PUB_CRAWL,
-    ROUTES.INTRO,
+    ...SITE_ROUTES.map((route) => route.href),
     ROUTES.INTRO_QR_CODE,
-    ROUTES.TRIP,
-    ROUTES.WEBSHOP,
-    ROUTES.BIJBANENBANK,
-    '/commissies/oud-besturen',
+    '/kroegentocht-scanner',
     '/api/assets',
     '/api/intro/planning.ics',
+    '/api/activiteiten/ics',
+    '/api/kroegentocht/tickets',
     '/map',
     '/404'
 ];
-

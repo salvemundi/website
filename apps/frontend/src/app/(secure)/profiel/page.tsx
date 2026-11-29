@@ -1,13 +1,14 @@
 import React from 'react';
-import Link from 'next/link';
-import { ClipboardCheck, ArrowRight, FileSignature } from 'lucide-react';
+import Link from '@/components/ui/Link';
+import { ClipboardCheck, ArrowRight, FileSignature, Sparkles } from 'lucide-react';
+import { Anchor, Card, Container, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { ProfielIsland } from '@/components/islands/account/ProfielIsland';
-import { getUserEventSignups, getUserPubCrawlSignups } from '@/server/actions/profile/profiel.actions';
+import { getMyProfileView, getUserEventSignups, getUserPubCrawlSignups } from '@/server/actions/profile/profiel.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { checkAdminAccess } from '@/server/actions/admin/admin-utils.actions';
-import { type SessionUser } from '@/lib/profile/profile-admin.utils';
 import { getIntroAttendanceAccess, getIntroAttendanceVisible } from '@/server/actions/public/intro-attendance.actions';
 import { getMyNdas } from '@/server/actions/nda/member-nda.actions';
+import { getBorrelBarClaimStatus } from '@/server/actions/profile/borrelbar-claim.actions';
+import { getSamuWrappedVisible } from '@/server/actions/profile/samu-wrapped.actions';
 
 export const metadata = {
     title: 'Mijn Profiel | SV Salve Mundi',
@@ -15,67 +16,109 @@ export const metadata = {
 };
 
 export default async function ProfielPage() {
-    const [eventSignups, pubCrawlSignups, adminData, attendanceVisible, attendanceAccess, ndas] = await Promise.all([
+    const [eventSignups, pubCrawlSignups, profile, attendanceVisible, attendanceAccess, ndas, borrelBarClaimStatus, wrappedVisible] = await Promise.all([
         getUserEventSignups(),
         getUserPubCrawlSignups(),
-        checkAdminAccess(),
+        getMyProfileView(),
         getIntroAttendanceVisible(),
         getIntroAttendanceAccess(),
-        getMyNdas()
+        getMyNdas(),
+        getBorrelBarClaimStatus(),
+        getSamuWrappedVisible()
     ]);
 
-    const enrichedUser = adminData.user as SessionUser | null;
     const hasIntroAttendanceAccess = attendanceAccess.isCrew || attendanceAccess.ledGroupIds.length > 0;
     const showIntroAttendanceBanner = attendanceVisible && hasIntroAttendanceAccess;
     const pendingNdaCount = ndas.filter((n) => n.status === 'pending').length;
 
     return (
         <PublicPageShell title="Mijn Profiel">
-            <div className="container mx-auto px-4 py-12 max-w-7xl">
-                {pendingNdaCount > 0 && (
-                    <Link
-                        href="/profiel/nda"
-                        className="group flex items-center justify-between gap-4 squircle-lg bg-amber-600 text-white px-6 py-5 sm:px-8 sm:py-6 shadow-lg hover:shadow-xl hover:scale-[1.01] transition-all mb-8"
-                    >
-                        <div className="flex items-center gap-4">
-                            <div className="h-11 w-11 sm:h-12 sm:w-12 squircle bg-white/15 flex items-center justify-center shrink-0">
-                                <FileSignature className="h-5 w-5 sm:h-6 sm:w-6" />
-                            </div>
-                            <div>
-                                <p className="font-black text-base sm:text-lg leading-tight">
-                                    {pendingNdaCount === 1 ? 'Je hebt een NDA om te ondertekenen' : `Je hebt ${pendingNdaCount} NDA's om te ondertekenen`}
-                                </p>
-                                <p className="text-xs sm:text-sm text-white/80 font-medium">Geheimhoudingsverklaring(en) wachten op jouw handtekening</p>
-                            </div>
-                        </div>
-                        <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                )}
-                {showIntroAttendanceBanner && (
-                    <Link
-                        href="/profiel/intro-attendance"
-                        className="group flex items-center justify-between gap-4 squircle-lg bg-purple-600 text-white px-6 py-5 sm:px-8 sm:py-6 shadow-lg hover:shadow-xl hover:scale-[1.01] transition-all mb-8"
-                    >
-                        <div className="flex items-center gap-4">
-                            <div className="h-11 w-11 sm:h-12 sm:w-12 squircle bg-white/15 flex items-center justify-center shrink-0">
-                                <ClipboardCheck className="h-5 w-5 sm:h-6 sm:w-6" />
-                            </div>
-                            <div>
-                                <p className="font-black text-base sm:text-lg leading-tight">Intro Aanwezigheid</p>
-                                <p className="text-xs sm:text-sm text-white/80 font-medium">Beheer wie er aanwezig is in je groepje</p>
-                            </div>
-                        </div>
-                        <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                )}
-                {enrichedUser && (
-                    <ProfielIsland
-                        user={enrichedUser}
-                        initialSignups={eventSignups}
-                        pubCrawlSignups={pubCrawlSignups}
-                    />
-                )}
-            </div>
+            <Container size="xl" py="xl">
+                <Stack gap="lg">
+                    {wrappedVisible && (
+                        <Anchor component={Link} href="/profiel/wrapped" underline="never">
+                            <Card
+                                c="white"
+                                style={{ background: 'linear-gradient(120deg, #F8CF45 0%, #e05b8a 45%, #5A3761 100%)' }}
+                            >
+                                <Group justify="space-between" wrap="nowrap" gap="md">
+                                    <Group gap="md" wrap="nowrap">
+                                        <ThemeIcon size={48} variant="white" color="dark">
+                                            <Sparkles size={22} />
+                                        </ThemeIcon>
+                                        <Stack gap={2}>
+                                            <Text fw={900} size="lg">Jouw Samu Wrapped staat klaar!</Text>
+                                            <Text size="sm" opacity={0.85}>
+                                                Bekijk jouw jaar bij Salve Mundi in cijfers
+                                            </Text>
+                                        </Stack>
+                                    </Group>
+                                    <ArrowRight size={20} />
+                                </Group>
+                            </Card>
+                        </Anchor>
+                    )}
+
+                    {pendingNdaCount > 0 && (
+                        <Anchor component={Link} href="/profiel/nda" underline="never">
+                            <Card>
+                                <Group justify="space-between" wrap="nowrap" gap="md">
+                                    <Group gap="md" wrap="nowrap">
+                                        <ThemeIcon size="lg" color="accent">
+                                            <FileSignature size={22} />
+                                        </ThemeIcon>
+                                        <Stack gap={2}>
+                                            <Text fw={900} size="lg">
+                                                {pendingNdaCount === 1
+                                                    ? 'Je hebt een NDA om te ondertekenen'
+                                                    : `Je hebt ${pendingNdaCount} NDA's om te ondertekenen`}
+                                            </Text>
+                                            <Text size="sm" c="dimmed">
+                                                Geheimhoudingsverklaring(en) wachten op jouw handtekening
+                                            </Text>
+                                        </Stack>
+                                    </Group>
+                                    <ThemeIcon size="lg" color="accent">
+                                        <ArrowRight size={18} />
+                                    </ThemeIcon>
+                                </Group>
+                            </Card>
+                        </Anchor>
+                    )}
+
+                    {showIntroAttendanceBanner && (
+                        <Anchor component={Link} href="/profiel/intro-attendance" underline="never">
+                            <Card>
+                                <Group justify="space-between" wrap="nowrap" gap="md">
+                                    <Group gap="md" wrap="nowrap">
+                                        <ThemeIcon size="lg">
+                                            <ClipboardCheck size={22} />
+                                        </ThemeIcon>
+                                        <Stack gap={2}>
+                                            <Text fw={900} size="lg">Intro Aanwezigheid</Text>
+                                            <Text size="sm" c="dimmed">
+                                                Beheer wie er aanwezig is in je groepje
+                                            </Text>
+                                        </Stack>
+                                    </Group>
+                                    <ThemeIcon size="lg">
+                                        <ArrowRight size={18} />
+                                    </ThemeIcon>
+                                </Group>
+                            </Card>
+                        </Anchor>
+                    )}
+
+                    {profile && (
+                        <ProfielIsland
+                            profile={profile}
+                            initialSignups={eventSignups}
+                            pubCrawlSignups={pubCrawlSignups}
+                            borrelBarClaimStatus={borrelBarClaimStatus}
+                        />
+                    )}
+                </Stack>
+            </Container>
         </PublicPageShell>
     );
 }

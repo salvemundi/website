@@ -1,21 +1,21 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
+import { Loader, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
 export default function StatusLoading() {
     return (
-        <div className="py-20 text-center space-y-8 animate-in fade-in duration-500">
-            <div className="w-24 h-24 bg-(--theme-purple)/10 rounded-full flex items-center justify-center mx-auto ring-1 ring-(--theme-purple)/20">
-                <Loader2 className="h-12 w-12 text-(--theme-purple) animate-spin" />
-            </div>
-            <div className="space-y-2">
-                <h2 className="text-4xl font-semibold text-(--text-main) tracking-tighter italic">
-                    Betaling <span className="text-(--theme-purple)">verifiëren</span>
-                </h2>
-                <p className="text-(--text-muted) text-lg font-medium max-w-sm mx-auto">
+        <Stack align="center" gap="xl" py="xl" ta="center">
+            <ThemeIcon size="xl">
+                <Loader size="lg" />
+            </ThemeIcon>
+            <Stack gap="xs" align="center">
+                <Title order={2} fz={{ base: '2rem', md: '2.5rem' }}>
+                    Betaling <Text span c="brand" inherit>verifiëren</Text>
+                </Title>
+                <Text size="lg" c="dimmed" maw={400}>
                     Eén moment geduld, we controleren de status van je transactie bij de bank...
-                </p>
-            </div>
-        </div>
+                </Text>
+            </Stack>
+        </Stack>
     );
 }

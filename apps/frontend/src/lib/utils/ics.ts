@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server';
 import { amsterdamToUTC } from './date-utils';
 
 export interface IcsEvent {
@@ -5,11 +6,8 @@ export interface IcsEvent {
     title: string;
     description?: string | null;
     location?: string | null;
-    /** Local (Europe/Amsterdam) date, e.g. 2026-08-24 */
     date: string;
-    /** Local (Europe/Amsterdam) start time, e.g. 14:30 or 14:30:00 */
     timeStart: string;
-    /** Local (Europe/Amsterdam) end time, optional */
     timeEnd?: string | null;
 }
 
@@ -28,6 +26,8 @@ function addOneDay(date: string): string {
 
 function escapeIcsText(value: string): string {
     return value
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
         .replace(/\\/g, '\\\\')
         .replace(/;/g, '\\;')
         .replace(/,/g, '\\,')
@@ -52,7 +52,7 @@ export function buildIcsCalendar(events: IcsEvent[], calendarName: string): stri
     const lines: string[] = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Salve Mundi//Intro Planning//NL',
+        `PRODID:-//Salve Mundi//${escapeIcsText(calendarName)}//NL`,
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH',
         `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
@@ -64,9 +64,6 @@ export function buildIcsCalendar(events: IcsEvent[], calendarName: string): stri
     for (const event of events) {
         const dtStart = toUtcStamp(event.date, event.timeStart);
         if (!dtStart) continue;
-        // An end time not after the start time (e.g. "00:00") means the event
-        // runs past midnight — attribute it to the following calendar date so
-        // DTEND never lands before DTSTART, which some importers (Google) reject.
         const endDate = event.timeEnd && event.timeEnd.slice(0, 5) <= event.timeStart.slice(0, 5)
             ? addOneDay(event.date)
             : event.date;
@@ -85,4 +82,31 @@ export function buildIcsCalendar(events: IcsEvent[], calendarName: string): stri
 
     lines.push('END:VCALENDAR');
     return lines.join('\r\n') + '\r\n';
+}
+
+interface BuildIcsResponseOptions {
+    filename: string;
+    cacheControl?: 'private' | 'public';
+    download?: boolean;
+}
+
+export function buildIcsResponse(
+    events: IcsEvent[],
+    calendarName: string,
+    { filename, cacheControl = 'public', download = false }: BuildIcsResponseOptions,
+): NextResponse {
+    const ics = buildIcsCalendar(events, calendarName);
+
+    const headers: Record<string, string> = {
+        'Content-Type': 'text/calendar; charset=utf-8',
+        'Cache-Control': cacheControl === 'private'
+            ? 'private, no-cache, no-store, must-revalidate'
+            : 'public, max-age=300',
+    };
+
+    if (download) {
+        headers['Content-Disposition'] = `attachment; filename="${filename}"`;
+    }
+
+    return new NextResponse(ics, { status: 200, headers });
 }

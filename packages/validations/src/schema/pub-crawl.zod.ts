@@ -1,19 +1,42 @@
 import { z } from 'zod';
-import { selectPubCrawlEventsSchema, selectPubCrawlSignupsSchema, selectPubCrawlTicketsSchema } from './db.zod.js';
+import { createSelectSchema } from 'drizzle-zod';
+import { pub_crawl_events as pub_crawl_eventsTable, pub_crawl_signups as pub_crawl_signupsTable, pub_crawl_tickets as pub_crawl_ticketsTable } from '@salvemundi/db/schema';
+
+const selectPubCrawlEventsSchema = createSelectSchema(pub_crawl_eventsTable);
+const selectPubCrawlSignupsSchema = createSelectSchema(pub_crawl_signupsTable);
+const selectPubCrawlTicketsSchema = createSelectSchema(pub_crawl_ticketsTable);
+
+export const PUB_CRAWL_ASSOCIATIONS = [
+    'Salve Mundi',
+    'Proxy',
+    'Prick',
+    'Young Financials',
+    'Glow',
+    'Socialis',
+    'Topsy',
+    'Watoto',
+    'BGE',
+    'FPSA',
+    'Averroes',
+    'Infermera',
+    'Paramedisch',
+    'Planck'
+] as const;
 
 export const pubCrawlEventSchema = selectPubCrawlEventsSchema.extend({
     id: z.union([z.string(), z.number()]),
     name: z.string(),
     description: z.string().nullable().optional(),
-    email: z.string().email().nullable().optional(),
+    email: z.email().nullable().optional(),
     image: z.string().nullable().optional(),
     date: z.coerce.string().nullable().optional(),
     show: z.boolean().nullable().optional().default(true),
     disabled_message: z.string().nullable().optional(),
     price: z.coerce.number().optional().default(1),
     max_tickets_per_person: z.coerce.number().optional().default(10),
-    whatsapp_community_url: z.string().url().nullable().optional(),
-    groups: z.any().optional().nullable(),
+    whatsapp_community_url: z.url().nullable().optional(),
+    google_sheet_id: z.string().nullable().optional(),
+    groups: z.any().nullable().optional(),
 });
 
 export const pubCrawlParticipantSchema = z.object({
@@ -24,7 +47,7 @@ export const pubCrawlParticipantSchema = z.object({
 export const pubCrawlSignupSchema = selectPubCrawlSignupsSchema.extend({
     id: z.union([z.string(), z.number()]).optional(),
     name: z.string().min(1, 'Naam is verplicht'),
-    email: z.string().email('Ongeldig e-mailadres'),
+    email: z.email('Ongeldig e-mailadres').optional().nullable().or(z.literal('')),
     association: z.string().min(1, 'Vereniging is verplicht'),
     amount_tickets: z.coerce.number().min(1).max(10),
     pub_crawl_event_id: z.union([z.string(), z.number()]),
@@ -33,6 +56,12 @@ export const pubCrawlSignupSchema = selectPubCrawlSignupsSchema.extend({
     directus_relations: z.string().optional().nullable(),
     website: z.string().optional(),
     group_name: z.string().optional().nullable(),
+});
+
+export const pubCrawlSignupInputSchema = pubCrawlSignupSchema.partial({
+    created_at: true,
+    updated_at: true,
+    is_member: true,
 });
 
 export const pubCrawlTicketSchema = selectPubCrawlTicketsSchema.extend({
@@ -46,21 +75,12 @@ export const pubCrawlTicketSchema = selectPubCrawlTicketsSchema.extend({
 });
 
 export const pubCrawlSignupFormSchema = z.object({
-    email: z.string().email('Ongeldig e-mailadres'),
+    email: z.email('Ongeldig e-mailadres'),
     association: z.string().min(1, 'Vereniging is verplicht'),
-    customAssociation: z.string().optional(),
     amount_tickets: z.number().min(1, 'Minimaal 1 ticket').max(10, 'Maximaal 10 tickets'),
     participants: z.array(pubCrawlParticipantSchema).min(1),
-    website: z.string().optional(), // Honeypot
+    website: z.string().optional(),
     pub_crawl_event_id: z.union([z.string(), z.number()]),
-}).refine((data) => {
-    if (data.association === 'Anders' && (!data.customAssociation || data.customAssociation.trim() === '')) {
-        return false;
-    }
-    return true;
-}, {
-    message: 'Naam van de vereniging is verplicht',
-    path: ['customAssociation'],
 });
 
 export type PubCrawlEvent = z.infer<typeof pubCrawlEventSchema>;
@@ -76,7 +96,7 @@ export const enrichedPubCrawlSignupSchema = pubCrawlSignupSchema.extend({
         date: z.string().optional().nullable(),
         description: z.string().optional().nullable(),
         image: z.string().optional().nullable(),
-        whatsapp_community_url: z.string().url().nullable().optional(),
+        whatsapp_community_url: z.url().nullable().optional(),
     }),
     tickets: z.array(pubCrawlTicketSchema).optional().nullable(),
     amount_tickets: z.number(),

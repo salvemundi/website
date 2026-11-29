@@ -1,4 +1,4 @@
-import { pgTable, unique, serial, varchar, index, foreignKey, check, integer, date, timestamp, uuid, text, json, boolean, jsonb, doublePrecision, real, bigint, inet, numeric, time, bigserial } from "drizzle-orm/pg-core"
+import { pgTable, unique, serial, varchar, index, foreignKey, check, integer, date, timestamp, uuid, text, boolean, json, jsonb, doublePrecision, real, bigint, inet, numeric, time, bigserial } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -38,6 +38,37 @@ export const intro_group_attendance = pgTable("intro_group_attendance", {
 	check("intro_group_attendance_status_check", sql`(status)::text = ANY ((ARRAY['not_reported'::character varying, 'present'::character varying, 'went_home'::character varying, 'home'::character varying, 'staying_out'::character varying])::text[])`),
 ]);
 
+export const cobo = pgTable("cobo", {
+	id: serial().primaryKey().notNull(),
+	title: varchar({ length: 255 }),
+	date: timestamp({ mode: 'string' }),
+	location: varchar({ length: 255 }).default('Borrelbar Eindhoven'),
+	description: text(),
+	date_created: timestamp({ mode: 'string' }).notNull(),
+	date_updated: timestamp({ mode: 'string' }).notNull(),
+});
+
+export const borrelbar_claims = pgTable("borrelbar_claims", {
+	id: serial().primaryKey().notNull(),
+	user_updated: uuid(),
+	date_updated: timestamp({ withTimezone: true, mode: 'string' }),
+	user_id: uuid(),
+	claimed_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	pass_url: varchar({ length: 255 }),
+}, (table) => [
+	foreignKey({
+			columns: [table.user_id],
+			foreignColumns: [directus_users.id],
+			name: "borrelbar_claims_user_id_foreign"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.user_updated],
+			foreignColumns: [directus_users.id],
+			name: "borrelbar_claims_user_updated_foreign"
+		}),
+	unique("borrelbar_claims_user_id_unique").on(table.user_id),
+]);
+
 export const intro_group_member_notes = pgTable("intro_group_member_notes", {
 	id: serial().primaryKey().notNull(),
 	intro_group_member_id: integer().notNull(),
@@ -55,6 +86,29 @@ export const intro_group_member_notes = pgTable("intro_group_member_notes", {
 			columns: [table.created_by],
 			foreignColumns: [directus_users.id],
 			name: "intro_group_member_notes_created_by_fkey"
+		}).onDelete("set null"),
+]);
+
+export const cobo_board_preferences = pgTable("cobo_board_preferences", {
+	id: serial().primaryKey().notNull(),
+	cobo_id: integer(),
+	user_id: uuid(),
+	drinks_alcohol: boolean().default(true),
+	vetoes: varchar({ length: 255 }),
+	dietary_requirements: varchar({ length: 255 }),
+	notes: text(),
+	date_created: timestamp({ mode: 'string' }).notNull(),
+	date_updated: timestamp({ mode: 'string' }).notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.cobo_id],
+			foreignColumns: [cobo.id],
+			name: "cobo_board_preferences_cobo_id_foreign"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.user_id],
+			foreignColumns: [directus_users.id],
+			name: "cobo_board_preferences_user_id_foreign"
 		}).onDelete("set null"),
 ]);
 
@@ -104,6 +158,24 @@ export const vacancy_submissions = pgTable("vacancy_submissions", {
 			foreignColumns: [vacancies.id],
 			name: "vacancy_submissions_approved_vacancy_id_foreign"
 		}).onDelete("set null"),
+]);
+
+export const cobo_guest_boards = pgTable("cobo_guest_boards", {
+	id: serial().primaryKey().notNull(),
+	cobo_id: integer(),
+	board_name: varchar({ length: 255 }),
+	activity_type: varchar({ length: 255 }),
+	activity_custom: text(),
+	position: integer(),
+	status: varchar({ length: 255 }).default('waiting'),
+	date_created: timestamp({ mode: 'string' }).notNull(),
+	date_updated: timestamp({ mode: 'string' }).notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.cobo_id],
+			foreignColumns: [cobo.id],
+			name: "cobo_guest_boards_cobo_id_foreign"
+		}).onDelete("cascade"),
 ]);
 
 export const vacancies = pgTable("vacancies", {
@@ -1126,17 +1198,11 @@ export const events_members = pgTable("events_members", {
 
 export const hero_banners = pgTable("hero_banners", {
 	id: serial().primaryKey().notNull(),
-	user_created: uuid(),
 	date_created: timestamp({ withTimezone: true, mode: 'string' }),
 	image: uuid(),
 	sort: integer(),
 	title: varchar({ length: 255 }),
 }, (table) => [
-	foreignKey({
-			columns: [table.user_created],
-			foreignColumns: [directus_users.id],
-			name: "hero_banners_user_created_directus_users_id_fk"
-		}),
 	foreignKey({
 			columns: [table.image],
 			foreignColumns: [directus_files.id],
@@ -1176,6 +1242,7 @@ export const pub_crawl_events = pgTable("pub_crawl_events", {
 	date: timestamp({ mode: 'string' }),
 	description: text(),
 	whatsapp_community_url: varchar({ length: 255 }),
+	google_sheet_id: varchar({ length: 255 }),
 	groups: jsonb().default([]),
 }, (table) => [
 	foreignKey({
@@ -1486,8 +1553,8 @@ export const trip_signups = pgTable("trip_signups", {
 	allergies: text(),
 	special_notes: text(),
 	willing_to_drive: boolean(),
-	role: varchar({ length: 255 }).default('participant'),
-	status: varchar({ length: 255 }).default('registered'),
+	role: varchar({ length: 255 }).$type<'participant' | 'crew'>().default('participant').notNull(),
+	status: varchar({ length: 255 }).$type<'registered' | 'waitlist' | 'confirmed' | 'cancelled'>().default('registered').notNull(),
 	deposit_paid: boolean().default(false),
 	deposit_paid_at: timestamp({ mode: 'string' }),
 	full_payment_paid: boolean().default(false),
@@ -1525,7 +1592,7 @@ export const trip_activities = pgTable("trip_activities", {
 	max_participants: integer(),
 	is_active: boolean(),
 	display_order: integer(),
-	options: json().default([]),
+	options: json().$type<{ id?: string | null; name?: string | null; price?: number | null }[]>().default([]),
 	max_selections: integer(),
 }, (table) => [
 	foreignKey({
@@ -1601,7 +1668,39 @@ export const system_logs = pgTable("system_logs", {
 	payload: jsonb(),
 	created_at: timestamp({ mode: 'string' }).defaultNow(),
 	acknowledged_at: timestamp({ withTimezone: true, mode: 'string' }),
-});
+	environment: varchar({ length: 32 }),
+	stream: varchar({ length: 32 }),
+	domain: varchar({ length: 64 }),
+	action: varchar({ length: 128 }),
+	severity: varchar({ length: 20 }),
+	outcome: varchar({ length: 20 }),
+	actor_type: varchar({ length: 32 }),
+	actor_id: varchar({ length: 255 }),
+	actor_label: varchar({ length: 255 }),
+	impersonated_by_id: varchar({ length: 255 }),
+	impersonated_by_label: varchar({ length: 255 }),
+	resource_type: varchar({ length: 64 }),
+	resource_id: varchar({ length: 255 }),
+	resource_label: varchar({ length: 255 }),
+	summary: text(),
+	fingerprint: varchar({ length: 128 }),
+	diff: jsonb().$type<{ before?: Record<string, unknown>; after?: Record<string, unknown> }>(),
+	metadata: jsonb().$type<Record<string, unknown>>(),
+	resolved_at: timestamp({ withTimezone: true, mode: 'string' }),
+	resolved_by: varchar({ length: 255 }),
+	resolution_note: text(),
+}, (table) => [
+	index("idx_system_logs_created_at").using("btree", table.created_at.desc().nullsLast()),
+	index("idx_system_logs_stream_created").using("btree", table.stream.asc().nullsLast(), table.created_at.desc().nullsLast()),
+	index("idx_system_logs_domain_created").using("btree", table.domain.asc().nullsLast(), table.created_at.desc().nullsLast()),
+	index("idx_system_logs_action").using("btree", table.action.asc().nullsLast()),
+	index("idx_system_logs_severity_created").using("btree", table.severity.asc().nullsLast(), table.created_at.desc().nullsLast()),
+	index("idx_system_logs_fingerprint").using("btree", table.fingerprint.asc().nullsLast()),
+	index("idx_system_logs_resolved_at").using("btree", table.resolved_at.asc().nullsLast()),
+	index("idx_system_logs_open_alerts")
+		.using("btree", table.created_at.desc().nullsLast())
+		.where(sql`stream = 'alert' AND acknowledged_at IS NULL AND resolved_at IS NULL`),
+]);
 
 export const intro_confidants = pgTable("intro_confidants", {
 	id: serial().primaryKey().notNull(),
@@ -1705,9 +1804,11 @@ export const transactions = pgTable("transactions", {
 	mollie_id: varchar({ length: 255 }).notNull(),
 	access_token: uuid(),
 	webshop_preorder: integer(),
+	membership_processed_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("idx_transactions_created_at").using("btree", table.created_at.asc().nullsLast().op("timestamptz_ops")),
 	index("idx_transactions_user_id").using("btree", table.user_id.asc().nullsLast().op("uuid_ops")),
+	index("idx_transactions_mollie_id").using("btree", table.mollie_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
 			foreignColumns: [directus_users.id],
@@ -1760,6 +1861,20 @@ export const auth_accounts = pgTable("auth_accounts", {
 			foreignColumns: [directus_users.id],
 			name: "auth_accounts_userId_directus_users_id_fk"
 		}).onDelete("cascade"),
+]);
+
+export const borrelbar_settings = pgTable("borrelbar_settings", {
+	id: bigserial({ mode: "bigint" }).primaryKey().notNull(),
+	user_updated: uuid(),
+	date_updated: timestamp({ withTimezone: true, mode: 'string' }),
+	claim_url: text(),
+	is_active: boolean().default(false),
+}, (table) => [
+	foreignKey({
+			columns: [table.user_updated],
+			foreignColumns: [directus_users.id],
+			name: "borrelbar_settings_user_updated_foreign"
+		}),
 ]);
 
 export const auth_sessions = pgTable("auth_sessions", {
@@ -1849,6 +1964,24 @@ export const intro_planning_signups = pgTable("intro_planning_signups", {
 	unique("intro_planning_signups_intro_planning_id_user_id_key").on(table.intro_planning_id, table.user_id),
 ]);
 
+export const webshop_product_variants = pgTable("webshop_product_variants", {
+	id: serial().primaryKey().notNull(),
+	product_id: integer().notNull(),
+	size: varchar({ length: 255 }),
+	color: varchar({ length: 255 }),
+	sku: varchar({ length: 255 }),
+	is_active: boolean().default(true),
+	display_order: integer().default(0),
+	stock_quantity: integer(),
+}, (table) => [
+	index("idx_webshop_product_variants_product").using("btree", table.product_id.asc().nullsLast().op("int4_ops")),
+	foreignKey({
+			columns: [table.product_id],
+			foreignColumns: [webshop_products.id],
+			name: "webshop_product_variants_product_id_webshop_products_id_fk"
+		}).onDelete("cascade"),
+]);
+
 export const intro_settings = pgTable("intro_settings", {
 	id: serial().primaryKey().notNull(),
 	planning_image: uuid(),
@@ -1869,6 +2002,21 @@ export const intro_settings = pgTable("intro_settings", {
 			foreignColumns: [directus_files.id],
 			name: "intro_settings_planning_image_foreign"
 		}).onDelete("set null"),
+]);
+
+export const intro_gallery = pgTable("intro_gallery", {
+	id: serial().primaryKey().notNull(),
+	image: uuid().notNull(),
+	alt: varchar({ length: 255 }),
+	sort_order: integer().default(0).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("idx_intro_gallery_sort").using("btree", table.sort_order.asc().nullsLast().op("int4_ops"), table.id.asc().nullsLast().op("int4_ops")),
+	foreignKey({
+			columns: [table.image],
+			foreignColumns: [directus_files.id],
+			name: "intro_gallery_image_directus_files_id_fk"
+		}).onDelete("cascade"),
 ]);
 
 export const directus_users = pgTable("directus_users", {
@@ -2104,23 +2252,6 @@ export const directus_deployment_runs = pgTable("directus_deployment_runs", {
 		}).onDelete("set null"),
 ]);
 
-export const webshop_product_variants = pgTable("webshop_product_variants", {
-	id: serial().primaryKey().notNull(),
-	product_id: integer().notNull(),
-	size: varchar({ length: 255 }),
-	color: varchar({ length: 255 }),
-	sku: varchar({ length: 255 }),
-	is_active: boolean().default(true),
-	display_order: integer().default(0),
-}, (table) => [
-	index("idx_webshop_product_variants_product").using("btree", table.product_id.asc().nullsLast().op("int4_ops")),
-	foreignKey({
-			columns: [table.product_id],
-			foreignColumns: [webshop_products.id],
-			name: "webshop_product_variants_product_id_webshop_products_id_fk"
-		}).onDelete("cascade"),
-]);
-
 export const webshop_drop_windows = pgTable("webshop_drop_windows", {
 	id: serial().primaryKey().notNull(),
 	name: varchar({ length: 255 }).notNull(),
@@ -2177,6 +2308,7 @@ export const webshop_preorder_lines = pgTable("webshop_preorder_lines", {
 	unit_price: numeric({ precision: 10, scale:  5 }).notNull(),
 	product_name_snapshot: varchar({ length: 255 }),
 	variant_label_snapshot: varchar({ length: 255 }),
+	custom_field_values: jsonb(),
 }, (table) => [
 	index("idx_webshop_preorder_lines_preorder").using("btree", table.preorder_id.asc().nullsLast().op("int4_ops")),
 	foreignKey({
@@ -2194,31 +2326,6 @@ export const webshop_preorder_lines = pgTable("webshop_preorder_lines", {
 			foreignColumns: [webshop_product_variants.id],
 			name: "webshop_preorder_lines_variant_id_webshop_product_variants_id_f"
 		}).onDelete("set null"),
-]);
-
-export const webshop_products = pgTable("webshop_products", {
-	id: serial().primaryKey().notNull(),
-	drop_window_id: integer(),
-	type: varchar({ length: 255 }).default('item').notNull(),
-	name: varchar({ length: 255 }).notNull(),
-	slug: varchar({ length: 255 }).notNull(),
-	description: text(),
-	price: numeric({ precision: 10, scale:  5 }).notNull(),
-	deposit_amount: numeric({ precision: 10, scale:  5 }).notNull(),
-	size_chart: jsonb(),
-	is_active: boolean().default(true),
-	display_order: integer().default(0),
-	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
-	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
-	max_orders: integer(),
-}, (table) => [
-	index("idx_webshop_products_drop_window").using("btree", table.drop_window_id.asc().nullsLast().op("int4_ops")),
-	foreignKey({
-			columns: [table.drop_window_id],
-			foreignColumns: [webshop_drop_windows.id],
-			name: "webshop_products_drop_window_id_webshop_drop_windows_id_fk"
-		}).onDelete("set null"),
-	unique("uq_webshop_products_slug").on(table.slug),
 ]);
 
 export const intro_groups = pgTable("intro_groups", {
@@ -2276,4 +2383,159 @@ export const intro_group_members = pgTable("intro_group_members", {
 			foreignColumns: [directus_users.id],
 			name: "intro_group_members_added_by_fkey"
 		}).onDelete("set null"),
+]);
+
+export const webshop_products = pgTable("webshop_products", {
+	id: serial().primaryKey().notNull(),
+	drop_window_id: integer(),
+	type: varchar({ length: 255 }).default('item').notNull(),
+	name: varchar({ length: 255 }).notNull(),
+	slug: varchar({ length: 255 }).notNull(),
+	description: text(),
+	price: numeric({ precision: 10, scale:  5 }).notNull(),
+	deposit_amount: numeric({ precision: 10, scale:  5 }).notNull(),
+	size_chart: jsonb(),
+	is_active: boolean().default(true),
+	display_order: integer().default(0),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+	max_orders: integer(),
+	stock_quantity: integer(),
+	custom_fields: jsonb(),
+}, (table) => [
+	index("idx_webshop_products_drop_window").using("btree", table.drop_window_id.asc().nullsLast().op("int4_ops")),
+	foreignKey({
+			columns: [table.drop_window_id],
+			foreignColumns: [webshop_drop_windows.id],
+			name: "webshop_products_drop_window_id_webshop_drop_windows_id_fk"
+		}).onDelete("set null"),
+	unique("uq_webshop_products_slug").on(table.slug),
+]);
+
+export const pizza_rounds = pgTable("pizza_rounds", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	creator_id: uuid().notNull(),
+	title: varchar({ length: 100 }).notNull(),
+	note: text(),
+	closes_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	status: varchar({ length: 10 }).default('open').notNull(),
+	payment_link: varchar({ length: 300 }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	index("idx_pizza_rounds_creator").using("btree", table.creator_id.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.creator_id],
+			foreignColumns: [directus_users.id],
+			name: "pizza_rounds_creator_id_directus_users_id_fk"
+		}).onDelete("cascade"),
+	check("pizza_rounds_status_check", sql`${table.status} IN ('open', 'closed', 'paid')`),
+]);
+
+export const pizza_orders = pgTable("pizza_orders", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	round_id: uuid().notNull(),
+	user_id: uuid().notNull(),
+	item_name: varchar({ length: 100 }).notNull(),
+	size: varchar({ length: 20 }),
+	note: varchar({ length: 200 }),
+	price: numeric({ precision: 8, scale:  2 }).notNull(),
+	pay_confirmed_at: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+	added_to_order_at: timestamp({ withTimezone: true, mode: 'string' }),
+	paid_at: timestamp({ withTimezone: true, mode: 'string' }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	index("idx_pizza_orders_round").using("btree", table.round_id.asc().nullsLast().op("uuid_ops")),
+	index("idx_pizza_orders_user").using("btree", table.user_id.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.round_id],
+			foreignColumns: [pizza_rounds.id],
+			name: "pizza_orders_round_id_pizza_rounds_id_fk"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.user_id],
+			foreignColumns: [directus_users.id],
+			name: "pizza_orders_user_id_directus_users_id_fk"
+		}).onDelete("cascade"),
+	check("pizza_orders_price_check", sql`${table.price} > 0`),
+]);
+
+export const camera_photographers = pgTable("camera_photographers", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	user_id: uuid().notNull(),
+	admitted_on: date().default(sql`CURRENT_DATE`).notNull(),
+	route: varchar({ length: 100 }),
+	experienced: boolean().default(false).notNull(),
+	note: varchar({ length: 300 }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	unique("camera_photographers_user_id_unique").on(table.user_id),
+	foreignKey({
+			columns: [table.user_id],
+			foreignColumns: [directus_users.id],
+			name: "camera_photographers_user_id_directus_users_id_fk"
+		}).onDelete("cascade"),
+]);
+
+export const camera_requests = pgTable("camera_requests", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	requester_id: uuid().notNull(),
+	event_id: integer(),
+	event_name: varchar({ length: 255 }).notNull(),
+	start_date: date().notNull(),
+	start_time: time(),
+	end_date: date().notNull(),
+	end_time: time(),
+	proposed_photographer_id: uuid(),
+	assigned_photographer_id: uuid(),
+	note: varchar({ length: 500 }),
+	note_admin: varchar({ length: 500 }),
+	status: varchar({ length: 12 }).default('requested').notNull(),
+	photo_status: varchar({ length: 12 }).default('not_started').notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("idx_camera_requests_requester").using("btree", table.requester_id.asc().nullsLast().op("uuid_ops")),
+	index("idx_camera_requests_period").using("btree", table.start_date.asc().nullsLast().op("date_ops"), table.end_date.asc().nullsLast().op("date_ops")),
+	foreignKey({
+			columns: [table.requester_id],
+			foreignColumns: [directus_users.id],
+			name: "camera_requests_requester_id_directus_users_id_fk"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.event_id],
+			foreignColumns: [events.id],
+			name: "camera_requests_event_id_events_id_fk"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.proposed_photographer_id],
+			foreignColumns: [camera_photographers.id],
+			name: "camera_requests_proposed_photographer_fk"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.assigned_photographer_id],
+			foreignColumns: [camera_photographers.id],
+			name: "camera_requests_assigned_photographer_fk"
+		}).onDelete("set null"),
+	check("camera_requests_status_check", sql`${table.status} IN ('requested', 'approved', 'rejected', 'cancelled')`),
+	check("camera_requests_period_check", sql`${table.end_date} >= ${table.start_date}`),
+	check("camera_requests_photo_status_check", sql`${table.photo_status} IN ('not_started', 'editing', 'done')`),
+]);
+
+export const camera_loans = pgTable("camera_loans", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	request_id: uuid().notNull(),
+	handed_out_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	checklist: jsonb().notNull(),
+	handout_note: varchar({ length: 500 }),
+	returned_on: date(),
+	condition_on_return: varchar({ length: 500 }),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	index("idx_camera_loans_open").using("btree", table.returned_on.asc().nullsLast().op("date_ops")),
+	unique("camera_loans_request_id_unique").on(table.request_id),
+	foreignKey({
+			columns: [table.request_id],
+			foreignColumns: [camera_requests.id],
+			name: "camera_loans_request_id_camera_requests_id_fk"
+		}).onDelete("cascade"),
 ]);

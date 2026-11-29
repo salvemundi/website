@@ -1,67 +1,94 @@
-import AuditLogIsland from '@/components/islands/admin/AuditLogIsland';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
+import Link from '@/components/ui/Link';
+import { ChevronLeft } from 'lucide-react';
+import { Button, Container, Group, Stack, Title } from '@mantine/core';
+import BeheerGuard from '@/components/ui/beheer/BeheerGuard';
+import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
+import AuditLogIsland from '@/components/islands/beheer/AuditLogIsland';
+import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { canAccess } from '@/shared/lib/permissions';
 import {
-    getPendingSignupsAction,
+    getAlertGroupsAction,
     getAuditSettingsAction,
-    getSystemLogsAction,
-    getQueueStatusAction
+    getLoggingOverviewAction,
+    getPendingSignupsAction,
+    getStructuredLogsAction,
 } from '@/server/actions/infrastructure/audit.actions';
 
+const GUARD_TITLE = 'Audit Logboek';
+const GUARD_DESCRIPTION = 'Deze systeemfunctie is exclusief gereserveerd voor de ICT-commissie.';
+
 export default async function AuditLoggingPage() {
+    const session = await getEnrichedSession();
+    if (!session || !canAccess(session.user.committees, 'logging')) {
+        return (
+            <BeheerGuard
+                feature="logging"
+                title={GUARD_TITLE}
+                description={GUARD_DESCRIPTION}
+            >
+                <Container size="xl" py="lg">
+                    <BeheerUnauthorized
+                        title={GUARD_TITLE}
+                        description={GUARD_DESCRIPTION}
+                    />
+                </Container>
+            </BeheerGuard>
+        );
+    }
+
     const [
+        overviewRes,
+        alertsRes,
+        auditRes,
+        healthRes,
+        telemetryRes,
         signupsRes,
         settingsRes,
-        adminLogsRes,
-        systemLogsRes,
-        queueRes
     ] = await Promise.all([
+        getLoggingOverviewAction('14d'),
+        getAlertGroupsAction({ includeResolved: false }),
+        getStructuredLogsAction({ stream: 'audit', limit: 50, offset: 0 }),
+        getStructuredLogsAction({ stream: 'health', limit: 50, offset: 0 }),
+        getStructuredLogsAction({ stream: 'telemetry', limit: 50, offset: 0 }),
         getPendingSignupsAction(),
         getAuditSettingsAction(),
-        getSystemLogsAction(50, 'admin'),
-        getSystemLogsAction(50, 'system'),
-        getQueueStatusAction()
     ]);
-    
-    const combinedResolvedNames = {
-        ...(adminLogsRes.success ? adminLogsRes.resolvedNames || {} : {}),
-        ...(systemLogsRes.success ? systemLogsRes.resolvedNames || {} : {})
-    };
 
     const initialData = {
+        overview: overviewRes.success ? overviewRes.data : null,
+        alerts: alertsRes.success ? alertsRes.data : { groups: [], openCount: 0 },
+        auditLogs: auditRes.success ? { logs: auditRes.data.logs, total: auditRes.data.totalCount } : { logs: [], total: 0 },
+        healthLogs: healthRes.success ? { logs: healthRes.data.logs, total: healthRes.data.totalCount } : { logs: [], total: 0 },
+        telemetryLogs: telemetryRes.success ? { logs: telemetryRes.data.logs, total: telemetryRes.data.totalCount } : { logs: [], total: 0 },
         signups: signupsRes.success ? signupsRes.data : [],
         manualApproval: settingsRes.success ? settingsRes.data.manual_approval : false,
-        adminLogs: adminLogsRes.success ? adminLogsRes.data : [],
-        adminLogsTotal: adminLogsRes.success ? adminLogsRes.totalCount : 0,
-        systemLogs: systemLogsRes.success ? systemLogsRes.data : [],
-        systemLogsTotal: systemLogsRes.success ? systemLogsRes.totalCount : 0,
-        queueData: queueRes.success ? queueRes.data.queues : null,
-        idNameLookup: combinedResolvedNames
     };
 
     return (
-        <AdminPageShell
-            title="Audit & Logboek"
-            backHref="/beheer"
-            actions={
-                <div className="flex items-center gap-4 bg-(--beheer-card-soft) px-4 py-2 rounded-2xl border border-(--beheer-border)/50 shadow-sm">
-                    <div className="flex flex-col items-center px-2">
-                        <span className="text-[10px] font-semibold text-(--beheer-text-muted) leading-none mb-1">Wachtrij</span>
-                        <span className="text-sm font-bold text-(--beheer-text) leading-none">{initialData.signups.length}</span>
-                    </div>
-                    <div className="w-px h-6 bg-(--beheer-border)/20" />
-                    <div className="flex flex-col items-center px-2">
-                        <span className="text-[10px] font-semibold text-(--beheer-text-muted) leading-none mb-1">Commissie</span>
-                        <span className="text-sm font-bold text-(--beheer-text) leading-none">{initialData.adminLogsTotal}</span>
-                    </div>
-                    <div className="w-px h-6 bg-(--beheer-border)/20" />
-                    <div className="flex flex-col items-center px-2">
-                        <span className="text-[10px] font-semibold text-(--beheer-text-muted) leading-none mb-1">Systeem</span>
-                        <span className="text-sm font-bold text-(--beheer-text) leading-none">{initialData.systemLogsTotal}</span>
-                    </div>
-                </div>
-            }
+        <BeheerGuard
+            feature="logging"
+            title={GUARD_TITLE}
+            description={GUARD_DESCRIPTION}
         >
-            <AuditLogIsland initialData={initialData} />
-        </AdminPageShell>
+            <Container size="xl" py="lg">
+                <Stack gap="lg">
+                    <Group gap="md" wrap="wrap">
+                        <Button
+                            component={Link}
+                            href="/beheer"
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Terug
+                        </Button>
+                        <Title order={1} size="h2" c="brand">
+                            Logboek &amp; Monitoring
+                        </Title>
+                    </Group>
+
+                    <AuditLogIsland initialData={initialData} />
+                </Stack>
+            </Container>
+        </BeheerGuard>
     );
 }

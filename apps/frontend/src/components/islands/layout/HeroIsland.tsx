@@ -1,16 +1,29 @@
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ChevronRight } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import {
+    Anchor,
+    AspectRatio,
+    Card,
+    Container,
+    Grid,
+    GridCol,
+    Group,
+    Stack,
+    Text,
+    ThemeIcon,
+    Title,
+} from '@mantine/core';
 import type { HeroBanner } from '@salvemundi/validations/schema/home.zod';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
+import { toLocalISOString } from '@/lib/utils/date-utils';
 import { formatDateRange } from '@/shared/lib/utils/date';
-import dynamic from 'next/dynamic';
-
-const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.HeroCarousel));
-
 import { getActivityUrl } from '@/shared/lib/utils/activity';
 import { type ExtendedSession } from '@/types/auth';
+
+const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.HeroCarousel));
 
 interface HeroIslandProps {
     banners?: HeroBanner[];
@@ -18,105 +31,96 @@ interface HeroIslandProps {
     initialSession?: ExtendedSession | null;
 }
 
-export async function HeroIsland({ banners = [], activiteiten = [], initialSession }: HeroIslandProps) {
+export function HeroIsland({ banners = [], activiteiten = [], initialSession }: HeroIslandProps) {
     const isAuthenticated = !!initialSession?.user;
 
     const slideUrls = banners.length
-        ? banners
+        ? [...banners]
             .sort((a, b) => a.display_order - b.display_order)
-            .map((b) => getImageUrl(b.afbeelding_id, {
-                width: 1200,
-                height: 800,
-                fit: 'cover',
-                quality: 90
-            }))
-        : [getImageUrl(null, { width: 1200, height: 800, quality: 90 })];
+            .map((b) => getImageUrl(b.afbeelding_id))
+        : [getImageUrl(null)];
 
-    const nextEvent = (() => {
-        if (!activiteiten.length) return null;
-        const now = new Date();
-        const upcoming = activiteiten
-            .filter((a) => {
-                const date = new Date(a.event_date);
-                if (Number.isNaN(date.valueOf())) return false;
-                const endOfDay = new Date(date);
-                endOfDay.setHours(23, 59, 59, 999);
-                return endOfDay >= now;
-            })
-            .sort((a, b) => new Date(a.event_date).valueOf() - new Date(b.event_date).valueOf());
-        return upcoming[0] ?? null;
-    })();
+    const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
+    const nextEvent: Activiteit | null = activiteiten
+        .filter((a) => (a.event_date_end || a.event_date).slice(0, 10) >= today)
+        .sort((a, b) => a.event_date.localeCompare(b.event_date))
+        .at(0) ?? null;
 
     const showMembershipLink = !isAuthenticated;
 
     return (
-        <section
-            id="home"
-            className="relative justify-self-center overflow-hidden w-full pt-fluid-xl pb-fluid-lg"
-        >
-            <div className="mx-auto max-w-app px-4 sm:px-6 lg:px-8">
-                <div className="relative w-full px-0">
-                    <div className="grid gap-5 sm:gap-6 md:grid-cols-[3fr_2fr] md:gap-6 lg:gap-10 xl:gap-12 md:items-center">
-                        <div className="@container space-y-5 sm:space-y-6 md:space-y-8 lg:space-y-10 min-w-0">
-                            <div className="space-y-3 sm:space-y-4 md:space-y-6">
-                                <h1 className="text-gradient-animated text-[clamp(1.75rem,8.2cqw,4.5rem)] font-black leading-tight pb-1">
-                                    <span className="block w-full">Studievereniging</span>
-                                    <span className="block w-full">Salve Mundi</span>
-                                </h1>
-                                <p className="text-xs leading-relaxed text-(--text-muted) sm:text-sm md:text-lg lg:max-w-xl">
-                                    Dè studievereniging voor HBO-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
-                                </p>
-                            </div>
+        <Container component="section" id="home">
+            <Grid gap="xl" align="center">
+                <GridCol span={{ base: 12, md: 7 }}>
+                    <Stack gap="xl">
+                        <Stack gap="md">
+                            <Title order={1} fz={{ base: '2.5rem', md: '4rem' }} lh={1.1}>
+                                <Text span inherit display="block">Studievereniging</Text>
+                                <Text span inherit c="brand" display="block">Salve Mundi</Text>
+                            </Title>
+                            <Text size="lg" c="dimmed" maw={560}>
+                                Dè studievereniging voor HBO-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
+                            </Text>
+                        </Stack>
 
-                            <div className="w-full max-w-full">
-                                <div className="flex flex-wrap gap-3 sm:gap-4 min-h-[116px] h-auto">
-                                    {showMembershipLink ? (
-                                        <Link href="/lidmaatschap" className="block w-full transition-transform hover:scale-[1.02] group/lid">
-                                            <div className="w-full max-w-full rounded-2xl sm:rounded-3xl bg-(--bg-card) dark:border dark:border-white/10 p-3 sm:p-4 md:p-6 shadow-lg backdrop-blur cursor-pointer flex items-center justify-between gap-3 sm:gap-4 h-full">
-                                                <div className="flex-1 min-w-0 overflow-hidden">
-                                                    <p className="text-[0.6rem] sm:text-xs font-semibold uppercase tracking-wide text-purple-300/60 dark:text-white/60">Word lid</p>
-                                                    <p className="mt-1 sm:mt-2 text-sm sm:text-base md:text-lg font-bold text-purple-300 dark:text-white truncate">Sluit je aan bij Salve Mundi</p>
-                                                    <p className="mt-0.5 sm:mt-1 text-[0.7rem] sm:text-xs md:text-sm text-(--text-muted) line-clamp-2">Ontdek alle voordelen van een lidmaatschap!</p>
-                                                </div>
-                                                <div className="shrink-0 h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-purple-300/10 dark:bg-transparent text-purple-300 dark:text-white flex items-center justify-center shadow-md dark:shadow-none group-hover/lid:bg-brand-primary dark:group-hover/lid:bg-gradient-theme group-hover/lid:text-white">
-                                                    <ChevronRight className="h-5 w-5" />
-                                                </div>
-                                            </div>
-                                        </Link>
-                                    ) : nextEvent ? (
-                                        <Link href={getActivityUrl({ name: nextEvent.name || '', custom_url: nextEvent.custom_url })} className="block w-full transition-transform hover:scale-[1.02] group/event">
-                                            <div className="w-full rounded-2xl sm:rounded-3xl bg-(--bg-card) dark:border dark:border-white/10 p-4 sm:p-6 shadow-lg backdrop-blur cursor-pointer flex items-center justify-between gap-4 h-full">
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="text-[0.65rem] sm:text-xs font-semibold uppercase tracking-[0.2em] text-purple-300/60 dark:text-white/60">Volgende activiteit</p>
-                                                    <p className="mt-2 text-base sm:text-lg font-bold text-purple-300 dark:text-white truncate">{nextEvent.name} • {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}</p>
-                                                    <p className="mt-1 text-xs sm:text-sm text-(--text-muted) line-clamp-2">{nextEvent.description ?? 'Kom gezellig langs!'}</p>
-                                                </div>
-                                                <div className="shrink-0 h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-purple-300/10 dark:bg-transparent text-purple-300 dark:text-white flex items-center justify-center shadow-md dark:shadow-none group-hover/event:bg-brand-primary dark:group-hover/event:bg-gradient-theme group-hover/event:text-white">
-                                                    <ChevronRight className="h-5 w-5" />
-                                                </div>
-                                            </div>
-                                        </Link>
-                                    ) : (
-                                        <div className="w-full rounded-2xl sm:rounded-3xl bg-(--bg-card) dark:border dark:border-white/10 p-4 sm:p-6 shadow-lg backdrop-blur h-full">
-                                            <p className="text-[0.65rem] sm:text-xs font-semibold uppercase tracking-[0.2em] text-purple-300/60 dark:text-white/60">Volgende activiteit</p>
-                                            <p className="mt-2 text-base sm:text-lg font-bold text-purple-300 dark:text-white">Binnenkort meer activiteiten</p>
-                                            <p className="mt-1 text-xs sm:text-sm text-(--text-muted) line-clamp-2">Check regelmatig onze agenda.</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
+                        {showMembershipLink ? (
+                            <Anchor component={Link} href="/lidmaatschap" underline="never">
+                                <Card>
+                                    <Group justify="space-between" wrap="nowrap" gap="md">
+                                        <Stack gap={4}>
+                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Word lid</Text>
+                                            <Text size="lg" fw={700} truncate>Sluit je aan bij Salve Mundi</Text>
+                                            <Text size="sm" c="dimmed" lineClamp={2}>Ontdek alle voordelen van een lidmaatschap!</Text>
+                                        </Stack>
+                                        <ThemeIcon size="lg">
+                                            <ChevronRight size={20} />
+                                        </ThemeIcon>
+                                    </Group>
+                                </Card>
+                            </Anchor>
+                        ) : nextEvent ? (
+                            <Anchor
+                                component={Link}
+                                href={getActivityUrl({ name: nextEvent.name || '', custom_url: nextEvent.custom_url })}
+                                underline="never"
+                            >
+                                <Card>
+                                    <Group justify="space-between" wrap="nowrap" gap="md">
+                                        <Stack gap={4}>
+                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
+                                            <Text size="lg" fw={700} truncate>
+                                                {nextEvent.name} • {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
+                                            </Text>
+                                            <Text size="sm" c="dimmed" lineClamp={2}>
+                                                {nextEvent.description ?? 'Kom gezellig langs!'}
+                                            </Text>
+                                        </Stack>
+                                        <ThemeIcon size="lg">
+                                            <ChevronRight size={20} />
+                                        </ThemeIcon>
+                                    </Group>
+                                </Card>
+                            </Anchor>
+                        ) : (
+                            <Card>
+                                <Stack gap={4}>
+                                    <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
+                                    <Text size="lg" fw={700}>Binnenkort meer activiteiten</Text>
+                                    <Text size="sm" c="dimmed">Check regelmatig onze agenda.</Text>
+                                </Stack>
+                            </Card>
+                        )}
+                    </Stack>
+                </GridCol>
 
-                        {/* ── Rechts: Swiper afbeeldingsgalerij ───────────────────── */}
-                        <div className="flex flex-wrap gap-3 sm:gap-4 min-w-0">
-                            <div className="relative w-full rounded-2xl sm:rounded-3xl bg-(--bg-card)/80 shadow-2xl backdrop-blur-xl overflow-hidden aspect-3/2">
-                                <HeroCarousel slideUrls={slideUrls} />
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-        </section>
+                <GridCol span={{ base: 12, md: 5 }}>
+                    <Card p={0} style={{ overflow: 'hidden' }}>
+                        <AspectRatio ratio={3 / 2}>
+                            <HeroCarousel slideUrls={slideUrls} />
+                        </AspectRatio>
+                    </Card>
+                </GridCol>
+            </Grid>
+        </Container>
     );
 }

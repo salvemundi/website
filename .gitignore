@@ -28,6 +28,9 @@ scratch/
 .env.production
 .env.local
 .env.*.local
+.env.acc
+.env.prod
+.env.mobile-acc
 !.env.example
 
 # Typescript
@@ -46,6 +49,10 @@ tmp/
 PROJECT_STATUS.md
 DESIGN_STANDARDS.md
 .vscode
+tests/logging-e2e/
+
+# Lokale database-init (packages/db/dev/init-local-db.mjs)
+packages/db/dev/.tmp/
 
 # RedisInsight
 infrastructure/databases.json
@@ -57,3 +64,6 @@ apps/frontend/public/sw.js.map
 playwright-report/
 scripts/
 .antigravity/
+.agents/
+
+.DS_Store

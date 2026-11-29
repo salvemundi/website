@@ -1,19 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-
-const flipStyles = `
-    @keyframes slideDownIn {
-        0% { transform: translateY(-100%); opacity: 0; }
-        100% { transform: translateY(0%); opacity: 1; }
-    }
-    @keyframes slideDownOut {
-        0% { transform: translateY(0%); opacity: 1; }
-        100% { transform: translateY(100%); opacity: 0; }
-    }
-    .digit-in { animation: slideDownIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-    .digit-out { animation: slideDownOut 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-`;
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { Box, Button, Group, Stack, Text, Title } from '@mantine/core';
 
 interface FlipClockProps {
     targetDate: string;
@@ -34,29 +24,53 @@ const FlipDigit: React.FC<{ digit: number }> = ({ digit }) => {
     }, [digit, current]);
 
     return (
-        <div className="relative w-8 h-16 sm:w-14 sm:h-28 lg:w-16 lg:h-32 overflow-hidden"
+        <Box
+            pos="relative"
+            h={{ base: 64, sm: 112, lg: 128 }}
+            w={{ base: 32, sm: 56, lg: 64 }}
             style={{
+                overflow: 'hidden',
                 maskImage: 'linear-gradient(to bottom, transparent, black 15%, black 85%, transparent)',
-                WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 15%, black 85%, transparent)'
-            }}>
-
+                WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 15%, black 85%, transparent)',
+            }}
+        >
             {previous !== null && (
-                <div
+                <Text
                     key={`prev-${previous}`}
-                    className="absolute inset-0 flex items-center justify-center font-black text-4xl sm:text-5xl md:text-6xl leading-none text-(--text-main) digit-out"
+                    fw={900}
+                    lh={1}
+                    fz={{ base: '2.25rem', sm: '3rem', md: '3.75rem' }}
+                    pos="absolute"
+                    inset={0}
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        animation: 'slideDownOut 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                    }}
                     onAnimationEnd={() => setPrevious(null)}
                 >
                     {previous}
-                </div>
+                </Text>
             )}
 
-            <div
+            <Text
                 key={`curr-${current}`}
-                className="absolute inset-0 flex items-center justify-center font-black text-4xl sm:text-5xl md:text-6xl leading-none text-(--text-main) digit-in"
+                fw={900}
+                lh={1}
+                fz={{ base: '2.25rem', sm: '3rem', md: '3.75rem' }}
+                pos="absolute"
+                inset={0}
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    animation: 'slideDownIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                }}
             >
                 {current}
-            </div>
-        </div>
+            </Text>
+        </Box>
     );
 };
 
@@ -64,16 +78,16 @@ const FlipBlock: React.FC<{ value: number; label: string }> = ({ value, label })
     const digits = Math.max(value, 0).toString().padStart(2, '0').split('').map(Number);
 
     return (
-        <div className="flex flex-col items-center gap-2">
-            <div className="flex gap-0">
+        <Stack align="center" gap="xs">
+            <Group gap={0}>
                 {digits.map((digit, index) => (
                     <FlipDigit key={index} digit={digit} />
                 ))}
-            </div>
-            <span className="text-[10px] sm:text-xs font-bold text-purple-600 dark:text-purple-400 opacity-70">
+            </Group>
+            <Text size="xs" fw={700} c="brand" style={{ opacity: 0.8 }}>
                 {label}
-            </span>
-        </div>
+            </Text>
+        </Stack>
     );
 };
 
@@ -142,48 +156,45 @@ const FlipClock: React.FC<FlipClockProps> = ({ targetDate, title, href, serverTi
     const isLive = timeLeft.days === 0 && timeLeft.hours === 0 && timeLeft.minutes === 0 && timeLeft.seconds === 0;
 
     return (
-        <div className="flex flex-col items-center">
-            <style>{flipStyles}</style>
-
+        <Stack align="center" gap="lg">
             {title && (
-                <div className="text-center mb-8">
-                    <h2 className="text-[clamp(1.5rem,6cqw,3rem)] font-black text-purple-800 dark:text-purple-200 tracking-tight mb-2">
+                <Stack align="center" gap={4} ta="center">
+                    <Title order={2} c="brand" style={{ fontSize: 'clamp(1.5rem, 6cqw, 3rem)' }}>
                         {title}
-                    </h2>
-                    <p className="text-sm sm:text-base font-semibold text-purple-600 dark:text-purple-400 opacity-80">
+                    </Title>
+                    <Text size="md" fw={600} c="brand" style={{ opacity: 0.8 }}>
                         Begint over
-                    </p>
-                </div>
+                    </Text>
+                </Stack>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-3">
-                <FlipBlock value={timeLeft.days} label="Dagen" />
-                <span className="hidden min-[340px]:block text-xl sm:text-3xl lg:text-4xl font-black text-(--theme-purple)/20 pb-6">-</span>
+            <Group justify="center" align="center" gap="sm" wrap="wrap">
+                <FlipBlock value={timeLeft.days} label={timeLeft.days === 1 ? 'Dag' : 'Dagen'} />
+                <Text fw={900} c="brand" opacity={0.25} fz={{ base: '1.25rem', sm: '1.875rem', lg: '2.25rem' }} pb="lg" visibleFrom="xs">
+                    -
+                </Text>
                 <FlipBlock value={timeLeft.hours} label="Uur" />
-                <span className="hidden min-[340px]:block text-xl sm:text-3xl lg:text-4xl font-black text-(--theme-purple)/20 pb-6">-</span>
+                <Text fw={900} c="brand" opacity={0.25} fz={{ base: '1.25rem', sm: '1.875rem', lg: '2.25rem' }} pb="lg" visibleFrom="xs">
+                    -
+                </Text>
                 <FlipBlock value={timeLeft.minutes} label="Min" />
-                <span className="hidden min-[340px]:block text-xl sm:text-3xl lg:text-4xl font-black text-(--theme-purple)/20 pb-6">-</span>
+                <Text fw={900} c="brand" opacity={0.25} fz={{ base: '1.25rem', sm: '1.875rem', lg: '2.25rem' }} pb="lg" visibleFrom="xs">
+                    -
+                </Text>
                 <FlipBlock value={timeLeft.seconds} label="Sec" />
-            </div>
+            </Group>
 
             {href && !isLive && (
-                <div className="mt-8">
-                    <a
-                        href={href}
-                        className="group relative inline-flex items-center gap-2 px-8 py-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-2xl transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1 overflow-hidden"
-                    >
-                        <span className="relative z-10 flex items-center gap-2">
-                            Bekijk Activiteit
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-hover:translate-x-1">
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                                <polyline points="12 5 19 12 12 19"></polyline>
-                            </svg>
-                        </span>
-                        <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                    </a>
-                </div>
+                <Button
+                    component={Link}
+                    href={href}
+                    size="lg"
+                    rightSection={<ArrowRight size={18} />}
+                >
+                    Bekijk Activiteit
+                </Button>
             )}
-        </div>
+        </Stack>
     );
 };
 

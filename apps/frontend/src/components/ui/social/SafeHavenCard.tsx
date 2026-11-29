@@ -1,10 +1,10 @@
 import Image from 'next/image';
-import type { SafeHaven } from '@salvemundi/validations/schema/safe-havens.zod';
 import { Phone } from 'lucide-react';
+import { Alert, Box, Card, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import type { SafeHaven } from '@salvemundi/validations/schema/safe-havens.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
-
-import { BRAND_CONFIG } from '@/lib/config/brand';
+import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
 
 interface SafeHavenCardProps {
     safeHaven?: SafeHaven;
@@ -12,74 +12,81 @@ interface SafeHavenCardProps {
 
 export default function SafeHavenCard({ safeHaven }: SafeHavenCardProps) {
     const imageUrl = safeHaven?.image
-        ? getImageUrl(safeHaven.image, { width: 200, height: 200, fit: 'cover' })
+        ? getImageUrl(safeHaven.image)
         : null;
 
     return (
-        <div
-            className="flex flex-col squircle-lg bg-bg-main/30 border border-border-color p-5 sm:p-6 transition-all duration-300 hover:border-purple-300 dark:hover:border-white/20 shadow-sm hover:shadow-md h-full"
-        >
-            <div className="flex items-center gap-4">
-                <div className="relative h-16 w-16 sm:h-20 sm:w-20 overflow-hidden squircle shadow-md shrink-0 bg-bg-main">
+        <Card h="100%" padding="lg" style={{ display: 'flex', flexDirection: 'column' }}>
+            <Group gap="md" wrap="nowrap">
+                <Box
+                    pos="relative"
+                    w={{ base: 64, sm: 80 }}
+                    h={{ base: 64, sm: 80 }}
+                    bg="var(--mantine-color-body)"
+                    style={{
+                        flexShrink: 0,
+                        overflow: 'hidden',
+                        borderRadius: 'var(--mantine-radius-md)',
+                        boxShadow: 'var(--mantine-shadow-md)',
+                    }}
+                >
                     {imageUrl ? (
                         <Image
                             src={imageUrl}
                             alt={safeHaven?.contact_name || 'Safe Haven'}
                             fill
-                            unoptimized
+                            sizes="80px"
                             className="object-cover"
                         />
                     ) : (
-                        <>
-                            <Image
-                                src={BRAND_CONFIG.logoFallbackLight}
-                                alt={safeHaven?.contact_name || 'Safe Haven'}
-                                fill
-                                unoptimized
-                                className="object-cover dark:hidden"
-                            />
-                            <Image
-                                src={BRAND_CONFIG.logoFallbackDark}
-                                alt={safeHaven?.contact_name || 'Safe Haven'}
-                                fill
-                                unoptimized
-                                className="object-cover hidden dark:block"
-                            />
-                        </>
+                        <FallbackLogo
+                            alt={safeHaven?.contact_name || 'Safe Haven'}
+                            className="object-cover"
+                        />
                     )}
-                </div>
-                <div className="min-w-0 flex-1">
-                    <h3 className="text-lg sm:text-xl font-bold text-theme-purple truncate">
-                        {safeHaven?.contact_name || ''}
-                    </h3>
-                    <p className="text-sm font-semibold text-purple-500">
-                        Safe Haven
-                    </p>
-                </div>
-            </div>
+                </Box>
 
-            <div className="mt-5 space-y-2">
+                <Stack gap={2} miw={0} flex={1}>
+                    <Title order={3} size="h4" c="brand" lineClamp={1}>
+                        {safeHaven?.contact_name || ''}
+                    </Title>
+                    <Text size="sm" fw={600} c="brand">
+                        Safe Haven
+                    </Text>
+                </Stack>
+            </Group>
+
+            <Stack gap="xs" mt="lg">
                 {safeHaven?.email || safeHaven?.phone_number ? (
                     <>
-                        <ObfuscatedEmail
-                            email={safeHaven.email || ''}
-                            className="flex items-center gap-3 rounded-xl bg-bg-card border border-border-color p-3 text-sm font-medium text-text-main hover:border-purple-300 transition-colors w-full shadow-sm"
-                        />
+                        <Paper p="sm" bg="var(--mantine-color-body)" style={{ border: '1px solid var(--mantine-color-default-border)' }}>
+                            <ObfuscatedEmail
+                                email={safeHaven.email || ''}
+                                size="sm"
+                                fullWidth
+                            />
+                        </Paper>
                         {safeHaven.phone_number && (
-                            <div className="flex items-center gap-3 rounded-xl bg-bg-card border border-border-color p-3 text-sm font-medium text-text-main shadow-sm">
-                                <Phone className="h-4 w-4 text-purple-400" />
-                                <span>{safeHaven.phone_number}</span>
-                            </div>
+                            <Paper p="sm" bg="var(--mantine-color-body)" style={{ border: '1px solid var(--mantine-color-default-border)' }}>
+                                <Group gap="sm">
+                                    <Text span c="brand" lh={1}>
+                                        <Phone size={16} />
+                                    </Text>
+                                    <Text size="sm" fw={500}>
+                                        {safeHaven.phone_number}
+                                    </Text>
+                                </Group>
+                            </Paper>
                         )}
                     </>
                 ) : (
-                    <div className="rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/30 p-3">
-                        <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 text-center">
+                    <Alert color="accent" py="xs">
+                        <Text size="xs" fw={600} ta="center">
                             Log in om contactgegevens te zien
-                        </p>
-                    </div>
+                        </Text>
+                    </Alert>
                 )}
-            </div>
-        </div>
+            </Stack>
+        </Card>
     );
 }

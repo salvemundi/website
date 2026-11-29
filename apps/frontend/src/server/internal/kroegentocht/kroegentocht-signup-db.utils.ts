@@ -1,7 +1,7 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, desc, asc, ilike } from 'drizzle-orm';
-import { type PubCrawlSignup, type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
+import { eq, desc, asc, sql } from 'drizzle-orm';
+import { pubCrawlSignupSchema, enrichedPubCrawlSignupSchema, type PubCrawlSignup, type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { type EnrichedPubCrawlSignup } from './kroegentocht-types';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -26,12 +26,36 @@ export async function fetchPubCrawlSignupsDb(eventId: number): Promise<(PubCrawl
             }
         }
 
-        return {
+        const parsedSignup = pubCrawlSignupSchema.safeParse({
             ...raw,
             id: Number(raw.id),
+            pub_crawl_event_id: Number(raw.pub_crawl_event_id)
+        });
+
+        if (!parsedSignup.success) {
+            safeConsoleError('[signup-db.utils.ts][fetchPubCrawlSignupsDb] Parse failed for row id=' + String(raw.id), parsedSignup.error.flatten());
+        }
+
+        const signupData = parsedSignup.success ? parsedSignup.data : {
+            ...raw,
+            id: Number(raw.id),
+            name: raw.name || '',
+            email: raw.email ?? '',
+            association: raw.association || '',
+            amount_tickets: raw.amount_tickets || 1,
+            pub_crawl_event_id: Number(raw.pub_crawl_event_id),
+            name_initials: raw.name_initials || '',
+            payment_status: (['open', 'paid', 'failed', 'canceled', 'expired'] as const).includes(raw.payment_status as PubCrawlSignup['payment_status']) ? (raw.payment_status as PubCrawlSignup['payment_status']) : 'open',
+            directus_relations: raw.directus_relations ?? null,
+            website: undefined,
+            group_name: raw.group_name ?? null
+        };
+
+        return {
+            ...signupData,
             participants
         };
-    }) as unknown as (PubCrawlSignup & { participants: { name: string, initial: string }[] })[];
+    });
 }
 
 export async function fetchPubCrawlSignupByIdDb(signupId: number): Promise<EnrichedPubCrawlSignup | null> {
@@ -82,7 +106,7 @@ export async function fetchPubCrawlSignupByIdDb(signupId: number): Promise<Enric
     });
 
     const { toLocalISOString } = await import('@/lib/utils/date-utils');
-    return {
+    return enrichedPubCrawlSignupSchema.parse({
         ...signup,
         id: Number(signup.id),
         pub_crawl_event_id: {
@@ -93,7 +117,7 @@ export async function fetchPubCrawlSignupByIdDb(signupId: number): Promise<Enric
             image: event.image ?? undefined
         },
         tickets
-    } as unknown as EnrichedPubCrawlSignup;
+    });
 }
 
 export async function fetchUserPubCrawlSignupsDb(email: string): Promise<EnrichedPubCrawlSignup[]> {
@@ -102,11 +126,11 @@ export async function fetchUserPubCrawlSignupsDb(email: string): Promise<Enriche
         e: schema.pub_crawl_events
     }).from(schema.pub_crawl_signups)
       .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
-      .where(ilike(schema.pub_crawl_signups.email, email))
+      .where(sql`LOWER(${schema.pub_crawl_signups.email}) = LOWER(${email})`)
       .orderBy(desc(schema.pub_crawl_signups.created_at));
 
     const { toLocalISOString } = await import('@/lib/utils/date-utils');
-    return rows.map(row => ({
+    return rows.map(row => enrichedPubCrawlSignupSchema.parse({
         ...row.s,
         id: Number(row.s.id),
         pub_crawl_event_id: {
@@ -116,7 +140,7 @@ export async function fetchUserPubCrawlSignupsDb(email: string): Promise<Enriche
             description: row.e.description ?? undefined,
             image: row.e.image ?? undefined
         }
-    })) as unknown as EnrichedPubCrawlSignup[];
+    }));
 }
 
 export async function createPubCrawlSignupDb(data: {
@@ -129,8 +153,20 @@ export async function createPubCrawlSignupDb(data: {
     payment_status?: string;
     directus_relations?: string | null;
 }): Promise<number> {
+    let directusRelations = data.directus_relations ?? null;
+    if (directusRelations) {
+        const userExists = await db.select({ id: schema.directus_users.id })
+            .from(schema.directus_users)
+            .where(eq(schema.directus_users.id, directusRelations))
+            .limit(1);
+        if (userExists.length === 0) {
+            directusRelations = null;
+        }
+    }
+
     const result = await db.insert(schema.pub_crawl_signups).values({
         ...data,
+        directus_relations: directusRelations,
         name_initials: data.name_initials ?? null,
         created_at: new Date().toISOString()
     }).returning({ id: schema.pub_crawl_signups.id });

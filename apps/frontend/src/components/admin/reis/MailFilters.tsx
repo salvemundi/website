@@ -1,9 +1,9 @@
 'use client';
 
 import { Layout, Filter, Search, Users } from 'lucide-react';
-import type { Trip, TripSignup } from '@salvemundi/validations/schema/admin-trip.zod';
+import { Badge, GridCol, Group, Paper, ScrollArea, Select, Stack, Text, TextInput } from '@mantine/core';
+import type { Trip, TripSignup } from '@salvemundi/validations';
 import { Card, FilterField } from './MailComponents';
-import AdminSelect from '@/components/ui/admin/AdminSelect';
 
 interface MailFiltersProps {
     trips: Trip[];
@@ -42,6 +42,19 @@ const paymentOptions = [
     { value: 'full_paid', label: 'Volledig OK' }
 ];
 
+function getStatusBadgeProps(status: string): { color: string; label: string } {
+    switch (status) {
+        case 'confirmed':
+            return { color: 'success', label: 'Bevestigd' };
+        case 'cancelled':
+            return { color: 'error', label: 'Geannuleerd' };
+        case 'waitlist':
+            return { color: 'accent', label: 'Wachtlijst' };
+        default:
+            return { color: 'brand', label: 'Geregistreerd' };
+    }
+}
+
 export default function MailFilters({
     trips,
     selectedTripId,
@@ -58,90 +71,86 @@ export default function MailFilters({
     filteredRecipients
 }: MailFiltersProps) {
     const tripOptions = trips.map(trip => ({
-        value: trip.id,
+        value: String(trip.id),
         label: trip.name || 'Onbekende reis'
     }));
 
     return (
-        <div className="lg:col-span-1 space-y-6">
-            {/* Trip Selector */}
-            <Card title="Selecteer Reis" icon={<Layout className="h-4 w-4" />}>
-                <AdminSelect
-                    value={selectedTripId}
-                    onChange={onTripChange}
-                    options={tripOptions}
+        <GridCol span={{ base: 12, lg: 3 }}>
+            <Stack gap="lg">
+                <Card title="Selecteer Reis" icon={<Layout size={16} />}>
+                <Select
+                    value={String(selectedTripId)}
+                    onChange={(val) => {
+                        if (val) onTripChange(Number(val));
+                    }}
+                    data={tripOptions}
                     size="sm"
+                    allowDeselect={false}
                 />
             </Card>
 
-            {/* Filters */}
-            <Card title="Ontvangers Filter" icon={<Filter className="h-4 w-4" />}>
-                <div className="space-y-6">
+            <Card title="Ontvangers Filter" icon={<Filter size={16} />}>
+                <Stack gap="md">
                     <FilterField label="Status" value={filterStatus} onChange={setFilterStatus} options={statusOptions} />
                     <FilterField label="Rol" value={filterRole} onChange={setFilterRole} options={roleOptions} />
                     <FilterField label="Betaling" value={filterPayment} onChange={setFilterPayment} options={paymentOptions} />
-                    <div className="flex items-center gap-3 px-4 py-3 bg-(--bg-main)/50 hover:bg-(--bg-main) border border-(--beheer-border)/50 rounded-2xl shadow-inner focus-within:border-(--beheer-accent) focus-within:ring-2 focus-within:ring-(--beheer-accent) transition-all">
-                        <Search className="h-4 w-4 shrink-0 text-(--beheer-text-muted) opacity-50" />
-                        <input 
-                            type="text" 
-                            placeholder="Zoek deelnemer..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="beheer-input bg-transparent text-xs font-semibold text-(--beheer-text) placeholder:text-(--beheer-text-muted)/50 outline-none border-none p-0 w-full"
-                        />
-                    </div>
-                </div>
+                    <TextInput
+                        placeholder="Zoek deelnemer..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.currentTarget.value)}
+                        leftSection={<Search size={16} />}
+                    />
+                </Stack>
             </Card>
 
-            {/* Summary */}
-            <div className="bg-(--beheer-accent)/5 rounded-3xl border border-(--beheer-accent)/20 p-8 shadow-sm group/summary relative overflow-hidden">
-                <div className="absolute -right-4 -bottom-4 opacity-5 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-700">
-                    <Users className="h-24 w-24 text-(--beheer-accent)" />
-                </div>
-                <div className="relative z-10">
-                    <div className="flex items-center gap-3 mb-1 text-(--beheer-accent)">
-                        <Users className="h-5 w-5" />
-                        <span className="text-3xl font-bold tracking-tight">{filteredCount}</span>
-                    </div>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-(--beheer-text-muted) opacity-70">
+            <Paper withBorder p="lg">
+                <Stack gap={4}>
+                    <Group gap="sm">
+                        <Text span c="accent" lh={1}>
+                            <Users size={20} />
+                        </Text>
+                        <Text size="xl" fw={700}>
+                            {filteredCount}
+                        </Text>
+                    </Group>
+                    <Text size="xs" fw={700} tt="uppercase" c="dimmed" lts={1}>
                         Ontvangers geselecteerd
-                    </p>
-                </div>
-            </div>
+                    </Text>
+                </Stack>
+            </Paper>
 
-            {/* Geselecteerde Ontvangers */}
-            <Card title="Geselecteerde Ontvangers" icon={<Users className="h-4 w-4" />}>
-                <div className="max-h-62.5 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+            <Card title="Geselecteerde Ontvangers" icon={<Users size={16} />}>
+                <ScrollArea.Autosize mah={250}>
                     {filteredRecipients.length === 0 ? (
-                        <p className="text-[10px] text-(--beheer-text-muted) opacity-50 italic text-center py-4">
+                        <Text size="xs" c="dimmed" fs="italic" ta="center" py="md">
                             Geen ontvangers geselecteerd
-                        </p>
+                        </Text>
                     ) : (
-                        filteredRecipients.map(recipient => (
-                            <div 
-                                key={recipient.id} 
-                                className="flex flex-col p-3 bg-(--bg-main)/30 border border-(--beheer-border)/20 rounded-2xl text-[11px] hover:border-(--beheer-accent)/30 transition-all shadow-inner"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="font-bold text-(--beheer-text) truncate">{recipient.first_name} {recipient.last_name}</span>
-                                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase ${
-                                        recipient.status === 'confirmed' ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' :
-                                        recipient.status === 'cancelled' ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
-                                        recipient.status === 'waitlist' ? 'bg-yellow-500/10 text-yellow-500 border border-yellow-500/20' :
-                                        'bg-(--beheer-accent)/10 text-(--beheer-accent) border border-(--beheer-accent)/20'
-                                    }`}>
-                                        {recipient.status === 'confirmed' ? 'Bevestigd' :
-                                         recipient.status === 'cancelled' ? 'Geannuleerd' :
-                                         recipient.status === 'waitlist' ? 'Wachtlijst' :
-                                         'Geregistreerd'}
-                                    </span>
-                                </div>
-                                <span className="text-[10px] text-(--beheer-text-muted) truncate mt-0.5">{recipient.email}</span>
-                            </div>
-                        ))
+                        <Stack gap="xs">
+                            {filteredRecipients.map(recipient => {
+                                const badge = getStatusBadgeProps(recipient.status);
+                                return (
+                                    <Paper key={recipient.id} withBorder p="xs">
+                                        <Group justify="space-between" wrap="nowrap" gap="xs">
+                                            <Text size="xs" fw={700} truncate="end">
+                                                {recipient.first_name} {recipient.last_name}
+                                            </Text>
+                                            <Badge color={badge.color} size="xs">
+                                                {badge.label}
+                                            </Badge>
+                                        </Group>
+                                        <Text size="xs" c="dimmed" truncate="end" mt={2}>
+                                            {recipient.email}
+                                        </Text>
+                                    </Paper>
+                                );
+                            })}
+                        </Stack>
                     )}
-                </div>
+                </ScrollArea.Autosize>
             </Card>
-        </div>
+            </Stack>
+        </GridCol>
     );
 }

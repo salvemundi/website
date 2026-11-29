@@ -1,6 +1,7 @@
+import { Box } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import AdminUnauthorized from '@/components/ui/admin/AdminUnauthorized';
-import ActiviteitNieuwIsland from '@/components/islands/admin/activities/ActiviteitNieuwIsland';
+import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
+import ActiviteitNieuwIsland from '@/components/islands/beheer/activities/ActiviteitNieuwIsland';
 import { getPermissions } from '@/shared/lib/permissions';
 import { fetchUserCommitteesDb } from '@/server/internal/leden/leden-db.utils';
 import { db, schema } from '@salvemundi/db';
@@ -52,14 +53,14 @@ export default async function ActivityCreatePage() {
 
     if (!session) {
         return (
-            <AdminUnauthorized
+            <BeheerUnauthorized
                 title="Activiteit Aanmaken"
                 description="Je moet ingelogd zijn met een Salve Mundi account om activiteiten te kunnen aanmaken."
             />
         );
     }
 
-    const user = session.user as unknown as EnrichedUser;
+    const user = session.user;
 
     let userCommittees: Awaited<ReturnType<typeof fetchUserCommitteesDb>> = [];
 
@@ -73,7 +74,7 @@ export default async function ActivityCreatePage() {
 
     if (!permissions.includes('activiteiten:edit')) {
         return (
-            <AdminUnauthorized
+            <BeheerUnauthorized
                 title="Activiteit Aanmaken"
                 description="Je hebt geen rechten om activiteiten aan te maken."
             />
@@ -83,8 +84,8 @@ export default async function ActivityCreatePage() {
     const committees = await getCommitteesForUser(user, permissions);
 
     return (
-        <div className="pb-20">
+        <Box pb="xl">
             <ActiviteitNieuwIsland committees={committees} />
-        </div>
+        </Box>
     );
 }

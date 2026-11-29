@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import MediaAsset from '@/components/ui/media/MediaAsset';
+import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { AspectRatio, Box, Center, Modal, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
+import MediaAsset from '@/components/ui/media/MediaAsset';
 import { type WebshopProductMedia } from '@salvemundi/validations/schema/webshop.zod';
 
 interface WebshopGalleryIslandProps {
@@ -13,116 +14,113 @@ interface WebshopGalleryIslandProps {
 export default function WebshopGalleryIsland({ media, productName }: WebshopGalleryIslandProps) {
     const [activeIndex, setActiveIndex] = useState(0);
     const [lightboxOpen, setLightboxOpen] = useState(false);
-    const closeButtonRef = useRef<HTMLButtonElement>(null);
-    const previouslyFocusedRef = useRef<HTMLElement | null>(null);
-
-    useEffect(() => {
-        if (!lightboxOpen) return;
-
-        previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-        closeButtonRef.current?.focus();
-
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                setLightboxOpen(false);
-                return;
-            }
-
-            if (e.key === 'Tab') {
-                e.preventDefault();
-                closeButtonRef.current?.focus();
-            }
-        };
-
-        document.body.style.overflow = 'hidden';
-        window.addEventListener('keydown', onKey);
-        return () => {
-            document.body.style.overflow = '';
-            window.removeEventListener('keydown', onKey);
-            previouslyFocusedRef.current?.focus();
-        };
-    }, [lightboxOpen]);
 
     if (media.length === 0) {
         return (
-            <div className="w-full aspect-square rounded-[1.75rem] bg-(--bg-soft) flex items-center justify-center">
-                <ImageOff className="h-12 w-12 text-(--theme-purple)/20" />
-            </div>
+            <AspectRatio ratio={1} pos="relative">
+                <Center
+                    w="100%"
+                    h="100%"
+                    style={{
+                        borderRadius: 'var(--mantine-radius-md)',
+                        backgroundColor: 'var(--surface-subtle)',
+                    }}
+                >
+                    <Text span c="brand" opacity={0.3} lh={1}>
+                        <ImageOff size={48} />
+                    </Text>
+                </Center>
+            </AspectRatio>
         );
     }
 
     const active = media.at(activeIndex) ?? media[0];
 
     return (
-        <div className="space-y-3">
-            <button
+        <Stack gap="sm">
+            <UnstyledButton
                 type="button"
                 onClick={() => setLightboxOpen(true)}
-                className="form-button relative w-full aspect-square rounded-[1.75rem] overflow-hidden bg-(--bg-soft) block cursor-zoom-in"
                 aria-label={`${productName} - vergroot media ${activeIndex + 1}`}
+                w="100%"
+                style={{ cursor: 'zoom-in' }}
             >
-                <MediaAsset
-                    asset={{ id: active.asset, type: active.asset_type }}
-                    alt={`${productName} - foto ${activeIndex + 1}`}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    objectFit="cover"
-                    priority
-                />
-            </button>
+                <AspectRatio
+                    ratio={1}
+                    pos="relative"
+                    style={{
+                        borderRadius: 'var(--mantine-radius-md)',
+                        overflow: 'hidden',
+                        backgroundColor: 'var(--surface-subtle)',
+                    }}
+                >
+                    <Box pos="relative" w="100%" h="100%">
+                        <MediaAsset
+                            asset={{ id: active.asset, type: active.asset_type }}
+                            alt={`${productName} - foto ${activeIndex + 1}`}
+                            fill
+                            sizes="(max-width: 768px) 100vw, 50vw"
+                            objectFit="cover"
+                            priority
+                        />
+                    </Box>
+                </AspectRatio>
+            </UnstyledButton>
 
             {media.length > 1 && (
-                <div className="grid grid-cols-5 gap-2">
+                <SimpleGrid cols={5} spacing="xs">
                     {media.map((item, idx) => (
-                        <button
+                        <UnstyledButton
                             key={item.id}
                             type="button"
                             onClick={() => setActiveIndex(idx)}
-                            className={`form-button relative aspect-square rounded-xl overflow-hidden border-2 transition-colors ${idx === activeIndex ? 'border-(--theme-purple)' : 'border-transparent hover:border-(--border-color)'}`}
                             aria-label={`Bekijk media ${idx + 1}`}
                             aria-current={idx === activeIndex}
+                            w="100%"
                         >
-                            <MediaAsset
-                                asset={{ id: item.asset, type: item.asset_type }}
-                                alt={`${productName} - miniatuur ${idx + 1}`}
-                                fill
-                                sizes="20vw"
-                                objectFit="cover"
-                            />
-                        </button>
+                            <AspectRatio
+                                ratio={1}
+                                pos="relative"
+                                style={{
+                                    borderRadius: 'var(--mantine-radius-md)',
+                                    overflow: 'hidden',
+                                    border: idx === activeIndex
+                                        ? '2px solid var(--mantine-color-brand-filled)'
+                                        : '2px solid transparent',
+                                }}
+                            >
+                                <Box pos="relative" w="100%" h="100%">
+                                    <MediaAsset
+                                        asset={{ id: item.asset, type: item.asset_type }}
+                                        alt={`${productName} - miniatuur ${idx + 1}`}
+                                        fill
+                                        sizes="20vw"
+                                        objectFit="cover"
+                                    />
+                                </Box>
+                            </AspectRatio>
+                        </UnstyledButton>
                     ))}
-                </div>
+                </SimpleGrid>
             )}
 
-            {lightboxOpen && (
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={`${productName} - vergrote weergave`}
-                    className="fixed inset-0 z-50 bg-background/90 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setLightboxOpen(false);
-                    }}
-                >
-                    <button
-                        ref={closeButtonRef}
-                        onClick={() => setLightboxOpen(false)}
-                        className="form-button absolute top-4 right-4 z-50 p-2 rounded-full bg-background/80 hover:bg-background text-foreground/60 hover:text-foreground backdrop-blur-sm transition-colors border border-border"
-                        aria-label="Sluiten"
-                    >
-                        ×
-                    </button>
-
-                    <div className="relative w-full max-w-4xl h-[80vh] overflow-hidden rounded-3xl bg-black/20 p-2" onClick={(e) => e.stopPropagation()}>
-                        <MediaAsset
-                            asset={{ id: active.asset, type: active.asset_type }}
-                            alt={`${productName} - vergrote foto ${activeIndex + 1}`}
-                            fill
-                            objectFit="contain"
-                        />
-                    </div>
-                </div>
-            )}
-        </div>
+            <Modal
+                opened={lightboxOpen}
+                onClose={() => setLightboxOpen(false)}
+                size="xl"
+                centered
+                padding="xs"
+                aria-label={`${productName} - vergrote weergave`}
+            >
+                <Box pos="relative" h="75vh" w="100%" style={{ borderRadius: 'var(--mantine-radius-md)', overflow: 'hidden' }}>
+                    <MediaAsset
+                        asset={{ id: active.asset, type: active.asset_type }}
+                        alt={`${productName} - vergrote foto ${activeIndex + 1}`}
+                        fill
+                        objectFit="contain"
+                    />
+                </Box>
+            </Modal>
+        </Stack>
     );
 }

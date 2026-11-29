@@ -2,7 +2,7 @@
 
 import { Search, Download, Mail, Compass } from 'lucide-react';
 import Link from 'next/link';
-import AdminSelect from '@/components/ui/admin/AdminSelect';
+import { Button, Group, Paper, Select, TextInput } from '@mantine/core';
 
 interface ReisFiltersProps {
     searchQuery: string;
@@ -25,8 +25,9 @@ const statusOptions = [
 
 const roleOptions = [
     { value: 'all', label: 'Alle rollen' },
-    { value: 'participant', label: 'Deelnemer' },
-    { value: 'crew', label: 'Crew' }
+    { value: 'participant', label: 'Deelnemers' },
+    { value: 'crew', label: 'Crew' },
+    { value: 'driver', label: 'Bestuurders' }
 ];
 
 export default function ReisFilters({
@@ -40,63 +41,66 @@ export default function ReisFilters({
     tripId
 }: ReisFiltersProps) {
     return (
-        <div className="bg-(--beheer-card-bg) border border-(--beheer-border)/60 rounded-4xl shadow-sm">
-            <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 p-2.5">
-                <div className="relative flex-1 group">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-(--beheer-text-muted) opacity-40 group-focus-within:text-(--beheer-accent) group-focus-within:opacity-100 transition-all" />
-                    <input
-                        type="text"
-                        placeholder="Zoek deelnemers..."
-                        value={searchQuery}
-                        onChange={(e) => onSearchChange(e.target.value)}
-                        className="beheer-input w-full pl-11! pr-4 py-2"
-                    />
-                </div>
+        <Paper withBorder p="sm">
+            <Group gap="sm" wrap="wrap" align="center">
+                <TextInput
+                    placeholder="Zoek deelnemers..."
+                    value={searchQuery}
+                    onChange={(e) => onSearchChange(e.currentTarget.value)}
+                    leftSection={<Search size={16} />}
+                    style={{ flex: 1, minWidth: 200 }}
+                />
 
-                <div className="flex flex-col sm:flex-row items-center gap-2">
-                    <div className="w-full sm:w-[180px]">
-                        <AdminSelect
-                            value={statusFilter}
-                            onChange={onStatusChange}
-                            options={statusOptions}
-                            size="sm"
-                        />
-                    </div>
+                <Select
+                    value={statusFilter}
+                    onChange={(val) => {
+                        if (val !== null) onStatusChange(val);
+                    }}
+                    data={statusOptions}
+                    size="sm"
+                    allowDeselect={false}
+                    w={{ base: '100%', sm: 176 }}
+                />
 
-                    <div className="w-full sm:w-[150px]">
-                        <AdminSelect
-                            value={roleFilter}
-                            onChange={onRoleChange}
-                            options={roleOptions}
-                            size="sm"
-                        />
-                    </div>
+                <Select
+                    value={roleFilter}
+                    onChange={(val) => {
+                        if (val !== null) onRoleChange(val);
+                    }}
+                    data={roleOptions}
+                    size="sm"
+                    allowDeselect={false}
+                    w={{ base: '100%', sm: 160 }}
+                />
 
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 w-full sm:w-auto">
-                        <Link
-                            href={`/beheer/reis/activiteiten?tripId=${tripId}`}
-                            className="flex items-center justify-center gap-2 px-4 py-2 bg-(--beheer-card-bg) border border-(--beheer-border) text-(--beheer-text) rounded-xl text-xs font-semibold hover:border-(--beheer-accent)/50 hover:bg-(--beheer-accent)/5 transition-all shadow-sm whitespace-nowrap"
-                        >
-                            <Compass className="h-3.5 w-3.5 text-(--beheer-accent)" />
-                            Activiteiten
-                        </Link>
-                        <Link
-                            href="/beheer/reis/mail"
-                            className="flex items-center justify-center gap-2 px-4 py-2 bg-(--beheer-card-bg) border border-(--beheer-border) text-(--beheer-text) rounded-xl text-xs font-semibold hover:border-(--beheer-accent)/50 hover:bg-(--beheer-accent)/5 transition-all shadow-sm whitespace-nowrap"
-                        >
-                            <Mail className="h-3.5 w-3.5 text-(--beheer-accent)" />
-                            Mailen
-                        </Link>
-                        <button
-                            onClick={onDownloadCSV}
-                            className="beheer-button flex items-center justify-center gap-2 px-6 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-emerald-800 transition-all active:scale-95 border border-white/10 whitespace-nowrap"
-                        >
-                            <Download className="h-3.5 w-3.5" />
-                            Exporteer CSV
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+                <Group gap="xs" wrap="wrap" justify="center">
+                    <Button
+                        component={Link}
+                        href={`/beheer/reis/activiteiten?tripId=${tripId}`}
+                        size="sm"
+                        leftSection={<Compass size={14} />}
+                    >
+                        Activiteiten
+                    </Button>
+                    <Button
+                        component={Link}
+                        href="/beheer/reis/mail"
+                        size="sm"
+                        leftSection={<Mail size={14} />}
+                    >
+                        Mailen
+                    </Button>
+                    <Button
+                        type="button"
+                        color="success"
+                        size="sm"
+                        onClick={onDownloadCSV}
+                        leftSection={<Download size={14} />}
+                    >
+                        Exporteer CSV
+                    </Button>
+                </Group>
+            </Group>
+        </Paper>
     );
 }

@@ -1,13 +1,17 @@
 export const dynamic = 'force-dynamic';
+
+import { Info, MapPin, Calendar, Clock, Users, Mail } from 'lucide-react';
+import { Card, Container, Grid, GridCol, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { getKroegentochtEvent, getKroegentochtTickets } from '@/server/actions/events/kroegentocht/kroegentocht-public.actions';
 import { type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { Info, MapPin, Calendar, Clock, Users, Mail, ShieldAlert, ShieldCheck, Ticket } from 'lucide-react';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { formatDate } from '@/shared/lib/utils/date';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import KroegentochtFormIsland from '@/components/islands/kroegentocht/KroegentochtFormIsland';
 import KroegentochtTicketsIsland from '@/components/islands/kroegentocht/KroegentochtTicketsIsland';
+import { KroegentochtMyTicketsCard } from '@/components/islands/kroegentocht/KroegentochtTicketLinks';
+import { getMyKroegentochtTickets } from '@/server/actions/events/kroegentocht/kroegentocht-tickets.actions';
 
 export const metadata = {
     title: 'Kroegentocht | Salve Mundi',
@@ -22,123 +26,161 @@ async function RegistrationSection() {
 
     if (!event) {
         return (
-            <div className="bg-bg-card dark:border dark:border-white/10 p-8 squircle-lg text-center shadow-lg">
-                <div className="w-16 h-16 bg-theme-purple/10 rounded-full flex items-center justify-center mx-auto mb-6">
-                    <Calendar className="w-8 h-8 text-theme-purple" />
-                </div>
-                <h2 className="text-xl font-black text-theme-purple">Geen actieve Kroegentocht</h2>
-                <p className="text-text-muted mt-2">
-                    Er is momenteel geen kroegentocht gepland waarvoor je je kunt inschrijven.
-                </p>
-            </div>
+            <Card padding="xl">
+                <Stack align="center" ta="center" gap="md">
+                    <ThemeIcon size="xl">
+                        <Calendar size={32} />
+                    </ThemeIcon>
+                    <Title order={2} size="h3" c="brand">
+                        Geen actieve Kroegentocht
+                    </Title>
+                    <Text c="dimmed">
+                        Er is momenteel geen kroegentocht gepland waarvoor je je kunt inschrijven.
+                    </Text>
+                </Stack>
+            </Card>
         );
     }
 
     if (!event.show) {
         return (
-            <div className="bg-slate-100 dark:bg-white/5 p-8 squircle-lg text-center border border-slate-200 dark:border-white/10">
-                <h2 className="text-xl font-black">{event.name}</h2>
-                <p className="text-slate-500 mt-2 italic">{event.disabled_message || 'De inschrijvingen voor de kroegentocht zijn momenteel gesloten.'}</p>
-            </div>
+            <Card padding="xl">
+                <Stack align="center" ta="center" gap="sm">
+                    <Title order={2} size="h3">{event.name}</Title>
+                    <Text c="dimmed" fs="italic">
+                        {event.disabled_message || 'De inschrijvingen voor de kroegentocht zijn momenteel gesloten.'}
+                    </Text>
+                </Stack>
+            </Card>
         );
     }
 
     const formattedDate = formatDate(event.date);
 
     return (
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
-            <div className="w-full lg:w-1/2">
+        <Grid gap="xl" align="flex-start">
+            <GridCol span={{ base: 12, lg: 6 }}>
                 <KroegentochtFormIsland event={event} initialUser={session?.user} />
-            </div>
+            </GridCol>
 
-            <div className="w-full lg:w-1/2 flex flex-col gap-6">
-                <section className="bg-bg-card dark:border dark:border-white/10 squircle sm:squircle-lg p-6 sm:p-8 shadow-lg">
-                    <h2 className="text-xl sm:text-2xl font-black text-theme-purple mb-6 flex items-center gap-3">
-                        <Info className="w-7 h-7 text-theme-purple" />
-                        Over de Kroegentocht
-                    </h2>
-                    <div className="prose dark:prose-invert max-w-none text-slate-600 dark:text-slate-400 leading-relaxed space-y-4">
-                        {event.description ? (
-                            event.description.split('\n').map((p: string, i: number) => (
-                                <p key={i}>{p}</p>
-                            ))
-                        ) : (
-                            <>
-                                <p>De jaarlijkse Kroegentocht is een van de grootste activiteiten die tweemaal per jaar wordt georganiseerd!</p>
-                                <p>Dit is een fantastische kans om verschillende kroegen te bezoeken, nieuwe mensen te ontmoeten en een onvergetelijke avond te beleven met andere studenten en verenigingen.</p>
-                            </>
-                        )}
-                    </div>
-                </section>
+            <GridCol span={{ base: 12, lg: 6 }}>
+                <Stack gap="lg">
+                    <Card component="section" padding="xl">
+                        <Stack gap="md">
+                            <Group gap="sm">
+                                <ThemeIcon size="lg">
+                                    <Info size={20} />
+                                </ThemeIcon>
+                                <Title order={2} size="h3" c="brand">
+                                    Over de Kroegentocht
+                                </Title>
+                            </Group>
+                            <Stack gap="sm">
+                                {event.description ? (
+                                    event.description.split('\n').map((p: string, i: number) => (
+                                        <Text key={i} c="dimmed">{p}</Text>
+                                    ))
+                                ) : (
+                                    <>
+                                        <Text c="dimmed">
+                                            De jaarlijkse Kroegentocht is een van de grootste activiteiten die tweemaal per jaar wordt georganiseerd!
+                                        </Text>
+                                        <Text c="dimmed">
+                                            Dit is een fantastische kans om verschillende kroegen te bezoeken, nieuwe mensen te ontmoeten en een onvergetelijke avond te beleven met andere studenten en verenigingen.
+                                        </Text>
+                                    </>
+                                )}
+                            </Stack>
+                        </Stack>
+                    </Card>
 
-                <section className="bg-bg-card dark:border dark:border-white/10 squircle sm:squircle-lg p-6 sm:p-8 shadow-lg">
-                    <h2 className="text-xl sm:text-2xl font-black text-theme-purple mb-6 flex items-center gap-3">
-                        <Calendar className="w-7 h-7 text-theme-purple" />
-                        Activiteit Details
-                    </h2>
+                    <Card component="section" padding="xl">
+                        <Stack gap="lg">
+                            <Group gap="sm">
+                                <ThemeIcon size="lg">
+                                    <Calendar size={20} />
+                                </ThemeIcon>
+                                <Title order={2} size="h3" c="brand">
+                                    Activiteit Details
+                                </Title>
+                            </Group>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        <div className="flex items-start gap-3">
-                            <Clock className="w-5 h-5 text-theme-purple shrink-0 mt-1" />
-                            <div>
-                                <p className="text-xs font-semibold text-slate-400">Datum</p>
-                                <p className="font-bold">{formattedDate}</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-3">
-                            <MapPin className="w-5 h-5 text-theme-purple shrink-0 mt-1" />
-                            <div>
-                                <p className="text-xs font-semibold text-slate-400">Locatie</p>
-                                <p className="font-bold">Eindhoven Centrum</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-3">
-                            <Users className="w-5 h-5 text-theme-purple shrink-0 mt-1" />
-                            <div>
-                                <p className="text-xs font-semibold text-slate-400">Organisatie</p>
-                                <p className="font-bold">Salve Mundi</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-3">
-                            <Mail className="w-5 h-5 text-theme-purple shrink-0 mt-1" />
-                            <div>
-                                <p className="text-xs font-semibold text-slate-400">Contact</p>
-                                <div className="font-bold text-theme-purple break-all">
-                                    <ObfuscatedEmail email={event.email || 'ict@salvemundi.nl'} showIcon={false} />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
+                                <Group align="flex-start" gap="sm" wrap="nowrap">
+                                    <ThemeIcon size="md">
+                                        <Clock size={16} />
+                                    </ThemeIcon>
+                                    <Stack gap={2}>
+                                        <Text size="xs" fw={600} c="dimmed">Datum</Text>
+                                        <Text fw={700}>{formattedDate}</Text>
+                                    </Stack>
+                                </Group>
 
-                <section className="bg-bg-card dark:border dark:border-white/10 squircle sm:squircle-lg p-6 sm:p-8 shadow-lg">
-                    <h2 className="text-xl sm:text-2xl font-black text-theme-purple mb-6 flex items-center gap-3">
-                        <ShieldAlert className="w-7 h-7 text-theme-purple" />
-                        Belangrijke Info
-                    </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        {[
-                            { icon: <ShieldCheck className="h-5 w-5" />, title: 'Lidmaatschap', content: <>Je hoeft <strong>geen lid</strong> te zijn om deel te nemen.</> },
-                            { icon: <Mail className="h-5 w-5" />, title: 'Bevestiging', content: <>Je ontvangt een bevestigingsmail na inschrijving.</> },
-                            { icon: <Info className="h-5 w-5" />, title: 'Leeftijd', content: <>Minimumleeftijd voor deelname is 18 jaar.</> },
-                            { icon: <Ticket className="h-5 w-5" />, title: 'Tickets', content: <>Tickets zijn <strong>overdraagbaar</strong>.</> },
-                        ].map((item, i) => (
-                            <div key={i} className="flex gap-4 group">
-                                <div className="h-10 w-10 squircle bg-theme-purple/5 text-theme-purple flex items-center justify-center shrink-0 border border-theme-purple/10">
-                                    {item.icon}
-                                </div>
-                                <div className="space-y-1">
-                                    <p className="text-[10px] font-bold tracking-widest text-text-muted">{item.title}</p>
-                                    <div className="text-sm text-text-main font-medium leading-relaxed">
-                                        {item.content}
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            </div>
-        </div>
+                                <Group align="flex-start" gap="sm" wrap="nowrap">
+                                    <ThemeIcon size="md">
+                                        <MapPin size={16} />
+                                    </ThemeIcon>
+                                    <Stack gap={2}>
+                                        <Text size="xs" fw={600} c="dimmed">Locatie</Text>
+                                        <Text fw={700}>Stratumseind</Text>
+                                    </Stack>
+                                </Group>
+
+                                <Group align="flex-start" gap="sm" wrap="nowrap">
+                                    <ThemeIcon size="md">
+                                        <Users size={16} />
+                                    </ThemeIcon>
+                                    <Stack gap={2}>
+                                        <Text size="xs" fw={600} c="dimmed">Organisatie</Text>
+                                        <Text fw={700}>Salve Mundi / FPSA</Text>
+                                    </Stack>
+                                </Group>
+
+                                <Group align="flex-start" gap="sm" wrap="nowrap">
+                                    <ThemeIcon size="md">
+                                        <Mail size={16} />
+                                    </ThemeIcon>
+                                    <Stack gap={2} miw={0}>
+                                        <Text size="xs" fw={600} c="dimmed">Contact</Text>
+                                        <Text fw={700} c="brand">
+                                            <ObfuscatedEmail email={event.email || 'ict@salvemundi.nl'} showIcon={false} />
+                                        </Text>
+                                    </Stack>
+                                </Group>
+                            </SimpleGrid>
+                        </Stack>
+                    </Card>
+
+                    <Card component="section" padding="xl">
+                        <Stack gap="lg">
+                            <Title order={2} size="h3" c="brand">
+                                Belangrijke Info
+                            </Title>
+                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
+                                <Stack gap={4}>
+                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">Lidmaatschap</Text>
+                                    <Text size="sm" fw={500}>
+                                        Je hoeft <Text span fw={700}>geen lid</Text> te zijn om deel te nemen.
+                                    </Text>
+                                </Stack>
+                                <Stack gap={4}>
+                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">Bevestiging</Text>
+                                    <Text size="sm" fw={500}>
+                                        Je ontvangt een bevestigingsmail na inschrijving.
+                                    </Text>
+                                </Stack>
+                                <Stack gap={4}>
+                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">Leeftijd</Text>
+                                    <Text size="sm" fw={500}>
+                                        Minimumleeftijd voor deelname is 18 jaar.
+                                    </Text>
+                                </Stack>
+                            </SimpleGrid>
+                        </Stack>
+                    </Card>
+                </Stack>
+            </GridCol>
+        </Grid>
     );
 }
 
@@ -150,21 +192,25 @@ export default async function KroegentochtPage() {
     if (user?.email) {
         tickets = await getKroegentochtTickets(user.email).catch(() => []);
     }
+    // Gasten (zonder account) zien hun tickets terug via de cookie (14 dagen).
+    const myTickets = await getMyKroegentochtTickets();
 
     return (
         <PublicPageShell
             title="Kroegentocht"
-            backgroundImage="/img/backgrounds/Kroto2025.jpg"
-            imageFilter="brightness(0.55)"
             description="DÉ activiteit van het jaar! Verken de beste kroegen van Eindhoven met je medestudenten."
         >
-            <div className="mx-auto max-w-7xl px-fluid-md pt-fluid-lg pb-16 sm:pb-24 lg:pb-32">
-                {user?.email && tickets.length > 0 && (
-                    <KroegentochtTicketsIsland initialTickets={tickets} userEmail={user.email} />
-                )}
+            <Container size="xl" py="xl">
+                <Stack gap="xl">
+                    {user?.email && tickets.length > 0 && (
+                        <KroegentochtTicketsIsland initialTickets={tickets} userEmail={user.email} />
+                    )}
 
-                <RegistrationSection />
-            </div>
+                    <KroegentochtMyTicketsCard items={myTickets} />
+
+                    <RegistrationSection />
+                </Stack>
+            </Container>
         </PublicPageShell>
     );
 }

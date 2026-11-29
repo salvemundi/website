@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Calendar } from 'lucide-react';
+import { Calendar, Check, Info, UserPlus } from 'lucide-react';
+import { ActionIcon, AspectRatio, Badge, Box, Card, Center, Divider, Group, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
 
@@ -18,6 +19,8 @@ interface ActiviteitGridCardProps {
     isPast: boolean;
     cannotSignUp: boolean;
     alreadySignedUp: boolean;
+    isDeadlinePassed?: boolean;
+    isFull?: boolean;
     handleSignupClick: (e: React.MouseEvent) => void;
     onShowDetails?: () => void;
 }
@@ -35,115 +38,126 @@ export default function ActiviteitGridCard({
     isPast,
     cannotSignUp,
     alreadySignedUp,
+    isDeadlinePassed = false,
+    isFull = false,
     handleSignupClick,
     onShowDetails
 }: ActiviteitGridCardProps) {
     return (
-        <div
+        <Card
             onClick={onShowDetails}
-            className={`group relative z-0 overflow-hidden w-full rounded-[1.75rem] bg-(--bg-card) dark:border dark:border-white/10 p-0 shadow-sm transition-all cursor-pointer hover:shadow-md hover:-translate-y-1 ${isPast ? 'opacity-75 grayscale-50' : ''}`}
+            padding={0}
+            withBorder
+            shadow="sm"
+            h="100%"
+            style={{
+                cursor: 'pointer',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                opacity: isPast ? 0.75 : 1,
+                filter: isPast ? 'grayscale(50%)' : undefined,
+            }}
         >
-            <div className="relative z-10 w-full aspect-video mb-0 overflow-hidden">
-                {image ? (
-                    <MediaAsset
-                        asset={image}
-                        alt={title}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
-                        objectFit="contain"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-transparent">
-                        <Calendar className="h-12 w-12 text-(--theme-purple)/20" />
-                    </div>
-                )}
-                <div className="absolute top-4 right-4 z-20 flex flex-col gap-2 items-end">
-                    <span className="bg-(--theme-purple) text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg uppercase tracking-wider backdrop-blur-md">
-                        {committeeLabel}
-                    </span>
-                    {onlyMembers && (
-                        <span className="bg-(--theme-warning) text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg uppercase tracking-wider backdrop-blur-md">
-                            Leden Alleen
-                        </span>
-                    )}
-                </div>
-            </div>
-
-            <div className="p-5 flex flex-col grow relative z-10 space-y-3">
-                <h3 className="text-xl font-bold text-(--theme-purple)/90 leading-tight group-hover:text-(--theme-purple) transition-colors line-clamp-2 wrap-break-word">
-                    {title}
-                </h3>
-
-                <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2 text-sm text-(--theme-purple)/80 font-bold">
-                        <Calendar className="h-4 w-4" />
-                        <span>{displayDate}</span>
-                    </div>
-                    {timeRange && (
-                        <p className="text-sm text-(--text-muted) ml-6 font-medium">
-                            {timeRange}
-                        </p>
-                    )}
-                </div>
-
-                {short_description ? (
-                    <div className="text-(--text-muted) text-sm line-clamp-5 leading-relaxed wrap-break-word overflow-hidden">
-                        <SafeMarkdown content={short_description} className="text-(--text-muted)! prose-sm prose-p:my-1 prose-headings:my-1" />
-                    </div>
-                ) : description ? (
-                    <p className="text-(--text-muted) text-sm line-clamp-3 leading-relaxed wrap-break-word overflow-hidden">
-                        {description}
-                    </p>
-                ) : null}
-
-                <div className="flex items-center justify-between pt-4 mt-auto border-t border-(--border-color)">
-                    <div className="flex flex-col">
-                        <span className="text-[10px] uppercase font-bold text-(--theme-purple)/50">Prijs</span>
-                        <span className="text-lg font-bold text-(--theme-purple)/80">€{safePrice}</span>
-                    </div>
-
-                    <div className="flex gap-2">
-                        {!isPast && (
-                            <button
-                                onClick={handleSignupClick}
-                                className={`icon-button p-2 rounded-full transition-all duration-200
-                                    ${cannotSignUp
-                                        ? 'bg-(--bg-soft) text-(--text-muted)'
-                                        : 'bg-(--theme-purple) text-white shadow-lg shadow-(--theme-purple)/20 hover:scale-105'
-                                    }`}
-                                title={alreadySignedUp ? 'Al aangemeld' : 'Aanmelden'}
-                            >
-                                {alreadySignedUp ? (
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                                        <polyline points="20 6 9 17 4 12" />
-                                    </svg>
-                                ) : (
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                                        <circle cx="9" cy="7" r="4" />
-                                        <line x1="19" y1="8" x2="19" y2="14" />
-                                        <line x1="22" y1="11" x2="16" y2="11" />
-                                    </svg>
-                                )}
-                            </button>
+            <Box pos="relative">
+                <AspectRatio ratio={16 / 9}>
+                    <Box pos="relative" w="100%" h="100%">
+                        {image ? (
+                            <MediaAsset
+                                asset={image}
+                                alt={title}
+                                fill
+                                sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
+                                objectFit="contain"
+                            />
+                        ) : (
+                            <Center h="100%">
+                                <Text span c="brand" opacity={0.3} lh={1}>
+                                    <Calendar size={48} />
+                                </Text>
+                            </Center>
                         )}
-                        <button
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onShowDetails?.();
-                            }}
-                            className="icon-button p-2 rounded-full bg-(--bg-soft) text-(--theme-purple)"
-                            title="Meer info"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="10" />
-                                <line x1="12" y1="16" x2="12" y2="12" />
-                                <line x1="12" y1="8" x2="12.01" y2="8" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+                    </Box>
+                </AspectRatio>
+                <Stack pos="absolute" top={16} right={16} align="flex-end" gap="xs" style={{ zIndex: 20 }}>
+                    <Badge size="sm">
+                        {committeeLabel}
+                    </Badge>
+                    {onlyMembers && (
+                        <Badge color="accent" size="sm">
+                            Leden Alleen
+                        </Badge>
+                    )}
+                </Stack>
+            </Box>
+
+            <Stack justify="space-between" gap="sm" p="lg" style={{ flex: 1 }}>
+                <Stack gap="sm">
+                    <Title order={3} size="h3" c="brand" lineClamp={2}>
+                        {title}
+                    </Title>
+
+                    <Stack gap={2}>
+                        <Group gap="xs" c="brand">
+                            <Calendar size={16} />
+                            <Text size="sm" fw={700}>{displayDate}</Text>
+                        </Group>
+                        {timeRange && (
+                            <Text size="sm" fw={500} c="dimmed" ml={24}>
+                                {timeRange}
+                            </Text>
+                        )}
+                    </Stack>
+
+                    {short_description ? (
+                        <Text size="sm" c="dimmed" lineClamp={5}>
+                            <SafeMarkdown content={short_description} />
+                        </Text>
+                    ) : description ? (
+                        <Text size="sm" c="dimmed" lineClamp={3}>
+                            {description}
+                        </Text>
+                    ) : null}
+                </Stack>
+
+                <Stack gap="sm" mt="auto">
+                    <Divider />
+                    <Group justify="space-between" align="center">
+                        <Stack gap={0}>
+                            <Text size="xs" fw={700} tt="uppercase" c="dimmed">Prijs</Text>
+                            <Text size="lg" fw={700} c="brand">€{safePrice}</Text>
+                        </Stack>
+
+                        <Group gap="xs">
+                            {!isPast && (
+                                <ActionIcon
+                                    type="button"
+                                    onClick={handleSignupClick}
+                                    variant={cannotSignUp ? 'light' : 'filled'}
+                                    color={cannotSignUp ? 'dimmed' : 'brand'}
+                                    size="lg"
+                                    title={alreadySignedUp ? 'Al aangemeld' : isDeadlinePassed ? 'Aanmelding gesloten' : isFull ? 'Activiteit vol' : 'Aanmelden'}
+                                    aria-label={alreadySignedUp ? 'Al aangemeld' : isDeadlinePassed ? 'Aanmelding gesloten' : isFull ? 'Activiteit vol' : 'Aanmelden'}
+                                >
+                                    {alreadySignedUp ? <Check size={18} strokeWidth={3} /> : <UserPlus size={18} />}
+                                </ActionIcon>
+                            )}
+                            <ActionIcon
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onShowDetails?.();
+                                }}
+                                size="lg"
+                                title="Meer info"
+                                aria-label="Meer info"
+                            >
+                                <Info size={18} />
+                            </ActionIcon>
+                        </Group>
+                    </Group>
+                </Stack>
+            </Stack>
+        </Card>
     );
 }

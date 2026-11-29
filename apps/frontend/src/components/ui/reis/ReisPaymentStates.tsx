@@ -1,84 +1,107 @@
 import React from 'react';
+import Link from '@/components/ui/Link';
 import { Search, Home, CheckCircle2 } from 'lucide-react';
-import BackButton from '@/components/ui/navigation/BackButton';
+import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
 export function TripAccessDenied({ error }: { error?: string }) {
     return (
-        <div className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-            <div className="relative mb-8 pt-10">
-                <div className="absolute inset-x-0 top-0 h-40 w-40 mx-auto blur-3xl bg-purple-500/10 rounded-full pointer-events-none" />
-                <div className="relative squircle-lg bg-(--bg-card) p-6 shadow-2xl border border-(--border-color)/20 text-purple-500 inline-block">
-                    <Search className="h-16 w-16" />
-                </div>
-            </div>
+        <Container size="sm">
+            <Center mih="70vh">
+                <Stack align="center" gap="lg" ta="center">
+                    <ThemeIcon size="xl">
+                        <Search size={40} />
+                    </ThemeIcon>
 
-            <h2 className="text-4xl font-black text-(--text-main) mb-3 tracking-tight italic uppercase">
-                Toegang Geweigerd
-            </h2>
-            
-            <p className="text-(--text-muted) max-w-md mx-auto mb-10 font-medium">
-                {error || 'Deze link is ongeldig of verlopen. Gebruik de link uit de e-mail of log in op je account.'}
-            </p>
+                    <Title order={2} fz={{ base: '2rem', sm: '2.5rem' }} tt="uppercase" fs="italic">
+                        Toegang Geweigerd
+                    </Title>
 
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-center">
-                <BackButton 
-                    href="/reis" 
-                    text="Terug naar Reizen" 
-                    icon={Home} 
-                    className="squircle px-8 py-3.5"
-                />
-            </div>
-        </div>
+                    <Text c="dimmed" maw={420} fw={500}>
+                        {error || 'Deze link is ongeldig of verlopen. Gebruik de link uit de e-mail of log in op je account.'}
+                    </Text>
+
+                    <Button
+                        component={Link}
+                        href="/reis"
+                        size="md"
+                        leftSection={<Home size={16} />}
+                    >
+                        Terug naar Reizen
+                    </Button>
+                </Stack>
+            </Center>
+        </Container>
     );
 }
 
 export function TripWaitlisted() {
     return (
-        <div className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-            <div className="relative mb-8 pt-10">
-                <div className="absolute inset-x-0 top-0 h-40 w-40 mx-auto blur-3xl bg-amber-500/10 rounded-full pointer-events-none" />
-                <div className="relative squircle-lg bg-(--bg-card) p-6 shadow-2xl border border-(--border-color)/20 text-amber-500 inline-block">
-                    <Search className="h-16 w-16" />
-                </div>
-            </div>
+        <Container size="sm">
+            <Center mih="70vh">
+                <Stack align="center" gap="lg" ta="center">
+                    <ThemeIcon size="xl" color="accent">
+                        <Search size={40} />
+                    </ThemeIcon>
 
-            <h2 className="text-4xl font-black text-(--text-main) mb-3 tracking-tight italic uppercase">
-                Wachtlijst
-            </h2>
-            
-            <p className="text-(--text-muted) max-w-md mx-auto mb-10 font-medium text-balance">
-                Je staat momenteel op de wachtlijst voor deze reis. Je kunt pas betalen zodra er een plek vrijkomt en je status is aangepast naar &apos;Geregistreerd&apos;.
-            </p>
+                    <Title order={2} fz={{ base: '2rem', sm: '2.5rem' }} tt="uppercase" fs="italic">
+                        Wachtlijst
+                    </Title>
 
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-center">
-                <BackButton 
-                    href="/reis" 
-                    text="Terug naar Reizen" 
-                    icon={Home} 
-                    className="squircle px-8 py-3.5"
-                />
-            </div>
-        </div>
+                    <Text c="dimmed" maw={420} fw={500}>
+                        Je staat momenteel op de wachtlijst voor deze reis. Je kunt pas betalen zodra er een plek vrijkomt en je status is aangepast naar &apos;Geregistreerd&apos;.
+                    </Text>
+
+                    <Button
+                        component={Link}
+                        href="/reis"
+                        size="md"
+                        leftSection={<Home size={16} />}
+                    >
+                        Terug naar Reizen
+                    </Button>
+                </Stack>
+            </Center>
+        </Container>
     );
 }
 
 export function TripAlreadyPaid({ tripName }: { tripName: string }) {
     return (
-        <div className="max-w-xl mx-auto py-32 px-6 text-center">
-            <div className="w-20 h-20 bg-green-500/10 rounded-full flex items-center justify-center text-green-500 mx-auto mb-8">
-                <CheckCircle2 className="w-10 h-10" />
-            </div>
-            <h1 className="text-4xl font-black text-white uppercase italic mb-4">Betaling voltooid</h1>
-            <p className="text-gray-400 mb-8 leading-relaxed">
-                Je hebt de volledige betaling voor de reis naar <strong>{tripName}</strong> al voldaan. 
-                Je hoeft verder niets te doen! Je hoort binnenkort meer van ons.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <BackButton href="/reis" text="Terug naar Reizen" />
-                <a href="/lidmaatschap" className="px-8 py-4 bg-orange-500 text-white font-bold squircle shadow-xl shadow-orange-500/10 transition-all">
-                    Bekijk je lidmaatschap
-                </a>
-            </div>
-        </div>
+        <Container size="sm">
+            <Center mih="70vh">
+                <Stack align="center" gap="lg" ta="center">
+                    <ThemeIcon size="xl" color="success">
+                        <CheckCircle2 size={40} />
+                    </ThemeIcon>
+
+                    <Title order={1} fz={{ base: '2rem', sm: '2.5rem' }} tt="uppercase" fs="italic">
+                        Betaling voltooid
+                    </Title>
+
+                    <Text c="dimmed" maw={460}>
+                        Je hebt de volledige betaling voor de reis naar <Text span fw={700} c="var(--mantine-color-text)">{tripName}</Text> al voldaan.
+                        Je hoeft verder niets te doen! Je hoort binnenkort meer van ons.
+                    </Text>
+
+                    <Group justify="center" gap="md">
+                        <Button
+                            component={Link}
+                            href="/reis"
+                            size="md"
+                            leftSection={<Home size={16} />}
+                        >
+                            Terug naar Reizen
+                        </Button>
+                        <Button
+                            component={Link}
+                            href="/lidmaatschap"
+                            size="md"
+                        >
+                            Bekijk je lidmaatschap
+                        </Button>
+                    </Group>
+                </Stack>
+            </Center>
+        </Container>
     );
 }

@@ -1,61 +1,66 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import Link from 'next/link';
 import { AlertTriangle, RefreshCcw, Home } from 'lucide-react';
+import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { safeConsoleError } from '@/server/utils/logger';
-import BackButton from '@/components/ui/navigation/BackButton';
 
 export default function MembershipError({
     error,
-    reset }: {
-        error: Error & { digest?: string };
-        reset: () => void;
-    }) {
+    reset
+}: {
+    error: Error & { digest?: string };
+    reset: () => void;
+}) {
     useEffect(() => {
         safeConsoleError('[error.tsx][MembershipError] Error:', error);
     }, [error]);
 
     return (
-        <div className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center py-20">
-            <div className="relative mb-8 pt-10">
-                <div className="absolute inset-x-0 top-0 h-40 w-40 mx-auto blur-3xl bg-purple-500/10 rounded-full pointer-events-none" />
+        <Container size="sm" py="xl">
+            <Center mih="70vh">
+                <Stack align="center" ta="center" gap="lg">
+                    <ThemeIcon size="xl">
+                        <AlertTriangle size={36} />
+                    </ThemeIcon>
 
-                <div className="relative squircle-lg bg-(--bg-card) p-6 shadow-2xl border border-(--border-color)/20 text-purple-500 inline-block">
-                    <AlertTriangle className="h-16 w-16" />
-                </div>
-            </div>
+                    <Title order={1} fz={{ base: '2rem', sm: '2.5rem' }}>
+                        Er is iets misgegaan
+                    </Title>
 
-            <h1 className="text-4xl font-black text-(--text-main) mb-3 tracking-tight">
-                Er is iets misgegaan
-            </h1>
+                    <Text c="dimmed" maw={480}>
+                        Onze servers konden je lidmaatschapsgegevens niet ophalen.
+                        Probeer de pagina te herladen of controleer je internetverbinding.
+                    </Text>
 
-            <p className="text-(--text-muted) max-w-lg mx-auto mb-10 font-medium leading-relaxed">
-                Onze servers konden je lidmaatschapsgegevens niet ophalen.
-                Probeer de pagina te herladen of controleer je internetverbinding.
-            </p>
+                    <Group justify="center" gap="md">
+                        <Button
+                            type="button"
+                            size="md"
+                            onClick={() => reset()}
+                            leftSection={<RefreshCcw size={16} />}
+                        >
+                            Opnieuw Proberen
+                        </Button>
 
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-center">
-                <button
-                    onClick={() => reset()}
-                    className="form-button flex items-center gap-2 squircle bg-purple-500 text-white px-8 py-3.5 font-bold shadow-lg shadow-purple-500/20 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all text-sm"
-                >
-                    <RefreshCcw className="h-4 w-4" />
-                    Opnieuw Proberen
-                </button>
+                        <Button
+                            component={Link}
+                            href="/"
+                            size="md"
+                            leftSection={<Home size={16} />}
+                        >
+                            Terug naar Home
+                        </Button>
+                    </Group>
 
-                <BackButton
-                    href="/"
-                    text="Terug naar Home"
-                    icon={Home}
-                    className="squircle px-8 py-3.5"
-                />
-            </div>
-
-            {error.digest && (
-                <p className="mt-12 text-[10px] font-mono text-(--text-muted) opacity-50">
-                    Err-ID: {error.digest}
-                </p>
-            )}
-        </div>
+                    {error.digest && (
+                        <Text size="xs" c="dimmed" ff="monospace">
+                            Err-ID: {error.digest}
+                        </Text>
+                    )}
+                </Stack>
+            </Center>
+        </Container>
     );
 }

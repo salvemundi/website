@@ -4,7 +4,6 @@ import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry } from "@serwist/precaching";
 import { 
   Serwist, 
-  NetworkFirst, 
   CacheFirst,
   NetworkOnly,
   ExpirationPlugin, 
@@ -25,24 +24,35 @@ const serwist = new Serwist({
   disableDevLogs: true,
   runtimeCaching: [
     {
-      // Cache Directus assets with NetworkFirst (User preference for freshness)
-      matcher: ({ url }) => {
-        const directusUrl = process.env.NEXT_PUBLIC_DIRECTUS_URL;
-        if (!directusUrl) return false;
-        const origin = new URL(directusUrl).origin;
-        return url.origin === origin && url.pathname.startsWith("/assets/");
-      },
-      handler: new NetworkFirst({
+      matcher: ({ url }) => url.pathname.startsWith("/api/assets/"),
+      handler: new CacheFirst({
         cacheName: "directus-assets",
-        networkTimeoutSeconds: 3,
         plugins: [
           new CacheableResponsePlugin({
-            statuses: [0, 200] }),
-          new ExpirationPlugin({
-            maxEntries: 100,
-            maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+            statuses: [0, 200]
           }),
-        ] }) },
+          new ExpirationPlugin({
+            maxEntries: 200,
+            maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+          }),
+        ]
+      })
+    },
+    {
+      matcher: ({ url }) => url.pathname === "/_next/image",
+      handler: new CacheFirst({
+        cacheName: "next-image-cache",
+        plugins: [
+          new CacheableResponsePlugin({
+            statuses: [0, 200]
+          }),
+          new ExpirationPlugin({
+            maxEntries: 200,
+            maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+          }),
+        ]
+      })
+    },
     {
       matcher: ({ url }) => {
         return url.pathname.startsWith("/img/");
@@ -61,8 +71,10 @@ const serwist = new Serwist({
       matcher: ({ url }) => {
         return url.pathname.startsWith('/lidmaatschap') ||
                url.pathname.startsWith('/profiel') ||
-               url.pathname.startsWith('/admin') ||
-               url.pathname.startsWith('/api');
+               url.pathname.startsWith('/beheer') ||
+               (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/assets/')) ||
+               url.pathname === '/declaratie' ||
+               url.pathname === '/declareren';
       },
       handler: new NetworkOnly()
     },

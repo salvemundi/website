@@ -2,18 +2,16 @@
 
 import Link from 'next/link';
 import { Calendar, ChevronRight, CreditCard } from 'lucide-react';
+import { Anchor, Button, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
 import { Tile } from './ProfielUI';
 import { slugify } from '@/shared/lib/utils/slug';
-import { type EventSignup } from '@salvemundi/validations/schema/profiel.zod';
-import { type EnrichedPubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
+import { type ProfileSignupItem } from '@/lib/profile/profile-admin.utils';
 
 const formatDate = (dateStr: string) =>
     new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(dateStr));
 
-type EnrichedSignup = (EventSignup & { _type: 'event' }) | (EnrichedPubCrawlSignup & { _type: 'pub_crawl' });
-
 interface ProfielSignupsProps {
-    filteredSignups?: EnrichedSignup[];
+    filteredSignups?: ProfileSignupItem[];
     showPastEvents?: boolean;
     setShowPastEvents?: (value: boolean | ((previousValue: boolean) => boolean)) => void;
 }
@@ -26,103 +24,112 @@ export default function ProfielSignups({
     return (
         <Tile
             title="Mijn aanmeldingen"
-            icon={<Calendar className="h-5 w-5" />}
-            className="h-fit"
+            icon={<Calendar size={20} />}
             actions={
-                <div className="flex items-center gap-3">
-                    <button
+                <Group gap="xs" wrap="wrap">
+                    <Button
+                        type="button"
+                        size="xs"
                         onClick={() => setShowPastEvents((previousValue) => !previousValue)}
-                        className="tab-button inline-flex items-center justify-center rounded-xl bg-purple-50 dark:bg-white/5 px-4 py-2 text-[10px] font-black uppercase text-purple-700 dark:text-white hover:bg-purple-100 dark:hover:bg-white/10 transition border border-purple-100 dark:border-white/10 disabled:opacity-50"
                     >
-                        {showPastEvents ? "Verberg oude" : "Toon oude"}
-                    </button>
-                    <Link
+                        {showPastEvents ? 'Verberg oude' : 'Toon oude'}
+                    </Button>
+                    <Button
+                        component={Link}
                         href="/profiel/tickets"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-50 dark:bg-white/5 px-4 py-2 text-[10px] font-black uppercase text-purple-700 dark:text-white hover:bg-purple-100 dark:hover:bg-white/10 transition border border-purple-100 dark:border-white/10"
+                        size="xs"
+                        rightSection={<ChevronRight size={14} />}
                     >
-                        Tickets <ChevronRight className="h-3 w-3" />
-                    </Link>
-                    <Link
+                        Tickets
+                    </Button>
+                    <Button
+                        component={Link}
                         href="/activiteiten"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-500 px-4 py-2 text-[10px] font-black uppercase text-white hover:bg-purple-600 transition shadow-lg"
+                        size="xs"
+                        rightSection={<ChevronRight size={14} />}
                     >
-                        Kalender <ChevronRight className="h-3 w-3" />
-                    </Link>
-                </div>
+                        Kalender
+                    </Button>
+                </Group>
             }
         >
             {filteredSignups.length > 0 ? (
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {filteredSignups.map((signup: EnrichedSignup) => {
+                <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="md">
+                    {filteredSignups.map((signup: ProfileSignupItem) => {
                         const isEvent = signup._type === 'event';
-                        const eventData = isEvent ? signup.event_id : signup.pub_crawl_event_id;
+                        const eventName = isEvent ? signup.event_id?.name : signup.pub_crawl_event_id.name;
 
-                        const isExpanded = (data: unknown): data is { name: string; event_date?: string | null; date?: string | null } => {
-                            return typeof data === 'object' && data !== null && 'name' in (data as { [key: string]: unknown });
-                        };
+                        if (!eventName) return null;
 
-                        if (!isExpanded(eventData)) return null;
-
-                        const eventDateStr = isEvent ? eventData.event_date : eventData.date;
-                        const detailHref = isEvent ? `/activiteiten/${slugify(eventData.name)}` : `/kroegentocht`;
-                        const icon = isEvent ? <Calendar className="h-7 w-7" /> : <CreditCard className="h-7 w-7" />;
+                        const eventDateStr = isEvent ? signup.event_id?.event_date : signup.pub_crawl_event_id.date;
+                        const detailHref = isEvent ? `/activiteiten/${slugify(eventName)}` : '/kroegentocht';
+                        const icon = isEvent ? <Calendar size={24} /> : <CreditCard size={24} />;
 
                         const isPast = (() => {
-                            try {
-                                if (!eventDateStr) return false;
-                                const eventDate = new Date(eventDateStr);
-                                eventDate.setHours(0, 0, 0, 0);
-                                const today = new Date();
-                                today.setHours(0, 0, 0, 0);
-                                return eventDate.getTime() < today.getTime();
-                            } catch { return false; }
+                            if (!eventDateStr) return false;
+                            const eventDate = new Date(eventDateStr);
+                            if (Number.isNaN(eventDate.getTime())) return false;
+                            eventDate.setHours(0, 0, 0, 0);
+                            const today = new Date();
+                            today.setHours(0, 0, 0, 0);
+                            return eventDate.getTime() < today.getTime();
                         })();
 
                         return (
-                            <Link
-                                key={`${signup._type}-${signup.id}`}
-                                href={detailHref}
-                                className={`group h-full flex items-center justify-between gap-4 squircle-lg p-5 text-left transition-all border shadow-sm ${isPast
-                                    ? "bg-licht-paars/5 dark:bg-white/5 opacity-60 grayscale border-licht-paars/10 dark:border-white/5"
-                                    : "bg-licht-paars/10 dark:bg-white/5 border-licht-paars/20 dark:border-white/10 hover:shadow-lg hover:-translate-y-0.5"
-                                    }`}
-                            >
-                                <div className="flex items-center gap-4">
-                                    <div className="shrink-0 h-16 w-16 flex items-center justify-center rounded-2xl bg-purple-100 dark:bg-transparent text-purple-500 dark:text-purple-300 shadow-sm dark:shadow-none">
-                                        {icon}
-                                    </div>
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <h3 className="text-lg font-bold text-purple-700 dark:text-white line-clamp-1">
-                                                {eventData.name}
-                                            </h3>
-                                        </div>
-                                        <p className="mt-1 flex items-center gap-2 text-xs font-bold text-(--text-muted)">
-                                            <Calendar className="h-3.5 w-3.5" />
-                                            {eventDateStr && formatDate(eventDateStr)}
-                                        </p>
-                                    </div>
-                                </div>
-                                <ChevronRight className="h-6 w-6 shrink-0 text-purple-200 transition-transform group-hover:translate-x-1" />
-                            </Link>
+                            <Anchor key={`${signup._type}-${signup.id}`} component={Link} href={detailHref} underline="never">
+                                <Paper
+                                    p="md"
+                                    withBorder
+                                    h="100%"
+                                    style={isPast ? { opacity: 0.6 } : undefined}
+                                >
+                                    <Group justify="space-between" wrap="nowrap" gap="md">
+                                        <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
+                                            <ThemeIcon size="lg">
+                                                {icon}
+                                            </ThemeIcon>
+                                            <Stack gap={2} style={{ minWidth: 0 }}>
+                                                <Text size="md" fw={700} lineClamp={1}>
+                                                    {eventName}
+                                                </Text>
+                                                {eventDateStr && (
+                                                    <Group gap={6} c="dimmed">
+                                                        <Calendar size={14} />
+                                                        <Text size="xs" fw={600}>
+                                                            {formatDate(eventDateStr)}
+                                                        </Text>
+                                                    </Group>
+                                                )}
+                                            </Stack>
+                                        </Group>
+                                        <Text span c="dimmed" lh={1}>
+                                            <ChevronRight size={20} />
+                                        </Text>
+                                    </Group>
+                                </Paper>
+                            </Anchor>
                         );
                     })}
-                </div>
+                </SimpleGrid>
             ) : (
-                <div className="squircle-lg border-2 border-dashed border-licht-paars/20 dark:border-white/10 bg-licht-paars/5 dark:bg-white/5 p-12 text-center shadow-inner">
-                    <p className="text-purple-700 dark:text-white font-bold text-lg mb-2">
-                        Je bent nog niet aangemeld voor activiteiten.
-                    </p>
-                    <p className="text-(--text-muted) text-sm mb-6">
-                        Bekijk de kalender om aankomende activiteiten te ontdekken
-                    </p>
-                    <Link
-                        href="/activiteiten"
-                        className="inline-flex items-center gap-2 squircle bg-purple-500 px-8 py-3 text-sm font-bold text-white shadow-lg transition-all hover:-translate-y-1 hover:shadow-xl"
-                    >
-                        Ontdek activiteiten
-                    </Link>
-                </div>
+                <Paper
+                    p="xl"
+                    withBorder
+                    ta="center"
+                    style={{ borderStyle: 'dashed' }}
+                >
+                    <Stack align="center" gap="sm">
+                        <Text size="lg" fw={700}>
+                            Je bent nog niet aangemeld voor activiteiten.
+                        </Text>
+                        <Text size="sm" c="dimmed">
+                            Bekijk de kalender om aankomende activiteiten te ontdekken
+                        </Text>
+                        <Button component={Link} href="/activiteiten" size="md" mt="xs">
+                            Ontdek activiteiten
+                        </Button>
+                    </Stack>
+                </Paper>
             )}
         </Tile>
     );

@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Button, Group, Modal, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
 interface NameConfirmModalProps {
     isOpen: boolean;
@@ -12,103 +11,73 @@ interface NameConfirmModalProps {
 }
 
 export function NameConfirmModal({ isOpen, name, onConfirm, onCancel }: NameConfirmModalProps) {
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
-
-    useEffect(() => {
-        if (isOpen) {
-            document.body.style.overflow = 'hidden';
-            return () => { document.body.style.overflow = 'unset'; };
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
-        const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isOpen) {
-                onCancel();
+    return (
+        <Modal
+            opened={isOpen}
+            onClose={onCancel}
+            centered
+            size="md"
+            title={
+                <Group gap="xs">
+                    <ThemeIcon size="md">
+                        <AlertCircle size={18} />
+                    </ThemeIcon>
+                    <Text size="xs" fw={700} tt="uppercase">
+                        Naam Bevestigen
+                    </Text>
+                </Group>
             }
-        };
-        window.addEventListener('keydown', handleEsc);
-        return () => window.removeEventListener('keydown', handleEsc);
-    }, [isOpen, onCancel]);
+        >
+            <Stack gap="lg" ta="center" pt="xs">
+                <Title order={3} size="h2">
+                    Klopt je voornaam?
+                </Title>
 
-    if (!mounted || !isOpen) return null;
+                <Paper
+                    p="lg"
+                    withBorder
+                    style={{
+                        backgroundColor: 'var(--surface-subtle)',
+                        borderColor: 'var(--surface-subtle-border)',
+                    }}
+                >
+                    <Text size="sm" fw={500} c="dimmed" mb={4}>
+                        Ingevulde voornaam:
+                    </Text>
+                    <Text size="xl" fw={700} c="brand">
+                        {name}
+                    </Text>
+                </Paper>
 
-    return createPortal(
-        <div className="fixed inset-0 z-9999 flex items-center justify-center p-4 sm:p-6 isolate">
-            <div
-                className="absolute inset-0 bg-slate-950/60 backdrop-blur-xl animate-in fade-in duration-300"
-                onClick={onCancel}
-            />
+                <Stack gap={4}>
+                    <Text size="md" c="dimmed">
+                        Komt dit <Text span fw={700} fs="italic" c="var(--mantine-color-text)">exact</Text> overeen met de naam op je paspoort of ID-kaart?
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                        Een typefout kan leiden tot problemen bij de gate!
+                    </Text>
+                </Stack>
 
-            <div
-                className="bg-(--bg-card) w-full max-w-xl rounded-[2.5rem] shadow-(--shadow-card-elevated) ring-1 ring-white/10 overflow-hidden flex flex-col relative z-10 border border-(--border-color) dark:border-white/10 animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-300 ease-out"
-            >
-                <div className="absolute -top-24 -right-24 w-48 h-48 bg-theme-purple/20 rounded-full blur-[80px] pointer-events-none" />
-                <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-theme-purple/10 rounded-full blur-[80px] pointer-events-none" />
-
-                <div className="px-8 pt-8 pb-4 flex justify-between items-center relative">
-                    <div className="flex items-center gap-3">
-                        <div className="bg-theme-purple/10 text-theme-purple p-2.5 rounded-2xl">
-                            <AlertCircle className="h-5 w-5" />
-                        </div>
-                        <h2 className="text-[10px] font-bold text-(--text-main) tracking-[0.2em]">
-                            Naam Bevestigen
-                        </h2>
-                    </div>
-                    <button
-                        onClick={onCancel}
-                        className="icon-button text-(--text-muted) hover:text-(--text-main) p-2.5 rounded-full transition-all active:scale-90"
+                <Stack gap="xs">
+                    <Button
+                        type="button"
+                        fullWidth
+                        size="md"
+                        leftSection={<CheckCircle2 size={18} />}
+                        onClick={onConfirm}
                     >
-                        <X className="h-5 w-5" />
-                    </button>
-                </div>
-
-                <div className="px-10 py-6 text-center">
-                    <h3 className="text-3xl font-bold text-(--text-main) mb-4 tracking-tight">
-                        Klopt je voornaam?
-                    </h3>
-
-                    <div className="p-6 rounded-3xl bg-theme-purple/5 border border-theme-purple/10 mb-8">
-                        <p className="text-sm text-(--text-muted) mb-2 font-medium tracking-wide opacity-70">
-                            Ingevulde voornaam:
-                        </p>
-                        <p className="text-2xl font-bold text-theme-purple tracking-tight">
-                            {name}
-                        </p>
-                    </div>
-
-                    <p className="text-base text-(--text-muted) mb-8 leading-relaxed">
-                        Komt dit <span className="text-(--text-main) font-bold italic">exact</span> overeen met de naam op je paspoort of ID-kaart?
-                        <br />
-                        <span className="text-xs mt-2 inline-block opacity-80">
-                            Een typefout kan leiden tot problemen bij de gate!
-                        </span>
-                    </p>
-
-                    <div className="flex flex-col gap-3 mb-2">
-                        <button
-                            onClick={onConfirm}
-                            className="form-button w-full py-5 bg-theme-purple hover:bg-theme-purple-dark text-white rounded-2xl font-bold text-sm tracking-widest transition-all flex items-center justify-center gap-3 shadow-lg shadow-theme-purple/20 group"
-                        >
-                            <CheckCircle2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                            Ja, dit klopt exact
-                        </button>
-                        <button
-                            onClick={onCancel}
-                            className="form-button w-full py-5 bg-(--bg-soft) hover:bg-(--bg-card) text-(--text-muted) hover:text-(--text-main) rounded-2xl font-bold text-sm tracking-widest transition-all border border-(--border-color) dark:border-white/5"
-                        >
-                            Nee, aanpassen
-                        </button>
-                    </div>
-                </div>
-
-                <div className="h-1.5 w-full bg-linear-to-r from-transparent via-theme-purple/30 to-transparent opacity-50" />
-            </div>
-        </div>,
-        document.body
+                        Ja, dit klopt exact
+                    </Button>
+                    <Button
+                        type="button"
+                        fullWidth
+                        size="md"
+                        onClick={onCancel}
+                    >
+                        Nee, aanpassen
+                    </Button>
+                </Stack>
+            </Stack>
+        </Modal>
     );
 }

@@ -47,11 +47,12 @@ export async function validateCouponAction(formData: FormData) {
 
     const { coupon } = result;
 
+    const discountVal = Number(coupon.discount_value || 0);
     return {
         success: true,
-        discount: coupon.discount_value,
+        discount: discountVal,
         type: coupon.discount_type,
-        description: `Korting: ${coupon.discount_value}${coupon.discount_type === 'percentage' ? '%' : ' EUR'}`
+        description: `Korting: ${discountVal}${coupon.discount_type === 'percentage' ? '%' : ' EUR'}`
     };
 }
 
@@ -101,8 +102,9 @@ export async function initiateMembershipPaymentAction(formData: SignupFormData) 
     }
 
     const { fetchUserCommitteesDb } = await import('@/server/internal/leden/leden-db.utils');
+    const { hasActiveCommitteeMembership } = await import('@/shared/lib/permissions');
     const committees = user ? await fetchUserCommitteesDb(user.id) : [];
-    const isCommitteeMember = committees.length > 0;
+    const isCommitteeMember = hasActiveCommitteeMembership(committees);
 
     const baseAmount = (isCommitteeMember && isRenewal) ? 10.00 : 20.00;
     let finalAmount = baseAmount;
@@ -113,9 +115,10 @@ export async function initiateMembershipPaymentAction(formData: SignupFormData) 
         if (result.valid && result.coupon) {
             couponClaimed = true;
             const { coupon } = result;
+            const numDiscount = Number(coupon.discount_value || 0);
             const discountValue = coupon.discount_type === 'percentage'
-                ? (baseAmount * coupon.discount_value / 100)
-                : coupon.discount_value;
+                ? (baseAmount * numDiscount / 100)
+                : numDiscount;
 
             finalAmount = Math.round(Math.max(0, Math.min(baseAmount, baseAmount - discountValue)) * 100) / 100;
         } else {

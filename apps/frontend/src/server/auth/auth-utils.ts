@@ -3,12 +3,11 @@
 import { auth } from "@/server/auth/auth";
 import { headers } from "next/headers";
 import { hasPermission } from "@/shared/lib/permissions";
-import { type AdminResource } from "@/shared/lib/permissions-config";
-import { type Session } from "better-auth";
-import { type EnrichedUser } from "@/types/auth";
+import { type BeheerFeature } from "@/shared/lib/permissions-config";
+import { type ExtendedSession } from "@/types/auth";
 import { safeConsoleError } from '../utils/logger';
 
-export async function requireAdminResource(resource: AdminResource) {
+export async function requireBeheerFeature(feature: BeheerFeature) {
     const session = await getEnrichedSession();
 
     if (!session) {
@@ -24,16 +23,16 @@ export async function requireAdminResource(resource: AdminResource) {
         user.committees = committees;
     }
 
-    if (!hasPermission(committees, resource)) {
+    if (!hasPermission(committees, feature)) {
         throw new Error(`Helaas, je hebt geen rechten om deze pagina te bekijken.`);
     }
 
     return user;
 }
 
-export async function getEnrichedSession(): Promise<{ user: EnrichedUser; session: Session } | null> {
+export async function getEnrichedSession(requestHeaders?: Headers): Promise<ExtendedSession | null> {
     try {
-        const h = await headers().catch((error) => {
+        const h = requestHeaders ?? await headers().catch((error) => {
             safeConsoleError('[auth-utils.ts][getEnrichedSession] Header retrieval failed', error);
             return null;
         });
@@ -45,7 +44,7 @@ export async function getEnrichedSession(): Promise<{ user: EnrichedUser; sessio
         });
 
         if (session && typeof session === 'object' && 'user' in session && 'session' in session) {
-            return session as { user: EnrichedUser; session: Session };
+            return session as ExtendedSession;
         }
 
         return null;

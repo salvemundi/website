@@ -2,27 +2,37 @@
 
 import { useRouter } from 'next/navigation';
 import { Shield, ChevronRight } from 'lucide-react';
+import { Card, Group, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core';
 
 export default function SafeHavenButton() {
     const router = useRouter();
 
     return (
-        <button
+        <UnstyledButton
+            type="button"
+            w="100%"
             onClick={() => router.push('/safe-havens')}
-            className="form-button flex items-center gap-5 p-5 rounded-2xl bg-bg-card border border-border-color shadow-sm transition-all duration-300 w-full text-left hover:border-purple-300 hover:shadow-md hover:-translate-y-0.5 cursor-pointer group"
         >
-            <div className="w-12 h-12 rounded-xl bg-purple-500/5 dark:bg-purple-400/5 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 border border-purple-500/10 dark:border-purple-400/10">
-                <Shield className="h-6 w-6" />
-            </div>
-            <div className="flex-1 min-w-0">
-                <h4 className="text-theme-purple text-lg font-black leading-tight">
-                    Safe Havens
-                </h4>
-                <p className="text-text-muted text-base mt-1">
-                    Veilig aanspreekpunt voor hulp
-                </p>
-            </div>
-            <ChevronRight className="h-5 w-5 text-purple-300 opacity-50 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
-        </button>
+            <Card padding="lg" withBorder shadow="sm">
+                <Group justify="space-between" wrap="nowrap" gap="md">
+                    <Group gap="md" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+                        <ThemeIcon size="lg">
+                            <Shield size={24} />
+                        </ThemeIcon>
+                        <Stack gap={2} style={{ minWidth: 0 }}>
+                            <Title order={4} size="h4">
+                                Safe Havens
+                            </Title>
+                            <Text size="sm" c="dimmed">
+                                Veilig aanspreekpunt voor hulp
+                            </Text>
+                        </Stack>
+                    </Group>
+                    <Text span c="dimmed" lh={1}>
+                        <ChevronRight size={20} />
+                    </Text>
+                </Group>
+            </Card>
+        </UnstyledButton>
     );
 }

@@ -3,33 +3,39 @@
 import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Alert, Anchor, Box, Button, Checkbox, InputWrapper, Paper, Stack, Text, TextInput, ThemeIcon, Title } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { createTripSignup } from '@/server/actions/events/reis/reis-public.actions';
-import { type ReisTrip, reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/schema/trip.zod';
-import { FormField } from '@/shared/ui/FormField';
-import { Input } from '@/shared/ui/Input';
-import { DateInput } from '@/shared/ui/DateInput';
+import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
+import { reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/schema/trip.zod';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
-import { useAdminToast } from '@/hooks/use-admin-toast';
-import AdminToast from '@/components/ui/admin/AdminToast';
+import { useAdminToast } from '@/hooks/use-beheer-toast';
 import { formatPhoneNumber } from '@/lib/utils/phone-utils';
 import { toLocalISOString } from '@/lib/utils/date-utils';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight, Calendar } from 'lucide-react';
 import { NameConfirmModal } from './shared/NameConfirmModal';
-
-// Sub-components
 import { RegistrationSuccess } from './registration/RegistrationSuccess';
 import { RegistrationClosed } from './registration/RegistrationClosed';
-
 import { type EnrichedUser } from '@/types/auth';
 
 interface ReisRegistrationFormProps {
-    nextTrip: ReisTrip | null;
+    nextTrip: Trip | null;
     canSignUp: boolean;
     registrationStartText: string;
     currentUser: EnrichedUser | null;
     onRefresh?: () => void;
     termsFileUrl?: string | null;
 }
+
+const parseNlDate = (input: string): string | null => {
+    const trimmed = input.trim();
+    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
+    if (nlMatch) {
+        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
+    }
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    return isoMatch ? trimmed : null;
+};
 
 export function ReisRegistrationForm({
     nextTrip,
@@ -41,7 +47,7 @@ export function ReisRegistrationForm({
 }: ReisRegistrationFormProps) {
     const [isSuccess, setIsSuccess] = useState(false);
     const [loading, setLoading] = useState(false);
-    const { toast, showToast, hideToast } = useAdminToast();
+    const { showToast } = useAdminToast();
     const [showNameConfirm, setShowNameConfirm] = useState(false);
     const [pendingData, setPendingData] = useState<ReisSignupForm | null>(null);
 
@@ -60,7 +66,7 @@ export function ReisRegistrationForm({
         resolver: zodResolver(reisSignupFormSchema),
         defaultValues: {
             trip_id: nextTrip?.id || 0,
-            /* 
+            /*
              * We intentionally leave the first name empty even if the user is logged in.
              * This forces the user to look at their passport and type it manually
              * to prevent mismatches with airline tickets.
@@ -120,17 +126,27 @@ export function ReisRegistrationForm({
 
     if (!nextTrip) {
         return (
-            <div className="flex flex-col items-center justify-center py-12 px-4 text-center bg-theme-purple/5 rounded-2xl border border-theme-purple/10">
-                <div className="w-16 h-16 bg-theme-purple/10 rounded-full flex items-center justify-center mb-4">
-                    <svg className="w-8 h-8 text-theme-purple opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                </div>
-                <h2 className="text-xl font-bold text-theme-purple dark:text-theme-white mb-2">Geen reis gepland</h2>
-                <p className="text-(--text-muted) text-sm max-w-xs">
-                    Momenteel is er geen reis gepland. Houd deze pagina in de gaten voor nieuwe data!
-                </p>
-            </div>
+            <Paper
+                p="xl"
+                withBorder
+                ta="center"
+                style={{
+                    backgroundColor: 'var(--surface-subtle)',
+                    borderColor: 'var(--surface-subtle)',
+                }}
+            >
+                <Stack align="center" gap="sm" py="md">
+                    <ThemeIcon size="xl">
+                        <Calendar size={32} />
+                    </ThemeIcon>
+                    <Title order={2} size="h3" c="brand">
+                        Geen reis gepland
+                    </Title>
+                    <Text size="sm" c="dimmed" maw={320}>
+                        Momenteel is er geen reis gepland. Houd deze pagina in de gaten voor nieuwe data!
+                    </Text>
+                </Stack>
+            </Paper>
         );
     }
 
@@ -147,71 +163,81 @@ export function ReisRegistrationForm({
                 onCancel={() => setShowNameConfirm(false)}
             />
 
-            <form
+            <Box
+                component="form"
                 onSubmit={(e) => { void handleSubmit(onSubmit)(e); }}
-                className="flex flex-col gap-4"
                 autoComplete="off"
                 suppressHydrationWarning
             >
-                <p className="text-theme-text dark:text-white/90 text-sm mb-2 font-medium">
-                    Let op: dit is een vrijblijvende aanmelding. De daadwerkelijke betaling volgt later.
-                </p>
+                <Stack gap="md">
+                    <Text size="sm" fw={500} c="dimmed">
+                        Let op: dit is een vrijblijvende aanmelding. De daadwerkelijke betaling volgt later.
+                    </Text>
 
-                <div className="flex flex-col gap-4">
-                    <FormField id="field-first_name" label="Voornaam" required error={errors.first_name?.message}>
-                        <Input
-                            {...register('first_name')}
+                    <Stack gap="xs">
+                        <TextInput
                             id="field-first_name"
+                            label="Voornaam"
+                            required
                             placeholder="Voornaam"
-                            /* We use 'one-time-code' to block Chrome's aggressive autofill. */
                             autoComplete="one-time-code"
+                            error={errors.first_name?.message}
+                            {...register('first_name')}
                         />
-                        <div className="mt-2 p-4 rounded-2xl bg-theme-purple/5 border border-theme-purple/10 flex items-start gap-3">
-                            <div className="flex items-center gap-1 mt-0.5">
-                                <AlertCircle className="w-4 h-4 text-theme-purple shrink-0 opacity-60" />
-                            </div>
-                            <p className="text-[10px] leading-relaxed text-(--text-muted) font-semibold tracking-wider opacity-70">
-                                <span className="text-theme-purple font-bold">LET OP:</span> Gebruik je volledige voornaam zoals op je paspoort/ID. Dit is essentieel voor je ticket!
-                            </p>
-                        </div>
-                    </FormField>
+                        <Alert icon={<AlertCircle size={16} />}>
+                            <Text size="xs" fw={600}>
+                                <Text span fw={700} c="brand">LET OP:</Text> Gebruik je volledige voornaam zoals op je paspoort/ID. Dit is essentieel voor je ticket!
+                            </Text>
+                        </Alert>
+                    </Stack>
 
-                    <FormField id="field-last_name" label="Tussenvoegsel & Achternaam" required error={errors.last_name?.message}>
-                        <Input
-                            {...register('last_name')}
-                            id="field-last_name"
-                            placeholder="Achternaam (incl. tussenvoegsel)"
-                            autoComplete="off"
-                        />
-                    </FormField>
+                    <TextInput
+                        id="field-last_name"
+                        label="Tussenvoegsel & Achternaam"
+                        required
+                        placeholder="Achternaam (incl. tussenvoegsel)"
+                        autoComplete="off"
+                        error={errors.last_name?.message}
+                        {...register('last_name')}
+                    />
 
-                    <FormField id="field-email" label="E-mailadres" required error={errors.email?.message}>
-                        <Input
-                            {...register('email')}
-                            id="field-email"
-                            type="email"
-                            placeholder="jouw@email.nl"
-                            autoComplete="off"
-                            data-lpignore="true"
-                        />
-                    </FormField>
+                    <TextInput
+                        id="field-email"
+                        type="email"
+                        label="E-mailadres"
+                        required
+                        placeholder="jouw@email.nl"
+                        autoComplete="off"
+                        data-lpignore="true"
+                        error={errors.email?.message}
+                        {...register('email')}
+                    />
 
-                    <FormField id="field-date_of_birth" label="Geboortedatum" required error={errors.date_of_birth?.message}>
-                        <Controller
-                            name="date_of_birth"
-                            control={control}
-                            render={({ field }) => (
-                                <DateInput
-                                    {...field}
-                                    id="field-date_of_birth"
-                                    placeholder="dd-mm-jjjj"
-                                    autoComplete="off"
-                                />
-                            )}
-                        />
-                    </FormField>
+                    <Controller
+                        name="date_of_birth"
+                        control={control}
+                        render={({ field }) => (
+                            <DateInput
+                                id="field-date_of_birth"
+                                label="Geboortedatum"
+                                required
+                                value={field.value || null}
+                                onChange={(val) => field.onChange(val ?? '')}
+                                valueFormat="DD-MM-YYYY"
+                                dateParser={parseNlDate}
+                                placeholder="dd-mm-jjjj"
+                                autoComplete="off"
+                                error={errors.date_of_birth?.message}
+                            />
+                        )}
+                    />
 
-                    <FormField id="field-phone_number" label="Telefoonnummer" required error={errors.phone_number?.message}>
+                    <InputWrapper
+                        id="field-phone_number"
+                        label="Telefoonnummer"
+                        required
+                        error={errors.phone_number?.message}
+                    >
                         <Controller
                             name="phone_number"
                             control={control}
@@ -221,46 +247,54 @@ export function ReisRegistrationForm({
                                     id="field-phone_number"
                                     placeholder="06 12345678"
                                     autoComplete="off"
+                                    error={!!errors.phone_number}
                                 />
                             )}
                         />
-                    </FormField>
-                </div>
+                    </InputWrapper>
 
-                <label
-                    htmlFor="terms_accepted"
-                    className="flex items-start gap-3 text-theme-text dark:text-white mt-2 cursor-pointer group"
-                >
-                    <input
-                        {...register('terms_accepted')}
-                        id="terms_accepted"
-                        type="checkbox"
-                        className="mt-1 h-5 w-5 rounded border-theme-purple/20 accent-theme-purple transition-all group-hover:scale-110"
+                    <Controller
+                        name="terms_accepted"
+                        control={control}
+                        render={({ field }) => (
+                            <Checkbox
+                                id="terms_accepted"
+                                checked={field.value}
+                                onChange={(e) => field.onChange(e.currentTarget.checked)}
+                                error={errors.terms_accepted?.message}
+                                label={
+                                    <>
+                                        Ik accepteer de{' '}
+                                        <Anchor
+                                            href={termsFileUrl || '/reisvoorwaarden.pdf'}
+                                            download
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            c="brand"
+                                            fw={600}
+                                            td="underline"
+                                        >
+                                            algemene voorwaarden
+                                        </Anchor>
+                                    </>
+                                }
+                            />
+                        )}
                     />
-                    <span className="text-sm leading-snug">
-                        Ik accepteer de{' '}
-                        <a href={termsFileUrl || "/reisvoorwaarden.pdf"} download className="underline font-semibold text-theme-purple hover:text-theme-purple/80" target="_blank" rel="noopener noreferrer">
-                            algemene voorwaarden
-                        </a>
-                    </span>
-                </label>
-                {errors.terms_accepted && <p className="text-xs text-red-500 font-semibold">{errors.terms_accepted.message}</p>}
 
-                {/* Honeypot at bottom to avoid breaking browser autofill sections */}
-                <input {...register('website')} type="text" className="hidden" tabIndex={-1} autoComplete="off" suppressHydrationWarning />
+                    <TextInput {...register('website')} display="none" tabIndex={-1} autoComplete="off" suppressHydrationWarning />
 
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="form-button mt-4 group"
-                >
-                    <span>
+                    <Button
+                        type="submit"
+                        size="lg"
+                        loading={loading}
+                        mt="xs"
+                        rightSection={!loading ? <ArrowRight size={18} /> : undefined}
+                    >
                         {loading ? 'Bezig met aanmelden...' : 'Aanmelden voor de reis'}
-                    </span>
-                    {!loading && <span className="group-hover:translate-x-1 transition-transform inline-block ml-2">→</span>}
-                </button>
-                <AdminToast toast={toast} onClose={hideToast} />
-            </form>
+                    </Button>
+                </Stack>
+            </Box>
         </>
     );
 }

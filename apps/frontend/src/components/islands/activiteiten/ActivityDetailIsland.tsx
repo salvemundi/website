@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { MapPin, User, Mail, CalendarClock } from 'lucide-react';
+import { Badge, Box, Card, Container, Divider, Grid, GridCol, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { type Activiteit } from '@salvemundi/validations/schema/activity.zod';
@@ -31,9 +32,9 @@ export default function ActivityDetailIsland({ activity, isLoggedIn = false, chi
     );
 
     return (
-        <div className="w-full flex flex-col min-h-screen">
+        <Box w="100%" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
             {activity?.afbeelding_id ? (
-                <div className="relative h-[45vh] min-h-100 w-full overflow-hidden bg-bg-soft">
+                <Box pos="relative" h="45vh" mih={400} w="100%" style={{ overflow: 'hidden' }}>
                     <MediaAsset
                         asset={activity.afbeelding_id}
                         alt={activity.name}
@@ -41,110 +42,130 @@ export default function ActivityDetailIsland({ activity, isLoggedIn = false, chi
                         priority
                         className="object-cover"
                     />
-                    <div className="absolute inset-0 bg-linear-to-t from-bg-main via-bg-main/40 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 max-w-7xl mx-auto px-4 pb-12">
-                        <div className="max-w-3xl space-y-4">
-                            <span className="inline-block px-4 py-1.5 rounded-full bg-theme-purple text-white text-[11px] font-black uppercase tracking-widest mb-4 shadow-xl border border-white/10">
-                                {activity.committee_name || 'Algemene Activiteit'}
-                            </span>
-                            <h1 className="text-4xl md:text-7xl font-black text-text-main drop-shadow-sm tracking-tight leading-tight">
+                    <Box
+                        pos="absolute"
+                        inset={0}
+                        style={{
+                            background: 'linear-gradient(to top, var(--mantine-color-body), color-mix(in srgb, var(--mantine-color-body) 40%, transparent), transparent)',
+                        }}
+                    />
+                    <Container size="xl" pos="absolute" bottom={0} left={0} right={0} pb="xl">
+                        <Stack gap="sm" maw={768}>
+                            <Box>
+                                <Badge size="lg">
+                                    {activity.committee_name || 'Algemene Activiteit'}
+                                </Badge>
+                            </Box>
+                            <Title order={1} fz={{ base: '2.25rem', md: '4.5rem' }} lh={1.08}>
                                 {activity.name}
-                            </h1>
-                        </div>
-                    </div>
-                </div>
+                            </Title>
+                        </Stack>
+                    </Container>
+                </Box>
             ) : (
-                <div className="pt-20 pb-10 max-w-7xl mx-auto px-4">
-                    <span className="inline-block px-4 py-1.5 rounded-full bg-theme-purple text-white text-[11px] font-black uppercase tracking-widest mb-4 shadow-xl border border-white/10">
-                        {activity?.committee_name || 'Algemene Activiteit'}
-                    </span>
-                    <h1 className="text-4xl md:text-7xl font-black text-text-main tracking-tight leading-tight">
-                        {activity?.name}
-                    </h1>
-                </div>
+                <Container size="xl" w="100%" pt="xl" pb="md">
+                    <Stack gap="sm">
+                        <Box>
+                            <Badge size="lg">
+                                {activity?.committee_name || 'Algemene Activiteit'}
+                            </Badge>
+                        </Box>
+                        <Title order={1} fz={{ base: '2.25rem', md: '4.5rem' }} lh={1.08}>
+                            {activity?.name}
+                        </Title>
+                    </Stack>
+                </Container>
             )}
 
-            <main className="w-full max-w-7xl mx-auto px-4 py-8 md:py-12">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-                    <div className="order-1 lg:order-1 flex flex-col gap-6">
-                        {children}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="squircle bg-bg-card border border-border-color p-5 shadow-lg shadow-theme-purple/5 transition-all hover:border-theme-purple/30 flex flex-col justify-center">
-                                <div className="flex items-center gap-2 mb-1.5">
-                                    <CalendarClock className="h-4 w-4 text-theme-purple" />
-                                    <p className="text-[10px] uppercase font-black text-text-muted tracking-[0.2em]">Datum & Tijd</p>
-                                </div>
-                                <p className="text-base font-bold text-text-main leading-snug">
-                                    {displayDate}
-                                </p>
-                                {timeRange && (
-                                    <p className="text-sm font-semibold text-theme-purple mt-0.5">
-                                        {timeRange}
-                                    </p>
+            <Container size="xl" w="100%" py="xl">
+                <Grid gap="xl" align="stretch">
+                    <GridCol span={{ base: 12, lg: 6 }}>
+                        <Stack gap="lg">
+                            {children}
+                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                                <Paper p="md" withBorder shadow="sm">
+                                    <Stack gap={4}>
+                                        <Group gap="xs">
+                                            <Text span c="brand" lh={1}><CalendarClock size={16} /></Text>
+                                            <Text size="xs" fw={900} tt="uppercase" c="dimmed">Datum &amp; Tijd</Text>
+                                        </Group>
+                                        <Text size="md" fw={700}>{displayDate}</Text>
+                                        {timeRange && (
+                                            <Text size="sm" fw={600} c="brand">{timeRange}</Text>
+                                        )}
+                                    </Stack>
+                                </Paper>
+
+                                {activity?.location && (
+                                    <Paper p="md" withBorder shadow="sm">
+                                        <Stack gap={4}>
+                                            <Group gap="xs">
+                                                <Text span c="brand" lh={1}><MapPin size={16} /></Text>
+                                                <Text size="xs" fw={900} tt="uppercase" c="dimmed">Locatie</Text>
+                                            </Group>
+                                            <Text size="md" fw={700} style={{ wordBreak: 'break-word' }}>
+                                                {activity.location}
+                                            </Text>
+                                        </Stack>
+                                    </Paper>
                                 )}
-                            </div>
 
-                            {activity?.location && (
-                                <div className="squircle bg-bg-card border border-border-color p-5 shadow-lg shadow-theme-purple/5 transition-all hover:border-theme-purple/30 flex flex-col justify-center">
-                                    <div className="flex items-center gap-2 mb-1.5">
-                                        <MapPin className="h-4 w-4 text-theme-purple" />
-                                        <p className="text-[10px] uppercase font-black text-text-muted tracking-[0.2em]">Locatie</p>
-                                    </div>
-                                    <p className="text-base font-bold text-text-main leading-snug wrap-break-word">
-                                        {activity.location}
-                                    </p>
-                                </div>
-                            )}
+                                <Paper p="md" withBorder shadow="sm">
+                                    <Stack gap={4}>
+                                        <Group gap="xs">
+                                            <Text span c="brand" lh={1}><User size={16} /></Text>
+                                            <Text size="xs" fw={900} tt="uppercase" c="dimmed">Organisatie</Text>
+                                        </Group>
+                                        <Text size="md" fw={700} style={{ wordBreak: 'break-word' }}>
+                                            {activity?.committee_name || 'Bestuur'}
+                                        </Text>
+                                    </Stack>
+                                </Paper>
 
-                            <div className="squircle bg-bg-card border border-border-color p-5 shadow-lg shadow-theme-purple/5 transition-all hover:border-theme-purple/30 flex flex-col justify-center">
-                                <div className="flex items-center gap-2 mb-1.5">
-                                    <User className="h-4 w-4 text-theme-purple" />
-                                    <p className="text-[10px] uppercase font-black text-text-muted tracking-[0.2em]">Organisatie</p>
-                                </div>
-                                <p className="text-base font-bold text-text-main leading-snug wrap-break-word">
-                                    {activity?.committee_name || 'Bestuur'}
-                                </p>
-                            </div>
+                                <Paper p="md" withBorder shadow="sm">
+                                    <Stack gap={4}>
+                                        <Group gap="xs">
+                                            <Text span c="brand" lh={1}><Mail size={16} /></Text>
+                                            <Text size="xs" fw={900} tt="uppercase" c="dimmed">Contact</Text>
+                                        </Group>
+                                        <Text size="sm" fw={700} c="brand">
+                                            <ObfuscatedEmail email={committeeEmail || 'bestuur@salvemundi.nl'} showIcon={false} />
+                                        </Text>
+                                    </Stack>
+                                </Paper>
+                            </SimpleGrid>
+                        </Stack>
+                    </GridCol>
 
-                            <div className="squircle bg-bg-card border border-border-color p-5 shadow-lg shadow-theme-purple/5 transition-all hover:border-theme-purple/30 flex flex-col justify-center">
-                                <div className="flex items-center gap-2 mb-1.5">
-                                    <Mail className="h-4 w-4 text-theme-purple" />
-                                    <p className="text-[10px] uppercase font-black text-text-muted tracking-[0.2em]">Contact</p>
-                                </div>
-                                <div className="text-sm font-bold text-theme-purple leading-snug">
-                                    <ObfuscatedEmail email={committeeEmail || 'bestuur@salvemundi.nl'} showIcon={false} />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <GridCol span={{ base: 12, lg: 6 }}>
+                        <Card padding="xl" withBorder shadow="lg" h="100%">
+                            <Stack gap="lg">
+                                <Group gap="sm">
+                                    <Box w={8} h={32} style={{ borderRadius: '9999px', backgroundColor: 'var(--mantine-color-brand-filled)' }} />
+                                    <Title order={2} size="h3" tt="uppercase" c="brand">
+                                        Over deze activiteit
+                                    </Title>
+                                </Group>
 
-                    <div className="order-2 lg:order-2 h-full">
-                        <div className="squircle-lg bg-bg-card border border-border-color p-8 shadow-xl shadow-theme-purple/5 h-full">
-                            <div className="flex items-center gap-3 mb-8">
-                                <div className="h-8 w-2 bg-theme-purple rounded-full shadow-[0_0_15px_var(--theme-purple)]" />
-                                <h2 className="text-2xl font-black text-theme-purple uppercase tracking-widest">
-                                    Over deze activiteit
-                                </h2>
-                            </div>
-                            <div className="prose prose-purple max-w-none text-text-main font-medium leading-relaxed">
                                 <SafeMarkdown content={activity?.description || 'Geen beschrijving beschikbaar.'} />
+
                                 {isLoggedIn && activity?.description_logged_in && (
                                     <>
-                                        <hr className="my-8 border-border-color/50" />
-                                        <div className="flex items-center gap-3 mb-6">
-                                            <div className="h-6 w-1.5 bg-text-muted rounded-full shadow-[0_0_10px_var(--color-text-muted)]" />
-                                            <h3 className="text-xl font-black text-text-muted/90 uppercase tracking-widest">
+                                        <Divider my="sm" />
+                                        <Group gap="sm">
+                                            <Box w={6} h={24} style={{ borderRadius: '9999px', backgroundColor: 'var(--mantine-color-dimmed)' }} />
+                                            <Title order={3} size="h4" tt="uppercase" c="dimmed">
                                                 Extra Informatie (alleen ingelogd)
-                                            </h3>
-                                        </div>
+                                            </Title>
+                                        </Group>
                                         <SafeMarkdown content={activity.description_logged_in} />
                                     </>
                                 )}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </main>
-        </div>
+                            </Stack>
+                        </Card>
+                    </GridCol>
+                </Grid>
+            </Container>
+        </Box>
     );
 }

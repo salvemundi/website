@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import Link from '@/components/ui/Link';
+import { connection } from 'next/server';
+import { ChevronLeft, History } from 'lucide-react';
+import { Box, Button, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import BoardHistoryTimeline from '@/components/ui/commissies/BoardHistoryTimeline';
-import { getBoardHistory } from '@/server/actions/admin/admin-board.actions';
-import BackButton from '@/components/ui/navigation/BackButton';
-import { History } from 'lucide-react';
-import { connection } from 'next/server';
+import { getBoardHistory } from '@/server/actions/beheer/beheer-board.actions';
 
 export const metadata: Metadata = {
     title: 'Bestuursgeschiedenis | Salve Mundi',
@@ -18,28 +19,41 @@ export default async function BoardHistoryPage() {
 
     return (
         <PublicPageShell>
-            <div className="container px-fluid-md max-w-7xl pt-fluid-md pb-4">
-                <BackButton href="/commissies/bestuur" title="Terug naar Huidig Bestuur" text="Huidig Bestuur" />
-            </div>
+            <Container size="xl" py="xl">
+                <Stack gap="xl">
+                    <Group>
+                        <Button
+                            component={Link}
+                            href="/commissies/bestuur"
+                            title="Terug naar Huidig Bestuur"
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Huidig Bestuur
+                        </Button>
+                    </Group>
 
-            <main className="mx-auto max-w-app px-fluid-md pb-fluid-lg pt-fluid-md">
-                {/* Header Section */}
-                <div className="flex flex-col items-center mb-16 text-center">
-                    <div className="p-4 rounded-3xl bg-purple-500/10 text-purple-500 mb-6 shadow-sm ring-1 ring-purple-500/20">
-                        <History className="h-10 w-10" />
-                    </div>
-                    <h2 className="text-4xl font-black text-theme-purple mb-4 tracking-tight">
-                        Onze Geschiedenis
-                    </h2>
-                    <p className="text-text-muted max-w-2xl text-lg font-medium leading-relaxed">
-                        Sinds de oprichting van Salve Mundi hebben vele gedreven studenten zich ingezet om de vereniging te laten groeien.
-                        Hieronder vind je het overzicht van alle besturen die de basis hebben gelegd voor wat we vandaag zijn.
-                    </p>
-                    <div className="h-1 w-24 bg-linear-to-r from-transparent via-purple-500 to-transparent rounded-full mt-10" />
-                </div>
+                    <Box>
+                        <Stack gap="xl">
+                            <Stack align="center" ta="center" gap="md">
+                                <ThemeIcon size="xl">
+                                    <History size={32} />
+                                </ThemeIcon>
+                                <Title order={1} c="brand">
+                                    Onze Geschiedenis
+                                </Title>
+                                <Text size="lg" c="dimmed" maw={680}>
+                                    Sinds de oprichting van Salve Mundi hebben vele gedreven studenten zich ingezet om de vereniging te laten groeien.
+                                    Hieronder vind je het overzicht van alle besturen die de basis hebben gelegd voor wat we vandaag zijn.
+                                </Text>
+                                <Divider w={96} size="md" color="brand" />
+                            </Stack>
 
-                <BoardHistoryTimeline boards={boards} />
-            </main>
+                            <BoardHistoryTimeline boards={boards} />
+                        </Stack>
+                    </Box>
+                </Stack>
+            </Container>
         </PublicPageShell>
     );
 }

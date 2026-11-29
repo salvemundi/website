@@ -1,34 +1,51 @@
 import type { Metadata } from 'next';
+import Link from '@/components/ui/Link';
+import { CheckCircle2, ChevronLeft, XCircle } from 'lucide-react';
+import { Button, Card, Center, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PaymentStatusIsland from '@/components/islands/activiteiten/PaymentStatusIsland';
 import { getPaymentStatusAction } from '@/server/actions/events/reis/reis-payment.actions';
-import { CheckCircle2, ChevronRight, XCircle } from 'lucide-react';
-import BackButton from '@/components/ui/navigation/BackButton';
+import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 
 export const metadata: Metadata = {
-    title: 'Bevestiging Betaling | Salve Mundi' };
-
+    title: 'Bevestiging Betaling | Salve Mundi'
+};
 
 interface PageProps {
     searchParams: Promise<{ id?: string; t?: string; tr?: string }>;
 }
 
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-
 export default async function TripConfirmationPage({ searchParams }: PageProps) {
     const params = await searchParams;
-    const token = params.tr || params.t; 
+    const token = params.tr || params.t;
 
     if (!token) {
         return (
             <PublicPageShell title="Bevestiging" hideHeader={true}>
-                <div className="min-h-[70vh] flex items-center justify-center p-6">
-                    <div className="max-w-md w-full p-12 bg-bg-card border border-border-color squircle-lg text-center shadow-xl">
-                        <XCircle className="w-16 h-16 text-red-500 mx-auto mb-6" />
-                        <h1 className="text-2xl font-black text-theme-purple mb-4">Ongeldige Status</h1>
-                        <p className="text-text-muted mb-8 leading-relaxed">We kunnen de status van je betaling niet verifiëren zonder een geldige transactie- of token-ID.</p>
-                        <BackButton href="/reis" text="Terug naar Reizen" />
-                    </div>
-                </div>
+                <Container size="xs" py="xl">
+                    <Center mih="70vh">
+                        <Card w="100%" padding="xl">
+                            <Stack align="center" ta="center" gap="md">
+                                <ThemeIcon size="xl" color="error">
+                                    <XCircle size={32} />
+                                </ThemeIcon>
+                                <Title order={1} size="h2" c="brand">
+                                    Ongeldige Status
+                                </Title>
+                                <Text c="dimmed">
+                                    We kunnen de status van je betaling niet verifiëren zonder een geldige transactie- of token-ID.
+                                </Text>
+                                <Button
+                                    component={Link}
+                                    href="/reis"
+                                    size="sm"
+                                    leftSection={<ChevronLeft size={16} />}
+                                >
+                                    Terug naar Reizen
+                                </Button>
+                            </Stack>
+                        </Card>
+                    </Center>
+                </Container>
             </PublicPageShell>
         );
     }
@@ -40,31 +57,35 @@ export default async function TripConfirmationPage({ searchParams }: PageProps) 
 
     return (
         <PublicPageShell title="Betaling Status" hideHeader={true}>
-            <div className="container mx-auto px-4 py-32 max-w-2xl min-h-[80vh] flex items-center justify-center">
-                {isPaid ? (
-                    <div className="flex flex-col items-center justify-center text-center p-12 bg-bg-card border border-border-color squircle-lg backdrop-blur-xl shadow-2xl">
-                        <div className="relative mb-8">
-                            <div className="absolute inset-0 bg-green-500/20 blur-3xl rounded-full" />
-                            <CheckCircle2 className="w-20 h-20 text-green-500 relative z-10 mx-auto" />
-                        </div>
-                        <h2 className="text-4xl font-black text-theme-purple mb-4">
-                            Betaling Geslaagd!
-                        </h2>
-                        <p className="text-text-muted max-w-sm mx-auto leading-relaxed mb-10">
-                            Je betaling is succesvol verwerkt. Je ontvangt binnen enkele minuten een bevestiging in je e-mail.
-                        </p>
-                        <BackButton 
-                            href="/reis" 
-                            text="Terug naar Reizen" 
-                            icon={ChevronRight} 
-                            className="bg-white text-black hover:bg-green-500 hover:text-white" 
-                        />
-                    </div>
-                ) : (
-                    <PaymentStatusIsland mollieId={token} initialStatus={initialStatus} />
-                )}
-            </div>
+            <Container size="sm" py="xl">
+                <Center mih="75vh">
+                    {isPaid ? (
+                        <Card w="100%" padding="xl">
+                            <Stack align="center" ta="center" gap="lg">
+                                <ThemeIcon size="xl" color="success">
+                                    <CheckCircle2 size={44} />
+                                </ThemeIcon>
+                                <Title order={2} c="brand">
+                                    Betaling Geslaagd!
+                                </Title>
+                                <Text c="dimmed" maw={380}>
+                                    Je betaling is succesvol verwerkt. Je ontvangt binnen enkele minuten een bevestiging in je e-mail.
+                                </Text>
+                                <Button
+                                    component={Link}
+                                    href="/reis"
+                                    size="md"
+                                    leftSection={<ChevronLeft size={16} />}
+                                >
+                                    Terug naar Reizen
+                                </Button>
+                            </Stack>
+                        </Card>
+                    ) : (
+                        <PaymentStatusIsland mollieId={token} initialStatus={initialStatus} />
+                    )}
+                </Center>
+            </Container>
         </PublicPageShell>
     );
 }
-

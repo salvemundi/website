@@ -1,6 +1,22 @@
 'use client';
 
-import { Mail, Loader2, Send, Info } from 'lucide-react';
+import { Mail, Send, Info } from 'lucide-react';
+import {
+    Alert,
+    Box,
+    Button,
+    Card,
+    Divider,
+    GridCol,
+    Group,
+    SimpleGrid,
+    Stack,
+    Text,
+    Textarea,
+    TextInput,
+    ThemeIcon,
+    Title,
+} from '@mantine/core';
 import { TickItem } from './MailComponents';
 
 interface MailEditorProps {
@@ -25,86 +41,91 @@ export default function MailEditor({
     filteredCount
 }: MailEditorProps) {
     return (
-        <div className="lg:col-span-3 space-y-8">
-            <div className="bg-(--beheer-card-bg) rounded-3xl shadow-xl border border-(--beheer-border) overflow-hidden relative group/editor">
-                <div className="absolute -top-24 -right-24 w-48 h-48 bg-(--beheer-accent)/5 rounded-full blur-3xl group-hover/editor:bg-(--beheer-accent)/10 transition-colors duration-700" />
+        <GridCol span={{ base: 12, lg: 9 }}>
+            <Card withBorder padding="xl">
+                <Stack gap="lg">
+                    <Group gap="md" wrap="nowrap">
+                        <ThemeIcon size="lg" color="accent">
+                            <Mail size={22} />
+                        </ThemeIcon>
+                        <Title order={2} size="h4">
+                            Verstuur bulk communicatie naar geselecteerde groep
+                        </Title>
+                    </Group>
 
-                {/* Editor Header */}
-                <div className="p-8 border-b border-(--beheer-border)/30 bg-(--beheer-card-soft)/30 relative z-10">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="flex items-center gap-5">
-                            <div className="h-12 w-12 rounded-2xl bg-(--beheer-accent) text-white flex items-center justify-center shadow-xl shadow-(--beheer-accent)/20">
-                                <Mail className="h-6 w-6" />
-                            </div>
-                            <div className="space-y-1">
-                                <h2 className="text-xl font-bold text-(--beheer-text) tracking-tight">Verstuur bulk communicatie naar geselecteerde groep</h2>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                    <Divider />
 
-                {/* Editor Body */}
-                <div className="p-8 space-y-8 relative z-10">
                     {emailType === 'custom' ? (
-                        <div className="space-y-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-semibold uppercase tracking-widest text-(--beheer-text-muted) ml-1 opacity-70">Onderwerp van de e-mail</label>
-                                <input
-                                    type="text"
-                                    placeholder="Bijv: Belangrijke update over de reis..."
-                                    value={subject}
-                                    onChange={(e) => setSubject(e.target.value)}
-                                    className="beheer-input w-full px-5 py-4 bg-(--bg-main)/50 border border-(--beheer-border)/50 rounded-2xl text-sm text-(--beheer-text) focus:ring-2 focus:ring-(--beheer-accent) focus:bg-(--bg-main) transition-all font-semibold shadow-inner outline-none placeholder:opacity-30"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-semibold uppercase tracking-widest text-(--beheer-text-muted) ml-1 opacity-70">Inhoud van het bericht</label>
-                                <textarea
-                                    rows={10}
-                                    placeholder="Typ hier je bericht voor de deelnemers..."
-                                    value={message}
-                                    onChange={(e) => setMessage(e.target.value)}
-                                    className="beheer-input w-full px-5 py-4 bg-(--bg-main)/50 border border-(--beheer-border)/50 rounded-2xl text-sm text-(--beheer-text) focus:ring-2 focus:ring-(--beheer-accent) focus:bg-(--bg-main) transition-all resize-none custom-scrollbar shadow-inner outline-none placeholder:opacity-30 leading-relaxed"
-                                />
-                            </div>
-                        </div>
+                        <Stack gap="md">
+                            <TextInput
+                                label="Onderwerp van de e-mail"
+                                placeholder="Bijv: Belangrijke update over de reis..."
+                                value={subject}
+                                onChange={(e) => setSubject(e.currentTarget.value)}
+                            />
+                            <Textarea
+                                label="Inhoud van het bericht"
+                                rows={10}
+                                placeholder="Typ hier je bericht voor de deelnemers..."
+                                value={message}
+                                onChange={(e) => setMessage(e.currentTarget.value)}
+                            />
+                        </Stack>
                     ) : (
-                        <div className="p-8 bg-(--beheer-accent)/5 rounded-3xl border border-(--beheer-accent)/10 flex items-start gap-6">
-                            <div className="p-4 bg-(--beheer-accent)/10 rounded-2xl text-(--beheer-accent) shadow-sm">
-                                <Info className="h-6 w-6" />
-                            </div>
-                            <div className="space-y-4">
-                                <h3 className="text-lg font-bold text-(--beheer-text) tracking-tight">Automatisch Betaalverzoek</h3>
-                                <p className="text-sm text-(--beheer-text-muted) leading-relaxed font-medium">
-                                    Je staat op het punt om een automatisch <strong>{emailType === 'deposit_request' ? 'aanbetaling' : 'restbetaling'}</strong> email te sturen naar <span className="text-(--beheer-accent) font-bold">{filteredCount}</span> reizigers.
-                                </p>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1">
+                        <Alert
+                            color="accent"
+                            title="Automatisch Betaalverzoek"
+                            icon={<Info size={20} />}
+                        >
+                            <Stack gap="md">
+                                <Text size="sm">
+                                    Je staat op het punt om een automatisch{' '}
+                                    <Text span fw={700}>
+                                        {emailType === 'deposit_request' ? 'aanbetaling' : 'restbetaling'}
+                                    </Text>{' '}
+                                    email te sturen naar{' '}
+                                    <Text span fw={700} c="accent">
+                                        {filteredCount}
+                                    </Text>{' '}
+                                    reizigers.
+                                </Text>
+                                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
                                     <TickItem>Gepersonaliseerde aanhef</TickItem>
                                     <TickItem>Directe betaallink (Mollie)</TickItem>
-                                    <TickItem>Bedrag details & overzicht</TickItem>
+                                    <TickItem>Bedrag details &amp; overzicht</TickItem>
                                     <TickItem>Unieke referentie per mail</TickItem>
-                                </div>
-                            </div>
-                        </div>
+                                </SimpleGrid>
+                            </Stack>
+                        </Alert>
                     )}
 
-                    {/* Actions */}
-                    <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-t border-(--beheer-border)/30">
-                        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-(--beheer-text-muted) opacity-50 italic">
-                            <div className="h-1.5 w-1.5 rounded-full bg-yellow-500" />
-                            Controleer de filters voor verzenden
-                        </div>
-                        <button
+                    <Divider />
+
+                    <Group justify="space-between" wrap="wrap" gap="md">
+                        <Group gap="xs">
+                            <Box
+                                w={6}
+                                h={6}
+                                bg="accent"
+                                style={{ borderRadius: '50%' }}
+                            />
+                            <Text size="xs" fw={700} tt="uppercase" c="dimmed" fs="italic">
+                                Controleer de filters voor verzenden
+                            </Text>
+                        </Group>
+                        <Button
+                            type="button"
+                            loading={sending}
                             onClick={onSend}
                             disabled={sending || filteredCount === 0 || (emailType === 'custom' && (!subject.trim() || !message.trim()))}
-                            className="form-button w-full sm:w-auto px-10 py-4 bg-(--beheer-accent) text-white rounded-2xl font-semibold uppercase tracking-widest text-[10px] shadow-xl hover:opacity-90 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3 group border border-white/10 transition-all"
+                            leftSection={<Send size={16} />}
+                            w={{ base: '100%', sm: 'auto' }}
                         >
-                            {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />}
-                            <span>Bericht Verzenden</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+                            Bericht Verzenden
+                        </Button>
+                    </Group>
+                </Stack>
+            </Card>
+        </GridCol>
     );
 }

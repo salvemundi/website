@@ -14,12 +14,26 @@ import unusedImports from "eslint-plugin-unused-imports";
 import eslintComments from "eslint-plugin-eslint-comments";
 import nextConfig from "eslint-config-next";
 import tsEslint from "@typescript-eslint/eslint-plugin";
+import tailwindPlugin from "eslint-plugin-tailwindcss";
 
 const eslintConfig = [
-    { ignores: [".next/", "node_modules/", "dist/"] },
+    { ignores: [".next/", "node_modules/", "dist/", "public/sw.js", "public/workbox-*.js"] },
     ...nextConfig,
     securityPlugin.configs.recommended,
+    tailwindPlugin.configs.recommended,
     {
+        settings: {
+            tailwindcss: {
+                callees: ["cn", "clsx", "cva"],
+                cssConfigPath: "src/app/globals.css",
+            },
+        },
+        rules: {
+            "tailwindcss/no-custom-classname": "off",
+        },
+    },
+    {
+        files: ["src/**/*.{js,mjs,cjs,ts,jsx,tsx}"],
         languageOptions: {
             parserOptions: {
                 project: true,
@@ -75,7 +89,7 @@ const eslintConfig = [
             "@next/next/no-html-link-for-pages": "error",
 
             "no-restricted-syntax": [
-                "warn",
+                "error",
                 {
                     "selector": "CallExpression[callee.object.name='console'][callee.property.name=/^(log|warn|error|info|debug)$/]",
                     "message": "Do not use console methods directly. Use safeConsoleError or logInternalError from '@/server/utils/logger' to ensure PII is sanitized and logs are centralized."
@@ -93,31 +107,21 @@ const eslintConfig = [
                     "message": "Zero-Skeleton rendering: `<Suspense>` is strictly forbidden. Await data directly at the component/page level to ensure atomic page loads without intermediate loading states."
                 },
                 {
-                    "selector": "JSXOpeningElement[name.name='input']:not(:has(JSXAttribute[name.name='type'][value.value=/hidden|checkbox|radio|file/])):not(:has(JSXAttribute[name.name='className'] Literal[value=/form-input|beheer-input|sr-only|hidden/])):not(:has(JSXAttribute[name.name='className'] TemplateElement[value.raw=/form-input|beheer-input|sr-only|hidden/]))",
-                    "message": "Zichtbare rauwe <input> gevonden zonder 'form-input' of 'beheer-input' klasse."
+                    "selector": "JSXOpeningElement[name.name=/^(div|span|p|h[1-6]|button|select|option|textarea|details|summary|section|header|footer|nav|main|aside|article|ul|ol|li|table|thead|tbody|tfoot|tr|th|td|label|input|form|a|hr|strong|b|em|i|u|br|wbr|style|svg|path|polyline)$/]",
+                    "message": "Raw HTML layout, typography, form, table, list, style, and SVG elements are forbidden. Use Mantine components (Box, Flex, Group, Stack, Grid, SimpleGrid, Text, Title, Button, ActionIcon, Select, Textarea, Table, List, Spoiler, VisuallyHidden) or lucide-react icons instead."
                 },
                 {
-                    "selector": "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='className'] Literal[value=/form-button|beheer-button|icon-button|tab-button|btn-/])):not(:has(JSXAttribute[name.name='className'] TemplateElement[value.raw=/form-button|beheer-button|icon-button|tab-button|btn-/]))",
-                    "message": "Rauwe <button> gevonden zonder 'form-button', 'beheer-button', 'icon-button', 'tab-button' of 'btn-*' klasse."
+                    "selector": "JSXOpeningElement[name.name=/^(Box|Flex|Group|Stack|Grid|GridCol|SimpleGrid|Container|Center|Card|Paper|Button|ActionIcon|CloseButton|UnstyledButton|Text|Title|Anchor|Badge|Pill|Avatar|ThemeIcon|Alert|Modal|Drawer|Tabs|NavLink|Spoiler|Divider|TextInput|Select|NativeSelect|Textarea|Checkbox|Switch|Radio|NumberInput|ColorInput|PasswordInput|FileInput|MultiSelect|DateInput|SegmentedControl|Table|List|Menu|Popover|Tooltip|Loader|Progress|ScrollArea|Typography|Link|ActiveLink|InstagramIcon|FacebookIcon|TiktokIcon|LinkedinIcon|DiscordIcon|SiInstagram|SiFacebook|SiTiktok|FaLinkedin|QRCodeSVG)$/] > JSXAttribute[name.name='className']",
+                    "message": "Passing className to Mantine components, Link, or icons is forbidden. Use Mantine style props (p, px, py, gap, fz, fw, c, bg, visibleFrom, hiddenFrom, mod, style) and global theme configuration in theme.ts instead."
                 },
                 {
-                    "selector": "JSXOpeningElement[name.name='select']:not(:has(JSXAttribute[name.name='className'] Literal[value=/form-input|beheer-input|beheer-select/])):not(:has(JSXAttribute[name.name='className'] TemplateElement[value.raw=/form-input|beheer-input|beheer-select/]))",
-                    "message": "Rauwe <select> gevonden zonder geldige klasse."
-                },
-                {
-                    "selector": "JSXOpeningElement[name.name='textarea']:not(:has(JSXAttribute[name.name='className'] Literal[value=/form-input|beheer-input/])):not(:has(JSXAttribute[name.name='className'] TemplateElement[value.raw=/form-input|beheer-input/]))",
-                    "message": "Rauwe <textarea> gevonden zonder 'form-input' of 'beheer-input' klasse."
+                    "selector": "JSXOpeningElement[name.name=/^(Button|ActionIcon|CloseButton|UnstyledButton|Card|Paper|Container|Alert|Badge|Pill|ThemeIcon|Modal|Drawer|Switch|Checkbox|Radio|Progress|TextInput|Select|NativeSelect|Textarea|NumberInput|PasswordInput|FileInput|MultiSelect|DateInput|ColorInput|SegmentedControl|Tabs|ScrollArea)$/] > JSXAttribute[name.name='radius']",
+                    "message": "Passing a manual radius prop to Mantine components is forbidden. Radius is managed centrally via the dynamic scale in theme/radius.ts."
                 }
             ],
 
             "react-hooks/set-state-in-effect": "off",
             "react-hooks/incompatible-library": "off"
-        }
-    },
-    {
-        files: ["src/shared/ui/**/*", "src/components/ui/**/*"],
-        rules: {
-            "no-restricted-syntax": "off"
         }
     },
     {
@@ -144,9 +148,10 @@ const eslintConfig = [
         }
     },
     {
-        files: ["src/app/**/opengraph-image.tsx", "src/app/**/twitter-image.tsx"],
+        files: ["src/app/**/opengraph-image.tsx", "src/app/**/twitter-image.tsx", "src/lib/utils/og-utils.tsx", "src/shared/icons/social.tsx"],
         rules: {
-            "@next/next/no-img-element": "off"
+            "@next/next/no-img-element": "off",
+            "no-restricted-syntax": "off"
         }
     }
 ];

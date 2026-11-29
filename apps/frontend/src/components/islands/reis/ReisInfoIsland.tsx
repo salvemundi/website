@@ -1,13 +1,14 @@
 'use client';
 
 import { Calendar, Info, ShieldCheck, Mail, ExternalLink } from 'lucide-react';
+import { Anchor, Box, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import type { ReisTrip } from '@salvemundi/validations/schema/trip.zod';
+import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface ReisInfoIslandProps {
-    nextTrip: ReisTrip | null;
+    nextTrip: Trip | null;
 }
 
 const formatFullDate = (d: Date) => {
@@ -24,7 +25,6 @@ const formatFullDate = (d: Date) => {
 };
 
 export function ReisInfoIsland({ nextTrip }: ReisInfoIslandProps) {
-
     const nextTripStartDate = nextTrip?.start_date ? new Date(nextTrip.start_date) : null;
     const nextTripEndDate = nextTrip?.end_date ? new Date(nextTrip.end_date) : null;
 
@@ -37,89 +37,85 @@ export function ReisInfoIsland({ nextTrip }: ReisInfoIslandProps) {
         : null;
 
     return (
-        <div className="w-full lg:w-1/2 flex flex-col gap-8">
+        <Stack w={{ base: '100%', lg: '50%' }} gap="xl">
             {nextTrip && (
-                <div className="bg-bg-card dark:border dark:border-white/10 rounded-3xl overflow-hidden shadow-2xl group relative">
-                    {nextTrip.image ? (
-                        <div className="relative w-full h-75 sm:h-100 overflow-hidden">
+                <Card padding={0} shadow="xl" withBorder style={{ overflow: 'hidden' }}>
+                    {nextTrip.image && (
+                        <Box
+                            pos="relative"
+                            h={{ base: 300, sm: 420 }}
+                            w="100%"
+                            style={{ backgroundColor: 'var(--surface-subtle)' }}
+                        >
                             <MediaAsset
                                 asset={nextTrip.image}
                                 alt={nextTrip.name ?? 'Reis'}
                                 fill
                                 objectFit="contain"
                             />
-                        </div>
-                    ) : (
-                        <div />
+                        </Box>
                     )}
 
-                    <div className="p-6 sm:p-8">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                            <div className="flex items-center gap-4">
-                                <div className="w-14 h-14 rounded-2xl bg-theme-purple/10 flex items-center justify-center shrink-0 border border-theme-purple/20">
-                                    <Calendar className="h-7 w-7 text-theme-purple" />
-                                </div>
-                                <div>
-                                    <p className="text-xl sm:text-2xl font-bold text-theme-purple mt-1">
-                                        {formattedFromDate && formattedUntilDate ? (
-                                            formattedFromDate === formattedUntilDate ? formattedFromDate : `${formattedFromDate} – ${formattedUntilDate}`
-                                        ) : (
-                                            'Wordt aangekondigd'
-                                        )}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                    <Box p={{ base: 'lg', sm: 'xl' }}>
+                        <Group gap="md" wrap="nowrap">
+                            <ThemeIcon size="xl">
+                                <Calendar size={28} />
+                            </ThemeIcon>
+                            <Text size="xl" fw={700} c="brand">
+                                {formattedFromDate && formattedUntilDate ? (
+                                    formattedFromDate === formattedUntilDate ? formattedFromDate : `${formattedFromDate} – ${formattedUntilDate}`
+                                ) : (
+                                    'Wordt aangekondigd'
+                                )}
+                            </Text>
+                        </Group>
+                    </Box>
+                </Card>
             )}
 
             {nextTrip?.description && (
-                <div className="bg-bg-card dark:border dark:border-white/10 rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
-                    <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-theme-purple/5 rounded-full blur-3xl" />
-                    <div className="relative z-10">
-                        <h3 className="text-xl sm:text-2xl font-bold text-theme-purple mb-6 flex items-center gap-3">
+                <Card padding="xl" shadow="xl" withBorder>
+                    <Stack gap="md">
+                        <Title order={3} size="h3" c="brand">
                             Over de Reis
-                        </h3>
+                        </Title>
                         <SafeMarkdown
-                            className="text-text-muted space-y-4 prose prose-sm sm:prose prose-purple dark:prose-invert max-w-none prose-p:leading-relaxed font-medium"
                             content={nextTrip.description}
                         />
-                    </div>
-                </div>
+                    </Stack>
+                </Card>
             )}
 
-            <div className="bg-bg-card dark:border dark:border-white/10 rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-8 opacity-5">
-                    <ShieldCheck className="h-32 w-32 text-theme-purple" />
-                </div>
-                <div className="relative z-10">
-                    <h3 className="text-xl sm:text-2xl font-bold text-theme-purple mb-8 flex items-center gap-3">
+            <Card padding="xl" shadow="xl" withBorder>
+                <Stack gap="lg">
+                    <Title order={3} size="h3" c="brand">
                         Goed om te weten
-                    </h3>
+                    </Title>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
                         {[
-                            { icon: <ShieldCheck className="h-5 w-5" />, title: 'Lidmaatschap', content: <>Je hoeft <strong>geen lid</strong> te zijn om mee te gaan.</> },
-                            { icon: <Mail className="h-5 w-5" />, title: 'Bevestiging', content: <>Je krijgt direct een mail na je inschrijving.</> },
-                            { icon: <Info className="h-5 w-5" />, title: 'Leeftijd', content: <>Minimumleeftijd voor deelname is 18 jaar.</> },
-                            { icon: <ExternalLink className="h-5 w-5" />, title: 'Vragen?', content: <>Mail ons op <a href="mailto:reis@salvemundi.nl" className="text-theme-purple font-bold hover:underline">reis@salvemundi.nl</a></> },
+                            { icon: <ShieldCheck size={20} />, title: 'Lidmaatschap', content: <>Je hoeft <Text span fw={700}>geen lid</Text> te zijn om mee te gaan.</> },
+                            { icon: <Mail size={20} />, title: 'Bevestiging', content: <>Je krijgt direct een mail na je inschrijving.</> },
+                            { icon: <Info size={20} />, title: 'Leeftijd', content: <>Minimumleeftijd voor deelname is 18 jaar.</> },
+                            { icon: <ExternalLink size={20} />, title: 'Vragen?', content: <>Mail ons op <Anchor href="mailto:reis@salvemundi.nl" fw={700} c="brand">reis@salvemundi.nl</Anchor></> },
                         ].map((item, i) => (
-                            <div key={i} className="flex gap-4 group">
-                                <div className="h-10 w-10 rounded-xl bg-theme-purple/5 text-theme-purple flex items-center justify-center shrink-0 group-hover:bg-theme-purple/10 transition-colors border border-theme-purple/10">
+                            <Group key={i} align="flex-start" wrap="nowrap" gap="md">
+                                <ThemeIcon size="lg">
                                     {item.icon}
-                                </div>
-                                <div className="space-y-1">
-                                    <p className="text-[10px] font-bold tracking-widest text-text-muted">{item.title}</p>
-                                    <div className="text-sm text-text-main font-medium leading-relaxed">
+                                </ThemeIcon>
+                                <Stack gap={2}>
+                                    <Text size="xs" fw={700} c="dimmed">
+                                        {item.title}
+                                    </Text>
+                                    <Text size="sm" fw={500}>
                                         {item.content}
-                                    </div>
-                                </div>
-                            </div>
+                                    </Text>
+                                </Stack>
+                            </Group>
                         ))}
-                    </div>
-                </div>
-            </div>
-        </div>
+                    </SimpleGrid>
+                </Stack>
+            </Card>
+        </Stack>
     );
 }

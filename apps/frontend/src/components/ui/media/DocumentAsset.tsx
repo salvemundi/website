@@ -1,23 +1,25 @@
 import { FileText, Download } from 'lucide-react';
+import { Button } from '@mantine/core';
 
 interface DocumentAssetProps {
     id: string;
     label?: string;
-    className?: string;
 }
 
-export default function DocumentAsset({ id, label = 'Download document', className = '' }: DocumentAssetProps) {
+export default function DocumentAsset({ id, label = 'Download document' }: DocumentAssetProps) {
     return (
-        <a
+        <Button
+            component="a"
             href={`/api/assets/${id}`}
             target="_blank"
             rel="noopener noreferrer"
             download
-            className={`form-button inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-(--bg-soft) text-(--theme-purple) text-sm font-bold hover:bg-(--theme-purple)/10 transition-colors ${className}`}
+            size="sm"
+            leftSection={<FileText size={16} />}
+            rightSection={<Download size={14} />}
+            style={{ flexShrink: 0 }}
         >
-            <FileText className="h-4 w-4" />
             {label}
-            <Download className="h-3.5 w-3.5 opacity-60" />
-        </a>
+        </Button>
     );
 }

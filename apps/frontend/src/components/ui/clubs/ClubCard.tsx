@@ -1,13 +1,14 @@
 import { Lock, MessageCircle } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
+import { Box, Button, Card, CardSection, Spoiler, Stack, Text, Title } from '@mantine/core';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { stripHtmlToText } from '@/lib/utils/html-utils';
 import { DiscordIcon } from '@/shared/icons/social';
 import { ROUTES } from '@/lib/config/routes';
 import type { Club } from '@salvemundi/validations/schema/clubs.zod';
 
-import { BRAND_CONFIG } from '@/lib/config/brand';
+import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
 
 interface ClubCardProps {
     club: Club;
@@ -19,109 +20,107 @@ export const ClubCard = ({ club, index = 0, isActiveMember = false }: ClubCardPr
     const hasImage = !!club.image;
     const imageUrl = getImageUrl(club.image);
     const description = club.description ? stripHtmlToText(club.description) : null;
-    const needsExpand = !!description && (description.length > 160 || description.includes('\n'));
 
     return (
-        <div className="group flex h-full flex-col overflow-hidden squircle-lg bg-bg-card dark:border dark:border-white/10 shadow-lg transition hover:-translate-y-1 hover:shadow-2xl">
-            <div className="relative h-61 w-full overflow-hidden bg-linear-to-br from-purple-500/20 to-purple-900/40">
+        <Card h="100%" padding="lg" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <CardSection
+                pos="relative"
+                h={244}
+                style={{
+                    overflow: 'hidden',
+                    background: 'linear-gradient(135deg, var(--mantine-color-brand-light), var(--mantine-color-purple-filled))',
+                }}
+            >
                 {!hasImage ? (
-                    <>
-                        <Image
-                            src={BRAND_CONFIG.logoFallbackLight}
+                    <Box pos="relative" w="100%" h="100%" p={48} style={{ opacity: 0.4 }}>
+                        <FallbackLogo
                             alt={club.name}
-                            fill
-                            className="transition-all duration-500 object-contain p-12 opacity-40 dark:hidden"
-                            unoptimized
+                            className="object-contain"
                             priority={index < 4}
                         />
-                        <Image
-                            src={BRAND_CONFIG.logoFallbackDark}
-                            alt={club.name}
-                            fill
-                            className="transition-all duration-500 object-contain p-12 opacity-40 hidden dark:block"
-                            unoptimized
-                            priority={index < 4}
-                        />
-                    </>
+                    </Box>
                 ) : (
                     <Image
                         src={imageUrl}
                         alt={club.name}
                         fill
-                        className="object-cover transition-all duration-500"
-                        unoptimized
+                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                        className="object-cover"
                         priority={index < 4}
                     />
                 )}
-                <div className="absolute inset-0 bg-linear-to-t from-black/20 via-transparent to-transparent pointer-events-none" />
-            </div>
+                <Box
+                    pos="absolute"
+                    inset={0}
+                    style={{
+                        pointerEvents: 'none',
+                        background: 'linear-gradient(to top, var(--overlay-scrim-subtle), transparent)',
+                    }}
+                />
+            </CardSection>
 
-            <div className="flex flex-1 flex-col p-6 sm:p-8">
-                <h3 className="text-xl md:text-2xl font-black tracking-tight text-theme-purple wrap-break-word hyphens-auto mb-4">
-                    {club.name}
-                </h3>
+            <Stack flex={1} justify="space-between" pt="lg" gap="md">
+                <Stack gap="sm">
+                    <Title
+                        order={3}
+                        size="h3"
+                        c="brand"
+                        style={{ overflowWrap: 'break-word', hyphens: 'auto' }}
+                    >
+                        {club.name}
+                    </Title>
 
-                {description && (
-                    needsExpand ? (
-                        <details className="group mb-8 text-sm leading-relaxed text-text-muted">
-                            <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                                <p className="line-clamp-3 whitespace-pre-line group-open:hidden">
-                                    {description}
-                                </p>
-                                <p className="hidden whitespace-pre-line group-open:block">
-                                    {description}
-                                </p>
-                                <span className="mt-2 inline-block text-xs font-bold text-purple-500 group-open:hidden">
-                                    Lees meer
-                                </span>
-                            </summary>
-                        </details>
-                    ) : (
-                        <p className="mb-8 whitespace-pre-line text-sm leading-relaxed text-text-muted">
-                            {description}
-                        </p>
-                    )
-                )}
+                    {description && (
+                        <Spoiler maxHeight={68} showLabel="Lees meer" hideLabel="Minder tonen">
+                            <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-line' }}>
+                                {description}
+                            </Text>
+                        </Spoiler>
+                    )}
+                </Stack>
 
                 {(club.whatsapp_link || club.discord_link) && (
-                    <div className="mt-auto flex flex-col gap-2">
+                    <Stack gap="xs" mt="auto">
                         {club.whatsapp_link && (
                             isActiveMember ? (
-                                <a
+                                <Button
+                                    component="a"
                                     href={club.whatsapp_link}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-500/10 px-4 py-3 text-sm font-bold text-green-600 dark:text-green-400 transition hover:bg-green-500/20"
+                                    fullWidth
+                                    leftSection={<MessageCircle size={16} />}
                                 >
-                                    <MessageCircle className="h-4 w-4" />
                                     WhatsApp groep
-                                </a>
+                                </Button>
                             ) : (
-                                <Link
+                                <Button
+                                    component={Link}
                                     href={ROUTES.MEMBERSHIP}
-                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-bg-soft px-4 py-3 text-sm font-bold text-text-muted transition hover:bg-bg-soft/70"
+                                    fullWidth
+                                    leftSection={<Lock size={16} />}
                                     title="Alleen zichtbaar voor leden met een actief lidmaatschap"
                                 >
-                                    <Lock className="h-4 w-4" />
                                     Alleen voor leden
-                                </Link>
+                                </Button>
                             )
                         )}
 
                         {club.discord_link && (
-                            <a
+                            <Button
+                                component="a"
                                 href={club.discord_link}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-500/10 px-4 py-3 text-sm font-bold text-indigo-600 dark:text-indigo-400 transition hover:bg-indigo-500/20"
+                                fullWidth
+                                leftSection={<DiscordIcon width={16} height={16} />}
                             >
-                                <DiscordIcon className="h-4 w-4" />
                                 Discord
-                            </a>
+                            </Button>
                         )}
-                    </div>
+                    </Stack>
                 )}
-            </div>
-        </div>
+            </Stack>
+        </Card>
     );
 };

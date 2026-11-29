@@ -1,7 +1,10 @@
 'use client';
 
+import { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type Activiteit } from '@salvemundi/validations/schema/activity.zod';
+import { ActionIcon, Box, Button, Card, Group, Paper, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
+import { isEventOnDay } from '@/shared/lib/utils/date';
 
 interface CalendarViewProps {
     currentDate: Date;
@@ -14,6 +17,8 @@ interface CalendarViewProps {
     onGoToDate?: (date: Date) => void;
 }
 
+const WEEK_DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] as const;
+
 export default function CalendarView({
     currentDate,
     events,
@@ -24,137 +29,205 @@ export default function CalendarView({
     onNextMonth,
     onGoToDate
 }: CalendarViewProps) {
-    const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-    const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+    const { days, monthStart } = useMemo(() => {
+        const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+        const end = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
 
-    const getStartOfWeek = (d: Date) => {
-        const date = new Date(d);
-        const day = date.getDay();
-        const diff = date.getDate() - (day === 0 ? 6 : day - 1);
-        return new Date(date.setDate(diff));
-    };
+        const getStartOfWeek = (d: Date) => {
+            const date = new Date(d);
+            const day = date.getDay();
+            const diff = date.getDate() - (day === 0 ? 6 : day - 1);
+            return new Date(date.setDate(diff));
+        };
 
-    const getEndOfWeek = (d: Date) => {
-        const date = new Date(d);
-        const day = date.getDay();
-        const diff = date.getDate() + (day === 0 ? 0 : 7 - day);
-        return new Date(date.setDate(diff));
-    };
+        const getEndOfWeek = (d: Date) => {
+            const date = new Date(d);
+            const day = date.getDay();
+            const diff = date.getDate() + (day === 0 ? 0 : 7 - day);
+            return new Date(date.setDate(diff));
+        };
 
-    const startDate = getStartOfWeek(monthStart);
-    const endDate = getEndOfWeek(monthEnd);
+        const startDate = getStartOfWeek(start);
+        const endDate = getEndOfWeek(end);
 
-    const days: Date[] = [];
-    const day = new Date(startDate);
-    while (day <= endDate) {
-        days.push(new Date(day));
-        day.setDate(day.getDate() + 1);
-    }
+        const dayList: Date[] = [];
+        const current = new Date(startDate);
+        while (current <= endDate) {
+            dayList.push(new Date(current));
+            current.setDate(current.getDate() + 1);
+        }
 
-    const weekDays = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+        return { days: dayList, monthStart: start };
+    }, [currentDate]);
 
-    const getEventsForDay = (day: Date) => {
-        return events.filter(event => {
-            const start = new Date(event.event_date);
-            const end = event.event_date_end ? new Date(event.event_date_end) : start;
-
-            const d = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
-            const s = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-            const e = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
-
-            return d >= s && d <= e;
-        });
-    };
+    const eventsByDayKey = useMemo(() => {
+        const map = new Map<string, Activiteit[]>();
+        for (const d of days) {
+            const key = d.toDateString();
+            const dayEvents = events.filter(e => isEventOnDay(e, d));
+            map.set(key, dayEvents);
+        }
+        return map;
+    }, [days, events]);
 
     return (
-        <div className="bg-(--bg-card) dark:border dark:border-white/10 rounded-3xl shadow-xl overflow-hidden">
-            <div className="p-6 flex items-center justify-between text-(--theme-purple) dark:text-(--text-main)">
-                <h2 className="text-2xl font-bold capitalize">
+        <Card component="section" aria-label="Activiteitenkalender" padding={0} shadow="xl" withBorder style={{ overflow: 'hidden' }}>
+            <Group justify="space-between" align="center" p={{ base: 'md', sm: 'lg' }}>
+                <Title order={2} size="h3" tt="capitalize" c="brand">
                     {currentDate.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })}
-                </h2>
-                <div className="flex items-center gap-2">
-                    <button
+                </Title>
+                <Group gap="xs">
+                    <ActionIcon
+                        type="button"
+                        size="lg"
                         onClick={onPrevMonth}
-                        className="icon-button p-2 hover:bg-(--theme-purple)/10 rounded-full transition-colors"
                         aria-label="Vorige maand"
                     >
-                        <ChevronLeft className="w-6 h-6" />
-                    </button>
-                    <button
+                        <ChevronLeft size={20} />
+                    </ActionIcon>
+                    <Button
+                        type="button"
+                        size="xs"
                         onClick={() => {
                             const today = new Date();
                             onSelectDay(today);
                             onGoToDate?.(today);
                         }}
-                        className="tab-button px-4 py-1.5 bg-(--theme-purple)/10 hover:bg-(--theme-purple)/20 rounded-full text-sm font-semibold transition-colors"
                     >
                         Vandaag
-                    </button>
-                    <button
+                    </Button>
+                    <ActionIcon
+                        type="button"
+                        size="lg"
                         onClick={onNextMonth}
-                        className="icon-button p-2 hover:bg-(--theme-purple)/10 rounded-full transition-colors"
                         aria-label="Volgende maand"
                     >
-                        <ChevronRight className="w-6 h-6" />
-                    </button>
-                </div>
-            </div>
+                        <ChevronRight size={20} />
+                    </ActionIcon>
+                </Group>
+            </Group>
 
-            <div className="grid grid-cols-7 bg-(--bg-soft)">
-                {weekDays.map(day => (
-                    <div key={day} className="py-3 text-center text-sm font-bold text-(--text-muted) uppercase tracking-wider">
+            <SimpleGrid
+                cols={7}
+                spacing={0}
+                style={{
+                    borderTop: '1px solid var(--surface-subtle-border)',
+                    borderBottom: '1px solid var(--surface-subtle-border)',
+                    backgroundColor: 'var(--surface-subtle)',
+                }}
+            >
+                {WEEK_DAYS.map(day => (
+                    <Text key={day} py="xs" ta="center" size="xs" fw={900} tt="uppercase" c="dimmed">
                         {day}
-                    </div>
+                    </Text>
                 ))}
-            </div>
+            </SimpleGrid>
 
-            <div className="grid grid-cols-7 auto-rows-fr bg-(--border-color) gap-px">
+            <SimpleGrid
+                cols={7}
+                spacing={1}
+                style={{
+                    backgroundColor: 'var(--surface-subtle-border)',
+                }}
+            >
                 {days.map((day) => {
-                    const dayEvents = getEventsForDay(day);
+                    const dayKey = day.toDateString();
+                    const dayEvents = eventsByDayKey.get(dayKey) ?? [];
                     const isCurrentMonth = day.getMonth() === monthStart.getMonth();
-                    const isDayToday = day.toDateString() === new Date().toDateString();
-                    const isSelected = selectedDay && day.toDateString() === selectedDay.toDateString();
+                    const isDayToday = dayKey === new Date().toDateString();
+                    const isSelected = selectedDay ? dayKey === selectedDay.toDateString() : false;
+                    const maxVisibleEvents = 2;
+                    const overflowCount = dayEvents.length - maxVisibleEvents;
 
                     return (
-                        <div
-                            key={day.toString()}
+                        <Box
+                            key={dayKey}
                             onClick={() => onSelectDay(day)}
-                            className={`max-w-30 p-2 flex flex-col gap-1 transition-colors cursor-pointer
-                                ${!isCurrentMonth ? 'bg-(--bg-soft)/50 text-(--text-muted)' : 'bg-(--bg-card)'}
-                                ${isSelected ? 'ring-2 ring-inset ring-(--theme-purple) bg-(--theme-purple)/5' : ''}
-                                hover:ring-2 hover:ring-inset hover:ring-(--theme-purple)/30
-                            `}
+                            p="xs"
+                            mih={112}
+                            style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                cursor: 'pointer',
+                                backgroundColor: isSelected
+                                    ? 'color-mix(in srgb, var(--mantine-color-brand-filled) 12%, var(--mantine-color-default))'
+                                    : isCurrentMonth
+                                        ? 'var(--mantine-color-default)'
+                                        : 'var(--mantine-color-body)',
+                                opacity: isCurrentMonth ? 1 : 0.65,
+                                boxShadow: isSelected ? 'inset 0 0 0 2px var(--mantine-color-brand-filled)' : undefined,
+                            }}
                         >
-                            <div className="flex justify-between items-start">
-                                <span
-                                    className={`text-sm font-semibold w-7 h-7 flex items-center justify-center rounded-full
-                                        ${isDayToday ? 'bg-(--theme-purple) text-white' : isSelected ? 'text-(--theme-purple)' : 'text-(--text-main)'}
-                                    `}
+                            <Group justify="space-between" align="center" wrap="nowrap">
+                                <Box
+                                    w={28}
+                                    h={28}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        borderRadius: '9999px',
+                                        backgroundColor: isDayToday ? 'var(--mantine-color-brand-filled)' : undefined,
+                                        color: isDayToday ? 'var(--mantine-color-white)' : isSelected ? 'var(--mantine-color-brand-filled)' : undefined,
+                                    }}
                                 >
-                                    {day.getDate()}
-                                </span>
-                            </div>
+                                    <Text size="xs" fw={isDayToday || isSelected ? 900 : 600}>
+                                        {day.getDate()}
+                                    </Text>
+                                </Box>
+                                {dayEvents.length > 0 && (
+                                    <Text size="xs" fw={700} c="dimmed" visibleFrom="sm">
+                                        {dayEvents.length} act.
+                                    </Text>
+                                )}
+                            </Group>
 
-                            <div className="flex flex-col gap-1 mt-1 overflow-y-auto max-h-25 custom-scrollbar">
-                                {dayEvents.map(event => (
-                                    <button
+                            <Stack gap={4} mt={6}>
+                                {dayEvents.slice(0, maxVisibleEvents).map((event) => (
+                                    <UnstyledButton
                                         key={event.id}
+                                        type="button"
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             onEventClick(event);
                                         }}
-                                        className="form-button w-full text-left text-[10px] p-1.5 rounded-lg bg-(--theme-purple)/10 hover:bg-(--theme-purple)/20 text-(--theme-purple) font-bold truncate transition-all hover:scale-[1.02] border border-transparent hover:border-(--theme-purple)/20"
+                                        w="100%"
                                         title={`${event.event_time ? event.event_time.split(':').slice(0, 2).join(':') : '00:00'} - ${event.name}`}
                                     >
-                                        <span className="opacity-60 mr-1.5 font-black">{event.event_time ? event.event_time.split(':').slice(0, 2).join(':') : '00:00'}</span>
-                                        {event.name}
-                                    </button>
+                                        <Paper
+                                            px={6}
+                                            py={3}
+                                            withBorder
+                                            style={{
+                                                backgroundColor: 'var(--surface-subtle)',
+                                                borderColor: 'var(--surface-subtle-border)',
+                                            }}
+                                        >
+                                            <Group gap={4} wrap="nowrap">
+                                                {event.event_time && (
+                                                    <Text size="xs" fw={900} c="brand" style={{ flexShrink: 0, opacity: 0.75 }}>
+                                                        {event.event_time.split(':').slice(0, 2).join(':')}
+                                                    </Text>
+                                                )}
+                                                <Text size="xs" fw={700} c="brand" truncate>
+                                                    {event.name}
+                                                </Text>
+                                            </Group>
+                                        </Paper>
+                                    </UnstyledButton>
                                 ))}
-                            </div>
-                        </div>
+
+                                {overflowCount > 0 && (
+                                    <Text size="xs" fw={700} c="brand" ta="center">
+                                        +{overflowCount} meer
+                                    </Text>
+                                )}
+                            </Stack>
+                        </Box>
                     );
                 })}
-            </div>
-        </div>
+            </SimpleGrid>
+        </Card>
     );
 }

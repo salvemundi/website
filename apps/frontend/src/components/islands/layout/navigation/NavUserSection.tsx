@@ -2,13 +2,13 @@
 
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { User, Shield } from 'lucide-react';
+import { Avatar, Button, Group, Text } from '@mantine/core';
 import { authClient } from '@/lib/auth';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { ROUTES } from '@/lib/config/routes';
-
+import { getLoginCallbackURL } from '@/lib/utils/login-redirect';
 import { type ExtendedSession } from '@/types/auth';
 
 interface NavUserSectionProps {
@@ -19,9 +19,6 @@ interface NavUserSectionProps {
 export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectionProps) {
     const searchParams = useSearchParams();
 
-    // NUCLEAR SSR: We trust the server-side session as the single source of truth.
-    // This eliminates "stuttering" or flickering to guest state during hydration.
-    // If the user logs in or out, the subsequent redirect/refresh will update the server state.
     const session = initialSession;
     const user = session?.user ?? null;
     const isAuthenticated = !!user;
@@ -29,44 +26,60 @@ export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectio
     const showAdmin = isAuthenticated && canAccessAdmin;
 
     return (
-        <div className="flex items-center justify-end gap-1.5 lg:gap-2 shrink-0 flex-nowrap">
+        <Group gap="xs" wrap="nowrap" justify="flex-end" style={{ flexShrink: 0 }}>
             {showAdmin && (
-                <Link
+                <Button
+                    component={Link}
                     href={ROUTES.ADMIN}
-                    className="flex items-center gap-2 squircle bg-purple-500 text-white px-3 py-1.5 h-9 text-sm font-medium shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg shrink-0"
+                    size="sm"
+                    px={{ base: 'xs', md: 'sm' }}
+                    aria-label="Beheer"
                 >
-                    <Shield className="h-4 w-4 shrink-0" />
-                    <span className="hidden @[1200px]:inline">Beheer</span>
-                </Link>
+                    <Group gap={8} wrap="nowrap">
+                        <Shield size={16} />
+                        <Text span visibleFrom="md" fz="sm" fw={600}>
+                            Beheer
+                        </Text>
+                    </Group>
+                </Button>
             )}
 
             {isAuthenticated ? (
-                <Link
+                <Button
+                    component={Link}
                     href={ROUTES.ACCOUNT}
-                    className="flex items-center gap-2 squircle px-3 py-1.5 h-9 text-sm font-medium text-(--text-main) shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg shrink-0"
+                    size="sm"
+                    px={{ base: 'xs', md: 'sm' }}
+                    aria-label="Mijn profiel"
                 >
-                    <div className="relative h-6 w-6 rounded-full overflow-hidden shrink-0 bg-purple-50 dark:bg-white/10 flex items-center justify-center">
-                        {user.avatar ? (
-                            <Image src={getImageUrl(user.avatar)} alt={user.name || 'Profiel'} fill className="object-cover" priority unoptimized />
-                        ) : (
-                            <User className="h-3.5 w-3.5 text-purple-600" />
-                        )}
-                    </div>
-                    <span className="hidden @[1200px]:inline">Mijn profiel</span>
-                </Link>
+                    <Group gap={8} wrap="nowrap">
+                        <Avatar
+                            src={user.avatar ? getImageUrl(user.avatar) : undefined}
+                            alt={user.name || 'Profiel'}
+                            size={22}
+                            color="brand"
+                        >
+                            <User size={14} />
+                        </Avatar>
+                        <Text span visibleFrom="md" fz="sm" fw={600}>
+                            Mijn profiel
+                        </Text>
+                    </Group>
+                </Button>
             ) : (
-                <button
+                <Button
+                    size="sm"
                     onClick={() => {
                         void authClient.signIn.social({
                             provider: 'microsoft',
-                            callbackURL: searchParams.get('callbackURL') || ROUTES.MEMBERSHIP
+                            callbackURL: getLoginCallbackURL(searchParams.get('callbackURL'), ROUTES.MEMBERSHIP)
                         });
                     }}
-                    className="form-button flex cursor-pointer items-center justify-center gap-2 squircle font-semibold px-4 py-1.5 h-9 text-sm shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg bg-purple-50 text-purple-700 shrink-0"
+                    type="button"
                 >
                     Inloggen
-                </button>
+                </Button>
             )}
-        </div>
+        </Group>
     );
 }

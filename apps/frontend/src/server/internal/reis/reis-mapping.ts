@@ -1,22 +1,20 @@
-import type { TripSignup, TripSignupActivity } from '@salvemundi/validations';
+import type { TripSignup, TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
+import type { EnrichedTripSignupActivity } from './reis-signup-db.utils';
 
 export function groupActivitiesBySignup(
     signups: TripSignup[],
-    allSignupSelections: TripSignupActivity[]
-): Record<number, TripSignupActivity[]> {
-    const activitiesMap = new Map<number, TripSignupActivity[]>();
+    allSignupSelections: (TripSignupActivity | EnrichedTripSignupActivity)[]
+): Record<number, (TripSignupActivity | EnrichedTripSignupActivity)[]> {
+    const activitiesMap = new Map<number, (TripSignupActivity | EnrichedTripSignupActivity)[]>();
     
-    signups.forEach(s => {
+    signups.forEach((s: TripSignup) => {
         if (s.id) {
             activitiesMap.set(s.id, []);
         }
     });
 
     allSignupSelections.forEach((sa) => {
-        const signupId = (sa.trip_signup_id && typeof sa.trip_signup_id === 'object') 
-            ? (sa.trip_signup_id as { id: number }).id 
-            : sa.trip_signup_id as number;
-            
+        const signupId = Number(sa.trip_signup_id);
         const existing = activitiesMap.get(signupId);
         if (existing) {
             existing.push(sa);

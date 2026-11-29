@@ -1,6 +1,9 @@
 'use client';
 
-import { RefreshCw, Loader2, CreditCard } from 'lucide-react';
+import Link from 'next/link';
+import { RefreshCw, CreditCard } from 'lucide-react';
+import { Button, Group, Loader, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { useAdminToast } from '@/hooks/use-beheer-toast';
 import { type SignupData } from '../ConfirmationIsland';
 
 interface StatusPendingProps {
@@ -11,12 +14,13 @@ interface StatusPendingProps {
 
 export default function StatusPending({ signupData, initialId, isLoggedIn }: StatusPendingProps) {
     const isTimeout = signupData?.errorType === 'timeout';
+    const { showToast } = useAdminToast();
 
     const handleRetry = async () => {
         try {
             const signupId = signupData?.id || initialId;
             if (!signupId) {
-                alert("Geen aanmeldings-ID gevonden.");
+                showToast('Geen aanmeldings-ID gevonden.', 'error');
                 return;
             }
             const { retryActivityPayment } = await import('@/server/actions/events/activiteiten/activiteiten-status.actions');
@@ -24,49 +28,57 @@ export default function StatusPending({ signupData, initialId, isLoggedIn }: Sta
             if (result.success && result.checkoutUrl) {
                 window.location.href = result.checkoutUrl;
             } else {
-                alert(result.error || "Herbetaling mislukt.");
+                showToast(result.error || 'Herbetaling mislukt.', 'error');
             }
         } catch {
-            alert("Er is een fout opgetreden bij het herstarten van de betaling.");
+            showToast('Er is een fout opgetreden bij het herstarten van de betaling.', 'error');
         }
     };
 
     return (
-        <div className="py-20 text-center space-y-8 animate-in zoom-in-95 duration-500">
-            <div className="w-24 h-24 bg-orange-500/10 rounded-full flex items-center justify-center mx-auto ring-1 ring-orange-500/20">
-                {isTimeout ? <RefreshCw className="h-12 w-12 text-orange-500 animate-spin-slow" /> : <Loader2 className="h-12 w-12 text-orange-500 animate-spin" />}
-            </div>
-            <div className="space-y-2">
-                <h2 className="text-4xl font-semibold text-(--text-main) tracking-tighter italic">
-                    {isTimeout ? 'Status' : 'Betaling'} <span className="text-orange-500">{isTimeout ? 'onduidelijk' : 'open'}</span>
-                </h2>
-                <p className="text-(--text-muted) text-lg font-medium max-w-md mx-auto">
+        <Stack align="center" gap="xl" py="xl" ta="center">
+            <ThemeIcon size="xl" color="accent">
+                {isTimeout ? <RefreshCw size={44} /> : <Loader size="lg" />}
+            </ThemeIcon>
+
+            <Stack gap="xs" align="center">
+                <Title order={2} fz={{ base: '2rem', md: '2.5rem' }}>
+                    {isTimeout ? 'Status' : 'Betaling'} <Text span c="accent" inherit>{isTimeout ? 'onduidelijk' : 'open'}</Text>
+                </Title>
+                <Text size="lg" c="dimmed" maw={460}>
                     {isTimeout
                         ? 'Het duurt langer dan normaal om de status te verifiëren. Check je bank-app of wacht een momentje op de mail.'
                         : 'Je betaling staat nog op open. Zodra we de bevestiging van de bank hebben, sturen we je ticket per e-mail.'}
-                </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <button
+                </Text>
+            </Stack>
+
+            <Group justify="center" gap="md" wrap="wrap">
+                <Button
+                    type="button"
+                    size="lg"
                     onClick={() => window.location.reload()}
-                    className="form-button inline-flex h-14 px-10 rounded-2xl bg-(--bg-soft) border border-(--border-color) text-(--text-main) font-semibold items-center justify-center gap-2 hover:bg-(--bg-soft)/80 transition-all"
+                    leftSection={<RefreshCw size={16} />}
                 >
-                    <RefreshCw className="h-4 w-4" />
                     Check opnieuw
-                </button>
-                <button
+                </Button>
+                <Button
+                    type="button"
+                    size="lg"
                     onClick={() => { void handleRetry(); }}
-                    className="form-button inline-flex h-14 px-10 rounded-2xl bg-(--theme-purple) text-white font-semibold items-center justify-center gap-2 hover:scale-105 transition-all shadow-xl shadow-(--theme-purple)/20"
+                    leftSection={<CreditCard size={16} />}
                 >
-                    <CreditCard className="h-4 w-4" />
                     Betaal nu
-                </button>
+                </Button>
                 {isLoggedIn && (
-                    <a href="/profiel/tickets" className="inline-flex h-14 px-10 rounded-2xl bg-(--bg-card) border border-(--border-color) text-(--text-main) font-semibold items-center justify-center gap-2 hover:bg-(--bg-soft) transition-all">
+                    <Button
+                        component={Link}
+                        href="/profiel/tickets"
+                        size="lg"
+                    >
                         Mijn tickets
-                    </a>
+                    </Button>
                 )}
-            </div>
-        </div>
+            </Group>
+        </Stack>
     );
 }

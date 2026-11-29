@@ -1,28 +1,30 @@
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import dynamic from 'next/dynamic';
-import { headers } from 'next/headers';
 import { connection } from 'next/server';
-import { Poppins } from 'next/font/google';
+import localFont from 'next/font/local';
 
+import { Box, mantineHtmlProps } from '@mantine/core';
+import { MantineAppProvider } from '@/components/providers/MantineAppProvider';
+import { BRAND_COLORS } from '@/lib/config/theme';
 import './globals.css';
 
 import type { ExtendedSession, ImpersonationInfo } from '@/types/auth';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { checkAdminAccess } from '@/server/actions/admin/admin-utils.actions';
+import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
 import { getDocumenten, getDisabledRoutes } from '@/server/actions/public/website.actions';
 import { getCommittees } from '@/server/actions/public/committees.actions';
 import { safeConsoleError } from '@/server/utils/logger';
 
 import NavigationHeader from '@/components/islands/layout/NavigationHeader';
-import ImpersonationBanner from '@/components/ui/admin/ImpersonationBanner';
+import ImpersonationBanner from '@/components/ui/beheer/ImpersonationBanner';
 
 const FooterIsland = dynamic(() => import('@/components/islands/layout/FooterIsland'));
 
 export const viewport: Viewport = {
     themeColor: [
-        { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-        { media: '(prefers-color-scheme: dark)', color: '#1a141b' },
+        { media: '(prefers-color-scheme: light)', color: BRAND_COLORS.lightSurface },
+        { media: '(prefers-color-scheme: dark)', color: BRAND_COLORS.darkBase },
     ],
     viewportFit: 'cover'
 };
@@ -38,6 +40,34 @@ export const metadata: Metadata = {
     authors: [{ name: 'Salve Mundi ICT Commissie' }],
     creator: 'Salve Mundi',
     publisher: 'Salve Mundi',
+    icons: {
+        icon: [
+            {
+                url: '/favicon-light.png',
+                type: 'image/png',
+                sizes: '64x64',
+                media: '(prefers-color-scheme: light)',
+            },
+            {
+                url: '/favicon-dark.png',
+                type: 'image/png',
+                sizes: '64x64',
+                media: '(prefers-color-scheme: dark)',
+            },
+            {
+                url: '/favicon.svg',
+                type: 'image/svg+xml',
+                sizes: 'any',
+            },
+        ],
+        apple: [
+            {
+                url: '/img/icons/apple-icon-180.png',
+                sizes: '180x180',
+                type: 'image/png',
+            },
+        ],
+    },
     appleWebApp: {
         capable: true,
         statusBarStyle: 'black-translucent',
@@ -58,34 +88,42 @@ export const metadata: Metadata = {
     }
 };
 
-const poppins = Poppins({
-    subsets: ['latin'],
-    weight: ['400', '500', '600', '700', '900'],
-    variable: '--font-poppins'
+const poppins = localFont({
+    variable: '--font-poppins',
+    display: 'swap',
+    src: [
+        { path: '../../public/fonts/poppins/Poppins-Regular.ttf', weight: '400', style: 'normal' },
+        { path: '../../public/fonts/poppins/Poppins-Medium.ttf', weight: '500', style: 'normal' },
+        { path: '../../public/fonts/poppins/Poppins-SemiBold.ttf', weight: '600', style: 'normal' },
+        { path: '../../public/fonts/poppins/Poppins-Bold.ttf', weight: '700', style: 'normal' },
+    ],
 });
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-    const h = await headers();
-    const nonce = h.get('x-nonce') || '';
     const session = await getEnrichedSession();
-    const adminAccess = await checkAdminAccess();
+    const adminAccess = await checkBeheerAccess();
 
     const { impersonation, isAuthorized } = adminAccess;
 
     return (
-        <html lang="nl" className="dark" suppressHydrationWarning>
-            <head>
-                <script id="theme-strategy" nonce={nonce} suppressHydrationWarning>
-                    {"(function(){try{if(localStorage.theme==='light'){document.documentElement.classList.remove('dark')}else{document.documentElement.classList.add('dark')}}catch(e){}})()"}
-                </script>
-            </head>
-            <body className={`${poppins.variable} font-sans antialiased flex flex-col min-h-screen`}>
-                <ImpersonationWrapper impersonation={impersonation} />
-                <HeaderWrapper initialSession={session} isAuthorized={isAuthorized} />
-                <main className="grow flex flex-col pt-header-total">
-                    {children}
-                    <FooterWrapper initialSession={session} className="mt-auto w-full" />
-                </main>
+        <html lang="nl" {...mantineHtmlProps} data-mantine-color-scheme="dark">
+            <body className={`${poppins.variable} flex min-h-screen flex-col font-sans antialiased`}>
+                <MantineAppProvider>
+                    <ImpersonationWrapper impersonation={impersonation} />
+                    <HeaderWrapper initialSession={session} isAuthorized={isAuthorized} />
+                    <Box
+                        component="main"
+                        style={{
+                            display: 'flex',
+                            flexGrow: 1,
+                            flexDirection: 'column',
+                            paddingTop: 'calc(var(--header-total-height, 80px) + env(safe-area-inset-top, 0px))',
+                        }}
+                    >
+                        {children}
+                        <FooterWrapper initialSession={session} />
+                    </Box>
+                </MantineAppProvider>
             </body>
         </html>
     );
@@ -111,7 +149,7 @@ async function HeaderWrapper({ initialSession, isAuthorized }: { initialSession:
     );
 }
 
-async function FooterWrapper({ initialSession, className }: { initialSession: ExtendedSession | null; className?: string }) {
+async function FooterWrapper({ initialSession }: { initialSession: ExtendedSession | null }) {
     await connection();
     let documents: Awaited<ReturnType<typeof getDocumenten>> = [];
     let disabledRoutes: string[] = [];
@@ -131,14 +169,14 @@ async function FooterWrapper({ initialSession, className }: { initialSession: Ex
     }
 
     return (
-        <div className={className}>
+        <Box mt="auto" w="100%">
             <FooterIsland
                 documents={documents}
                 disabledRoutes={disabledRoutes}
                 committees={committees}
                 initialSession={initialSession}
             />
-        </div>
+        </Box>
     );
 }
 

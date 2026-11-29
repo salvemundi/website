@@ -4,26 +4,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc",
-    "type-check": "tsc --noEmit",
-    "lint": "eslint src"
+    "dev": "tsx --conditions=development watch src/server.ts",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "type-check": "node ../../../node_modules/typescript-native/bin/tsc --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@azure/identity": "^4.13.1",
-    "@directus/sdk": "^22.0.0",
-    "@microsoft/microsoft-graph-client": "^3.0.7",
+    "@azure/identity": "catalog:",
+    "@directus/sdk": "catalog:",
+    "@microsoft/microsoft-graph-client": "catalog:",
     "@salvemundi/db": "workspace:*",
+    "@salvemundi/logging": "workspace:*",
     "@salvemundi/validations": "workspace:*",
-    "drizzle-orm": "0.45.2",
-    "fastify": "5.8.5",
-    "fastify-plugin": "^6.0.0",
-    "ioredis": "^5.11.1",
-    "pg": "^8.22.0",
-    "zod": "^4.4.3"
+    "drizzle-orm": "catalog:",
+    "fastify": "catalog:",
+    "fastify-plugin": "catalog:",
+    "ioredis": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
-    "@types/pg": "^8.20.0",
-    "typescript": "6.0.3"
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "5.1.1"
   }
 }

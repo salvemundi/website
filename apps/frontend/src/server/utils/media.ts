@@ -49,6 +49,22 @@ export async function uploadBufferToDirectus(
     return postBlobToDirectus(new Blob([new Uint8Array(buffer)], { type: mimeType }), filename, logLabel);
 }
 
+const ACCEPTED_IMAGE_TYPES = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/avif',
+    'image/gif',
+]);
+
+const ACCEPTED_VIDEO_TYPES = new Set([
+    'video/mp4',
+    'video/webm',
+    'video/ogg',
+    'video/quicktime',
+]);
+
 export async function uploadToDirectus(file: File | null, maxSizeBytes: number = 10 * 1024 * 1024): Promise<UploadResult> {
     if (!file || file.size === 0 || file.name === 'undefined') {
         return { success: true, id: null };
@@ -59,8 +75,9 @@ export async function uploadToDirectus(file: File | null, maxSizeBytes: number =
         return { success: false, error: `Bestand is te groot (max ${maxMb}MB).` };
     }
 
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-        return { success: false, error: "Alleen afbeeldingen of video's zijn toegestaan." };
+    const mimeType = file.type.toLowerCase();
+    if (!ACCEPTED_IMAGE_TYPES.has(mimeType) && !ACCEPTED_VIDEO_TYPES.has(mimeType)) {
+        return { success: false, error: "Alleen JPG, PNG, WebP, AVIF, GIF afbeeldingen of MP4/WebM/MOV video's zijn toegestaan." };
     }
 
     return postFileToDirectus(file, 'uploadToDirectus');

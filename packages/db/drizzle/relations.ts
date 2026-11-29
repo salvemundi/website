@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { intro_group_members, intro_group_attendance, directus_users, intro_group_member_notes, vacancy_submissions, directus_files, vacancies, intro_group_attendance_log, nda_templates, nda_signatures, committees, nda_settings, clubs, club_members, Stickers, Board, Board_Members, contacts, directus_roles, directus_access, directus_policies, directus_comments, directus_dashboards, directus_folders, directus_collections, directus_flows, directus_panels, directus_permissions, directus_presets, directus_activity, directus_revisions, directus_versions, directus_shares, directus_notifications, vacancy_verification_tokens, directus_operations, intro_blogs, vacancy_ict_directions, vacancies_vacancy_ict_directions, documents, events, event_signups, events_directus_users, intro_blog_likes, events_members, hero_banners, intro_blog_gallery, pub_crawl_events, membership_history, pub_crawl_signups, pub_crawl_signups_transactions, transactions, push_notification, vacancy_submission_direction_links, intro_planning, pub_crawl_tickets, intro_parent_signups, trips, vacancy_direction_links, trip_signups, trip_activities, trip_signup_activities, safe_havens, sponsors, intro_confidants, directus_sessions, roles, role_permissions, permissions, webshop_preorders, auth_accounts, auth_sessions, committee_members, intro_planning_signups, intro_signups, intro_settings, directus_deployments, webshop_products, webshop_product_media, directus_deployment_projects, directus_settings, directus_deployment_runs, webshop_product_variants, webshop_drop_windows, webshop_preorder_lines, intro_groups, intro_group_leaders } from "./schema";
+import { intro_group_members, intro_group_attendance, directus_users, borrelbar_claims, intro_group_member_notes, cobo, cobo_board_preferences, vacancy_submissions, directus_files, vacancies, cobo_guest_boards, intro_group_attendance_log, nda_templates, nda_signatures, committees, nda_settings, clubs, club_members, Stickers, Board, Board_Members, contacts, directus_roles, directus_access, directus_policies, directus_comments, directus_dashboards, directus_folders, directus_collections, directus_flows, directus_panels, directus_permissions, directus_presets, directus_activity, directus_revisions, directus_versions, directus_shares, directus_notifications, vacancy_verification_tokens, directus_operations, intro_blogs, vacancy_ict_directions, vacancies_vacancy_ict_directions, documents, events, event_signups, events_directus_users, intro_blog_likes, events_members, hero_banners, intro_blog_gallery, pub_crawl_events, membership_history, pub_crawl_signups, pub_crawl_signups_transactions, transactions, push_notification, vacancy_submission_direction_links, intro_planning, pub_crawl_tickets, intro_parent_signups, trips, vacancy_direction_links, trip_signups, trip_activities, trip_signup_activities, safe_havens, sponsors, intro_confidants, intro_gallery, directus_sessions, roles, role_permissions, permissions, webshop_preorders, auth_accounts, borrelbar_settings, auth_sessions, committee_members, intro_planning_signups, intro_signups, webshop_products, webshop_product_variants, intro_settings, directus_deployments, webshop_product_media, directus_deployment_projects, directus_settings, directus_deployment_runs, webshop_drop_windows, webshop_preorder_lines, intro_groups, intro_group_leaders, pizza_rounds, pizza_orders } from "./schema";
 
 export const intro_group_attendanceRelations = relations(intro_group_attendance, ({one}) => ({
 	intro_group_member: one(intro_group_members, {
@@ -28,7 +28,14 @@ export const intro_group_membersRelations = relations(intro_group_members, ({one
 
 export const directus_usersRelations = relations(directus_users, ({one, many}) => ({
 	intro_group_attendances: many(intro_group_attendance),
+	borrelbar_claims_user_id: many(borrelbar_claims, {
+		relationName: "borrelbar_claims_user_id_directus_users_id"
+	}),
+	borrelbar_claims_user_updated: many(borrelbar_claims, {
+		relationName: "borrelbar_claims_user_updated_directus_users_id"
+	}),
 	intro_group_member_notes: many(intro_group_member_notes),
+	cobo_board_preferences: many(cobo_board_preferences),
 	vacancy_submissions: many(vacancy_submissions),
 	vacancies: many(vacancies),
 	intro_group_attendance_logs: many(intro_group_attendance_log),
@@ -125,6 +132,7 @@ export const directus_usersRelations = relations(directus_users, ({one, many}) =
 		relationName: "transactions_approved_by_directus_users_id"
 	}),
 	auth_accounts: many(auth_accounts),
+	borrelbar_settings: many(borrelbar_settings),
 	auth_sessions: many(auth_sessions),
 	committee_members: many(committee_members),
 	intro_planning_signups: many(intro_planning_signups),
@@ -141,6 +149,19 @@ export const directus_usersRelations = relations(directus_users, ({one, many}) =
 	intro_group_members: many(intro_group_members),
 }));
 
+export const borrelbar_claimsRelations = relations(borrelbar_claims, ({one}) => ({
+	directus_user_user_id: one(directus_users, {
+		fields: [borrelbar_claims.user_id],
+		references: [directus_users.id],
+		relationName: "borrelbar_claims_user_id_directus_users_id"
+	}),
+	directus_user_user_updated: one(directus_users, {
+		fields: [borrelbar_claims.user_updated],
+		references: [directus_users.id],
+		relationName: "borrelbar_claims_user_updated_directus_users_id"
+	}),
+}));
+
 export const intro_group_member_notesRelations = relations(intro_group_member_notes, ({one}) => ({
 	intro_group_member: one(intro_group_members, {
 		fields: [intro_group_member_notes.intro_group_member_id],
@@ -150,6 +171,22 @@ export const intro_group_member_notesRelations = relations(intro_group_member_no
 		fields: [intro_group_member_notes.created_by],
 		references: [directus_users.id]
 	}),
+}));
+
+export const cobo_board_preferencesRelations = relations(cobo_board_preferences, ({one}) => ({
+	cobo: one(cobo, {
+		fields: [cobo_board_preferences.cobo_id],
+		references: [cobo.id]
+	}),
+	directus_user: one(directus_users, {
+		fields: [cobo_board_preferences.user_id],
+		references: [directus_users.id]
+	}),
+}));
+
+export const coboRelations = relations(cobo, ({many}) => ({
+	cobo_board_preferences: many(cobo_board_preferences),
+	cobo_guest_boards: many(cobo_guest_boards),
 }));
 
 export const vacancy_submissionsRelations = relations(vacancy_submissions, ({one, many}) => ({
@@ -224,6 +261,7 @@ export const directus_filesRelations = relations(directus_files, ({one, many}) =
 	safe_havens: many(safe_havens),
 	sponsors: many(sponsors),
 	intro_confidants: many(intro_confidants),
+	intro_galleries: many(intro_gallery),
 	clubs: many(clubs),
 	intro_settings_info_booklet: many(intro_settings, {
 		relationName: "intro_settings_info_booklet_directus_files_id"
@@ -264,6 +302,13 @@ export const vacanciesRelations = relations(vacancies, ({one, many}) => ({
 	}),
 	vacancies_vacancy_ict_directions: many(vacancies_vacancy_ict_directions),
 	vacancy_direction_links: many(vacancy_direction_links),
+}));
+
+export const cobo_guest_boardsRelations = relations(cobo_guest_boards, ({one}) => ({
+	cobo: one(cobo, {
+		fields: [cobo_guest_boards.cobo_id],
+		references: [cobo.id]
+	}),
 }));
 
 export const intro_group_attendance_logRelations = relations(intro_group_attendance_log, ({one}) => ({
@@ -733,10 +778,6 @@ export const events_membersRelations = relations(events_members, ({one}) => ({
 }));
 
 export const hero_bannersRelations = relations(hero_banners, ({one}) => ({
-	directus_user: one(directus_users, {
-		fields: [hero_banners.user_created],
-		references: [directus_users.id]
-	}),
 	directus_file: one(directus_files, {
 		fields: [hero_banners.image],
 		references: [directus_files.id]
@@ -967,6 +1008,13 @@ export const intro_confidantsRelations = relations(intro_confidants, ({one}) => 
 	}),
 }));
 
+export const intro_galleryRelations = relations(intro_gallery, ({one}) => ({
+	directus_file: one(directus_files, {
+		fields: [intro_gallery.image],
+		references: [directus_files.id]
+	}),
+}));
+
 export const directus_sessionsRelations = relations(directus_sessions, ({one}) => ({
 	directus_user: one(directus_users, {
 		fields: [directus_sessions.user],
@@ -1017,6 +1065,13 @@ export const auth_accountsRelations = relations(auth_accounts, ({one}) => ({
 	}),
 }));
 
+export const borrelbar_settingsRelations = relations(borrelbar_settings, ({one}) => ({
+	directus_user: one(directus_users, {
+		fields: [borrelbar_settings.user_updated],
+		references: [directus_users.id]
+	}),
+}));
+
 export const auth_sessionsRelations = relations(auth_sessions, ({one}) => ({
 	directus_user: one(directus_users, {
 		fields: [auth_sessions.user_id],
@@ -1054,6 +1109,24 @@ export const intro_signupsRelations = relations(intro_signups, ({many}) => ({
 	intro_planning_signups: many(intro_planning_signups),
 }));
 
+export const webshop_product_variantsRelations = relations(webshop_product_variants, ({one, many}) => ({
+	webshop_product: one(webshop_products, {
+		fields: [webshop_product_variants.product_id],
+		references: [webshop_products.id]
+	}),
+	webshop_preorder_lines: many(webshop_preorder_lines),
+}));
+
+export const webshop_productsRelations = relations(webshop_products, ({one, many}) => ({
+	webshop_product_variants: many(webshop_product_variants),
+	webshop_product_medias: many(webshop_product_media),
+	webshop_preorder_lines: many(webshop_preorder_lines),
+	webshop_drop_window: one(webshop_drop_windows, {
+		fields: [webshop_products.drop_window_id],
+		references: [webshop_drop_windows.id]
+	}),
+}));
+
 export const intro_settingsRelations = relations(intro_settings, ({one}) => ({
 	directus_file_info_booklet: one(directus_files, {
 		fields: [intro_settings.info_booklet],
@@ -1083,16 +1156,6 @@ export const webshop_product_mediaRelations = relations(webshop_product_media, (
 	directus_file: one(directus_files, {
 		fields: [webshop_product_media.asset],
 		references: [directus_files.id]
-	}),
-}));
-
-export const webshop_productsRelations = relations(webshop_products, ({one, many}) => ({
-	webshop_product_medias: many(webshop_product_media),
-	webshop_product_variants: many(webshop_product_variants),
-	webshop_preorder_lines: many(webshop_preorder_lines),
-	webshop_drop_window: one(webshop_drop_windows, {
-		fields: [webshop_products.drop_window_id],
-		references: [webshop_drop_windows.id]
 	}),
 }));
 
@@ -1150,14 +1213,6 @@ export const directus_deployment_runsRelations = relations(directus_deployment_r
 	}),
 }));
 
-export const webshop_product_variantsRelations = relations(webshop_product_variants, ({one, many}) => ({
-	webshop_product: one(webshop_products, {
-		fields: [webshop_product_variants.product_id],
-		references: [webshop_products.id]
-	}),
-	webshop_preorder_lines: many(webshop_preorder_lines),
-}));
-
 export const webshop_drop_windowsRelations = relations(webshop_drop_windows, ({many}) => ({
 	webshop_preorders: many(webshop_preorders),
 	webshop_products: many(webshop_products),
@@ -1194,6 +1249,24 @@ export const intro_group_leadersRelations = relations(intro_group_leaders, ({one
 	}),
 	directus_user: one(directus_users, {
 		fields: [intro_group_leaders.user_id],
+		references: [directus_users.id]
+	}),
+}));
+export const pizza_roundsRelations = relations(pizza_rounds, ({one, many}) => ({
+	creator: one(directus_users, {
+		fields: [pizza_rounds.creator_id],
+		references: [directus_users.id]
+	}),
+	pizza_orders: many(pizza_orders),
+}));
+
+export const pizza_ordersRelations = relations(pizza_orders, ({one}) => ({
+	round: one(pizza_rounds, {
+		fields: [pizza_orders.round_id],
+		references: [pizza_rounds.id]
+	}),
+	user: one(directus_users, {
+		fields: [pizza_orders.user_id],
 		references: [directus_users.id]
 	}),
 }));

@@ -1,23 +1,18 @@
 import type { Metadata } from 'next';
-import ReisActivitiesIsland from '@/components/islands/admin/reis/ReisActivitiesIsland';
-import { getTrips, getTripActivities } from '@/server/queries/reis/admin-reis.queries';
+import Link from '@/components/ui/Link';
+import { ChevronLeft } from 'lucide-react';
+import { Button, Center, Container, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import ReisActivitiesIsland from '@/components/islands/beheer/reis/ReisActivitiesIsland';
+import type { Signup } from '@/components/islands/beheer/reis/ReisActivitySignupsModal';
+import { getTrips, getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { notFound } from 'next/navigation';
-import { getTripSignupActivitiesAction } from '@/server/actions/admin/reis/admin-reis-signups.actions';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
+import { getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { safeConsoleError } from '@/server/utils/logger';
-import { db, schema } from "@salvemundi/db";
-import { eq } from "drizzle-orm";
+import { db, schema } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
 
 interface PageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}
-
-interface Signup {
-    id: number;
-    trip_activity_id: number | { id: number };
-    trip_signup_id?: { id?: number; first_name: string; last_name: string; email: string };
-    selected_options?: string | Record<string, boolean> | string[];
-    [key: string]: unknown;
 }
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -51,13 +46,33 @@ export default async function ReisActiviteitenPage({ searchParams }: PageProps) 
 
     if (trips.length === 0) {
         return (
-            <AdminPageShell title="Reis Activiteiten" backHref="/beheer/reis">
-                <div className="py-20 text-center mx-auto">
-                    <p className="text-(--beheer-text-muted) font-bold text-base">
-                        Geen reizen gevonden.
-                    </p>
-                </div>
-            </AdminPageShell>
+            <Container size="xl" py="lg">
+                <Stack gap="lg">
+                    <Group justify="space-between" wrap="wrap" gap="md">
+                        <Group gap="md" wrap="wrap">
+                            <Button
+                                component={Link}
+                                href="/beheer/reis"
+                                size="sm"
+                                leftSection={<ChevronLeft size={16} />}
+                            >
+                                Terug
+                            </Button>
+                            <Title order={1} size="h2" c="brand">
+                                Reis Activiteiten
+                            </Title>
+                        </Group>
+                    </Group>
+
+                    <Paper withBorder p="xl">
+                        <Center py="xl">
+                            <Text fw={700} c="dimmed">
+                                Geen reizen gevonden.
+                            </Text>
+                        </Center>
+                    </Paper>
+                </Stack>
+            </Container>
         );
     }
 
@@ -75,30 +90,27 @@ export default async function ReisActiviteitenPage({ searchParams }: PageProps) 
 
     const signupsByActivity = new Map<number, Signup[]>();
 
-    const signupsArray = allSignups as unknown as Signup[];
-    signupsArray.forEach((s) => {
-        const activityId = (s.trip_activity_id && typeof s.trip_activity_id === 'object')
-            ? s.trip_activity_id.id
-            : (s.trip_activity_id as number);
+    allSignups.forEach((s) => {
+        const activityId = s.trip_activity_id;
+        if (!activityId) return;
 
-        if (!signupsByActivity.has(activityId)) {
-            signupsByActivity.set(activityId, []);
+        const existing = signupsByActivity.get(activityId);
+        if (existing) {
+            existing.push(s);
+        } else {
+            signupsByActivity.set(activityId, [s]);
         }
-
-        signupsByActivity.get(activityId)?.push(s);
     });
 
-    const signupsByActivityObj = Object.fromEntries(signupsByActivity.entries()) as unknown as Record<number, Signup[]>;
+    const signupsByActivityObj = Object.fromEntries(signupsByActivity.entries());
 
     return (
-        <AdminPageShell title="Reis Activiteiten" hideToolbar={true}>
-            <ReisActivitiesIsland
-                initialTrips={trips}
-                initialActivities={activities}
-                initialSelectedTripId={activeTripId}
-                initialSignupsByActivity={signupsByActivityObj}
-                tripName={activeTrip.name || 'Onbekende reis'}
-            />
-        </AdminPageShell>
+        <ReisActivitiesIsland
+            initialTrips={trips}
+            initialActivities={activities}
+            initialSelectedTripId={activeTripId}
+            initialSignupsByActivity={signupsByActivityObj}
+            tripName={activeTrip.name || 'Onbekende reis'}
+        />
     );
 }

@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { Box, Center, Container, Stack, VisuallyHidden } from '@mantine/core';
 import ActivitiesBannerIsland from '@/components/islands/activiteiten/ActivitiesBannerIsland';
 import ActivitiesProviderIsland from '@/components/islands/activiteiten/ActivitiesProviderIsland';
 import { getActivities } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { generateCalendarToken } from '@/server/auth/calendar-token';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +17,7 @@ export const metadata: Metadata = {
 export default async function ActivitiesPage() {
     const session = await getEnrichedSession();
     const email = session?.user.email;
+    const calendarToken = email ? generateCalendarToken(email) : null;
     const cookieStore = await cookies();
     const viewModeCookie = cookieStore.get('activities_view_mode')?.value;
     const initialViewMode = (viewModeCookie === 'list' || viewModeCookie === 'grid' || viewModeCookie === 'calendar')
@@ -28,21 +31,27 @@ export default async function ActivitiesPage() {
     const serverTime = new Date().toISOString();
 
     return (
-        <div className="min-h-screen">
-            <h1 className="sr-only">Activiteiten Salve Mundi</h1>
+        <Box mih="100vh">
+            <VisuallyHidden component="h1">Activiteiten Salve Mundi</VisuallyHidden>
 
-            <div className="w-full px-4 py-4 md:py-8 flex justify-center">
-                <ActivitiesBannerIsland events={events} serverTime={serverTime} />
-            </div>
+            <Container size="xl" py="xl">
+                <Stack gap="xl">
+                    <Center>
+                        <ActivitiesBannerIsland events={events} serverTime={serverTime} />
+                    </Center>
 
-            <main className="w-full px-4 py-4 sm:py-6 md:py-8 max-w-7xl mx-auto">
-                <ActivitiesProviderIsland 
-                    events={events} 
-                    serverTime={serverTime} 
-                    initialViewMode={initialViewMode} 
-                    initialShowPast={initialShowPast}
-                />
-            </main>
-        </div>
+                    <Box>
+                        <ActivitiesProviderIsland
+                            events={events}
+                            serverTime={serverTime}
+                            initialViewMode={initialViewMode}
+                            initialShowPast={initialShowPast}
+                            isLoggedIn={!!session}
+                            calendarToken={calendarToken}
+                        />
+                    </Box>
+                </Stack>
+            </Container>
+        </Box>
     );
 }

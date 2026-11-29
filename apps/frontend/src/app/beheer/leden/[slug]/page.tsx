@@ -1,17 +1,19 @@
 import type { Metadata } from 'next';
+import Link from '@/components/ui/Link';
+import { ChevronLeft } from 'lucide-react';
+import { Button, Container, Group, Stack, Title } from '@mantine/core';
 import { notFound } from 'next/navigation';
-import LedenDetailIsland, { type Member, type CommitteeMembership, type Signup } from '@/components/islands/admin/leden/LedenDetailIsland';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
+import LedenDetailIsland, { type Member, type CommitteeMembership, type Signup } from '@/components/islands/beheer/leden/LedenDetailIsland';
 import {
-    type DirectusUser,
     type CommitteeMember,
     type EventSignup,
     type Committee as DirectusCommittee
 } from '@salvemundi/validations';
+import { type DirectusUser } from '@salvemundi/validations/schema/members.zod';
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from "@salvemundi/db";
 import { eq, or, desc } from "drizzle-orm";
-import { type MemberTransaction } from '@/components/islands/admin/leden/MemberTransactionsTab';
+import { type MemberTransaction } from '@/components/islands/beheer/leden/MemberTransactionsTab';
 
 interface AzureUserGroupsResponse {
     success: boolean;
@@ -184,23 +186,38 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
     }
 
     return (
-        <AdminPageShell
-            title="Lid Detail"
-            backHref="/beheer/leden"
-        >
-            <LedenDetailIsland
-                member={memberData as unknown as Member}
-                initialMemberships={userCommittees as unknown as CommitteeMembership[]}
-                signups={signups as unknown as Signup[]}
-                transactions={transactions}
-                allCommittees={allCommittees.map(c => ({
-                    id: String(c.id),
-                    name: c.name,
-                    is_visible: !!c.is_visible,
-                    azure_group_id: c.azure_group_id
-                }))}
-                hasAccess={true}
-            />
-        </AdminPageShell>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <Group justify="space-between" wrap="wrap" gap="md">
+                    <Group gap="md" wrap="wrap">
+                        <Button
+                            component={Link}
+                            href="/beheer/leden"
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Terug
+                        </Button>
+                        <Title order={1} size="h2" c="brand">
+                            Lid Detail
+                        </Title>
+                    </Group>
+                </Group>
+
+                <LedenDetailIsland
+                    member={memberData as unknown as Member}
+                    initialMemberships={userCommittees as unknown as CommitteeMembership[]}
+                    signups={signups as unknown as Signup[]}
+                    transactions={transactions}
+                    allCommittees={allCommittees.map(c => ({
+                        id: String(c.id),
+                        name: c.name,
+                        is_visible: !!c.is_visible,
+                        azure_group_id: c.azure_group_id
+                    }))}
+                    hasAccess={true}
+                />
+            </Stack>
+        </Container>
     );
 }

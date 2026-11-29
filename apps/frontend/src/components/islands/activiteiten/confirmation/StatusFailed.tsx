@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { XCircle, RefreshCw, Home } from 'lucide-react';
-import BackButton from '@/components/ui/navigation/BackButton';
+import { Button, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { slugify } from '@/shared/lib/utils/slug';
 import { type SignupData } from '../ConfirmationIsland';
 
@@ -15,41 +16,49 @@ export default function StatusFailed({ signupData, isMembership, isTrip }: Statu
     const isCanceled = signupData?.errorType === 'canceled';
     const isExpired = signupData?.errorType === 'expired';
 
+    const retryHref = isMembership
+        ? '/lidmaatschap'
+        : isTrip
+            ? '/reis'
+            : (signupData?.event_id?.name ? `/activiteiten/${slugify(signupData.event_id.name)}` : '/activiteiten');
+
     return (
-        <div className="py-20 text-center space-y-8 animate-in zoom-in-95 duration-500">
-            <div className="w-24 h-24 bg-red-500/10 rounded-full flex items-center justify-center mx-auto ring-1 ring-red-500/20">
-                <XCircle className="h-12 w-12 text-red-500" />
-            </div>
-            <div className="space-y-2">
-                <h2 className="text-4xl font-semibold text-(--text-main) tracking-tighter italic">
-                    Betaling <span className="text-red-500">{isCanceled ? 'gecanceld' : isExpired ? 'verlopen' : 'mislukt'}</span>
-                </h2>
-                <p className="text-(--text-muted) text-lg font-medium max-w-md mx-auto">
+        <Stack align="center" gap="xl" py="xl" ta="center">
+            <ThemeIcon size="xl" color="error">
+                <XCircle size={48} />
+            </ThemeIcon>
+
+            <Stack gap="xs" align="center">
+                <Title order={2} fz={{ base: '2rem', md: '2.5rem' }}>
+                    Betaling <Text span c="error" inherit>{isCanceled ? 'gecanceld' : isExpired ? 'verlopen' : 'mislukt'}</Text>
+                </Title>
+                <Text size="lg" c="dimmed" maw={460}>
                     {isCanceled
                         ? 'Je hebt de betaling afgebroken. Geen zorgen, je gegevens zijn nog niet verwerkt.'
                         : isExpired
                             ? 'De betaalsessie is verlopen. Probeer het opnieuw om je aanmelding te voltooien.'
                             : 'Helaas is je betaling niet gelukt. Probeer het opnieuw of neem contact op als dit probleem blijft optreden.'}
-                </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <BackButton
-                    href={
-                        isMembership ? '/lidmaatschap' :
-                            isTrip ? '/reis' :
-                                (signupData?.event_id?.name ? `/activiteiten/${slugify(signupData.event_id.name)}` : '/activiteiten')
-                    }
-                    text="Opnieuw proberen"
-                    icon={RefreshCw}
-                    className="h-14 px-10 rounded-2xl bg-(--theme-purple) text-white shadow-xl shadow-(--theme-purple)/20"
-                />
-                <BackButton
+                </Text>
+            </Stack>
+
+            <Group justify="center" gap="md" wrap="wrap">
+                <Button
+                    component={Link}
+                    href={retryHref}
+                    size="lg"
+                    leftSection={<RefreshCw size={18} />}
+                >
+                    Opnieuw proberen
+                </Button>
+                <Button
+                    component={Link}
                     href="/"
-                    text="Terug naar home"
-                    icon={Home}
-                    className="h-14 px-10 rounded-2xl bg-(--bg-card) border border-(--border-color) text-(--text-main)"
-                />
-            </div>
-        </div>
+                    size="lg"
+                    leftSection={<Home size={18} />}
+                >
+                    Terug naar home
+                </Button>
+            </Group>
+        </Stack>
     );
 }

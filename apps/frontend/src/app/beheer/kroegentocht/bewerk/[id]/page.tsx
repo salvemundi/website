@@ -1,7 +1,9 @@
-import KroegentochtEventForm from '@/components/islands/admin/kroegentocht/KroegentochtEventForm';
-import { getPubCrawlEvent } from '@/server/actions/admin/kroegentocht/admin-kroegentocht-core.actions';
+import Link from '@/components/ui/Link';
+import { ChevronLeft } from 'lucide-react';
+import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import KroegentochtEventForm from '@/components/islands/beheer/kroegentocht/KroegentochtEventForm';
+import { getPubCrawlEvent } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
 import { notFound } from 'next/navigation';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
 
 export const metadata = {
     title: 'Kroegentocht Event Bewerken | Salve Mundi'
@@ -18,12 +20,31 @@ export default async function EditKroegentochtPage({ params }: EditKroegentochtP
     if (!event) notFound();
 
     return (
-        <AdminPageShell
-            title="Event Bewerken"
-            subtitle={`Beheer de gegevens van ${event.name}`}
-            backHref="/beheer/kroegentocht"
-        >
-            <KroegentochtEventForm event={event} />
-        </AdminPageShell>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <Group justify="space-between" wrap="wrap" gap="md">
+                    <Group gap="md" wrap="wrap">
+                        <Button
+                            component={Link}
+                            href="/beheer/kroegentocht"
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Terug
+                        </Button>
+                        <Stack gap={2}>
+                            <Title order={1} size="h2" c="brand">
+                                Event Bewerken
+                            </Title>
+                            <Text size="sm" c="dimmed">
+                                Beheer de gegevens van {event.name}
+                            </Text>
+                        </Stack>
+                    </Group>
+                </Group>
+
+                <KroegentochtEventForm event={event} />
+            </Stack>
+        </Container>
     );
 }

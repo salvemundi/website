@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import Link from '@/components/ui/Link';
+import { ChevronLeft } from 'lucide-react';
+import { Button, Container, Group, Stack, Title } from '@mantine/core';
 import { notFound } from 'next/navigation';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
-import NdaCommitteeDetailIsland from '@/components/islands/admin/nda/NdaCommitteeDetailIsland';
-import { getCommitteeNdaDetail } from '@/server/actions/admin/nda/admin-nda-templates.actions';
-import { getNdaSettings } from '@/server/actions/admin/nda/admin-nda-settings.actions';
+import NdaCommitteeDetailIsland from '@/components/islands/beheer/nda/NdaCommitteeDetailIsland';
+import { getCommitteeNdaDetail } from '@/server/actions/beheer/nda/beheer-nda-templates.actions';
+import { getNdaSettings } from '@/server/actions/beheer/nda/beheer-nda-settings.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 
 export const metadata: Metadata = {
@@ -27,8 +29,26 @@ export default async function BeheerNdaCommitteePage({ params }: { params: Promi
     const isSecretary = !!settings.secretaryUserId && settings.secretaryUserId === session?.user.id;
 
     return (
-        <AdminPageShell title={`NDA — ${detail.committee.name}`} backHref="/beheer/nda">
-            <NdaCommitteeDetailIsland detail={detail} isSecretary={isSecretary} />
-        </AdminPageShell>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <Group justify="space-between" wrap="wrap" gap="md">
+                    <Group gap="md" wrap="wrap">
+                        <Button
+                            component={Link}
+                            href="/beheer/nda"
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Terug
+                        </Button>
+                        <Title order={1} size="h2" c="brand">
+                            NDA — {detail.committee.name}
+                        </Title>
+                    </Group>
+                </Group>
+
+                <NdaCommitteeDetailIsland detail={detail} isSecretary={isSecretary} />
+            </Stack>
+        </Container>
     );
 }

@@ -5,50 +5,45 @@
     "type": "module",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
-    "types": "./dist/index.d.ts",
+    "types": "./src/index.ts",
     "exports": {
         ".": {
-            "types": "./dist/index.d.ts",
+            "types": "./src/index.ts",
+            "development": "./src/index.ts",
             "import": "./dist/index.js",
             "default": "./dist/index.js"
         },
         "./schema/*": {
-            "types": "./dist/schema/*.d.ts",
+            "types": "./src/schema/*.ts",
+            "development": "./src/schema/*.ts",
             "import": "./dist/schema/*.js",
             "default": "./dist/schema/*.js"
         },
-        "./directus/*": {
-            "types": "./dist/directus/*.d.ts",
-            "import": "./dist/directus/*.js",
-            "default": "./dist/directus/*.js"
-        },
         "./security": {
-            "types": "./dist/security.d.ts",
+            "types": "./src/security.ts",
+            "development": "./src/security.ts",
             "import": "./dist/security.js",
             "default": "./dist/security.js"
         }
     },
     "scripts": {
-        "build": "tsc",
-        "type-check": "tsc --noEmit",
-        "lint": "eslint .",
-        "typegen": "node scripts/typegen.mjs",
-        "generate:zod": "node scripts/generate-zod.mjs"
+        "build": "node build.mjs",
+        "type-check": "node ../../node_modules/typescript-native/bin/tsc --noEmit",
+        "lint": "eslint src"
     },
     "dependencies": {
         "@salvemundi/db": "workspace:*",
         "drizzle-zod": "^0.8.3",
-        "zod": "^4.4.3"
+        "zod": "catalog:"
     },
     "peerDependencies": {
         "drizzle-orm": "0.45.2"
     },
     "devDependencies": {
-        "@directus/sdk": "^22.0.0",
-        "@types/node": "^26.0.0",
-        "drizzle-orm": "0.45.2",
-        "directus-ts-typegen": "^0.6.0",
-        "eslint": "^9.39.4",
-        "typescript": "6.0.3"
+        "@types/node": "catalog:",
+        "drizzle-orm": "catalog:",
+        "esbuild": "catalog:",
+        "eslint": "catalog:",
+        "typescript": "catalog:"
     }
 }

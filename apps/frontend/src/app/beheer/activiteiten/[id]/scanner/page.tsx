@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
+import Link from '@/components/ui/Link';
+import { ChevronLeft } from 'lucide-react';
+import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import AdminUnauthorized from '@/components/ui/admin/AdminUnauthorized';
+import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { notFound } from 'next/navigation';
 import {
     getActivityByIdInternal,
     getActivitySignupsInternal
-} from '@/server/queries/activiteiten/admin-activiteiten.queries';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
+} from '@/server/queries/activiteiten/beheer-activiteiten.queries';
 import AttendanceIsland from '@/components/islands/activiteiten/AttendanceIsland';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -28,7 +30,7 @@ export default async function ScannerPage({ params }: { params: Promise<{ id: st
     const id = resolvedParams.id;
 
     const session = await getEnrichedSession();
-    if (!session) return <AdminUnauthorized title="Activiteit Scanner" />;
+    if (!session) return <BeheerUnauthorized title="Activiteit Scanner" />;
 
     const user = session.user;
     const hasAccess = !!user.permissions?.includes('activiteiten');
@@ -38,7 +40,7 @@ export default async function ScannerPage({ params }: { params: Promise<{ id: st
 
     try {
         eventData = await getActivityByIdInternal(id);
-        
+
         if (eventData) {
             const dbSignups = await getActivitySignupsInternal(id) as unknown as Array<{
                 id?: number | null;
@@ -67,7 +69,7 @@ export default async function ScannerPage({ params }: { params: Promise<{ id: st
 
     if (!hasAccess) {
         return (
-            <AdminUnauthorized
+            <BeheerUnauthorized
                 title="Activiteit Scanner"
                 description="Je hebt geen rechten om deze scanner te gebruiken."
             />
@@ -75,14 +77,31 @@ export default async function ScannerPage({ params }: { params: Promise<{ id: st
     }
 
     return (
-        <AdminPageShell
-            title="Scanner"
-            subtitle={`Scanner voor: "${eventData.name}"`}
-            backHref={`/beheer/activiteiten/${id}/aanmeldingen`}
-        >
-            <div className="pb-20">
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <Group justify="space-between" wrap="wrap" gap="md">
+                    <Group gap="md" wrap="wrap">
+                        <Button
+                            component={Link}
+                            href={`/beheer/activiteiten/${id}/aanmeldingen`}
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Terug
+                        </Button>
+                        <Stack gap={2}>
+                            <Title order={1} size="h2" c="brand">
+                                Scanner
+                            </Title>
+                            <Text size="sm" c="dimmed">
+                                Scanner voor: &quot;{eventData.name}&quot;
+                            </Text>
+                        </Stack>
+                    </Group>
+                </Group>
+
                 <AttendanceIsland eventId={String(id)} eventName={eventData.name} initialSignups={initialSignups} />
-            </div>
-        </AdminPageShell>
+            </Stack>
+        </Container>
     );
 }

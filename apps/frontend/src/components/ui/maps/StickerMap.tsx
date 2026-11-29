@@ -1,18 +1,38 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import Map, { Marker, Popup, NavigationControl, GeolocateControl } from 'react-map-gl/maplibre';
-import maplibregl from 'maplibre-gl';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import * as maplibregl from 'maplibre-gl';
 import { MapPin, Camera, X } from 'lucide-react';
+import {
+    ActionIcon,
+    Box,
+    Button,
+    Card,
+    Center,
+    Divider,
+    Group,
+    Loader,
+    Paper,
+    Stack,
+    Text,
+    Title,
+    useComputedColorScheme,
+} from '@mantine/core';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { formatDate } from '@/shared/lib/utils/date';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
 import { safeConsoleError } from '@/server/utils/logger';
+import { normalizeCountryNameToDutch } from '@/features/stickers/utils/country-names';
 
 import { type EnrichedUser } from '@/types/auth';
 import { type StickerPublic } from '@salvemundi/validations';
 import type { StyleSpecification } from 'maplibre-gl';
+
+if (typeof window !== 'undefined') {
+    maplibregl.setWorkerUrl(`/map/worker/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
+}
 
 interface StickerMapProps {
     stickers?: StickerPublic[];
@@ -20,14 +40,90 @@ interface StickerMapProps {
     selectedLocation?: { lat: number; lng: number } | null;
     filterCountry?: string;
     filterCity?: string;
-    filterUserId?: string;
-    filterUser?: string;
-    height?: string;
-    stretchToContainer?: boolean;
-    className?: string;
-    zoom?: number;
-    center?: [number, number];
 }
+
+interface MapMarkerProps {
+    map: maplibregl.Map;
+    latitude: number;
+    longitude: number;
+    onClick?: () => void;
+    children: React.ReactNode;
+}
+
+function MapMarker({ map, latitude, longitude, onClick, children }: MapMarkerProps) {
+    const container = useMemo(() => document.createElement('div'), []);
+    const onClickRef = useRef(onClick);
+
+    useEffect(() => {
+        onClickRef.current = onClick;
+    }, [onClick]);
+
+    useEffect(() => {
+        const marker = new maplibregl.Marker({ element: container })
+            .setLngLat([longitude, latitude])
+            .addTo(map);
+        return () => {
+            marker.remove();
+        };
+    }, [map, container, latitude, longitude]);
+
+    useEffect(() => {
+        const handleClick = (e: MouseEvent) => {
+            if (!onClickRef.current) return;
+            e.stopPropagation();
+            onClickRef.current();
+        };
+        container.addEventListener('click', handleClick);
+        return () => {
+            container.removeEventListener('click', handleClick);
+        };
+    }, [container]);
+
+    return createPortal(children, container);
+}
+
+interface MapPopupProps {
+    map: maplibregl.Map;
+    latitude: number;
+    longitude: number;
+    onClose: () => void;
+    children: React.ReactNode;
+}
+
+function MapPopup({ map, latitude, longitude, onClose, children }: MapPopupProps) {
+    const container = useMemo(() => document.createElement('div'), []);
+    const onCloseRef = useRef(onClose);
+
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
+
+    useEffect(() => {
+        const popup = new maplibregl.Popup({
+            closeButton: false,
+            anchor: 'bottom',
+            maxWidth: 'none',
+        })
+            .setLngLat([longitude, latitude])
+            .setDOMContent(container)
+            .addTo(map);
+
+        const handleClose = () => {
+            onCloseRef.current();
+        };
+        popup.on('close', handleClose);
+
+        return () => {
+            popup.off('close', handleClose);
+            popup.remove();
+        };
+    }, [map, container, latitude, longitude]);
+
+    return createPortal(children, container);
+}
+
+const DEFAULT_CENTER: [number, number] = [5.2913, 52.1326];
+const DEFAULT_ZOOM = 2;
 
 export default function StickerMap({
     stickers = [],
@@ -35,47 +131,38 @@ export default function StickerMap({
     selectedLocation,
     filterCountry,
     filterCity,
-    filterUserId,
-    filterUser,
-    height = '600px',
-    stretchToContainer = false,
-    className,
-    zoom = 2,
-    center = [52.1326, 5.2913]
 }: StickerMapProps) {
+    const mapContainerRef = useRef<HTMLDivElement>(null);
+    const mapRef = useRef<maplibregl.Map | null>(null);
+    const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
     const [popupInfo, setPopupInfo] = useState<StickerPublic | null>(null);
-    const [isDark, setIsDark] = useState<boolean>(false);
     const [showImage, setShowImage] = useState<boolean>(false);
+    const computedColorScheme = useComputedColorScheme('dark', { getInitialValueInEffect: true });
+    const isDark = computedColorScheme === 'dark';
 
     const filteredStickers = useMemo(() => {
-        return stickers
-            .filter((s) => {
-                const lat = s.latitude as number | null | undefined;
-                const lng = s.longitude as number | null | undefined;
-                return lat !== null && lat !== undefined && lng !== null && lng !== undefined;
-            })
-            .filter((sticker) => {
-                if (filterCountry && !(sticker.country || '').toLowerCase().includes(filterCountry.toLowerCase())) return false;
-                if (filterCity && !(sticker.city || '').toLowerCase().includes(filterCity.toLowerCase())) return false;
-                if (filterUserId && sticker.user_created?.id !== filterUserId) return false;
-                if (filterUser) {
-                    const u = sticker.user_created;
-                    const searchText = u ? `${u.first_name || ''} ${u.last_name || ''}`.toLowerCase() : '';
-                    if (!searchText.includes(filterUser.toLowerCase())) return false;
+        const countryQuery = filterCountry?.trim().toLowerCase() ?? '';
+        const cityQuery = filterCity?.trim().toLowerCase() ?? '';
+
+        return stickers.filter((sticker) => {
+            if (!Number.isFinite(sticker.latitude) || !Number.isFinite(sticker.longitude)) {
+                return false;
+            }
+            if (countryQuery) {
+                const rawCountry = (sticker.country || '').toLowerCase();
+                const dutchCountry = normalizeCountryNameToDutch(sticker.country).toLowerCase();
+                if (!rawCountry.includes(countryQuery) && !dutchCountry.includes(countryQuery)) {
+                    return false;
                 }
-                return true;
-            });
-    }, [stickers, filterCountry, filterCity, filterUserId, filterUser]);
+            }
+            if (cityQuery && !(sticker.city || '').toLowerCase().includes(cityQuery)) {
+                return false;
+            }
+            return true;
+        });
+    }, [stickers, filterCountry, filterCity]);
 
     const [mapStyleObj, setMapStyleObj] = useState<StyleSpecification | null>(null);
-
-    useEffect(() => {
-        const checkTheme = () => setIsDark(document.documentElement.classList.contains('dark'));
-        checkTheme();
-        const observer = new MutationObserver(checkTheme);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-        return () => observer.disconnect();
-    }, []);
 
     useEffect(() => {
         let isMounted = true;
@@ -96,11 +183,11 @@ export default function StickerMap({
                     style.glyphs = `${origin}/map/glyphs/OpenSansRegular/{range}.pbf?v=1&f={fontstack}`;
                 }
 
-                style.layers = style.layers.map(layer => {
+                style.layers = style.layers.map((layer) => {
                     if (layer.type === 'symbol' && layer.layout && 'text-font' in layer.layout) {
                         return {
                             ...layer,
-                            layout: { ...layer.layout, 'text-font': ['OpenSansRegular'] }
+                            layout: { ...layer.layout, 'text-font': ['OpenSansRegular'] },
                         };
                     }
                     return layer;
@@ -114,189 +201,284 @@ export default function StickerMap({
         return () => { isMounted = false; };
     }, [isDark]);
 
-    const transformRequest = (url: string) => {
-        if (url.startsWith('/map/')) {
-            return { url: `${window.location.origin}${url}` };
+    useEffect(() => {
+        if (!mapStyleObj || !mapContainerRef.current) return;
+
+        if (mapRef.current) {
+            mapRef.current.setStyle(mapStyleObj);
+            return;
         }
-        return { url };
-    };
+
+        const map = new maplibregl.Map({
+            container: mapContainerRef.current,
+            style: mapStyleObj,
+            center: DEFAULT_CENTER,
+            zoom: DEFAULT_ZOOM,
+            cooperativeGestures: true,
+            localIdeographFontFamily: 'sans-serif',
+            canvasContextAttributes: { antialias: true },
+            transformRequest: (url) => {
+                if (url.startsWith('/map/')) {
+                    return { url: `${window.location.origin}${url}` };
+                }
+                return { url };
+            },
+        });
+
+        map.addControl(new maplibregl.NavigationControl(), 'top-right');
+        map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-right');
+        map.getCanvas().style.cursor = 'grab';
+
+        mapRef.current = map;
+        setMapInstance(map);
+    }, [mapStyleObj]);
+
+    useEffect(() => {
+        return () => {
+            if (mapRef.current) {
+                mapRef.current.remove();
+                mapRef.current = null;
+            }
+            setMapInstance(null);
+        };
+    }, []);
 
     return (
-        <div
-            className={`rounded-2xl overflow-hidden ring-1 ring-(--border-color)/30 w-full relative z-0 ${className ?? 'shadow-(--shadow-card)'}`}
-            style={{ height: stretchToContainer ? '100%' : 'min(75vh, var(--map-height, 600px))' }}
+        <Box
+            pos="relative"
+            w="100%"
+            h="100%"
+            style={{
+                zIndex: 0,
+                overflow: 'hidden',
+                borderRadius: 'var(--mantine-radius-lg)',
+                border: '1px solid var(--mantine-color-default-border)',
+                boxShadow: 'var(--mantine-shadow-md)',
+            }}
         >
-            <style jsx>{`
-                div { --map-height: ${height}; }
-                @media (max-width: 768px) {
-                    div { --map-height: calc(100dvh - 4.5rem); }
-                }
-            `}</style>
+            <Box ref={mapContainerRef} w="100%" h="100%" />
 
-            {mapStyleObj ? (
-                <Map
-                    initialViewState={{ latitude: center[0], longitude: center[1], zoom }}
-                    style={{ width: '100%', height: '100%' }}
-                    mapStyle={mapStyleObj}
-                    cursor="grab"
-                    cooperativeGestures={true}
-                    transformRequest={transformRequest}
-                    mapLib={{
-                        ...maplibregl,
-                        Map: class extends maplibregl.Map {
-                            constructor(options: maplibregl.MapOptions) {
-                                const extendedOptions: maplibregl.MapOptions & {
-                                    antialias?: boolean;
-                                    localIdeographFontFamily?: string
-                                } = {
-                                    ...options,
-                                    antialias: true,
-                                    localIdeographFontFamily: 'sans-serif'
-                                };
-                                super(extendedOptions as maplibregl.MapOptions);
-                            }
-                        }
-                    }}
-                >
-                    <NavigationControl position="top-right" />
-                    <NavigationControl position="top-right" />
-                    <GeolocateControl position="top-right" trackUserLocation={false} />
+            {!mapStyleObj && (
+                <Center pos="absolute" inset={0} bg="var(--mantine-color-default)" style={{ zIndex: 10 }}>
+                    <Stack align="center" gap="sm">
+                        <Loader size="md" />
+                        <Text size="xs" fw={700} tt="uppercase" c="dimmed" style={{ letterSpacing: '0.12em' }}>
+                            Kaart Laden...
+                        </Text>
+                    </Stack>
+                </Center>
+            )}
 
-                    {filteredStickers.map((sticker) => {
-                        const isMine = Boolean(user && sticker.user_created?.id && String(user.id) === String(sticker.user_created.id));
-                        const hasAvatar = !!sticker.user_created?.avatar;
-                        return (
-                            <Marker
-                                key={sticker.id}
-                                latitude={sticker.latitude}
-                                longitude={sticker.longitude}
-                                onClick={(e) => {
-                                    e.originalEvent.stopPropagation();
-                                    setPopupInfo(sticker);
+            {mapInstance && filteredStickers.map((sticker) => {
+                const isMine = Boolean(user && sticker.user_created?.id && String(user.id) === String(sticker.user_created.id));
+                const hasAvatar = !!sticker.user_created?.avatar;
+                return (
+                    <MapMarker
+                        key={sticker.id}
+                        map={mapInstance}
+                        latitude={sticker.latitude}
+                        longitude={sticker.longitude}
+                        onClick={() => {
+                            setShowImage(false);
+                            setPopupInfo(sticker);
+                        }}
+                    >
+                        <Box pos="relative" w={48} h={48} style={{ cursor: 'pointer' }}>
+                            <Box
+                                pos="relative"
+                                w={48}
+                                h={48}
+                                bg="var(--mantine-color-default)"
+                                style={{
+                                    overflow: 'hidden',
+                                    borderRadius: '9999px',
+                                    border: isMine ? '3px solid var(--mantine-color-accent-filled)' : '3px solid var(--mantine-color-white)',
+                                    boxShadow: isMine
+                                        ? 'var(--shadow-map-pin-mine)'
+                                        : 'var(--shadow-map-pin)',
                                 }}
                             >
-                                <div className={`samu-marker ${isMine ? 'samu-marker--mine' : ''} cursor-pointer`}>
-                                    {hasAvatar ? (
-                                        <MediaAsset
-                                            asset={sticker.user_created?.avatar}
-                                            alt="User"
-                                            width={128}
-                                            height={128}
-                                            className="samu-marker__img object-cover"
-                                        />
-                                    ) : (
-                                        <div className="samu-marker__img samu-marker__img--logo relative w-full h-full">
-                                            <FallbackLogo className="object-contain p-1" />
-                                        </div>
-                                    )}
-                                    <span className={`samu-marker__dot ${isMine ? 'samu-marker__dot--mine' : ''}`}></span>
-                                </div>
-                            </Marker>
-                        );
-                    })}
+                                {hasAvatar ? (
+                                    <MediaAsset
+                                        asset={sticker.user_created?.avatar}
+                                        alt="User"
+                                        width={128}
+                                        height={128}
+                                        className="object-cover"
+                                        style={{ width: '100%', height: '100%' }}
+                                    />
+                                ) : (
+                                    <Box pos="relative" w="100%" h="100%" p={10}>
+                                        <FallbackLogo className="object-contain" />
+                                    </Box>
+                                )}
+                            </Box>
+                            <Box
+                                pos="absolute"
+                                bottom={-3}
+                                right={-3}
+                                w={14}
+                                h={14}
+                                bg={isMine ? 'var(--mantine-color-accent-filled)' : 'var(--mantine-color-brand-filled)'}
+                                style={{
+                                    borderRadius: '9999px',
+                                    border: '2px solid var(--mantine-color-white)',
+                                    boxShadow: 'var(--shadow-map-badge)',
+                                }}
+                            />
+                        </Box>
+                    </MapMarker>
+                );
+            })}
 
-                    {selectedLocation && (
-                        <Marker latitude={selectedLocation.lat} longitude={selectedLocation.lng}>
-                            <div className="samu-marker samu-marker--selected shadow-2xl scale-110">
-                                <MapPin className="h-6 w-6 text-white" />
-                            </div>
-                        </Marker>
-                    )}
+            {mapInstance && selectedLocation && (
+                <MapMarker map={mapInstance} latitude={selectedLocation.lat} longitude={selectedLocation.lng}>
+                    <Center
+                        w={48}
+                        h={48}
+                        bg="var(--mantine-color-brand-filled)"
+                        c="white"
+                        style={{
+                            borderRadius: '9999px',
+                            border: '3px solid var(--mantine-color-white)',
+                            boxShadow: 'var(--mantine-shadow-xl)',
+                        }}
+                    >
+                        <MapPin size={24} />
+                    </Center>
+                </MapMarker>
+            )}
 
-                    {popupInfo && (
-                        <Popup
-                            latitude={popupInfo.latitude}
-                            longitude={popupInfo.longitude}
-                            onClose={() => { setPopupInfo(null); setShowImage(false); }}
-                            closeButton={false}
-                            anchor="bottom"
-                            className="map-popup-theme"
+            {mapInstance && popupInfo && (
+                <MapPopup
+                    map={mapInstance}
+                    latitude={popupInfo.latitude}
+                    longitude={popupInfo.longitude}
+                    onClose={() => { setPopupInfo(null); setShowImage(false); }}
+                >
+                    <Card p="md" shadow="xl" w={{ base: 280, sm: 340 }} pos="relative">
+                        <ActionIcon
+                            type="button"
+                            size="sm"
+                            pos="absolute"
+                            top={10}
+                            right={10}
+                            onClick={() => { setPopupInfo(null); setShowImage(false); }}
+                            aria-label="Sluiten"
                         >
-                            <div className="map-popup p-5 relative w-[290px] sm:w-[360px] bg-(--bg-card) rounded-3xl shadow-2xl border border-(--border-color)/25 flex flex-col gap-4 text-(--text-main)">
-                                <button
-                                    type="button"
-                                    className="absolute top-3 right-3 p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-full transition-colors z-10"
-                                    onClick={() => { setPopupInfo(null); setShowImage(false); }}
-                                >
-                                    <X className="h-4 w-4 text-(--text-muted)" />
-                                </button>
+                            <X size={16} />
+                        </ActionIcon>
 
-                                <div className="flex gap-3 items-center pr-6">
-                                    {popupInfo.user_created?.avatar ? (
+                        <Stack gap="md">
+                            <Group gap="sm" pr="lg" wrap="nowrap">
+                                {popupInfo.user_created?.avatar ? (
+                                    <Box
+                                        pos="relative"
+                                        w={44}
+                                        h={44}
+                                        style={{
+                                            flexShrink: 0,
+                                            overflow: 'hidden',
+                                            borderRadius: '9999px',
+                                            border: '2px solid var(--mantine-color-brand-light)',
+                                        }}
+                                    >
                                         <MediaAsset
                                             asset={popupInfo.user_created.avatar}
                                             alt="avatar"
                                             width={128}
                                             height={128}
-                                            className="w-11 h-11 rounded-full ring-2 ring-(--theme-purple)/20 shrink-0 object-cover"
+                                            className="object-cover"
+                                            style={{ width: '100%', height: '100%' }}
                                         />
-                                    ) : (
-                                        <div className="w-11 h-11 rounded-full ring-2 ring-(--theme-purple)/20 shrink-0 bg-(--bg-card) relative overflow-hidden">
-                                            <FallbackLogo className="object-contain p-1.5" />
-                                        </div>
-                                    )}
-                                    <div className="min-w-0">
-                                        <h3 className="font-semibold text-(--text-main) text-sm sm:text-base leading-tight truncate">
-                                            {popupInfo.location_name === 'Imported' ? (popupInfo.city || popupInfo.address || 'Imported') : (popupInfo.location_name || 'Sticker Locatie')}
-                                        </h3>
-                                        <p className="text-xs font-medium text-(--text-muted) mt-0.5 truncate">
-                                            {[popupInfo.city || popupInfo.address, popupInfo.country].filter(Boolean).join(', ')}
-                                        </p>
-                                    </div>
-                                </div>
+                                    </Box>
+                                ) : (
+                                    <Box
+                                        pos="relative"
+                                        w={44}
+                                        h={44}
+                                        p={6}
+                                        bg="var(--mantine-color-body)"
+                                        style={{
+                                            flexShrink: 0,
+                                            overflow: 'hidden',
+                                            borderRadius: '9999px',
+                                            border: '2px solid var(--mantine-color-brand-light)',
+                                        }}
+                                    >
+                                        <Box pos="relative" w="100%" h="100%">
+                                            <FallbackLogo className="object-contain" />
+                                        </Box>
+                                    </Box>
+                                )}
+                                <Stack gap={2} miw={0} flex={1}>
+                                    <Title order={4} size="sm" lineClamp={1}>
+                                        {popupInfo.location_name === 'Imported'
+                                            ? (popupInfo.city || popupInfo.address || 'Imported')
+                                            : (popupInfo.location_name || 'Sticker Locatie')}
+                                    </Title>
+                                    <Text size="xs" c="dimmed" truncate>
+                                        {[popupInfo.city || popupInfo.address, normalizeCountryNameToDutch(popupInfo.country)].filter(Boolean).join(', ')}
+                                    </Text>
+                                </Stack>
+                            </Group>
 
-                                {popupInfo.description && (
-                                    <p className="text-xs sm:text-sm text-(--text-subtle) leading-relaxed bg-(--bg-main)/50 p-3 rounded-2xl border border-(--border-color)/10 wrap-break-word">
+                            {popupInfo.description && (
+                                <Paper p="xs" bg="var(--mantine-color-body)">
+                                    <Text size="xs" style={{ overflowWrap: 'break-word' }}>
                                         {popupInfo.description}
-                                    </p>
-                                )}
+                                    </Text>
+                                </Paper>
+                            )}
 
-                                {popupInfo.image && (
-                                    <div className="mt-1">
-                                        {showImage ? (
-                                            <div className="relative w-full h-40 sm:h-48 overflow-hidden rounded-2xl border border-(--border-color)/20 shadow-md">
-                                                <MediaAsset
-                                                    asset={popupInfo.image}
-                                                    alt="Sticker proof"
-                                                    fill
-                                                    className="object-cover"
-                                                />
-                                            </div>
-                                        ) : (
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowImage(true)}
-                                                className="w-full py-2.5 bg-linear-to-r from-(--theme-purple) to-(--theme-purple-dark) text-white rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 font-bold uppercase tracking-widest text-[9px] sm:text-[10px]"
-                                            >
-                                                <Camera className="h-3.5 w-3.5" />
-                                                Bekijk Foto Bewijs
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
+                            {popupInfo.image && (
+                                showImage ? (
+                                    <Box
+                                        pos="relative"
+                                        h={{ base: 160, sm: 192 }}
+                                        w="100%"
+                                        style={{
+                                            overflow: 'hidden',
+                                            borderRadius: 'var(--mantine-radius-md)',
+                                            border: '1px solid var(--mantine-color-default-border)',
+                                        }}
+                                    >
+                                        <MediaAsset
+                                            asset={popupInfo.image}
+                                            alt="Sticker proof"
+                                            fill
+                                            className="object-cover"
+                                        />
+                                    </Box>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        fullWidth
+                                        size="xs"
+                                        leftSection={<Camera size={14} />}
+                                        onClick={() => setShowImage(true)}
+                                    >
+                                        Bekijk Foto Bewijs
+                                    </Button>
+                                )
+                            )}
 
-                                <div className="pt-3 border-t border-(--border-color)/10 flex flex-col gap-1 text-[9px] sm:text-[10px] font-medium text-(--text-muted)">
-                                    <p suppressHydrationWarning>
-                                        Toegevoegd op {formatDate(popupInfo.date_created)}
-                                    </p>
-                                    {popupInfo.user_created && (
-                                        <p>
-                                            Door: {popupInfo.user_created.first_name || 'Anonieme'} {popupInfo.user_created.last_name || 'Plakker'}
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-                        </Popup>
-                    )}
-                </Map>
-            ) : (
-                <div className="w-full h-full bg-(--bg-card) flex items-center justify-center">
-                    <div className="animate-pulse flex flex-col items-center gap-4">
-                        <div className="w-12 h-12 rounded-full border-4 border-(--theme-purple) border-t-transparent animate-spin" />
-                        <span className="text-xs font-bold uppercase tracking-widest text-(--text-muted)">Kaart Laden...</span>
-                    </div>
-                </div>
+                            <Divider />
+
+                            <Stack gap={2}>
+                                <Text size="xs" c="dimmed" suppressHydrationWarning>
+                                    Toegevoegd op {formatDate(popupInfo.date_created)}
+                                </Text>
+                                {popupInfo.user_created && (
+                                    <Text size="xs" c="dimmed">
+                                        Door: {popupInfo.user_created.first_name || 'Anonieme'} {popupInfo.user_created.last_name || 'Plakker'}
+                                    </Text>
+                                )}
+                            </Stack>
+                        </Stack>
+                    </Card>
+                </MapPopup>
             )}
-        </div>
+        </Box>
     );
 }

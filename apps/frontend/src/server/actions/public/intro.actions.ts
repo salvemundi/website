@@ -6,17 +6,18 @@ import {
     type IntroSignupForm,
     type IntroParentSignupForm,
     type IntroPlanningItem,
-    type IntroConfidant
+    type IntroConfidant,
+    type IntroGalleryItem
 } from '@salvemundi/validations/schema/intro.zod';
 import { type WhatsAppGroup } from '@salvemundi/validations/schema/profiel.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
 import { eq, and } from 'drizzle-orm';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, unstable_cache } from 'next/cache';
 
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { getIntroPlanningInternal, getIntroConfidantsInternal, getIntroPlanningImageInternal, getIntroInfoBookletInternal, incrementIntroQrScanCountInternal, getIntroSignupSettingsInternal } from '@/server/queries/intro/admin-intro.queries';
+import { getIntroPlanningInternal, getIntroConfidantsInternal, getIntroGalleryInternal, getIntroPlanningImageInternal, getIntroInfoBookletInternal, incrementIntroQrScanCountInternal, getIntroSignupSettingsInternal } from '@/server/queries/intro/beheer-intro.queries';
 
 
 
@@ -215,6 +216,18 @@ export async function getIntroPlanningPublic(): Promise<IntroPlanningItem[]> {
 
 export async function getIntroConfidantsPublic(): Promise<IntroConfidant[]> {
     return getIntroConfidantsInternal(true);
+}
+
+const getIntroGalleryCached = unstable_cache(
+    async (): Promise<IntroGalleryItem[]> => {
+        return getIntroGalleryInternal();
+    },
+    ['intro_gallery_cache'],
+    { tags: ['intro_gallery'], revalidate: 3600 }
+);
+
+export async function getIntroGalleryPublic(): Promise<IntroGalleryItem[]> {
+    return getIntroGalleryCached();
 }
 
 export async function getIntroInfoBookletPublic(): Promise<string | null> {

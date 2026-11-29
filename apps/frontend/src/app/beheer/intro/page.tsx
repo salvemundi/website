@@ -1,41 +1,42 @@
 import type { Metadata } from 'next';
-import { QrCode } from 'lucide-react';
-import IntroManagementIsland from '@/components/islands/admin/IntroManagementIsland';
+import Link from '@/components/ui/Link';
+import { ChevronLeft, QrCode } from 'lucide-react';
+import { Badge, Button, Container, Group, Stack, Title } from '@mantine/core';
+import IntroManagementIsland from '@/components/islands/beheer/IntroManagementIsland';
 import {
     getIntroSignups,
     getIntroParentSignups,
     getIntroPlanning,
     getIntroConfidants,
+    getIntroGallery,
     getIntroPlanningImage,
     getIntroInfoBooklet,
     getIntroQrScanCount,
-    getIntroGroupsForAdmin,
+    getIntroGroupsForBeheer,
     getApprovedOudersForPicker,
     getIntroSignupSettings
-} from '@/server/actions/admin/intro/admin-intro-core.actions';
+} from '@/server/actions/beheer/intro/beheer-intro-core.actions';
 import { getIntroSettings } from '@/server/actions/public/intro.actions';
 import { getIntroAttendanceVisible } from '@/server/actions/public/intro-attendance.actions';
-import AdminPageShell from '@/components/ui/admin/AdminPageShell';
-import IntroVisibilityIsland from '@/components/islands/admin/intro/IntroVisibilityIsland';
-import IntroAttendanceVisibilityIsland from '@/components/islands/admin/intro/IntroAttendanceVisibilityIsland';
-
-
+import IntroVisibilityIsland from '@/components/islands/beheer/intro/IntroVisibilityIsland';
+import IntroAttendanceVisibilityIsland from '@/components/islands/beheer/intro/IntroAttendanceVisibilityIsland';
 
 export const metadata: Metadata = {
     title: 'Intro Beheer | SV Salve Mundi'
 };
 
 export default async function BeheerIntroPage() {
-    const [signups, parents, planning, confidants, settings, planningImage, infoBooklet, qrScanCount, groups, approvedOuders, attendanceVisible, signupSettings] = await Promise.all([
+    const [signups, parents, planning, confidants, gallery, settings, planningImage, infoBooklet, qrScanCount, groups, approvedOuders, attendanceVisible, signupSettings] = await Promise.all([
         getIntroSignups(),
         getIntroParentSignups(),
         getIntroPlanning(),
         getIntroConfidants(),
+        getIntroGallery(),
         getIntroSettings(),
         getIntroPlanningImage(),
         getIntroInfoBooklet(),
         getIntroQrScanCount(),
-        getIntroGroupsForAdmin(),
+        getIntroGroupsForBeheer(),
         getApprovedOudersForPicker(),
         getIntroAttendanceVisible(),
         getIntroSignupSettings(),
@@ -44,38 +45,51 @@ export default async function BeheerIntroPage() {
     const introVisible = settings.show;
 
     return (
-        <AdminPageShell
-            title="Introductie Beheer"
-            backHref="/beheer"
-            titleBadge={
-                <div className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-bg-card border border-border-color rounded-full sm:rounded-3xl shadow-sm">
-                    <QrCode className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-theme-purple" />
-                    <span className="text-[11px] sm:text-base font-semibold text-text-muted whitespace-nowrap">
-                        {qrScanCount.toLocaleString('nl-NL')} scans
-                    </span>
-                </div>
-            }
-            actions={
-                <>
-                    <IntroVisibilityIsland initialVisible={introVisible} />
-                    <IntroAttendanceVisibilityIsland initialVisible={attendanceVisible} />
-                </>
-            }
-        >
-            <IntroManagementIsland
-                initialSignups={signups}
-                initialParents={parents}
-                initialPlanning={planning}
-                initialConfidants={confidants}
-                initialGroups={groups}
-                initialApprovedOuders={approvedOuders}
-                initialIntroVisible={introVisible}
-                initialPlanningImage={planningImage}
-                initialInfoBooklet={infoBooklet}
-                initialStudentSignupsOpen={signupSettings.student_signups_open}
-                initialParentSignupsOpen={signupSettings.parent_signups_open}
-            />
-        </AdminPageShell>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <Group justify="space-between" wrap="wrap" gap="md">
+                    <Group gap="md" wrap="wrap">
+                        <Button
+                            component={Link}
+                            href="/beheer"
+                            size="sm"
+                            leftSection={<ChevronLeft size={16} />}
+                        >
+                            Terug
+                        </Button>
+                        <Title order={1} size="h2" c="brand">
+                            Introductie Beheer
+                        </Title>
+                        <Badge
+                            size="lg"
+                            leftSection={<QrCode size={14} />}
+                        >
+                            {qrScanCount.toLocaleString('nl-NL')} scans
+                        </Badge>
+                    </Group>
+
+                    <Group gap="xs" wrap="wrap">
+                        <IntroVisibilityIsland initialVisible={introVisible} />
+                        <IntroAttendanceVisibilityIsland initialVisible={attendanceVisible} />
+                    </Group>
+                </Group>
+
+                <IntroManagementIsland
+                    initialSignups={signups}
+                    initialParents={parents}
+                    initialPlanning={planning}
+                    initialConfidants={confidants}
+                    initialGallery={gallery}
+                    initialGroups={groups}
+                    initialApprovedOuders={approvedOuders}
+                    initialIntroVisible={introVisible}
+                    initialPlanningImage={planningImage}
+                    initialInfoBooklet={infoBooklet}
+                    initialStudentSignupsOpen={signupSettings.student_signups_open}
+                    initialParentSignupsOpen={signupSettings.parent_signups_open}
+                />
+            </Stack>
+        </Container>
     );
 }
 

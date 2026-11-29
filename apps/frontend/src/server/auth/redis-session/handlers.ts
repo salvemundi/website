@@ -53,7 +53,7 @@ export async function beforeHandler(ctx: AuthContext) {
             }
         }
 
-        if (!token || (cookieHeader && cookieHeader.includes("directus_test_token="))) return;
+        if (!token || (cookieHeader && cookieHeader.includes("directus_impersonation_token="))) return;
 
         const redis = await getRedis();
         const cached = await redis.get(`session:${token}`);
@@ -126,17 +126,17 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
 
         const { db, schema } = await import("@salvemundi/db");
         const { eq } = await import("drizzle-orm");
-        const realCommittees = await db.select({
+        const typedCommittees: Committee[] = await db.select({
             id: schema.committees.id,
             name: schema.committees.name,
             azure_group_id: schema.committees.azure_group_id,
+            is_visible: schema.committees.is_visible,
             is_leader: schema.committee_members.is_leader
         })
         .from(schema.committee_members)
         .innerJoin(schema.committees, eq(schema.committee_members.committee_id, schema.committees.id))
         .where(eq(schema.committee_members.user_id, userId));
 
-        const typedCommittees = realCommittees as unknown as Committee[];
         sessionWithUser.user.committees = typedCommittees;
         Object.assign(sessionWithUser.user, {
             permissions: getPermissions(typedCommittees)
@@ -150,7 +150,7 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
         if (requestHeaders) {
             const cookies = requestHeaders.get("cookie") || "";
             let testToken: string | undefined = undefined;
-            const cookieParts = cookies.split("directus_test_token=");
+            const cookieParts = cookies.split("directus_impersonation_token=");
             if (cookieParts.length > 1) {
                 const part = cookieParts[1];
                 if (part) {

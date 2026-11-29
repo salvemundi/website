@@ -43,9 +43,12 @@ export class ProvisionWorkerService {
             try {
                 const now = Date.now();
                 const tasks = await redis.zrangebyscore(this.QUEUE_KEY, 0, now, 'LIMIT', 0, 5);
+                if (this.isStopped()) break;
 
                 if (tasks.length === 0) {
-                    await new Promise(resolve => setTimeout(resolve, 5000));
+                    if (!this.isStopped()) {
+                        await new Promise(resolve => setTimeout(resolve, 5000));
+                    }
                     continue;
                 }
 
@@ -87,7 +90,7 @@ export class ProvisionWorkerService {
                             const todayStr = today.toISOString().split('T')[0];
 
                             const transaction = await DbService.getTransactionByMollieId(task.paymentId);
-                            const paymentDateStr = transaction.created_at
+                            const paymentDateStr = transaction?.created_at
                                 ? new Date(transaction.created_at).toISOString().split('T')[0]
                                 : todayStr;
 
@@ -105,6 +108,7 @@ export class ProvisionWorkerService {
                                 status: 'active',
                                 originele_betaaldatum: paymentDateStr
                             });
+                            await DbService.markPaymentProcessed(task.paymentId);
 
                             if (user.entra_id) {
                                 const mgmtUrl = process.env.AZURE_MANAGEMENT_SERVICE_URL;
@@ -152,6 +156,10 @@ export class ProvisionWorkerService {
                             logInfo('[provision-worker.ts][start] ', `Retrying in ${delay / 1000}s (Attempt ${task.retries}).`);
                         } else {
                             safeConsoleError('[provision-worker.ts][start] ', `MAX RETRIES reached for user ${task.userId}. Dropping task.`);
+                            await AuditService.logMembershipRenewalFailed(task.userId, task.paymentId, typedError, {
+                                retries: task.retries,
+                                max_retries: task.maxRetries
+                            });
                         }
                     }
                 }
@@ -169,7 +177,9 @@ export class ProvisionWorkerService {
                 }
 
                 safeConsoleError('[provision-worker.ts][start] ', typedError);
-                await new Promise(resolve => setTimeout(resolve, 5000));
+                if (!this.isStopped()) {
+                    await new Promise(resolve => setTimeout(resolve, 5000));
+                }
             }
         }
     }

@@ -1,8 +1,24 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle, AlertTriangle, X, Info, Users } from 'lucide-react';
-import { SyncStatus } from '@/components/islands/admin/sync/SyncContext';
+import { CheckCircle, AlertTriangle, X, Info, Users, ChevronDown, ChevronRight } from 'lucide-react';
+import {
+    Badge,
+    Box,
+    Button,
+    Center,
+    Code,
+    Collapse,
+    Divider,
+    Group,
+    Paper,
+    ScrollArea,
+    Stack,
+    Text,
+    ThemeIcon,
+    UnstyledButton,
+} from '@mantine/core';
+import { SyncStatus } from '@/components/islands/beheer/sync/SyncContext';
 
 interface LogItem {
     email: string;
@@ -22,82 +38,135 @@ interface ResultRowProps {
     changes?: { field: string; old: unknown; new: unknown }[];
 }
 
+function getTypeIcon(type: ResultRowProps['type']): React.ReactNode {
+    switch (type) {
+        case 'success':
+            return <ThemeIcon color="success" size="md"><CheckCircle size={16} /></ThemeIcon>;
+        case 'warning':
+            return <ThemeIcon color="accent" size="md"><AlertTriangle size={16} /></ThemeIcon>;
+        case 'error':
+            return <ThemeIcon color="error" size="md"><X size={16} /></ThemeIcon>;
+        case 'info':
+            return <ThemeIcon size="md"><Info size={16} /></ThemeIcon>;
+        case 'excluded':
+            return <ThemeIcon size="md"><Users size={16} /></ThemeIcon>;
+    }
+}
+
+function getBadgeColor(type: ResultRowProps['type']): string | undefined {
+    switch (type) {
+        case 'success':
+            return 'success';
+        case 'warning':
+            return 'accent';
+        case 'error':
+            return 'error';
+        case 'info':
+            return 'brand';
+        default:
+            return undefined;
+    }
+}
+
 function ResultRow({ email, message, type, timestamp, stack, changes }: ResultRowProps) {
     const [isExpanded, setIsExpanded] = useState(false);
-    const hasDetails = !!(timestamp || stack || (changes && changes.length > 0));
-    const icons = new Map<string, React.ReactNode>([
-        ['success', <CheckCircle key="success" className="h-5 w-5 text-(--beheer-active)" />],
-        ['warning', <AlertTriangle key="warning" className="h-5 w-5 text-(--theme-warning)" />],
-        ['error', <X key="error" className="h-5 w-5 text-(--beheer-inactive)" />],
-        ['info', <Info key="info" className="h-5 w-5 text-(--theme-info)" />],
-        ['excluded', <Users key="excluded" className="h-5 w-5 text-(--beheer-text-muted)" />],
-    ]);
+    const hasDetails = Boolean(timestamp || stack || (changes && changes.length > 0));
+    const badgeColor = getBadgeColor(type);
+
+    const rowHeader = (
+        <Group align="flex-start" justify="space-between" wrap="nowrap" gap="md" p="md" w="100%">
+            <Group align="flex-start" gap="md" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+                {getTypeIcon(type)}
+                <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                    <Text size="sm" fw={600} style={{ wordBreak: 'break-all' }}>
+                        {email}
+                    </Text>
+                    {message && (
+                        <Text size="xs" c="dimmed">
+                            {message}
+                        </Text>
+                    )}
+                </Stack>
+            </Group>
+            <Group gap="xs" wrap="nowrap">
+                <Badge
+                    variant={badgeColor ? 'light' : 'default'}
+                    color={badgeColor}
+                    size="sm"
+                    tt="capitalize"
+                >
+                    {type}
+                </Badge>
+                {hasDetails && (
+                    <ChevronDown
+                        size={16}
+                        style={{
+                            transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: 'transform 200ms ease',
+                        }}
+                    />
+                )}
+            </Group>
+        </Group>
+    );
 
     return (
-        <div
-            className={`flex flex-col border-b border-(--beheer-border)/10 last:border-0 transition-colors ${hasDetails ? 'cursor-pointer hover:bg-(--beheer-accent)/5' : ''}`}
-            onClick={() => hasDetails && setIsExpanded(!isExpanded)}
-        >
-            <div className="p-4 flex items-start gap-4 transition-colors">
-                <div className="mt-0.5">{icons.get(type)}</div>
-                <div className="min-w-0 flex-1">
-                    <div className="text-base font-semibold text-(--beheer-text) break-all">{email}</div>
-                    {message && <div className="text-sm text-(--beheer-text-muted) font-medium mt-1">{message}</div>}
-                </div>
-                <div className="ml-auto flex items-center gap-3">
-                    <div className="text-sm font-semibold text-(--beheer-text-muted)/50 capitalize">
-                        {type}
-                    </div>
-                    {hasDetails && (
-                        <div className={`transition-transform duration-300 ${isExpanded ? 'rotate-180 text-(--beheer-accent)' : 'text-(--beheer-text-muted)'}`}>
-                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {isExpanded && hasDetails && (
-                <div className="px-12 pb-6 animate-in fade-in slide-in-from-top-2 duration-300">
-                    <div className="p-4 bg-(--beheer-card-soft) rounded-2xl border border-(--beheer-border)/30 space-y-3">
-                        {timestamp && (
-                            <div className="flex items-center gap-2">
-                                <span className="text-sm font-semibold text-(--beheer-text-muted)">Tijdstip:</span>
-                                <span className="text-base font-semibold text-(--beheer-text)">{new Date(timestamp).toLocaleString()}</span>
-                            </div>
-                        )}
-                        {stack && (
-                            <div className="space-y-1.5">
-                                <span className="text-sm font-semibold text-(--beheer-text-muted)">Stack trace:</span>
-                                <pre className="text-sm text-(--theme-error)/70 font-mono leading-relaxed overflow-x-auto p-3 bg-(--theme-error)/5 rounded-xl border border-(--theme-error)/10 custom-scrollbar">
-                                    {stack}
-                                </pre>
-                            </div>
-                        )}
-                        {changes && changes.length > 0 && (
-                            <div className="space-y-2">
-                                <span className="text-sm font-semibold text-(--beheer-text-muted)">Wijzigingen:</span>
-                                <div className="space-y-1">
-                                    {changes.map((change, idx) => (
-                                        <div key={idx} className="flex flex-col gap-0.5 p-2 bg-(--beheer-card-bg) rounded-xl border border-(--beheer-border)/20">
-                                            <span className="text-sm font-semibold text-(--beheer-text)">{change.field}</span>
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="text-sm text-(--beheer-text-muted) break-all">{String(change.old ?? 'leeg')}</span>
-                                                <svg className="h-3 w-3 text-(--beheer-text-muted)/50 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
-                                                </svg>
-                                                <span className="text-sm font-semibold text-(--beheer-active) break-all">{String(change.new ?? 'leeg')}</span>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
+        <Box>
+            {hasDetails ? (
+                <UnstyledButton type="button" w="100%" onClick={() => setIsExpanded(!isExpanded)}>
+                    {rowHeader}
+                </UnstyledButton>
+            ) : (
+                rowHeader
             )}
-        </div>
+
+            {hasDetails && (
+                <Collapse expanded={isExpanded}>
+                    <Box px="lg" pb="md">
+                        <Paper withBorder p="md">
+                            <Stack gap="sm">
+                                {timestamp && (
+                                    <Group gap="xs">
+                                        <Text size="xs" fw={600} c="dimmed">Tijdstip:</Text>
+                                        <Text size="sm" fw={600}>{new Date(timestamp).toLocaleString()}</Text>
+                                    </Group>
+                                )}
+                                {stack && (
+                                    <Stack gap={4}>
+                                        <Text size="xs" fw={600} c="dimmed">Stack trace:</Text>
+                                        <Code block c="error">
+                                            {stack}
+                                        </Code>
+                                    </Stack>
+                                )}
+                                {changes && changes.length > 0 && (
+                                    <Stack gap="xs">
+                                        <Text size="xs" fw={600} c="dimmed">Wijzigingen:</Text>
+                                        <Stack gap="xs">
+                                            {changes.map((change, idx) => (
+                                                <Paper key={idx} withBorder p="xs">
+                                                    <Text size="xs" fw={700}>{change.field}</Text>
+                                                    <Group gap="xs" wrap="wrap">
+                                                        <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>
+                                                            {String(change.old ?? 'leeg')}
+                                                        </Text>
+                                                        <ChevronRight size={12} opacity={0.5} />
+                                                        <Text size="xs" fw={600} c="success" style={{ wordBreak: 'break-all' }}>
+                                                            {String(change.new ?? 'leeg')}
+                                                        </Text>
+                                                    </Group>
+                                                </Paper>
+                                            ))}
+                                        </Stack>
+                                    </Stack>
+                                )}
+                            </Stack>
+                        </Paper>
+                    </Box>
+                </Collapse>
+            )}
+            <Divider />
+        </Box>
     );
 }
 
@@ -118,7 +187,6 @@ export default function SyncLogs({ resultFilter, status }: SyncLogsProps) {
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 50;
 
-    // Reset pagination to page 1 whenever the filter changes
     React.useEffect(() => {
         setCurrentPage(1);
     }, [resultFilter]);
@@ -127,12 +195,10 @@ export default function SyncLogs({ resultFilter, status }: SyncLogsProps) {
 
     const addItem = (email: string, node: React.ReactNode, type: string) => {
         const key = `${email}-${type}`;
-        const globalKey = email;
-
         if (resultFilter !== 'all') {
             itemMap.set(key, node);
         } else {
-            itemMap.set(globalKey, node);
+            itemMap.set(email, node);
         }
     };
 
@@ -208,44 +274,53 @@ export default function SyncLogs({ resultFilter, status }: SyncLogsProps) {
     const paginatedItems = items.slice(startIndex, startIndex + itemsPerPage);
 
     return (
-        <div className="bg-(--beheer-card-bg) rounded-(--beheer-radius) border border-(--beheer-border) overflow-hidden shadow-sm flex flex-col">
-            <div className="max-h-120 overflow-y-auto custom-scrollbar">
+        <Paper withBorder style={{ overflow: 'hidden' }}>
+            <ScrollArea.Autosize mah={480}>
                 {paginatedItems.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center p-20 text-(--beheer-text-muted)">
-                        <Users className="h-12 w-12 mb-4 opacity-20" />
-                        <p className="text-base font-semibold text-center">Geen resultaten gevonden voor dit filter.</p>
-                    </div>
+                    <Center py={64}>
+                        <Stack align="center" gap="sm">
+                            <Users size={48} opacity={0.25} />
+                            <Text size="sm" fw={600} c="dimmed" ta="center">
+                                Geen resultaten gevonden voor dit filter.
+                            </Text>
+                        </Stack>
+                    </Center>
                 ) : (
-                    <div className="divide-y divide-(--beheer-border)/10">{paginatedItems}</div>
+                    <Stack gap={0}>{paginatedItems}</Stack>
                 )}
-            </div>
-            
+            </ScrollArea.Autosize>
+
             {totalPages > 1 && (
-                <div className="flex items-center justify-between border-t border-(--beheer-border)/20 px-6 py-4 bg-(--beheer-card-soft)">
-                    <span className="text-[11px] font-semibold text-(--beheer-text-muted)">
-                        Rij {startIndex + 1} t/m {Math.min(startIndex + itemsPerPage, totalItems)} van {totalItems}
-                    </span>
-                    <div className="flex items-center gap-2">
-                        <button
-                            disabled={currentPage === 1}
-                            onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                            className="beheer-button px-3.5 py-1.5 rounded-lg border border-(--beheer-border) text-[11px] font-bold text-(--beheer-text) hover:border-(--beheer-accent) transition-all disabled:opacity-40"
-                        >
-                            Vorige
-                        </button>
-                        <span className="text-[11px] font-bold text-(--beheer-text) px-2">
-                            {currentPage} / {totalPages}
-                        </span>
-                        <button
-                            disabled={currentPage === totalPages}
-                            onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                            className="beheer-button px-3.5 py-1.5 rounded-lg border border-(--beheer-border) text-[11px] font-bold text-(--beheer-text) hover:border-(--beheer-accent) transition-all disabled:opacity-40"
-                        >
-                            Volgende
-                        </button>
-                    </div>
-                </div>
+                <>
+                    <Divider />
+                    <Group justify="space-between" px="lg" py="md">
+                        <Text size="xs" fw={600} c="dimmed">
+                            Rij {startIndex + 1} t/m {Math.min(startIndex + itemsPerPage, totalItems)} van {totalItems}
+                        </Text>
+                        <Group gap="xs">
+                            <Button
+                                type="button"
+                                size="xs"
+                                disabled={currentPage === 1}
+                                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                            >
+                                Vorige
+                            </Button>
+                            <Text size="xs" fw={700} px="xs">
+                                {currentPage} / {totalPages}
+                            </Text>
+                            <Button
+                                type="button"
+                                size="xs"
+                                disabled={currentPage === totalPages}
+                                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                            >
+                                Volgende
+                            </Button>
+                        </Group>
+                    </Group>
+                </>
             )}
-        </div>
+        </Paper>
     );
 }

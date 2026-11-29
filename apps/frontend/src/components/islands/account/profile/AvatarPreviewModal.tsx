@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
+import { Box, Button, Modal, Stack, Text } from '@mantine/core';
 
 interface AvatarPreviewModalProps {
     preview: string;
@@ -10,48 +11,67 @@ interface AvatarPreviewModalProps {
     onCancel: () => void;
 }
 
-export default function AvatarPreviewModal({ 
-    preview, 
-    isPending, 
-    onConfirm, 
-    onCancel 
+export default function AvatarPreviewModal({
+    preview,
+    isPending,
+    onConfirm,
+    onCancel
 }: AvatarPreviewModalProps) {
     return (
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
-            <div className="bg-(--bg-card) squircle-xl p-8 max-w-sm w-full shadow-2xl border border-white/10 flex flex-col items-center text-center animate-in zoom-in-95 duration-300">
-                <h3 className="text-2xl font-black text-white mb-6">Nieuwe profielfoto</h3>
-                
-                <div className="relative h-48 w-48 rounded-full overflow-hidden border-4 border-purple-500 shadow-[0_0_30px_rgba(168,85,247,0.3)] mb-8">
-                    <Image 
-                        src={preview} 
-                        alt="Preview" 
+        <Modal
+            opened
+            onClose={onCancel}
+            title="Nieuwe profielfoto"
+            centered
+            size="sm"
+            closeOnClickOutside={!isPending}
+            closeOnEscape={!isPending}
+        >
+            <Stack align="center" gap="lg">
+                <Box
+                    pos="relative"
+                    w={192}
+                    h={192}
+                    style={{
+                        borderRadius: '9999px',
+                        overflow: 'hidden',
+                        border: '4px solid var(--mantine-color-brand-filled)',
+                    }}
+                >
+                    <Image
+                        src={preview}
+                        alt="Preview"
                         fill
                         unoptimized
-                        className="object-cover"
+                        style={{ objectFit: 'cover' }}
                     />
-                </div>
+                </Box>
 
-                <p className="text-(--text-muted) font-medium mb-8 leading-relaxed">
+                <Text size="sm" c="dimmed" ta="center">
                     Ziet dit er goed uit? Klik op opslaan om je nieuwe foto te gebruiken.
-                </p>
+                </Text>
 
-                <div className="flex flex-col w-full gap-3">
-                    <button
+                <Stack w="100%" gap="xs">
+                    <Button
+                        type="button"
+                        fullWidth
+                        size="md"
                         onClick={onConfirm}
-                        disabled={isPending}
-                        className="form-button w-full py-4 squircle bg-purple-600 text-white font-black text-lg shadow-xl shadow-purple-600/20 transition-all hover:scale-[1.02] hover:bg-purple-500 active:scale-95 disabled:opacity-50"
+                        loading={isPending}
                     >
                         {isPending ? 'Uploaden...' : 'Opslaan'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                        type="button"
+                        fullWidth
+                        size="md"
                         onClick={onCancel}
                         disabled={isPending}
-                        className="form-button w-full py-4 squircle border-2 border-white/10 text-white font-bold text-lg transition-all hover:bg-white/5 active:scale-95 disabled:opacity-50"
                     >
                         Annuleren
-                    </button>
-                </div>
-            </div>
-        </div>
+                    </Button>
+                </Stack>
+            </Stack>
+        </Modal>
     );
 }

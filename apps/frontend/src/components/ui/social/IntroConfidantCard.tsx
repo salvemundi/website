@@ -1,9 +1,10 @@
 import Image from 'next/image';
 import { Phone } from 'lucide-react';
+import { Box, Button, Card, CardSection, Paper, Stack, Text, Title } from '@mantine/core';
 import type { IntroConfidant } from '@salvemundi/validations/schema/intro.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
-import { BRAND_CONFIG } from '@/lib/config/brand';
+import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
 
 interface IntroConfidantCardProps {
     confidant: IntroConfidant;
@@ -11,48 +12,59 @@ interface IntroConfidantCardProps {
 
 export default function IntroConfidantCard({ confidant }: IntroConfidantCardProps) {
     const imageUrl = confidant.image
-        ? getImageUrl(confidant.image, { width: 640, height: 480, fit: 'cover' })
+        ? getImageUrl(confidant.image)
         : null;
 
     return (
-        <div className="flex flex-col squircle-lg bg-bg-main/30 border border-border-color overflow-hidden transition-all duration-300 hover:border-purple-300 dark:hover:border-white/20 shadow-sm hover:shadow-md h-full">
-            <div className="relative w-full aspect-[4/3] shrink-0 bg-bg-main">
+        <Card h="100%" padding="md" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <CardSection pos="relative" bg="var(--mantine-color-body)" style={{ aspectRatio: '4 / 3', overflow: 'hidden' }}>
                 {imageUrl ? (
-                    <Image src={imageUrl} alt={confidant.name} fill unoptimized className="object-cover object-top" />
+                    <Image src={imageUrl} alt={confidant.name} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" style={{ objectPosition: 'top' }} />
                 ) : (
-                    <>
-                        <Image src={BRAND_CONFIG.logoFallbackLight} alt={confidant.name} fill unoptimized className="object-cover dark:hidden" />
-                        <Image src={BRAND_CONFIG.logoFallbackDark} alt={confidant.name} fill unoptimized className="object-cover hidden dark:block" />
-                    </>
+                    <FallbackLogo alt={confidant.name} className="object-cover" />
                 )}
-            </div>
+            </CardSection>
 
-            <div className="flex flex-col flex-1 p-3.5 sm:p-4">
-                <h3 className="text-sm sm:text-base font-bold text-theme-purple truncate">{confidant.name}</h3>
-                <p className="text-[11px] sm:text-xs font-semibold text-purple-500">Vertrouwenscontactpersoon</p>
+            <Stack flex={1} justify="space-between" pt="md" gap="sm">
+                <Box>
+                    <Title order={3} size="h5" c="brand" lineClamp={1}>
+                        {confidant.name}
+                    </Title>
+                    <Text size="xs" fw={600} c="brand">
+                        Vertrouwenscontactpersoon
+                    </Text>
 
-                {confidant.bio && (
-                    <p className="mt-2 text-xs text-text-muted leading-relaxed line-clamp-2">{confidant.bio}</p>
-                )}
+                    {confidant.bio && (
+                        <Text size="xs" c="dimmed" lineClamp={2} mt="xs">
+                            {confidant.bio}
+                        </Text>
+                    )}
+                </Box>
 
-                <div className="mt-3 space-y-1.5">
+                <Stack gap="xs" mt="auto">
                     {confidant.email && (
-                        <ObfuscatedEmail
-                            email={confidant.email}
-                            className="flex items-center gap-2 min-w-0 overflow-hidden rounded-lg bg-bg-card border border-border-color px-2.5 py-2 text-xs font-medium text-text-main hover:border-purple-300 transition-colors w-full shadow-sm"
-                        />
+                        <Paper p="xs" bg="var(--mantine-color-body)" style={{ border: '1px solid var(--mantine-color-default-border)' }}>
+                            <ObfuscatedEmail
+                                email={confidant.email}
+                                size="xs"
+                                fullWidth
+                            />
+                        </Paper>
                     )}
                     {confidant.phone_number && (
-                        <a
+                        <Button
+                            component="a"
                             href={`tel:${confidant.phone_number.replace(/\s+/g, '')}`}
-                            className="flex items-center gap-2 min-w-0 overflow-hidden rounded-lg bg-bg-card border border-border-color px-2.5 py-2 text-xs font-medium text-text-main hover:border-purple-300 transition-colors w-full shadow-sm"
+                            size="xs"
+                            fullWidth
+                            justify="flex-start"
+                            leftSection={<Phone size={14} />}
                         >
-                            <Phone className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-                            <span className="truncate">{confidant.phone_number}</span>
-                        </a>
+                            {confidant.phone_number}
+                        </Button>
                     )}
-                </div>
-            </div>
-        </div>
+                </Stack>
+            </Stack>
+        </Card>
     );
 }

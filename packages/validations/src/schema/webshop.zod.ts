@@ -1,13 +1,14 @@
 import { z } from 'zod';
-import { phoneNumberSchema } from './shared.zod.js';
-import {
-    selectWebshopProductsSchema,
-    selectWebshopProductVariantsSchema,
-    selectWebshopProductMediaSchema,
-    selectWebshopDropWindowsSchema,
-    selectWebshopPreordersSchema,
-    selectWebshopPreorderLinesSchema,
-} from './db.zod.js';
+import { phoneNumberSchema } from './shared.zod';
+import { createSelectSchema } from 'drizzle-zod';
+import { webshop_products as webshop_productsTable, webshop_product_variants as webshop_product_variantsTable, webshop_product_media as webshop_product_mediaTable, webshop_drop_windows as webshop_drop_windowsTable, webshop_preorders as webshop_preordersTable, webshop_preorder_lines as webshop_preorder_linesTable } from '@salvemundi/db/schema';
+
+const selectWebshopProductsSchema = createSelectSchema(webshop_productsTable);
+const selectWebshopProductVariantsSchema = createSelectSchema(webshop_product_variantsTable);
+const selectWebshopProductMediaSchema = createSelectSchema(webshop_product_mediaTable);
+const selectWebshopDropWindowsSchema = createSelectSchema(webshop_drop_windowsTable);
+const selectWebshopPreordersSchema = createSelectSchema(webshop_preordersTable);
+const selectWebshopPreorderLinesSchema = createSelectSchema(webshop_preorder_linesTable);
 
 export const webshopProductTypeSchema = z.enum(['clothing', 'item']);
 export type WebshopProductType = z.infer<typeof webshopProductTypeSchema>;
@@ -18,8 +19,21 @@ export type WebshopDropWindowStatus = z.infer<typeof webshopDropWindowStatusSche
 export const webshopPreorderStatusSchema = z.enum(['awaiting_deposit', 'completed', 'cancelled']);
 export type WebshopPreorderStatus = z.infer<typeof webshopPreorderStatusSchema>;
 
+// Admin-defined extra input a customer fills in per order (e.g. "Naam op shirt", max 20 chars).
+export const webshopCustomFieldDefSchema = z.object({
+    label: z.string().trim().min(1, 'Elk veld heeft een naam nodig').max(100),
+    max_length: z.coerce.number().int().min(1, 'Max tekens moet minimaal 1 zijn').max(500, 'Max tekens is 500'),
+});
+export type WebshopCustomFieldDef = z.infer<typeof webshopCustomFieldDefSchema>;
+
+export const webshopCustomFieldsSchema = z.array(webshopCustomFieldDefSchema).max(10, 'Maximaal 10 velden per product');
+
+export const webshopCustomFieldValuesSchema = z.array(z.object({ label: z.string(), value: z.string() }));
+export type WebshopCustomFieldValue = z.infer<typeof webshopCustomFieldValuesSchema>[number];
+
 export const webshopProductSchema = selectWebshopProductsSchema.extend({
     type: webshopProductTypeSchema,
+    custom_fields: webshopCustomFieldsSchema.nullable().catch(null),
 });
 export type WebshopProduct = z.infer<typeof webshopProductSchema>;
 
@@ -53,11 +67,13 @@ export const webshopPreorderLineFormSchema = z.object({
     product_id: z.number().min(1, 'Product is verplicht'),
     variant_id: z.number().min(1).nullable().optional(),
     quantity: z.number().min(1, 'Aantal moet minimaal 1 zijn').max(10, 'Maximaal 10 stuks per regel'),
+    // Answers in the same order as the product's custom_fields; length limits are enforced server-side.
+    custom_field_answers: z.array(z.string()).optional(),
 });
 export type WebshopPreorderLineForm = z.infer<typeof webshopPreorderLineFormSchema>;
 
 export const webshopPreorderFormSchema = z.object({
-    drop_window_id: z.number().min(1, 'Drop is verplicht'),
+    drop_window_id: z.number().min(0).nullable().optional(),
     lines: z.array(webshopPreorderLineFormSchema).min(1, 'Voeg minimaal 1 product toe'),
     first_name: z.string().min(1, 'Voornaam is verplicht'),
     last_name: z.string().min(1, 'Achternaam is verplicht'),
@@ -76,5 +92,7 @@ export const webshopPreorderSchema = selectWebshopPreordersSchema.extend({
 });
 export type WebshopPreorder = z.infer<typeof webshopPreorderSchema>;
 
-export const webshopPreorderLineSchema = selectWebshopPreorderLinesSchema;
+export const webshopPreorderLineSchema = selectWebshopPreorderLinesSchema.extend({
+    custom_field_values: webshopCustomFieldValuesSchema.nullable().catch(null),
+});
 export type WebshopPreorderLine = z.infer<typeof webshopPreorderLineSchema>;

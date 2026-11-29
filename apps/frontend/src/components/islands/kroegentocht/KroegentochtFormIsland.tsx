@@ -1,50 +1,49 @@
 'use client';
 
 import React, { useTransition } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { Controller, useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FormField } from '@/shared/ui/FormField';
-import { Input } from '@/shared/ui/Input';
+import { z } from 'zod';
+import {
+    ActionIcon,
+    Badge,
+    Box,
+    Button,
+    Card,
+    Divider,
+    Group,
+    Paper,
+    ScrollArea,
+    Select,
+    Stack,
+    Text,
+    TextInput,
+    ThemeIcon,
+    Title,
+} from '@mantine/core';
 import { initiateKroegentochtPayment } from '@/server/actions/events/kroegentocht/kroegentocht-public.actions';
 import {
     type PubCrawlEvent,
     pubCrawlSignupFormSchema,
-    type PubCrawlSignupForm
+    PUB_CRAWL_ASSOCIATIONS
 } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { Plus, Minus, Mail, Building, Ticket } from 'lucide-react';
-import { useAdminToast } from '@/hooks/use-admin-toast';
-import AdminToast from '@/components/ui/admin/AdminToast';
-import { StandardFormCard } from '@/components/ui/forms/StandardFormCard';
-
-const ASSOCIATIONS = [
-    'Salve Mundi',
-    'Proxy',
-    'Prick',
-    'Young Financials',
-    'Glow',
-    'Socialis',
-    'Topsy',
-    'Watoto',
-    'Bge',
-    'Fact',
-    'Fpsa',
-    'Averroes',
-    'Paramedisch',
-    'Planck',
-    'Pac',
-    'Anders'
-];
+import { useAdminToast } from '@/hooks/use-beheer-toast';
 
 interface KroegentochtFormIslandProps {
     event?: PubCrawlEvent;
     initialUser?: { email?: string; association?: string } | null;
 }
 
+const formSchema = pubCrawlSignupFormSchema;
+
+type PubCrawlSignupFormValues = z.infer<typeof formSchema>;
+
 export default function KroegentochtFormIsland({
     event = {} as PubCrawlEvent,
     initialUser
 }: KroegentochtFormIslandProps) {
-    const { toast, showToast, hideToast } = useAdminToast();
+    const { showToast } = useAdminToast();
     const [isPending, startTransition] = useTransition();
 
     const {
@@ -54,12 +53,11 @@ export default function KroegentochtFormIsland({
         watch,
         setValue,
         formState: { errors }
-    } = useForm<PubCrawlSignupForm>({
-        resolver: zodResolver(pubCrawlSignupFormSchema),
+    } = useForm<PubCrawlSignupFormValues>({
+        resolver: zodResolver(formSchema),
         defaultValues: {
             email: initialUser?.email || '',
             association: initialUser?.association || '',
-            customAssociation: '',
             amount_tickets: 1,
             participants: [{
                 name: '',
@@ -76,21 +74,17 @@ export default function KroegentochtFormIsland({
     });
 
     const amount = watch('amount_tickets');
-    const association = watch('association');
 
-
-
-    const onSubmit = async (data: PubCrawlSignupForm) => {
+    const onSubmit = async (data: PubCrawlSignupFormValues) => {
         if (data.website) return;
 
         startTransition(async () => {
-            const finalAssociation = data.association === 'Anders' ? data.customAssociation : data.association;
             const participants = data.participants;
 
             const formData = {
                 ...data,
                 name: `${participants[0].name} ${participants[0].initial}`.trim(),
-                association: finalAssociation || '',
+                association: data.association || '',
                 name_initials: JSON.stringify(participants),
                 pub_crawl_event_id: Number(event.id)
             };
@@ -106,154 +100,177 @@ export default function KroegentochtFormIsland({
     };
 
     return (
-        <StandardFormCard
-            title="Inschrijven"
-            icon={<Ticket className="w-8 h-8" />}
-            description="Vul hieronder je gegevens in en reserveer je plek voor de kroegentocht. Tickets kosten slechts €1,00 per stuk!"
-        >
-            <form onSubmit={(e) => { void handleSubmit(onSubmit)(e); }} className="space-y-6" autoComplete="off">
-                <FormField id="field-email" label="E-mailadres" required error={errors.email?.message}>
-                    <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <Input
-                            {...register('email')}
+        <Card padding="xl" shadow="xl" withBorder>
+            <Stack gap="lg">
+                <Stack gap="xs">
+                    <Group gap="sm">
+                        <ThemeIcon size="lg">
+                            <Ticket size={20} />
+                        </ThemeIcon>
+                        <Title order={2} size="h2" c="brand">
+                            Inschrijven
+                        </Title>
+                    </Group>
+                    <Text size="sm" c="dimmed">
+                        Vul hieronder je gegevens in en reserveer je plek voor de kroegentocht. Tickets kosten slechts €1,00 per stuk!
+                    </Text>
+                </Stack>
+
+                <Box component="form" onSubmit={(e) => { void handleSubmit(onSubmit)(e); }} autoComplete="off">
+                    <Stack gap="md">
+                        <TextInput
                             id="field-email"
                             type="email"
+                            label="E-mailadres"
+                            required
                             placeholder="jouw@email.nl"
-                            className="pl-10"
+                            leftSection={<Mail size={16} />}
+                            error={errors.email?.message}
+                            {...register('email')}
                         />
-                    </div>
-                </FormField>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField id="field-association" label="Vereniging" required error={errors.association?.message}>
-                        <div className="relative">
-                            <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                            <select
-                                {...register('association')}
-                                id="field-association"
-                                className="form-input pl-10"
-                                suppressHydrationWarning
-                            >
-                                <option value="">Selecteer vereniging</option>
-                                {ASSOCIATIONS.map(a => (
-                                    <option key={a} value={a}>
-                                        {a}
-                                    </option>
+                        <Controller
+                            name="association"
+                            control={control}
+                            render={({ field }) => (
+                                <Select
+                                    id="field-association"
+                                    label="Vereniging"
+                                    required
+                                    placeholder="Selecteer vereniging"
+                                    leftSection={<Building size={16} />}
+                                    data={PUB_CRAWL_ASSOCIATIONS.map((a: string) => ({ value: a, label: a }))}
+                                    value={field.value || null}
+                                    onChange={(val) => field.onChange(val ?? '')}
+                                    error={errors.association?.message}
+                                />
+                            )}
+                        />
+
+                        <Divider my="xs" />
+
+                        <Group justify="space-between" align="center">
+                            <Text size="sm" fw={700}>
+                                Aantal Personen
+                            </Text>
+                            <Paper p={4} withBorder>
+                                <Group gap="sm" wrap="nowrap">
+                                    <ActionIcon
+                                        type="button"
+                                        size="md"
+                                        disabled={amount <= 1}
+                                        aria-label="Verminder aantal"
+                                        onClick={() => {
+                                            if (amount > 1) {
+                                                setValue('amount_tickets', amount - 1);
+                                                remove(fields.length - 1);
+                                            }
+                                        }}
+                                    >
+                                        <Minus size={16} />
+                                    </ActionIcon>
+                                    <Text size="lg" fw={900} w={32} ta="center">
+                                        {amount}
+                                    </Text>
+                                    <ActionIcon
+                                        type="button"
+                                        size="md"
+                                        disabled={amount >= 10}
+                                        aria-label="Verhoog aantal"
+                                        onClick={() => {
+                                            if (amount < 10) {
+                                                setValue('amount_tickets', amount + 1);
+                                                append({ name: '', initial: '' });
+                                            }
+                                        }}
+                                    >
+                                        <Plus size={16} />
+                                    </ActionIcon>
+                                </Group>
+                            </Paper>
+                        </Group>
+
+                        <ScrollArea.Autosize mah={400}>
+                            <Stack gap="sm">
+                                {fields.map((field, index) => (
+                                    <Paper key={field.id} p="md" withBorder>
+                                        <Stack gap="xs">
+                                            <Group gap="xs">
+                                                <Badge size="sm" circle>
+                                                    {index + 1}
+                                                </Badge>
+                                                <Text size="xs" fw={700} tt="uppercase" c="dimmed">
+                                                    Deelnemer {index + 1}
+                                                </Text>
+                                            </Group>
+                                            <Group gap="sm" align="flex-start" wrap="nowrap">
+                                                <Controller
+                                                    name={`participants.${index}.name`}
+                                                    control={control}
+                                                    render={({ field: itemField, fieldState }) => (
+                                                        <TextInput
+                                                            id={`field-participants-${index}-name`}
+                                                            label="Voornaam + tussenvoegsel"
+                                                            placeholder="Bijv. Jan van"
+                                                            required
+                                                            style={{ flex: 1 }}
+                                                            value={itemField.value}
+                                                            onChange={itemField.onChange}
+                                                            onBlur={itemField.onBlur}
+                                                            error={fieldState.error?.message}
+                                                        />
+                                                    )}
+                                                />
+                                                <Controller
+                                                    name={`participants.${index}.initial`}
+                                                    control={control}
+                                                    render={({ field: itemField, fieldState }) => (
+                                                        <TextInput
+                                                            id={`field-participants-${index}-initial`}
+                                                            label="1e letter achtern."
+                                                            placeholder="Bijv. S"
+                                                            maxLength={1}
+                                                            required
+                                                            w={100}
+                                                            styles={{ input: { textAlign: 'center', fontWeight: 700, textTransform: 'uppercase' } }}
+                                                            value={itemField.value}
+                                                            onChange={(e) => itemField.onChange(e.currentTarget.value.slice(0, 1).toUpperCase())}
+                                                            onBlur={itemField.onBlur}
+                                                            error={fieldState.error?.message}
+                                                        />
+                                                    )}
+                                                />
+                                            </Group>
+                                        </Stack>
+                                    </Paper>
                                 ))}
-                            </select>
-                        </div>
-                    </FormField>
+                            </Stack>
+                        </ScrollArea.Autosize>
 
-                    {association === 'Anders' && (
-                        <FormField id="field-customAssociation" label="Naam vereniging" required error={errors.customAssociation?.message}>
-                            <Input
-                                {...register('customAssociation')}
-                                id="field-customAssociation"
-                                placeholder="Naam van je vereniging"
-                            />
-                        </FormField>
-                    )}
-                </div>
+                        <Button type="submit" fullWidth size="lg" loading={isPending} mt="xs">
+                            {isPending
+                                ? 'Verwerken...'
+                                : `Betalen & Inschrijven (€${(amount * 1.00).toFixed(2).replace('.', ',')})`}
+                        </Button>
 
-                <div className="border-t border-slate-100 dark:border-white/5 pt-6 mt-8">
-                    <div className="flex items-center justify-between mb-6">
-                        <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                            Aantal Personen
-                        </label>
-                        <div className="flex items-center gap-4 bg-slate-50 dark:bg-white/5 p-1 rounded-xl border border-slate-100 dark:border-white/10">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    if (amount > 1) {
-                                        setValue('amount_tickets', amount - 1);
-                                        remove(fields.length - 1);
-                                    }
-                                }}
-                                className="icon-button p-2 hover:bg-white dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-30"
-                                disabled={amount <= 1}
-                            >
-                                <Minus className="w-4 h-4" />
-                            </button>
-                            <span className="w-8 text-center font-black text-lg">{amount}</span>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    if (amount < 10) {
-                                        setValue('amount_tickets', amount + 1);
-                                        append({ name: '', initial: '' });
-                                    }
-                                }}
-                                className="icon-button p-2 hover:bg-white dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-30"
-                                disabled={amount >= 10}
-                            >
-                                <Plus className="w-4 h-4" />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="space-y-4 max-h-100 overflow-y-auto pr-2 custom-scrollbar">
-                        {fields.map((field, index) => (
-                            <div key={field.id} className="bg-white dark:bg-white/5 rounded-xl p-4 border border-slate-100 dark:border-white/10 shadow-sm">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <div className="w-6 h-6 rounded-full bg-theme-purple text-white flex items-center justify-center text-[10px] font-bold">
-                                        {index + 1}
-                                    </div>
-                                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Deelnemer {index + 1}</span>
-                                </div>
-                                <div className="flex gap-3">
-                                    <div className="grow">
-                                        <label htmlFor={`field-participants-${index}-name`} className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Voornaam + tussenvoegsel</label>
-                                        <Input
-                                            {...register(`participants.${index}.name`)}
-                                            id={`field-participants-${index}-name`}
-                                            placeholder="Bijv. Jan van"
-                                            required
-                                        />
-                                    </div>
-                                    <div className="w-fit shrink-0">
-                                        <label htmlFor={`field-participants-${index}-initial`} className="text-[10px] font-bold text-slate-400 uppercase mb-1 block whitespace-nowrap">1e letter achtern.</label>
-                                        <Input
-                                            {...register(`participants.${index}.initial`, {
-                                                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-                                                    setValue(`participants.${index}.initial`, e.target.value.slice(0, 1).toUpperCase());
-                                                }
-                                            })}
-                                            id={`field-participants-${index}-initial`}
-                                            placeholder="Bijv. S"
-                                            maxLength={1}
-                                            className="w-20 text-center uppercase font-bold"
-                                            required
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                <button
-                    type="submit"
-                    disabled={isPending}
-                    className="form-button w-full bg-theme-purple enabled:hover:bg-purple-600 text-white font-black py-4 rounded-xl sm:rounded-2xl transition-all shadow-lg shadow-purple-500/20 enabled:active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 text-lg"
-                >
-                    {isPending ? (
-                        <>
-                            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            Verwerken...
-                        </>
-                    ) : (
-                        `Betalen & Inschrijven (€${(amount * 1.00).toFixed(2).replace('.', ',')})`
-                    )}
-                </button>
-
-                {/* Honeypot at bottom to avoid breaking browser autofill sections */}
-                <div className="opacity-0 absolute top-0 left-0 h-0 w-0 -z-10 pointer-events-none overflow-hidden" aria-hidden="true">
-                    <label htmlFor="website">Website</label>
-                    <input {...register('website')} id="website" tabIndex={-1} autoComplete="off" className="hidden" suppressHydrationWarning />
-                </div>
-            </form>
-            <AdminToast toast={toast} onClose={hideToast} />
-        </StandardFormCard>
+                        <Box
+                            aria-hidden="true"
+                            style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                width: 0,
+                                height: 0,
+                                overflow: 'hidden',
+                                opacity: 0,
+                                pointerEvents: 'none',
+                            }}
+                        >
+                            <TextInput {...register('website')} id="website" label="Website" tabIndex={-1} autoComplete="off" display="none" suppressHydrationWarning />
+                        </Box>
+                    </Stack>
+                </Box>
+            </Stack>
+        </Card>
     );
 }

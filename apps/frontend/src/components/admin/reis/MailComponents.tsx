@@ -1,59 +1,75 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
+import { Button, Group, Paper, Select, Stack, Text, ThemeIcon } from '@mantine/core';
 
-export function Card({ title, icon, children }: { title: string, icon: React.ReactNode, children: React.ReactNode }) {
+export function Card({ title, icon, children }: { title: string, icon: ReactNode, children: ReactNode }) {
     return (
-        <div className="bg-(--beheer-card-bg) rounded-3xl shadow-lg border border-(--beheer-border) p-8">
-            <div className="flex items-center gap-3 mb-6 text-(--beheer-accent)">
-                <div className="p-2 bg-(--beheer-accent)/10 rounded-xl">
-                    {icon}
-                </div>
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-(--beheer-text-muted)">{title}</span>
-            </div>
-            {children}
-        </div>
+        <Paper withBorder p="lg">
+            <Stack gap="md">
+                <Group gap="sm">
+                    <ThemeIcon color="accent" size="md">
+                        {icon}
+                    </ThemeIcon>
+                    <Text size="xs" fw={700} tt="uppercase" c="dimmed" lts={1}>
+                        {title}
+                    </Text>
+                </Group>
+                {children}
+            </Stack>
+        </Paper>
     );
 }
 
-import AdminSelect from '@/components/ui/admin/AdminSelect';
-
-export function FilterField({ label, value, onChange, options }: { label: string, value: string, onChange: (fieldValue: string) => void, options: { value: string; label: string }[] }) {
+export function FilterField({
+    label,
+    value,
+    onChange,
+    options
+}: {
+    label: string,
+    value: string,
+    onChange: (fieldValue: string) => void,
+    options: { value: string; label: string }[]
+}) {
     return (
-        <div className="space-y-2">
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-(--beheer-text-muted) ml-1 opacity-60">{label}</label>
-            <AdminSelect 
-                value={value}
-                onChange={onChange}
-                options={options}
-                size="sm"
-            />
-        </div>
+        <Select
+            label={label}
+            value={value}
+            onChange={(val) => {
+                if (val !== null) onChange(val);
+            }}
+            data={options}
+            size="sm"
+            allowDeselect={false}
+        />
     );
 }
 
-export function TypeTab({ active, onClick, children }: { active: boolean, onClick: () => void, children: React.ReactNode }) {
+export function TypeTab({ active, onClick, children }: { active: boolean, onClick: () => void, children: ReactNode }) {
     return (
-        <button 
+        <Button
+            type="button"
+            variant={active ? 'filled' : 'subtle'}
+            color={active ? 'accent' : undefined}
+            size="xs"
             onClick={onClick}
-            className={`tab-button px-5 py-2.5 rounded-xl text-[10px] font-semibold uppercase tracking-widest transition-all active:scale-95 ${
-                active 
-                    ? 'bg-(--beheer-accent) shadow-lg text-white' 
-                    : 'text-(--beheer-text-muted) hover:text-(--beheer-text) hover:bg-(--beheer-card-bg)'
-            }`}
         >
             {children}
-        </button>
+        </Button>
     );
 }
 
-export function TickItem({ children }: { children: React.ReactNode }) {
+export function TickItem({ children }: { children: ReactNode }) {
     return (
-        <li className="flex items-center gap-3 text-xs font-semibold text-(--beheer-text-muted) py-1">
-            <div className="h-5 w-5 rounded-full bg-green-500/10 flex items-center justify-center shrink-0">
-                <Check className="h-3 w-3 text-green-500" />
-            </div>
-            {children}
-        </li>
+        <Group component="li" gap="sm" wrap="nowrap" py={2}>
+            <ThemeIcon size="sm" color="success">
+                <Check size={12} />
+            </ThemeIcon>
+            <Text size="xs" fw={600} c="dimmed">
+                {children}
+            </Text>
+        </Group>
     );
 }

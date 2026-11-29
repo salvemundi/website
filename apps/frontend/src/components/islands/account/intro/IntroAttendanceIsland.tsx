@@ -1,7 +1,24 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Trash2, Check, Home, LogOut, MoonStar, HelpCircle, Loader2, Pencil, MessageSquarePlus, ChevronDown, History, Search, X } from 'lucide-react';
+import { Plus, Trash2, Check, Home, LogOut, MoonStar, HelpCircle, Pencil, MessageSquarePlus, ChevronDown, History, Search, X } from 'lucide-react';
+import {
+    ActionIcon,
+    Badge,
+    Box,
+    Button,
+    Card,
+    Center,
+    Divider,
+    Group,
+    Loader,
+    Paper,
+    Stack,
+    Text,
+    TextInput,
+    Title,
+} from '@mantine/core';
+import { DateInput, TimeInput } from '@mantine/dates';
 import type { IntroGroupWithDetails, IntroGroupMemberWithAttendance, IntroGroupAttendanceStatus, IntroGroupMemberNoteWithAuthor, IntroGroupAttendanceLogWithAuthor } from '@salvemundi/validations/schema/intro.zod';
 import {
     getGroupAttendanceForDate,
@@ -15,8 +32,7 @@ import {
     getMemberAttendanceLog
 } from '@/server/actions/public/intro-attendance.actions';
 import { formatDate } from '@/shared/lib/utils/date';
-import AdminToast from '@/components/ui/admin/AdminToast';
-import { useAdminToast } from '@/hooks/use-admin-toast';
+import { useAdminToast } from '@/hooks/use-beheer-toast';
 
 interface Props {
     groups: IntroGroupWithDetails[];
@@ -25,6 +41,18 @@ interface Props {
 }
 
 const todayIso = () => new Date().toISOString().split('T')[0];
+
+const parseNlDate = (input: string): string | null => {
+    const trimmed = input.trim();
+    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
+    if (nlMatch) {
+        const day = nlMatch[1].padStart(2, '0');
+        const month = nlMatch[2].padStart(2, '0');
+        return `${nlMatch[3]}-${month}-${day}`;
+    }
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    return isoMatch ? trimmed : null;
+};
 
 const formatTime = (iso: string) => new Intl.DateTimeFormat('nl-NL', {
     timeZone: 'Europe/Amsterdam',
@@ -60,13 +88,23 @@ function getStatusLabel(status: IntroGroupAttendanceStatus): string {
     }
 }
 
-function getStatusCardStyle(status: IntroGroupAttendanceStatus): string {
+function getStatusColor(status: IntroGroupAttendanceStatus): string {
     switch (status) {
-        case 'present': return 'bg-sky-500/10 border-sky-500/30';
-        case 'went_home': return 'bg-amber-500/10 border-amber-500/30';
-        case 'home': return 'bg-emerald-500/10 border-emerald-500/30';
-        case 'staying_out': return 'bg-purple-500/10 border-purple-500/30';
-        default: return 'bg-(--bg-card) border-(--border-color)';
+        case 'present': return 'brand';
+        case 'went_home': return 'accent';
+        case 'home': return 'success';
+        case 'staying_out': return 'lightPurple';
+        default: return 'dimmed';
+    }
+}
+
+function getStatusAccentCssVar(status: IntroGroupAttendanceStatus): string | null {
+    switch (status) {
+        case 'present': return 'var(--mantine-color-brand-filled)';
+        case 'went_home': return 'var(--mantine-color-accent-filled)';
+        case 'home': return 'var(--mantine-color-success-filled)';
+        case 'staying_out': return 'var(--mantine-color-purple-filled)';
+        default: return null;
     }
 }
 
@@ -77,16 +115,6 @@ function getStatusIcon(status: IntroGroupAttendanceStatus): typeof HelpCircle {
         case 'home': return Home;
         case 'staying_out': return MoonStar;
         default: return HelpCircle;
-    }
-}
-
-function getStatusBadgeStyle(status: IntroGroupAttendanceStatus): string {
-    switch (status) {
-        case 'present': return 'bg-sky-500/15 text-sky-600 dark:text-sky-400';
-        case 'went_home': return 'bg-amber-500/15 text-amber-600 dark:text-amber-400';
-        case 'home': return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
-        case 'staying_out': return 'bg-purple-500/15 text-purple-600 dark:text-purple-400';
-        default: return 'bg-(--bg-soft) text-(--text-muted)';
     }
 }
 
@@ -144,9 +172,9 @@ function updateSummaryOnStatusChange(
 const STATUS_ORDER: IntroGroupAttendanceStatus[] = ['not_reported', 'present', 'went_home', 'home', 'staying_out'];
 
 export default function IntroAttendanceIsland({ groups, isCrew, initialGroupId }: Props) {
-    const { toast, showToast, hideToast } = useAdminToast();
+    const { showToast } = useAdminToast();
     const initialValid = initialGroupId !== null && initialGroupId !== undefined && groups.some(g => g.id === initialGroupId);
-    const [selectedGroupId, setSelectedGroupId] = useState<number | null>(initialValid ? (initialGroupId as number) : (groups[0]?.id ?? null));
+    const [selectedGroupId, setSelectedGroupId] = useState<number | null>(initialValid ? initialGroupId : (groups[0]?.id ?? null));
     const [selectedDate, setSelectedDate] = useState(todayIso());
     const [members, setMembers] = useState<IntroGroupMemberWithAttendance[]>([]);
     const [loading, setLoading] = useState(false);
@@ -183,8 +211,7 @@ export default function IntroAttendanceIsland({ groups, isCrew, initialGroupId }
             .catch(() => { if (!cancelled) showToast('Kon totaaloverzicht niet ophalen', 'error'); })
             .finally(() => { if (!cancelled) setLoadingSummary(false); });
         return () => { cancelled = true; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isCrew, selectedDate]);
+    }, [isCrew, selectedDate, showToast]);
 
     const loadAttendance = useCallback(async (groupId: number, date: string) => {
         setLoading(true);
@@ -195,8 +222,7 @@ export default function IntroAttendanceIsland({ groups, isCrew, initialGroupId }
             showToast('Kon aanwezigheid niet ophalen', 'error');
         }
         setLoading(false);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [showToast]);
 
     useEffect(() => {
         if (selectedGroupId !== null) {
@@ -206,9 +232,11 @@ export default function IntroAttendanceIsland({ groups, isCrew, initialGroupId }
 
     if (groups.length === 0 || selectedGroupId === null) {
         return (
-            <div className="text-center py-16 text-(--text-muted)">
-                <p className="font-semibold">Je bent nog niet gekoppeld aan een groepje.</p>
-            </div>
+            <Center py="xl">
+                <Text fw={600} c="dimmed">
+                    Je bent nog niet gekoppeld aan een groepje.
+                </Text>
+            </Center>
         );
     }
 
@@ -377,169 +405,194 @@ export default function IntroAttendanceIsland({ groups, isCrew, initialGroupId }
     };
 
     return (
-        <div>
+        <Stack gap="md">
             {isCrew && (
-                <div className="mb-4 p-3 rounded-xl bg-(--bg-card) border border-(--border-color)">
-                    <p className="text-xs font-semibold text-(--text-muted) uppercase tracking-wide mb-2">
-                        Totaal alle groepjes &middot; {formatDate(selectedDate, 'd MMMM')}
-                    </p>
-                    {loadingSummary && !totalSummary ? (
-                        <div className="flex justify-center py-2">
-                            <Loader2 className="h-4 w-4 animate-spin text-theme-purple" />
-                        </div>
-                    ) : totalSummary && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-bold text-(--text-main) mr-1">
-                                {STATUS_ORDER.reduce((sum, s) => sum + getSummaryCount(totalSummary, s), 0)} kiddos
-                            </span>
-                            {STATUS_ORDER.filter(s => getSummaryCount(totalSummary, s) > 0).map(s => {
-                                const Icon = getStatusIcon(s);
-                                return (
-                                    <span
-                                        key={s}
-                                        className={`flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold ${getStatusBadgeStyle(s)}`}
-                                    >
-                                        <Icon className="h-3 w-3" />
-                                        {getSummaryCount(totalSummary, s)} {getStatusLabel(s)}
-                                    </span>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
+                <Card padding="sm" withBorder>
+                    <Stack gap="xs">
+                        <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                            Totaal alle groepjes &middot; {formatDate(selectedDate, 'd MMMM')}
+                        </Text>
+                        {loadingSummary && !totalSummary ? (
+                            <Center py="xs">
+                                <Loader size="xs" />
+                            </Center>
+                        ) : totalSummary && (
+                            <Group gap="xs" wrap="wrap">
+                                <Text size="xs" fw={700} mr={4}>
+                                    {STATUS_ORDER.reduce((sum, s) => sum + getSummaryCount(totalSummary, s), 0)} kiddos
+                                </Text>
+                                {STATUS_ORDER.filter(s => getSummaryCount(totalSummary, s) > 0).map(s => {
+                                    const Icon = getStatusIcon(s);
+                                    const color = getStatusColor(s);
+                                    return (
+                                        <Badge
+                                            key={s}
+                                            variant={color === 'dimmed' ? 'default' : 'light'}
+                                            color={color === 'dimmed' ? undefined : color}
+                                            size="sm"
+                                            leftSection={<Icon size={12} />}
+                                        >
+                                            {getSummaryCount(totalSummary, s)} {getStatusLabel(s)}
+                                        </Badge>
+                                    );
+                                })}
+                            </Group>
+                        )}
+                    </Stack>
+                </Card>
             )}
 
             {groups.length > 1 && (
-                <div className="mb-4">
-                    <p className="text-xs font-semibold text-(--text-muted) uppercase tracking-wide mb-2">Kies een groepje</p>
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                <Stack gap="xs">
+                    <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                        Kies een groepje
+                    </Text>
+                    <Group gap="xs" wrap="nowrap" style={{ overflowX: 'auto' }} pb={4}>
                         {groups.map(g => (
-                            <button
+                            <Button
                                 key={g.id}
+                                type="button"
+                                size="sm"
+                                variant={selectedGroupId === g.id ? 'filled' : 'default'}
                                 onClick={() => setSelectedGroupId(g.id)}
-                                className={`form-button shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition-all whitespace-nowrap ${selectedGroupId === g.id ? 'bg-theme-purple text-white shadow-md' : 'bg-(--bg-card) border border-(--border-color) text-(--text-muted) hover:text-(--text-main)'}`}
+                                style={{ flexShrink: 0 }}
                             >
                                 {g.name}
-                            </button>
+                            </Button>
                         ))}
-                    </div>
-                </div>
+                    </Group>
+                </Stack>
             )}
 
-            {selectedGroup && (
-                <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-semibold text-(--text-muted) uppercase tracking-wide">Je bekijkt</span>
-                </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-3">
+            <Stack gap={4}>
                 {selectedGroup && (
-                    <h2 className="text-xl font-bold text-theme-purple">{selectedGroup.name}</h2>
+                    <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                        Je bekijkt
+                    </Text>
                 )}
-                <input
-                    type="date"
-                    value={selectedDate}
-                    onChange={e => setSelectedDate(e.target.value)}
-                    className="form-input sm:ml-auto px-4 py-2.5 rounded-xl bg-(--bg-card) border border-(--border-color) text-(--text-main) text-sm font-semibold outline-none focus:ring-2 focus:ring-theme-purple w-full sm:w-auto"
-                />
-            </div>
+                <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                    {selectedGroup && (
+                        <Title order={2} size="h3" c="brand">
+                            {selectedGroup.name}
+                        </Title>
+                    )}
+                    <DateInput
+                        value={selectedDate}
+                        onChange={(val) => { if (val) setSelectedDate(val); }}
+                        valueFormat="DD-MM-YYYY"
+                        dateParser={parseNlDate}
+                        aria-label="Datum selecteren"
+                        w={{ base: '100%', sm: 'auto' }}
+                    />
+                </Group>
+            </Stack>
 
             {members.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 mb-4">
+                <Group gap="xs" wrap="wrap">
                     {STATUS_ORDER.filter(s => (statusCounts.get(s) ?? 0) > 0).map(s => {
                         const Icon = getStatusIcon(s);
                         const isActive = statusFilter === s;
+                        const color = getStatusColor(s);
                         return (
-                            <button
+                            <Button
                                 key={s}
+                                type="button"
+                                size="compact-xs"
+                                variant={isActive ? 'filled' : color === 'dimmed' ? 'default' : 'light'}
+                                color={color === 'dimmed' ? undefined : color}
+                                leftSection={<Icon size={12} />}
                                 onClick={() => setStatusFilter(prev => prev === s ? null : s)}
-                                className={`form-button flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold transition-all active:scale-90 ${getStatusBadgeStyle(s)} ${isActive ? 'ring-2 ring-offset-1 ring-theme-purple ring-offset-(--bg-main) scale-105' : 'opacity-80 hover:opacity-100'}`}
                             >
-                                <Icon className="h-3 w-3" />
                                 {statusCounts.get(s)} {getStatusLabel(s)}
-                            </button>
+                            </Button>
                         );
                     })}
                     {statusFilter && (
-                        <button
+                        <Button
+                            type="button"
+                            size="compact-xs"
+                            leftSection={<X size={12} />}
                             onClick={() => setStatusFilter(null)}
-                            className="form-button flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold text-(--text-muted) hover:text-(--text-main) transition-colors"
                         >
-                            <X className="h-3 w-3" />
                             Filter wissen
-                        </button>
+                        </Button>
                     )}
-                </div>
+                </Group>
             )}
 
-            <div className="flex items-center gap-3 px-4 py-2.5 mb-3 rounded-xl bg-(--bg-card) border border-(--border-color) focus-within:ring-2 focus-within:ring-theme-purple transition-all">
-                <Search className="h-4 w-4 shrink-0 text-(--text-muted)" />
-                <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="Zoek op naam..."
-                    className="form-input bg-transparent border-none p-0 w-full text-(--text-main) text-sm font-semibold outline-none placeholder:text-(--text-muted)/50"
-                />
-            </div>
+            <TextInput
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.currentTarget.value)}
+                placeholder="Zoek op naam..."
+                leftSection={<Search size={16} />}
+            />
 
             {showAddInput ? (
-                <div className="flex items-stretch gap-2 mb-6">
-                    <input
-                        type="text"
+                <Group gap="xs" align="stretch" wrap="nowrap">
+                    <TextInput
                         value={newName}
-                        onChange={e => setNewName(e.target.value)}
+                        onChange={e => setNewName(e.currentTarget.value)}
                         onKeyDown={e => { if (e.key === 'Enter') void handleAddMember(); }}
                         placeholder="Naam van kiddo..."
                         autoFocus
-                        className="form-input flex-1 px-4 py-3 rounded-xl bg-(--bg-card) border border-(--border-color) text-(--text-main) text-sm font-semibold outline-none focus:ring-2 focus:ring-theme-purple placeholder:text-(--text-muted)/50"
+                        style={{ flex: 1 }}
                     />
-                    <button
+                    <ActionIcon
+                        type="button"
+                        size={36}
                         onClick={() => { void handleAddMember(); }}
                         disabled={!newName.trim() || addingMember}
-                        className="form-button shrink-0 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-theme-purple text-white text-sm font-semibold disabled:opacity-50 hover:opacity-90 transition-all active:scale-95"
+                        loading={addingMember}
                         title="Toevoegen"
+                        aria-label="Toevoegen"
                     >
-                        {addingMember ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                    </button>
-                    <button
+                        <Plus size={16} />
+                    </ActionIcon>
+                    <ActionIcon
+                        type="button"
+                        size={36}
                         onClick={() => { setShowAddInput(false); setNewName(''); }}
-                        className="form-button shrink-0 flex items-center justify-center p-3 rounded-xl text-(--text-muted) hover:text-(--text-main) bg-(--bg-card) border border-(--border-color) transition-colors"
                         title="Annuleren"
+                        aria-label="Annuleren"
                     >
-                        <X className="h-4 w-4" />
-                    </button>
-                </div>
+                        <X size={16} />
+                    </ActionIcon>
+                </Group>
             ) : (
-                <button
-                    onClick={() => setShowAddInput(true)}
-                    className="form-button flex items-center justify-center gap-2 px-4 py-3 mb-6 rounded-xl bg-theme-purple text-white text-sm font-semibold hover:opacity-90 transition-all active:scale-95 w-full sm:w-auto"
-                >
-                    <Plus className="h-4 w-4" />
-                    Kiddo toevoegen
-                </button>
+                <Box>
+                    <Button
+                        type="button"
+                        onClick={() => setShowAddInput(true)}
+                        leftSection={<Plus size={16} />}
+                        w={{ base: '100%', sm: 'auto' }}
+                    >
+                        Kiddo toevoegen
+                    </Button>
+                </Box>
             )}
 
             {loading ? (
-                <div className="flex justify-center py-16">
-                    <Loader2 className="h-6 w-6 animate-spin text-theme-purple" />
-                </div>
+                <Center py="xl">
+                    <Loader size="md" />
+                </Center>
             ) : members.length === 0 ? (
-                <div className="text-center py-16 text-(--text-muted)">
-                    <p className="font-semibold">Nog geen kiddos in dit groepje.</p>
-                </div>
+                <Center py="xl">
+                    <Text fw={600} c="dimmed">
+                        Nog geen kiddos in dit groepje.
+                    </Text>
+                </Center>
             ) : filteredMembers.length === 0 ? (
-                <div className="text-center py-16 text-(--text-muted)">
-                    <p className="font-semibold">
+                <Center py="xl">
+                    <Text fw={600} c="dimmed" ta="center">
                         {searchQuery.trim() && statusFilter
                             ? <>Geen kiddo gevonden voor &quot;{searchQuery}&quot; met status &quot;{getStatusLabel(statusFilter)}&quot;.</>
                             : searchQuery.trim()
                                 ? <>Geen kiddo gevonden voor &quot;{searchQuery}&quot;.</>
                                 : <>Geen kiddo met status &quot;{statusFilter ? getStatusLabel(statusFilter) : ''}&quot;.</>}
-                    </p>
-                </div>
+                    </Text>
+                </Center>
             ) : (
-                <div className="grid gap-2">
+                <Stack gap="xs">
                     {filteredMembers.map(member => {
                         const isPending = pendingMemberId === member.id;
                         const status = member.attendance?.status ?? 'not_reported';
@@ -547,200 +600,254 @@ export default function IntroAttendanceIsland({ groups, isCrew, initialGroupId }
                         const isEditingTime = editingTimeMemberId === member.id;
                         const detailsExpanded = expandedDetailsIds.includes(member.id);
                         const notes = notesByMember.get(member.id) || [];
+                        const accentVar = getStatusAccentCssVar(status);
 
                         return (
-                            <div
+                            <Paper
                                 key={member.id}
-                                className={`fade-in border rounded-xl p-2.5 transition-all duration-300 ${getStatusCardStyle(status)} ${justUpdatedId === member.id ? 'scale-[1.02] ring-2 ring-theme-purple/50 shadow-md' : 'scale-100'}`}
+                                p="sm"
+                                withBorder
+                                style={{
+                                    backgroundColor: accentVar ? `color-mix(in srgb, ${accentVar} 10%, transparent)` : undefined,
+                                    borderColor: accentVar ? `color-mix(in srgb, ${accentVar} 35%, transparent)` : undefined,
+                                    boxShadow: justUpdatedId === member.id ? '0 0 0 2px var(--mantine-color-brand-filled)' : undefined,
+                                }}
                             >
-                                <div className="flex items-center justify-between gap-2 mb-1.5">
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                        <span className="font-semibold text-sm text-(--text-main) truncate">{member.name}</span>
-                                        {status === 'home' && (
-                                            <span className="fade-in shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-white">
-                                                <Home className="h-2.5 w-2.5" />
-                                                Thuis
-                                            </span>
-                                        )}
-                                    </div>
-                                    <button
-                                        onClick={() => toggleDetails(member.id)}
-                                        className="form-button shrink-0 flex items-center gap-1 text-[11px] font-semibold text-(--text-muted) hover:text-theme-purple transition-colors"
-                                    >
-                                        Details
-                                        {notes.length > 0 && ` · ${notes.length}`}
-                                        <ChevronDown className={`h-3 w-3 transition-transform ${detailsExpanded ? 'rotate-180' : ''}`} />
-                                    </button>
-                                </div>
-
-                                <div className="flex flex-wrap gap-1">
-                                    {STATUS_OPTIONS.map(opt => (
-                                        <button
-                                            key={opt.value}
-                                            onClick={() => { void handleSetStatus(member, opt.value); }}
-                                            disabled={isPending}
-                                            className={`form-button flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 active:scale-90 disabled:opacity-50 ${status === opt.value ? 'bg-theme-purple text-white scale-105 shadow-sm' : 'bg-(--bg-soft) text-(--text-muted) border border-(--border-color) hover:text-(--text-main)'}`}
-                                        >
-                                            <opt.icon className="h-3 w-3" />
-                                            {opt.label}
-                                        </button>
-                                    ))}
-                                    {status === 'went_home' && (
-                                        <button
-                                            onClick={() => { void handleSetStatus(member, 'home'); }}
-                                            disabled={isPending}
-                                            className="fade-in form-button flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all active:scale-90 disabled:opacity-50 bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/20"
-                                        >
-                                            <Home className="h-3 w-3" />
-                                            Thuis
-                                        </button>
-                                    )}
-                                </div>
-
-                                {detailsExpanded && (
-                                    <div className="fade-in mt-2 pt-2 border-t border-(--border-color) space-y-3">
-                                        {status !== 'not_reported' && statusAt && (
-                                            <div className="flex items-center gap-2 text-xs text-(--text-muted)">
-                                                {isEditingTime ? (
-                                                    <>
-                                                        <input
-                                                            type="time"
-                                                            value={editingTimeValue}
-                                                            onChange={e => setEditingTimeValue(e.target.value)}
-                                                            className="form-input px-2 py-1 rounded-lg bg-(--bg-soft) border border-(--border-color) text-(--text-main) text-xs font-semibold outline-none focus:ring-2 focus:ring-theme-purple"
-                                                        />
-                                                        <button
-                                                            onClick={() => { void handleSaveTime(member); }}
-                                                            disabled={isPending}
-                                                            className="form-button px-2.5 py-1 rounded-lg bg-theme-purple text-white text-xs font-semibold disabled:opacity-50"
-                                                        >
-                                                            Opslaan
-                                                        </button>
-                                                        <button
-                                                            onClick={() => setEditingTimeMemberId(null)}
-                                                            className="form-button px-2.5 py-1 rounded-lg text-(--text-muted) text-xs font-semibold hover:text-(--text-main)"
-                                                        >
-                                                            Annuleren
-                                                        </button>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <span>{getStatusSinceLabel(status)} {formatTime(statusAt)}</span>
-                                                        <button
-                                                            onClick={() => startEditTime(member)}
-                                                            className="form-button p-1 rounded text-(--text-muted) hover:text-theme-purple transition-colors"
-                                                            title="Tijd aanpassen"
-                                                        >
-                                                            <Pencil className="h-3 w-3" />
-                                                        </button>
-                                                    </>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        <div>
-                                            <p className="flex items-center gap-1.5 text-xs font-semibold text-(--text-main) mb-2">
-                                                <MessageSquarePlus className="h-3.5 w-3.5" />
-                                                Notities
-                                            </p>
-                                            {loadingNotesId === member.id ? (
-                                                <div className="flex justify-center py-4">
-                                                    <Loader2 className="h-4 w-4 animate-spin text-theme-purple" />
-                                                </div>
-                                            ) : (
-                                                <div className="space-y-2">
-                                                    {notes.length === 0 ? (
-                                                        <p className="text-xs text-(--text-muted) opacity-60">Nog geen notities.</p>
-                                                    ) : (
-                                                        notes.map(note => (
-                                                            <div key={note.id} className="bg-(--bg-soft) rounded-lg p-3">
-                                                                <p className="text-sm text-(--text-main) whitespace-pre-wrap">{note.note}</p>
-                                                                <div className="flex items-center justify-between mt-1.5">
-                                                                    <span className="text-[11px] text-(--text-muted) opacity-70">
-                                                                        {formatDate(note.created_at, 'd MMMM yyyy HH:mm')}{note.author_name ? ` · ${note.author_name}` : ''}
-                                                                    </span>
-                                                                    <button
-                                                                        onClick={() => { void handleDeleteNote(member.id, note.id); }}
-                                                                        className="form-button text-[11px] text-red-500 hover:underline"
-                                                                    >
-                                                                        Verwijderen
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        ))
-                                                    )}
-                                                    <div className="flex items-center gap-2">
-                                                        <input
-                                                            type="text"
-                                                            value={newNoteByMember.get(member.id) || ''}
-                                                            onChange={e => setNewNoteByMember(prev => new Map(prev).set(member.id, e.target.value))}
-                                                            onKeyDown={e => { if (e.key === 'Enter') void handleAddNote(member.id); }}
-                                                            placeholder="Notitie toevoegen..."
-                                                            className="form-input flex-1 px-3 py-2 rounded-lg bg-(--bg-soft) border border-(--border-color) text-(--text-main) text-xs font-medium outline-none focus:ring-2 focus:ring-theme-purple placeholder:text-(--text-muted)/50"
-                                                        />
-                                                        <button
-                                                            onClick={() => { void handleAddNote(member.id); }}
-                                                            disabled={!(newNoteByMember.get(member.id) || '').trim() || addingNoteId === member.id}
-                                                            className="form-button shrink-0 px-3 py-2 rounded-lg bg-theme-purple text-white text-xs font-semibold disabled:opacity-50"
-                                                        >
-                                                            {addingNoteId === member.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Toevoegen'}
-                                                        </button>
-                                                    </div>
-                                                </div>
+                                <Stack gap="xs">
+                                    <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
+                                        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+                                            <Text size="sm" fw={600} truncate>
+                                                {member.name}
+                                            </Text>
+                                            {status === 'home' && (
+                                                <Badge
+                                                    size="xs"
+                                                    color="success"
+                                                    leftSection={<Home size={10} />}
+                                                    style={{ flexShrink: 0 }}
+                                                >
+                                                    Thuis
+                                                </Badge>
                                             )}
-                                        </div>
+                                        </Group>
+                                        <Button
+                                            type="button"
+                                            size="compact-xs"
+                                            onClick={() => toggleDetails(member.id)}
+                                            rightSection={
+                                                <ChevronDown
+                                                    size={12}
+                                                    style={{
+                                                        transform: detailsExpanded ? 'rotate(180deg)' : undefined,
+                                                        transition: 'transform 150ms ease',
+                                                    }}
+                                                />
+                                            }
+                                        >
+                                            Details{notes.length > 0 ? ` · ${notes.length}` : ''}
+                                        </Button>
+                                    </Group>
 
-                                        {isCrew && (
-                                            <div>
-                                                <p className="flex items-center gap-1.5 text-xs font-semibold text-(--text-main) mb-2">
-                                                    <History className="h-3.5 w-3.5" />
-                                                    Logboek
-                                                </p>
-                                                {loadingLogId === member.id ? (
-                                                    <div className="flex justify-center py-4">
-                                                        <Loader2 className="h-4 w-4 animate-spin text-theme-purple" />
-                                                    </div>
-                                                ) : (
-                                                    (() => {
-                                                        const log = logByMember.get(`${member.id}:${selectedDate}`) || [];
-                                                        return log.length === 0 ? (
-                                                            <p className="text-xs text-(--text-muted) opacity-60">Nog geen wijzigingen op deze dag.</p>
-                                                        ) : (
-                                                            <div className="space-y-1.5">
-                                                                {log.map(entry => (
-                                                                    <div key={entry.id} className="flex items-center justify-between gap-2 text-[11px] text-(--text-muted)">
-                                                                        <span className="font-semibold text-(--text-main)">{getStatusLabel(entry.status)}</span>
-                                                                        <span className="opacity-70">
-                                                                            {entry.status_at ? formatTime(entry.status_at) : '-'} · {entry.author_name || 'onbekend'}
-                                                                        </span>
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                        );
-                                                    })()
-                                                )}
-                                            </div>
-                                        )}
-
-                                        <div className="pt-2 border-t border-(--border-color)">
-                                            <button
-                                                onClick={() => { void handleRemoveMember(member.id, member.name); }}
+                                    <Group gap={6} wrap="wrap">
+                                        {STATUS_OPTIONS.map(opt => (
+                                            <Button
+                                                key={opt.value}
+                                                type="button"
+                                                size="compact-xs"
+                                                variant={status === opt.value ? 'filled' : 'default'}
                                                 disabled={isPending}
-                                                className="form-button flex items-center gap-1.5 text-[11px] font-semibold text-red-500 hover:text-red-600 transition-colors disabled:opacity-50"
+                                                leftSection={<opt.icon size={12} />}
+                                                onClick={() => { void handleSetStatus(member, opt.value); }}
                                             >
-                                                {isPending && !isEditingTime ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                                                Kiddo verwijderen
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
+                                                {opt.label}
+                                            </Button>
+                                        ))}
+                                        {status === 'went_home' && (
+                                            <Button
+                                                type="button"
+                                                size="compact-xs"
+                                                color="success"
+                                                disabled={isPending}
+                                                leftSection={<Home size={12} />}
+                                                onClick={() => { void handleSetStatus(member, 'home'); }}
+                                            >
+                                                Thuis
+                                            </Button>
+                                        )}
+                                    </Group>
+
+                                    {detailsExpanded && (
+                                        <>
+                                            <Divider />
+                                            <Stack gap="sm">
+                                                {status !== 'not_reported' && statusAt && (
+                                                    <Group gap="xs" align="center">
+                                                        {isEditingTime ? (
+                                                            <>
+                                                                <TimeInput
+                                                                    size="xs"
+                                                                    value={editingTimeValue}
+                                                                    onChange={e => setEditingTimeValue(e.currentTarget.value)}
+                                                                />
+                                                                <Button
+                                                                    type="button"
+                                                                    size="compact-xs"
+                                                                    disabled={isPending}
+                                                                    onClick={() => { void handleSaveTime(member); }}
+                                                                >
+                                                                    Opslaan
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    size="compact-xs"
+                                                                    onClick={() => setEditingTimeMemberId(null)}
+                                                                >
+                                                                    Annuleren
+                                                                </Button>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <Text size="xs" c="dimmed">
+                                                                    {getStatusSinceLabel(status)} {formatTime(statusAt)}
+                                                                </Text>
+                                                                <ActionIcon
+                                                                    type="button"
+                                                                    size="xs"
+                                                                    onClick={() => startEditTime(member)}
+                                                                    title="Tijd aanpassen"
+                                                                    aria-label="Tijd aanpassen"
+                                                                >
+                                                                    <Pencil size={12} />
+                                                                </ActionIcon>
+                                                            </>
+                                                        )}
+                                                    </Group>
+                                                )}
+
+                                                <Stack gap="xs">
+                                                    <Group gap={6}>
+                                                        <MessageSquarePlus size={14} />
+                                                        <Text size="xs" fw={600}>
+                                                            Notities
+                                                        </Text>
+                                                    </Group>
+                                                    {loadingNotesId === member.id ? (
+                                                        <Center py="sm">
+                                                            <Loader size="xs" />
+                                                        </Center>
+                                                    ) : (
+                                                        <Stack gap="xs">
+                                                            {notes.length === 0 ? (
+                                                                <Text size="xs" c="dimmed">
+                                                                    Nog geen notities.
+                                                                </Text>
+                                                            ) : (
+                                                                notes.map(note => (
+                                                                    <Paper key={note.id} p="xs" withBorder>
+                                                                        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                                                                            {note.note}
+                                                                        </Text>
+                                                                        <Group justify="space-between" mt={4}>
+                                                                            <Text size="xs" c="dimmed">
+                                                                                {formatDate(note.created_at, 'd MMMM yyyy HH:mm')}{note.author_name ? ` · ${note.author_name}` : ''}
+                                                                            </Text>
+                                                                            <Button
+                                                                                type="button"
+                                                                                size="compact-xs"
+                                                                                color="error"
+                                                                                onClick={() => { void handleDeleteNote(member.id, note.id); }}
+                                                                            >
+                                                                                Verwijderen
+                                                                            </Button>
+                                                                        </Group>
+                                                                    </Paper>
+                                                                ))
+                                                            )}
+                                                            <Group gap="xs" wrap="nowrap">
+                                                                <TextInput
+                                                                    size="xs"
+                                                                    value={newNoteByMember.get(member.id) || ''}
+                                                                    onChange={e => {
+                                                                        const val = e.currentTarget.value;
+                                                                        setNewNoteByMember(prev => new Map(prev).set(member.id, val));
+                                                                    }}
+                                                                    onKeyDown={e => { if (e.key === 'Enter') void handleAddNote(member.id); }}
+                                                                    placeholder="Notitie toevoegen..."
+                                                                    style={{ flex: 1 }}
+                                                                />
+                                                                <Button
+                                                                    type="button"
+                                                                    size="xs"
+                                                                    disabled={!(newNoteByMember.get(member.id) || '').trim() || addingNoteId === member.id}
+                                                                    loading={addingNoteId === member.id}
+                                                                    onClick={() => { void handleAddNote(member.id); }}
+                                                                >
+                                                                    Toevoegen
+                                                                </Button>
+                                                            </Group>
+                                                        </Stack>
+                                                    )}
+                                                </Stack>
+
+                                                {isCrew && (
+                                                    <Stack gap="xs">
+                                                        <Group gap={6}>
+                                                            <History size={14} />
+                                                            <Text size="xs" fw={600}>
+                                                                Logboek
+                                                            </Text>
+                                                        </Group>
+                                                        {loadingLogId === member.id ? (
+                                                            <Center py="sm">
+                                                                <Loader size="xs" />
+                                                            </Center>
+                                                        ) : (() => {
+                                                            const log = logByMember.get(`${member.id}:${selectedDate}`) || [];
+                                                            return log.length === 0 ? (
+                                                                <Text size="xs" c="dimmed">
+                                                                    Nog geen wijzigingen op deze dag.
+                                                                </Text>
+                                                            ) : (
+                                                                <Stack gap={4}>
+                                                                    {log.map(entry => (
+                                                                        <Group key={entry.id} justify="space-between" gap="xs">
+                                                                            <Text size="xs" fw={600}>
+                                                                                {getStatusLabel(entry.status)}
+                                                                            </Text>
+                                                                            <Text size="xs" c="dimmed">
+                                                                                {entry.status_at ? formatTime(entry.status_at) : '-'} · {entry.author_name || 'onbekend'}
+                                                                            </Text>
+                                                                        </Group>
+                                                                    ))}
+                                                                </Stack>
+                                                            );
+                                                        })()}
+                                                    </Stack>
+                                                )}
+
+                                                <Divider />
+                                                <Box>
+                                                    <Button
+                                                        type="button"
+                                                        size="compact-xs"
+                                                        color="error"
+                                                        disabled={isPending}
+                                                        loading={isPending && !isEditingTime}
+                                                        leftSection={<Trash2 size={14} />}
+                                                        onClick={() => { void handleRemoveMember(member.id, member.name); }}
+                                                    >
+                                                        Kiddo verwijderen
+                                                    </Button>
+                                                </Box>
+                                            </Stack>
+                                        </>
+                                    )}
+                                </Stack>
+                            </Paper>
                         );
                     })}
-                </div>
+                </Stack>
             )}
-
-            <AdminToast toast={toast} onClose={hideToast} />
-        </div>
+        </Stack>
     );
 }

@@ -1,5 +1,6 @@
 import React from 'react';
-
+import { Check } from 'lucide-react';
+import { Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { type EnrichedUser } from '@/types/auth';
 
 interface RegistrationSuccessProps {
@@ -9,18 +10,28 @@ interface RegistrationSuccessProps {
 
 export function RegistrationSuccess({ currentUser, email }: RegistrationSuccessProps) {
     return (
-        <div className="flex flex-col items-center justify-center py-10 px-4 text-center bg-theme-purple/5 rounded-2xl border border-theme-purple/10">
-            <div className="w-16 h-16 bg-theme-purple/20 rounded-full flex items-center justify-center mb-4">
-                <svg className="w-8 h-8 text-theme-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                </svg>
-            </div>
-            <h2 className="text-2xl font-bold text-theme-purple dark:text-theme-white mb-2">Inschrijving Ontvangen!</h2>
-            <p className="text-(--text-muted) mb-6">
-                {currentUser 
-                    ? 'Bedankt voor je inschrijving. Je status wordt nu bijgewerkt...' 
-                    : `Bedankt voor je inschrijving! Check je mail (${email || 'jouw e-mailadres'}) voor de bevestiging.`}
-            </p>
-        </div>
+        <Paper
+            p="xl"
+            withBorder
+            ta="center"
+            style={{
+                backgroundColor: 'var(--surface-subtle)',
+                borderColor: 'var(--surface-subtle-border)',
+            }}
+        >
+            <Stack align="center" gap="md" py="md">
+                <ThemeIcon size="xl">
+                    <Check size={32} strokeWidth={3} />
+                </ThemeIcon>
+                <Title order={2} size="h3" c="brand">
+                    Inschrijving Ontvangen!
+                </Title>
+                <Text c="dimmed">
+                    {currentUser
+                        ? 'Bedankt voor je inschrijving. Je status wordt nu bijgewerkt...'
+                        : `Bedankt voor je inschrijving! Check je mail (${email || 'jouw e-mailadres'}) voor de bevestiging.`}
+                </Text>
+            </Stack>
+        </Paper>
     );
 }

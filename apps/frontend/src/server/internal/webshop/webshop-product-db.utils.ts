@@ -1,6 +1,6 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, and, ne, asc, inArray, count } from 'drizzle-orm';
+import { eq, and, ne, asc, inArray, count, sum } from 'drizzle-orm';
 import {
     webshopCatalogProductSchema,
     type WebshopCatalogProduct,
@@ -51,8 +51,7 @@ async function hydrateProducts(products: ProductRow[]): Promise<WebshopCatalogPr
             drop_window: product.drop_window_id ? dropWindowsById.get(product.drop_window_id) ?? null : null,
         };
 
-        const parsed = webshopCatalogProductSchema.safeParse(candidate);
-        return parsed.success ? parsed.data : (candidate as unknown as WebshopCatalogProduct);
+        return webshopCatalogProductSchema.parse(candidate);
     });
 }
 
@@ -65,7 +64,7 @@ export async function fetchCatalogProductsDb(category?: 'clothing' | 'item'): Pr
         .orderBy(asc(schema.webshop_products.display_order));
 
     const hydrated = await hydrateProducts(products);
-    return hydrated.filter(p => p.drop_window?.status === 'open');
+    return hydrated.filter(p => p.drop_window === null || p.drop_window.status === 'open');
 }
 
 export async function fetchProductBySlugDb(slug: string): Promise<WebshopCatalogProduct | null> {
@@ -145,6 +144,29 @@ export async function countActiveOrdersForProductDb(productId: number): Promise<
             ne(schema.webshop_preorders.status, 'cancelled')
         ));
     return result[0]?.value ?? 0;
+}
+
+export interface ProductSalesRow {
+    product_id: number | null;
+    variant_label: string | null;
+    status: string | null;
+    quantity: number;
+}
+
+// Units ordered per product / variant / order status (cancelled orders excluded). Uses the
+// variant label snapshot so sales stay attributed even if a variant is later removed.
+export async function fetchProductSalesDb(): Promise<ProductSalesRow[]> {
+    const rows = await db.select({
+        product_id: schema.webshop_preorder_lines.product_id,
+        variant_label: schema.webshop_preorder_lines.variant_label_snapshot,
+        status: schema.webshop_preorders.status,
+        quantity: sum(schema.webshop_preorder_lines.quantity),
+    })
+        .from(schema.webshop_preorder_lines)
+        .innerJoin(schema.webshop_preorders, eq(schema.webshop_preorder_lines.preorder_id, schema.webshop_preorders.id))
+        .where(ne(schema.webshop_preorders.status, 'cancelled'))
+        .groupBy(schema.webshop_preorder_lines.product_id, schema.webshop_preorder_lines.variant_label_snapshot, schema.webshop_preorders.status);
+    return rows.map(r => ({ ...r, quantity: Number(r.quantity ?? 0) }));
 }
 
 // --- Admin: variants ---

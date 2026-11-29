@@ -1,7 +1,8 @@
 'use client';
 
-import { CheckCircle2, Save, QrCode } from 'lucide-react';
-import BackButton from '@/components/ui/navigation/BackButton';
+import Link from 'next/link';
+import { CheckCircle2, Save, QrCode, ChevronLeft } from 'lucide-react';
+import { ActionIcon, Box, Button, Card, Container, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import QRDisplay from '@/shared/ui/QRDisplay';
 import { type SignupData } from '../ConfirmationIsland';
 
@@ -18,79 +19,99 @@ export default function StatusPaidActivity({
 }: StatusPaidActivityProps) {
     const amount = signupData?.amount_tickets || (signupData?.tickets?.length) || 1;
     const eventName = signupData?.event_id?.name || 'Activiteit';
-    const redirectUrl = signupData?.event_id?.custom_url || signupData?.custom_url;
+    const redirectUrl = signupData?.event?.custom_url || signupData?.event_id?.custom_url || signupData?.custom_url;
 
     return (
-        <div className="space-y-12 animate-in zoom-in-95 duration-500">
-            <div className="space-y-4 text-center">
-                <div className="w-24 h-24 bg-green-500/10 rounded-full flex items-center justify-center mx-auto ring-1 ring-green-500/20">
-                    <CheckCircle2 className="h-12 w-12 text-green-500" />
-                </div>
-                <h1 className="text-4xl md:text-6xl font-semibold text-(--text-main) tracking-tighter italic leading-none">
-                    Aanmelding <span className="text-green-500">geslaagd!</span>
-                </h1>
-                <p className="text-(--text-muted) text-lg font-medium max-w-md mx-auto">
+        <Stack gap="xl">
+            <Stack align="center" gap="md" ta="center">
+                <ThemeIcon size="xl" color="success">
+                    <CheckCircle2 size={48} />
+                </ThemeIcon>
+                <Title order={1} fz={{ base: '2.25rem', md: '3.75rem' }} lh={1}>
+                    Aanmelding <Text span c="success" inherit>geslaagd!</Text>
+                </Title>
+                <Text size="lg" c="dimmed" maw={460}>
                     Bedankt! Je ticket{amount > 1 ? 's' : ''} {amount > 1 ? 'zijn' : 'is'} nu beschikbaar.
-                </p>
+                </Text>
                 {redirectUrl && (
-                    <p className="text-base font-semibold text-(--theme-purple) mt-2">
+                    <Text size="md" fw={600} c="brand">
                         Je wordt zo automatisch doorgestuurd...
-                    </p>
+                    </Text>
                 )}
-            </div>
+            </Stack>
 
-            <div className="flex flex-wrap justify-center gap-6 max-w-6xl mx-auto">
-                {Array.from({ length: amount }).map((_, i) => (
-                    <div
-                        key={i}
-                        id={`ticket-card-${i}`}
-                        className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] min-w-75 max-w-95 p-8 rounded-[3rem] bg-(--bg-card) border border-(--border-color) shadow-xl space-y-6 relative overflow-hidden"
-                    >
-                        <div className="flex flex-col items-center gap-4">
-                            <p className="text-base font-semibold text-(--theme-purple)">Ticket {i + 1} / {amount}</p>
-                            <div className="p-4 bg-white rounded-3xl shadow-lg ring-1 ring-black/5">
-                                <QRDisplay qrToken={
-                                    (() => {
-                                        const tickets = signupData?.tickets || [];
-                                        const ticket = tickets.find((_, idx) => idx === i);
-                                        return ticket?.qr_token || `${signupData?.qr_token || ''}${amount > 1 ? `#${i}` : ''}`;
-                                    })()
-                                } size={180} />
-                            </div>
-                            <div className="text-center">
-                                <h3 className="text-base font-semibold text-(--text-main) tracking-tight">{eventName}</h3>
-                                <p className="text-sm font-bold text-(--text-muted) opacity-60">
-                                    #{signupData?.id}{amount > 1 ? `-${i + 1}` : ''}
-                                </p>
-                            </div>
-                        </div>
-
-                        <button
-                            onClick={() => downloadTicket(`ticket-card-${i}`, eventName)}
-                            className="icon-button absolute top-4 right-4 p-3 rounded-full bg-(--bg-soft) border border-(--border-color) text-(--text-muted) hover:bg-(--theme-purple) hover:text-white hover:scale-110 transition-all shadow-lg backdrop-blur-md"
-                            title="Download Ticket"
+            <Container size="lg" w="100%" p={0}>
+                <SimpleGrid cols={{ base: 1, sm: Math.min(amount, 2), lg: Math.min(amount, 3) }} spacing="lg">
+                    {Array.from({ length: amount }).map((_, i) => (
+                        <Card
+                            key={i}
+                            id={`ticket-card-${i}`}
+                            pos="relative"
+                            padding="xl"
+                            withBorder
+                            shadow="lg"
                         >
-                            <Save className="h-5 w-5" />
-                        </button>
-                    </div>
-                ))}
-            </div>
+                            <ActionIcon
+                                type="button"
+                                onClick={() => downloadTicket(`ticket-card-${i}`, eventName)}
+                                size="lg"
+                                pos="absolute"
+                                top={16}
+                                right={16}
+                                title="Download Ticket"
+                                aria-label="Download Ticket"
+                            >
+                                <Save size={18} />
+                            </ActionIcon>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
-                <BackButton
+                            <Stack align="center" gap="md" ta="center">
+                                <Text size="md" fw={600} c="brand">
+                                    Ticket {i + 1} / {amount}
+                                </Text>
+                                <Box p="md" bg="var(--mantine-color-white)" style={{ borderRadius: 'var(--mantine-radius-lg)', boxShadow: 'var(--mantine-shadow-md)' }}>
+                                    <QRDisplay
+                                        qrToken={(() => {
+                                            const tickets = signupData?.tickets || [];
+                                            const ticket = tickets.find((_, idx) => idx === i);
+                                            return ticket?.qr_token || `${signupData?.qr_token || ''}${amount > 1 ? `#${i}` : ''}`;
+                                        })()}
+                                        size={180}
+                                    />
+                                </Box>
+                                <Stack gap={2}>
+                                    <Title order={3} size="h4">
+                                        {eventName}
+                                    </Title>
+                                    <Text size="sm" fw={700} c="dimmed">
+                                        #{signupData?.id}{amount > 1 ? `-${i + 1}` : ''}
+                                    </Text>
+                                </Stack>
+                            </Stack>
+                        </Card>
+                    ))}
+                </SimpleGrid>
+            </Container>
+
+            <Group justify="center" gap="md" wrap="wrap" pt="sm">
+                <Button
+                    component={Link}
                     href="/activiteiten"
-                    text="Terug naar overzicht"
-                    className="h-14 px-10 rounded-2xl bg-(--theme-purple) text-white shadow-xl shadow-(--theme-purple)/20"
-                />
+                    size="lg"
+                    leftSection={<ChevronLeft size={18} />}
+                >
+                    Terug naar overzicht
+                </Button>
                 {isLoggedIn && (
-                    <BackButton
+                    <Button
+                        component={Link}
                         href="/profiel/tickets"
-                        text="Alle tickets"
-                        icon={QrCode}
-                        className="h-14 px-10 rounded-2xl bg-(--bg-card) border border-(--border-color) text-(--text-main)"
-                    />
+                        size="lg"
+                        leftSection={<QrCode size={18} />}
+                    >
+                        Alle tickets
+                    </Button>
                 )}
-            </div>
-        </div>
+            </Group>
+        </Stack>
     );
 }

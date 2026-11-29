@@ -1,6 +1,20 @@
 import { z } from 'zod';
-import { dateOfBirthSchema, phoneNumberSchema } from './shared.zod.js';
-import { selectIntroSignupsSchema, selectIntroParentSignupsSchema, selectIntroBlogsSchema, selectIntroPlanningSchema, selectIntroConfidantsSchema, selectIntroGroupsSchema, selectIntroGroupLeadersSchema, selectIntroGroupMembersSchema, selectIntroGroupAttendanceSchema, selectIntroGroupMemberNotesSchema, selectIntroGroupAttendanceLogSchema } from './db.zod.js';
+import { dateOfBirthSchema, phoneNumberSchema } from './shared.zod';
+import { createSelectSchema } from 'drizzle-zod';
+import { intro_signups as intro_signupsTable, intro_parent_signups as intro_parent_signupsTable, intro_blogs as intro_blogsTable, intro_planning as intro_planningTable, intro_confidants as intro_confidantsTable, intro_gallery as intro_galleryTable, intro_groups as intro_groupsTable, intro_group_leaders as intro_group_leadersTable, intro_group_members as intro_group_membersTable, intro_group_attendance as intro_group_attendanceTable, intro_group_member_notes as intro_group_member_notesTable, intro_group_attendance_log as intro_group_attendance_logTable } from '@salvemundi/db/schema';
+
+const selectIntroSignupsSchema = createSelectSchema(intro_signupsTable);
+const selectIntroParentSignupsSchema = createSelectSchema(intro_parent_signupsTable);
+const selectIntroBlogsSchema = createSelectSchema(intro_blogsTable);
+const selectIntroPlanningSchema = createSelectSchema(intro_planningTable);
+const selectIntroConfidantsSchema = createSelectSchema(intro_confidantsTable);
+const selectIntroGallerySchema = createSelectSchema(intro_galleryTable);
+const selectIntroGroupsSchema = createSelectSchema(intro_groupsTable);
+const selectIntroGroupLeadersSchema = createSelectSchema(intro_group_leadersTable);
+const selectIntroGroupMembersSchema = createSelectSchema(intro_group_membersTable);
+const selectIntroGroupAttendanceSchema = createSelectSchema(intro_group_attendanceTable);
+const selectIntroGroupMemberNotesSchema = createSelectSchema(intro_group_member_notesTable);
+const selectIntroGroupAttendanceLogSchema = createSelectSchema(intro_group_attendance_logTable);
 
 export const introSignupFormSchema = z.object({
     voornaam: z.string().min(1, 'Voornaam is verplicht'),
@@ -22,18 +36,18 @@ export const introParentSignupFormSchema = z.object({
 
 export type IntroParentSignupForm = z.infer<typeof introParentSignupFormSchema>;
 
-// --- Admin Schemas (Direct DB Mapping) ---
+// --- Intro Signups Schemas ---
 
-export const introSignupDbSchema = selectIntroSignupsSchema.extend({
+export const introSignupSchema = selectIntroSignupsSchema.extend({
     id: z.coerce.number(),
     email: z.string().email(),
     status: z.string().nullable().optional().default('registered'),
     approved: z.boolean().nullable().optional().default(false),
 });
 
-export type IntroSignupDb = z.infer<typeof introSignupDbSchema>;
+export type IntroSignup = z.infer<typeof introSignupSchema>;
 
-export const introParentSignupDbSchema = selectIntroParentSignupsSchema.omit({
+export const introParentSignupSchema = selectIntroParentSignupsSchema.omit({
     date_updated: true,
     user_created: true,
     user_updated: true,
@@ -42,7 +56,7 @@ export const introParentSignupDbSchema = selectIntroParentSignupsSchema.omit({
     email: z.string().email(),
 });
 
-export type IntroParentSignupDb = z.infer<typeof introParentSignupDbSchema>;
+export type IntroParentSignup = z.infer<typeof introParentSignupSchema>;
 
 export const introBlogSchema = selectIntroBlogsSchema.omit({
     date_updated: true,
@@ -120,6 +134,24 @@ export const introConfidantSchema = selectIntroConfidantsSchema.omit({
 export const introConfidantFormSchema = introConfidantSchema.omit({ id: true });
 export type IntroConfidant = z.infer<typeof introConfidantSchema>;
 export type IntroConfidantForm = z.infer<typeof introConfidantFormSchema>;
+
+export const introGalleryItemSchema = selectIntroGallerySchema.extend({
+    id: z.coerce.number(),
+    image: z.string().uuid(),
+    alt: z.string().max(255).nullable().optional(),
+    sort_order: z.coerce.number().int().default(0),
+});
+
+export type IntroGalleryItem = z.infer<typeof introGalleryItemSchema>;
+
+export const introGalleryUpdateSchema = z.object({
+    alt: z.string().trim().max(255).nullable().optional(),
+    sort_order: z.coerce.number().int().min(0).optional(),
+});
+
+export const introGalleryReorderSchema = z.object({
+    orderedIds: z.array(z.coerce.number().int().positive()).min(1),
+});
 
 // --- Intro Groups (aanwezigheid) ---
 

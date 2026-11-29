@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ShoppingBag } from 'lucide-react';
+import { Anchor, AspectRatio, Badge, Box, Card, Center, Divider, Group, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { type WebshopCatalogProduct } from '@salvemundi/validations/schema/webshop.zod';
+import { isProductSoldOut } from '@/shared/lib/utils/webshop-stock';
 
 interface WebshopProductCardProps {
     product: WebshopCatalogProduct;
@@ -15,54 +17,92 @@ export default function WebshopProductCard({ product }: WebshopProductCardProps)
     const cover = product.media.length > 0 ? product.media[0] : null;
     const video = product.media.find(m => m.asset_type?.startsWith('video/')) ?? null;
     const price = Number(product.price).toFixed(2);
+    const isSoldOut = isProductSoldOut(product);
 
     const showVideo = isHovering && video !== null;
 
     return (
-        <Link
-            href={`/webshop/${product.slug}`}
+        <Anchor
+            component={Link}
+            href={`/merch/${product.slug}`}
+            underline="never"
             onMouseEnter={() => setIsHovering(true)}
             onMouseLeave={() => setIsHovering(false)}
-            className="group relative z-0 overflow-hidden w-full rounded-[1.75rem] bg-(--bg-card) dark:border dark:border-white/10 shadow-sm transition-all hover:shadow-md hover:-translate-y-1 no-underline"
+            h="100%"
         >
-            <div className="relative w-full aspect-square overflow-hidden bg-(--bg-soft)">
-                {showVideo ? (
-                    <MediaAsset
-                        asset={{ id: video.asset, type: video.asset_type }}
-                        alt={`${product.name} - video preview`}
-                        fill
-                        objectFit="cover"
-                    />
-                ) : cover ? (
-                    <MediaAsset
-                        asset={{ id: cover.asset, type: cover.asset_type }}
-                        alt={product.name}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 25vw"
-                        objectFit="cover"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <ShoppingBag className="h-12 w-12 text-(--theme-purple)/20" />
-                    </div>
-                )}
-                <span className="absolute top-4 right-4 z-10 bg-(--theme-purple) text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg uppercase tracking-wider backdrop-blur-md">
-                    {product.type === 'clothing' ? 'Kleding' : 'Item'}
-                </span>
-            </div>
+            <Card padding={0} withBorder shadow="sm" h="100%" style={{ overflow: 'hidden' }}>
+                <Box pos="relative">
+                    <AspectRatio
+                        ratio={1}
+                        pos="relative"
+                        style={{ backgroundColor: 'var(--surface-subtle)' }}
+                    >
+                        <Box pos="relative" w="100%" h="100%">
+                            {showVideo ? (
+                                <MediaAsset
+                                    asset={{ id: video.asset, type: video.asset_type }}
+                                    alt={`${product.name} - video preview`}
+                                    fill
+                                    objectFit="cover"
+                                />
+                            ) : cover ? (
+                                <MediaAsset
+                                    asset={{ id: cover.asset, type: cover.asset_type }}
+                                    alt={product.name}
+                                    fill
+                                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 25vw"
+                                    objectFit="cover"
+                                />
+                            ) : (
+                                <Center h="100%">
+                                    <Text span c="brand" opacity={0.3} lh={1}>
+                                        <ShoppingBag size={48} />
+                                    </Text>
+                                </Center>
+                            )}
+                        </Box>
+                    </AspectRatio>
+                    <Badge
+                        pos="absolute"
+                        top={16}
+                        right={16}
+                        size="sm"
+                        style={{ zIndex: 10 }}
+                    >
+                        {product.type === 'clothing' ? 'Kleding' : 'Item'}
+                    </Badge>
+                    {isSoldOut && (
+                        <Badge
+                            pos="absolute"
+                            top={16}
+                            left={16}
+                            color="darkBase"
+                            size="sm"
+                            style={{ zIndex: 10 }}
+                        >
+                            Uitverkocht
+                        </Badge>
+                    )}
+                </Box>
 
-            <div className="p-5 space-y-2">
-                <h3 className="text-lg font-bold text-(--theme-purple)/90 leading-tight group-hover:text-(--theme-purple) transition-colors line-clamp-2 wrap-break-word">
-                    {product.name}
-                </h3>
-                <div className="flex items-center justify-between pt-2 border-t border-(--border-color)">
-                    <div className="flex flex-col">
-                        <span className="text-[10px] uppercase font-bold text-(--theme-purple)/50">Prijs</span>
-                        <span className="text-lg font-bold text-(--theme-purple)/80">€{price}</span>
-                    </div>
-                    <span className="text-xs font-bold text-(--theme-purple) uppercase tracking-wider">Bekijk &rarr;</span>
-                </div>
-            </div>
-        </Link>
+                <Stack justify="space-between" gap="sm" p="lg" style={{ flex: 1 }}>
+                    <Title order={3} size="h4" c="brand" lineClamp={2}>
+                        {product.name}
+                    </Title>
+                    <Stack gap="xs">
+                        <Divider />
+                        <Group justify="space-between" align="flex-end">
+                            <Stack gap={0}>
+                                <Text size="xs" fw={700} tt="uppercase" c="dimmed">Prijs</Text>
+                                <Text size="lg" fw={700} c="brand">€{price}</Text>
+                            </Stack>
+                            <Text size="xs" fw={700} tt="uppercase" c="brand">
+                                Bekijk &rarr;
+                            </Text>
+                        </Group>
+                    </Stack>
+                </Stack>
+            </Card>
+        </Anchor>
     );
 }

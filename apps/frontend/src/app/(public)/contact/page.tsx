@@ -1,9 +1,15 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
+import { Button, Card, Container, Group, Stack, Title, VisuallyHidden } from '@mantine/core';
 import ContactInfoCard from '@/components/ui/social/ContactInfoCard';
 import { getDocumenten } from '@/server/actions/public/website.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { InstagramIcon as SiInstagram, FacebookIcon as SiFacebook, TiktokIcon as SiTiktok, LinkedinIcon as FaLinkedin } from '@/shared/icons/social';
+import {
+    InstagramIcon as SiInstagram,
+    FacebookIcon as SiFacebook,
+    TiktokIcon as SiTiktok,
+    LinkedinIcon as FaLinkedin
+} from '@/shared/icons/social';
 
 export const metadata: Metadata = {
     title: 'Contact | Salve Mundi',
@@ -17,9 +23,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ContactPage() {
-    return (
-        <ContactContent />
-    );
+    return <ContactContent />;
 }
 
 async function ContactContent() {
@@ -30,71 +34,66 @@ async function ContactContent() {
     ]);
 
     return (
-        <div>
-            <h1 className="sr-only">Contact</h1>
+        <Container size="lg" py="xl">
+            <VisuallyHidden component="h1">Contact</VisuallyHidden>
 
-            <div className="mx-auto max-w-7xl px-fluid-md py-fluid-lg">
-                <div className="max-w-6xl mx-auto flex w-full flex-col gap-8">
+            <Stack gap="xl">
+                <ContactInfoCard
+                    documenten={documenten}
+                    isLoggedIn={!!session?.user}
+                />
 
-                    <ContactInfoCard 
-                        documenten={documenten} 
-                        isLoggedIn={!!session?.user}
-                    />
-
-                    <section
-                        aria-labelledby="social-media-header"
-                        className="bg-bg-card dark:border dark:border-white/10 squircle-lg shadow-lg p-fluid-md"
-                    >
-                        <h2
-                            id="social-media-header"
-                            className="text-2xl font-black text-theme-purple mb-6 text-center"
-                        >
+                <Card component="section" aria-labelledby="social-media-header" padding="xl">
+                    <Stack gap="lg" align="center">
+                        <Title id="social-media-header" order={2} ta="center" c="brand">
                             Volg Ons Op Social Media
-                        </h2>
+                        </Title>
 
-                        <div className="flex flex-wrap justify-center gap-4">
-                            <a
+                        <Group justify="center" gap="md" wrap="wrap">
+                            <Button
+                                component="a"
                                 href="https://www.instagram.com/sv.salvemundi/"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-3 px-6 py-3 bg-bg-soft squircle hover:bg-bg-main transition-colors text-text-main font-semibold"
+                                size="md"
+                                leftSection={<SiInstagram width={20} height={20} aria-hidden="true" />}
                             >
-                                <SiInstagram className="w-5 h-5" aria-hidden="true" />
                                 Instagram
-                            </a>
-                            <a
+                            </Button>
+                            <Button
+                                component="a"
                                 href="https://www.facebook.com/sv.salvemundi/?locale=nl_NL"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-3 px-6 py-3 bg-bg-soft squircle hover:bg-bg-main transition-colors text-text-main font-semibold"
+                                size="md"
+                                leftSection={<SiFacebook width={20} height={20} aria-hidden="true" />}
                             >
-                                <SiFacebook className="w-5 h-5" aria-hidden="true" />
                                 Facebook
-                            </a>
-                            <a
+                            </Button>
+                            <Button
+                                component="a"
                                 href="https://nl.linkedin.com/company/salve-mundi"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-3 px-6 py-3 bg-bg-soft squircle hover:bg-bg-main transition-colors text-text-main font-semibold"
+                                size="md"
+                                leftSection={<FaLinkedin width={20} height={20} aria-hidden="true" />}
                             >
-                                <FaLinkedin className="w-5 h-5" aria-hidden="true" />
                                 LinkedIn
-                            </a>
-                            <a
+                            </Button>
+                            <Button
+                                component="a"
                                 href="https://www.tiktok.com/@salve.mundi"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-3 px-6 py-3 bg-bg-soft squircle hover:bg-bg-main transition-colors text-text-main font-semibold"
+                                size="md"
+                                leftSection={<SiTiktok width={20} height={20} aria-hidden="true" />}
                             >
-                                <SiTiktok className="w-5 h-5" aria-hidden="true" />
                                 TikTok
-                            </a>
-                        </div>
-                    </section>
-                </div>
-            </div>
-        </div>
+                            </Button>
+                        </Group>
+                    </Stack>
+                </Card>
+            </Stack>
+        </Container>
     );
 }
-
-

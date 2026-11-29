@@ -1,59 +1,95 @@
 import { Camera, Trash2 } from 'lucide-react';
+import { ActionIcon, Box, Button, Center, FileButton, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { IconButton } from '@/components/ui/buttons/IconButton';
 
 interface PhotoUploaderProps {
     imagePreview: string | null;
-    onImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onImageChange: (file: File | null) => void;
     onRemoveImage?: () => void;
 }
 
 export const PhotoUploader = ({
     imagePreview,
     onImageChange,
-    onRemoveImage
+    onRemoveImage,
 }: PhotoUploaderProps) => {
     return (
-        <div className="relative">
-            <input
-                type="file"
-                accept="image/*"
-                onChange={onImageChange}
-                className="hidden"
-                id="photo-upload"
-            />
+        <Box pos="relative">
             {imagePreview ? (
-                <div className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden border border-(--border-color)/30 bg-black/20 group">
-                    <MediaAsset asset={imagePreview} className="w-full h-full object-cover" alt="Preview" fill />
-                    <div className="absolute inset-0 bg-black/40 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3 p-4">
-                        <label
-                            htmlFor="photo-upload"
-                            className="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-xs font-bold transition-all active:scale-95 select-none touch-manipulation min-h-11"
-                        >
-                            <Camera className="h-4 w-4" />
-                            <span>Wijzigen</span>
-                        </label>
-                        <IconButton
-                            type="button"
-                            variant="purple"
-                            size="md"
-                            onClick={onRemoveImage}
-                            aria-label="Foto verwijderen"
-                            className="bg-red-500/80 hover:bg-red-600 text-white min-w-11 min-h-11"
-                        >
-                            <Trash2 className="h-4 w-4" />
-                        </IconButton>
-                    </div>
-                </div>
-            ) : (
-                <label
-                    htmlFor="photo-upload"
-                    className="cursor-pointer flex flex-col items-center justify-center w-full h-40 bg-(--bg-main)/30 border-2 border-dashed border-(--border-color)/50 rounded-2xl hover:border-(--theme-purple)/50 hover:bg-(--theme-purple)/5 transition-all group/photo:shadow-inner overflow-hidden select-none touch-manipulation active:scale-[0.99]"
+                <Box
+                    pos="relative"
+                    h={{ base: 192, sm: 224 }}
+                    w="100%"
+                    mod={{ 'photo-preview': true }}
+                    style={{
+                        overflow: 'hidden',
+                        borderRadius: 'var(--mantine-radius-md)',
+                        border: '1px solid var(--mantine-color-default-border)',
+                    }}
                 >
-                    <Camera className="h-8 w-8 text-(--text-muted) mb-2" />
-                    <span className="text-[10px] font-black uppercase tracking-widest text-(--text-muted)">Foto Selecteren</span>
-                </label>
+                    <MediaAsset asset={imagePreview} className="object-cover" alt="Preview" fill />
+                    <Center
+                        pos="absolute"
+                        inset={0}
+                        p="md"
+                        mod={{ 'photo-overlay': true }}
+                        style={{ backgroundColor: 'var(--overlay-scrim)' }}
+                    >
+                        <Group gap="sm">
+                            <FileButton onChange={onImageChange} accept="image/*">
+                                {(props) => (
+                                    <Button
+                                        {...props}
+                                        type="button"
+                                        size="sm"
+                                        leftSection={<Camera size={16} />}
+                                    >
+                                        Wijzigen
+                                    </Button>
+                                )}
+                            </FileButton>
+                            <ActionIcon
+                                type="button"
+                                color="error"
+                                size="lg"
+                                onClick={onRemoveImage}
+                                aria-label="Foto verwijderen"
+                            >
+                                <Trash2 size={16} />
+                            </ActionIcon>
+                        </Group>
+                    </Center>
+                </Box>
+            ) : (
+                <FileButton onChange={onImageChange} accept="image/*">
+                    {(props) => (
+                        <UnstyledButton {...props} type="button" w="100%" display="block">
+                            <Paper
+                                h={160}
+                                w="100%"
+                                bg="var(--mantine-color-body)"
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    border: '2px dashed var(--mantine-color-default-border)',
+                                }}
+                            >
+                                <Stack align="center" gap="xs">
+                                    <Text span c="dimmed" lh={1}>
+                                        <Camera size={32} />
+                                    </Text>
+                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed" style={{ letterSpacing: '0.08em' }}>
+                                        Foto Selecteren
+                                    </Text>
+                                </Stack>
+                            </Paper>
+                        </UnstyledButton>
+                    )}
+                </FileButton>
             )}
-        </div>
+        </Box>
     );
 };

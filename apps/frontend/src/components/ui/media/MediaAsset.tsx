@@ -1,12 +1,14 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import { getImageUrl } from '@/lib/utils/image-utils';
 
 interface MediaAssetProps {
     asset?: string | { id: string; type?: string | null } | null;
-    alt?: string;
+    alt?: string | null;
     className?: string;
+    style?: CSSProperties;
     fill?: boolean;
     width?: number;
     height?: number;
@@ -19,8 +21,9 @@ interface MediaAssetProps {
 
 export default function MediaAsset({
     asset,
-    alt = 'Media asset',
+    alt,
     className = '',
+    style,
     fill = false,
     width,
     height,
@@ -35,27 +38,28 @@ export default function MediaAsset({
     const id = typeof asset === 'string' ? asset : asset.id;
     const type = typeof asset === 'object' ? asset.type : null;
 
-    const url = getImageUrl(id, { width, height });
+    const url = getImageUrl(id);
     if (!url) return null;
 
     const isLocalPreview = typeof id === 'string' && (id.startsWith('data:') || id.startsWith('blob:'));
-    const isApiAsset = typeof url === 'string' && url.startsWith('/api/assets/');
     const isVideo = type?.startsWith('video/') ||
         (typeof id === 'string' && (id.includes('video') || id.match(/\.(mp4|webm|ogg|mov)$/i)));
 
-    const shouldOptimize = !unoptimized && !isLocalPreview && !isApiAsset;
+    const shouldOptimize = !unoptimized && !isLocalPreview;
+    const finalAlt = alt || 'Media asset';
+    const mergedStyle: CSSProperties | undefined = fill || style ? { ...(fill ? { objectFit } : undefined), ...style } : undefined;
 
     if (isVideo) {
         return (
             <video
                 src={url}
-                className={`${className} ${fill ? 'absolute inset-0 w-full h-full' : ''}`}
+                className={`${className} ${fill ? 'absolute inset-0 size-full' : ''}`}
                 autoPlay
                 loop
                 muted
                 playsInline
-                aria-label={alt}
-                style={fill ? { objectFit } : undefined}
+                aria-label={finalAlt}
+                style={mergedStyle}
             />
         );
     }
@@ -63,16 +67,16 @@ export default function MediaAsset({
     return (
         <Image
             src={url}
-            alt={alt}
+            alt={finalAlt}
             className={className}
             fill={fill}
             width={!fill ? (width || 400) : undefined}
             height={!fill ? (height || 300) : undefined}
-            sizes={sizes}
+            sizes={sizes ?? (fill ? '100vw' : undefined)}
             priority={priority}
             loading={loading}
             unoptimized={!shouldOptimize}
-            style={fill ? { objectFit } : undefined}
+            style={mergedStyle}
         />
     );
 }
