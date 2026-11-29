@@ -33,3 +33,17 @@ Toegestaan in deze pilot zijn uitsluitend `check`, `configure`, `start` en `test
 Voor `check`, `start` en `test` moeten de opgeslagen account- en databaseankers overeenkomen met het opnieuw gevonden account, de huidige acceptatieconfiguratie en de werkelijke database. Alleen één UUID en sandbox-APNs zijn toegestaan. De doctor meldt uitdrukkelijk **SHARED database (NOT isolated)**; hij claimt geen gescheiden database. De worker en expliciete testopdracht controleren deze voorwaarden opnieuw, zodat de workflow geen eenmalige, blijvend ongecontroleerde vrijgave geeft.
 
 De worker leest bestaande activiteiten, inschrijvingen, commissierechten en sessies om relevante meldingen te bepalen. Hij schrijft alleen notificatieadministratie in `mobile_*`-tabellen met `environment='acc'`, geen inschrijvingen, betalingen of activiteiten. Deze gegevens bevinden zich fysiek wel in de gedeelde database. De pilot start pas na afzonderlijke expliciete activering; voorbereiding en tests van deze code sturen geen berichten.
+
+## TestFlight-pilot voor het ene goedgekeurde account
+
+De sandbox blijft de standaard. Voor TestFlight kies je bij `configure`, `check`,
+`start` en `test` zowel `mobile_shared_database_pilot_ack=true` als
+`mobile_testflight_pilot=true`. Configuratie slaat de expliciete keuze op als
+`MOBILE_NOTIFICATION_TESTFLIGHT_PILOT=true` en `MOBILE_APNS_ALLOW_PRODUCTION=true`.
+De account- en databaseankers blijven verplicht; migraties blijven verboden.
+`configure` laat bezorging uit; alleen `start` activeert de worker. De vaste test
+kiest in deze modus uitsluitend een geldig productie-APNs-toestel van dat account.
+Stel daarnaast GitHub Acceptance-variable `MOBILE_APNS_ALLOW_PRODUCTION=true` in
+voor de mobiele API en voer een normale acceptance-deployment uit. De API-pilot-
+allowlist blijft ongewijzigd. Productie-APNs is Apples transport voor TestFlight;
+het schakelt de productieomgeving van de website niet in.
