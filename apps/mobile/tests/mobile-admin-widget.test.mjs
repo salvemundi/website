@@ -15,7 +15,7 @@ const nativeToken = `smi_${'A'.repeat(43)}`;
 
 async function harness() {
     const state = { active: true, expiresAt: new Date(Date.now() + 30 * 86400_000).toISOString(), committees: [], events: [], committeeReads: 0 };
-    const context = createContext({ Request, Response, Headers, URL, Buffer, console, process: { env: { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true' } } });
+    const context = createContext({ Request, Response, Headers, URL, Buffer, console, process: { env: { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true', MOBILE_PILOT_ALLOWED_USER_IDS: userID } } });
     const modules = new Map();
     const redisValues = new Map();
     const redisWrites = [];

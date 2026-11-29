@@ -4,6 +4,11 @@ import { pool } from '@/lib/database/db';
 import { MobileError } from './http';
 import { hashMobileToken, isNativeToken, newMobileToken } from './security';
 import { getSessionColumns } from './session-columns';
+import { mobilePilotUserAllowed } from './policy';
+
+export function requirePilotUser(userId: string) {
+    if (!mobilePilotUserAllowed(String(userId))) throw new MobileError('pilot_not_allowed', 'Dit account doet nog niet mee aan de testfase van de app.', 403);
+}
 
 export interface MobileUser {
     id: string; name: string; email: string; first_name: string | null; last_name: string | null;
@@ -24,9 +29,12 @@ export async function requireMobileUser(request: Request): Promise<MobileUser> {
     `, [hashMobileToken(match[1])]);
     const user = result.rows.at(0);
     if (!user?.email) throw new MobileError('unauthorized', 'Log opnieuw in.', 401);
+    // Removing an account from the pilot list blocks its existing sessions immediately.
+    requirePilotUser(user.id);
     return user;
 }
 export async function createMobileSession(userId: string, request: Request) {
+    requirePilotUser(userId);
     const columns = await getSessionColumns();
     const token = newMobileToken();
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
