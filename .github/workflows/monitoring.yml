@@ -20,50 +20,44 @@ on:
 
 permissions:
   contents: read
-  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_OPTIONS: "--no-deprecation"
 
 jobs:
-  lint-and-typecheck:
-    name: Lint & Type Check Monitoring Service
+  validate-monitoring:
+    name: Lint, Type Check & Build Monitoring Service
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile --filter=. --filter=@salvemundi/monitoring-service...
       - run: pnpm --filter=@salvemundi/monitoring-service type-check
       - run: pnpm --filter=@salvemundi/monitoring-service lint
-
-  build-monitoring:
-    needs: [lint-and-typecheck]
-    name: Build & Validate Monitoring Service
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile --filter=@salvemundi/monitoring-service...
       - run: pnpm --filter=@salvemundi/monitoring-service build
 
   deploy-monitoring:
-    needs: [build-monitoring]
+    needs: [validate-monitoring]
     if: (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/acceptance') && github.event_name != 'pull_request'
     name: Provision & Sync Uptime Kuma Monitors
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.ref_name == 'main' && 'Production' || 'Acceptance' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: 'pnpm'
@@ -76,10 +70,13 @@ jobs:
           management-url: ${{ secrets.NETBIRD_MANAGEMENT_URL }}
 
       - name: Wait for VPN routing to be ready
+        env:
+          VPN_IP: ${{ secrets.VPN_IP }}
         run: |
-          echo "Waiting for SSH port on ${{ secrets.VPN_IP }} to be reachable..."
+          set -euo pipefail
+          echo "Waiting for SSH port on ${VPN_IP} to be reachable..."
           for i in {1..30}; do
-            if timeout 1 bash -c 'cat < /dev/null > /dev/tcp/${{ secrets.VPN_IP }}/22' >/dev/null 2>&1; then
+            if nc -z -w 1 "${VPN_IP}" 22; then
               echo "VPS SSH port is reachable!"
               exit 0
             fi
@@ -90,61 +87,83 @@ jobs:
           exit 1
 
       - name: Setup SSH key
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
+          umask 077
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Start Monitoring Container on Host
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          VPN_IP: ${{ secrets.VPN_IP }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           ENV_NAME="acc"
-          MONITORING_PORT="13006"
-          if [ "${{ github.ref_name }}" = "main" ]; then
+          if [ "${REF_NAME}" = "main" ]; then
             ENV_NAME="prod"
-            MONITORING_PORT="3006"
           fi
 
-          ssh -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }} bash << ENDSSH
-          set -e
+          ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key "${SSH_USER}@${VPN_IP}" bash -s -- "${ENV_NAME}" << 'ENDSSH'
+          set -euo pipefail
+          ENV_NAME="$1"
           cd /opt/salve-mundi-v7
-          docker compose --env-file .env.${ENV_NAME} up -d monitoring-service
+          docker compose --env-file ".env.${ENV_NAME}" up -d monitoring-service
           ENDSSH
 
       - name: Provision Uptime Kuma Monitors via NetBird VPN
         env:
-          KUMA_URL: "http://${{ secrets.VPN_IP }}:13006"
+          REF_NAME: ${{ github.ref_name }}
+          VPN_IP: ${{ secrets.VPN_IP }}
           KUMA_ADMIN_USER: ${{ secrets.KUMA_ADMIN_USER }}
           KUMA_ADMIN_PASSWORD: ${{ secrets.KUMA_ADMIN_PASSWORD }}
           DISCORD_MONITORING_WEBHOOK_URL: ${{ secrets.DISCORD_MONITORING_WEBHOOK_URL }}
-          FRONTEND_SERVICE_URL: "http://v7-acc-app:3000"
-          FINANCE_SERVICE_URL: "http://v7-acc-finance:3001"
-          AZURE_SYNC_SERVICE_URL: "http://v7-acc-sync:3002"
-          MAIL_SERVICE_URL: "http://v7-acc-mail:3003"
-          AZURE_MANAGEMENT_SERVICE_URL: "http://v7-acc-management:3004"
           DB_HOST: "v7-core-db"
           DB_PORT: "5432"
           REDIS_HOST: "v7-core-redis"
           REDIS_PORT: "6379"
         run: |
-          if [ "${{ github.ref_name }}" = "main" ]; then
-            export KUMA_URL="http://${{ secrets.VPN_IP }}:3006"
+          set -euo pipefail
+          if [ "${REF_NAME}" = "main" ]; then
+            export KUMA_URL="http://${VPN_IP}:3006"
             export FRONTEND_SERVICE_URL="http://v7-prod-app:3000"
             export FINANCE_SERVICE_URL="http://v7-prod-finance:3001"
             export AZURE_SYNC_SERVICE_URL="http://v7-prod-sync:3002"
             export MAIL_SERVICE_URL="http://v7-prod-mail:3003"
             export AZURE_MANAGEMENT_SERVICE_URL="http://v7-prod-management:3004"
+          else
+            export KUMA_URL="http://${VPN_IP}:13006"
+            export FRONTEND_SERVICE_URL="http://v7-acc-app:3000"
+            export FINANCE_SERVICE_URL="http://v7-acc-finance:3001"
+            export AZURE_SYNC_SERVICE_URL="http://v7-acc-sync:3002"
+            export MAIL_SERVICE_URL="http://v7-acc-mail:3003"
+            export AZURE_MANAGEMENT_SERVICE_URL="http://v7-acc-management:3004"
           fi
 
           echo "[MONITORING] Waiting for Uptime Kuma socket to be ready at ${KUMA_URL}..."
+          KUMA_READY=false
           for i in {1..30}; do
             if curl -s -m 3 -I "${KUMA_URL}" | grep -iE "HTTP/.* (200|302)" >/dev/null; then
               echo "[MONITORING] Uptime Kuma is ready!"
+              KUMA_READY=true
               break
             fi
             echo "[MONITORING] Waiting for Uptime Kuma... ($i/30)"
             sleep 2
           done
 
+          if [ "${KUMA_READY}" != "true" ]; then
+            echo "[MONITORING] Error: Uptime Kuma remained unreachable after 60 seconds."
+            exit 1
+          fi
+
           pnpm --filter=@salvemundi/monitoring-service build
           pnpm --filter=@salvemundi/monitoring-service provision
+
+      - name: Cleanup runner SSH material
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
