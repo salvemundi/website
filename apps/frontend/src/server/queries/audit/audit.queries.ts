@@ -8,6 +8,7 @@ import {
     gte,
     ilike,
     inArray,
+    isNotNull,
     isNull,
     lte,
     ne,
@@ -99,57 +100,8 @@ const SEVERITY_SET = new Set<string>(LOG_SEVERITIES);
 const OUTCOME_SET = new Set<string>(LOG_OUTCOMES);
 const ACTOR_TYPE_SET = new Set<string>(LOG_ACTOR_TYPES);
 
-const LEGACY_ADMIN_TYPES = [
-    'admin_settings_change',
-    'admin_signup_approved',
-    'admin_signup_rejected',
-    'admin_impersonation_started',
-    'admin_impersonation_ended',
-    'admin_activity_created',
-    'admin_activity_updated',
-    'admin_activity_deleted',
-    'admin_activity_image_updated',
-    'admin_event_signup_deleted',
-    'admin_event_signup_manual_created',
-    'admin_event_bulk_mail_sent',
-    'admin_trip_created',
-    'admin_trip_updated',
-    'admin_trip_deleted',
-    'admin_trip_visibility_toggled',
-    'admin_trip_signup_status_updated',
-    'admin_trip_signup_activities_updated',
-    'admin_trip_signup_updated',
-    'admin_trip_signup_deleted',
-    'admin_webshop_product_created',
-    'admin_webshop_product_updated',
-    'admin_webshop_product_deleted',
-    'admin_webshop_product_toggled',
-    'admin_webshop_drop_window_created',
-    'admin_webshop_drop_window_updated',
-    'admin_webshop_drop_window_deleted',
-    'admin_webshop_order_picked_up_toggled',
-    'admin_webshop_preorder_status_updated',
-    'admin_membership_renewed',
-    'admin_membership_reminder_sent',
-    'admin_member_profile_updated',
-    'admin_azure_membership_updated',
-    'admin_azure_provisioning',
-    'admin_sticker_deleted',
-    'admin_sticker_updated',
-    'admin_feature_flag_toggled',
-    'admin_vacancy_created',
-    'admin_vacancy_updated',
-    'admin_vacancy_deleted',
-    'admin_vacancy_submission_approved',
-    'admin_vacancy_submission_rejected',
-    'admin_vacancy_submission_deleted',
-];
-const LEGACY_ADMIN_TYPE_SET = new Set<string>(LEGACY_ADMIN_TYPES);
-
-const isAlertRow = or(
-    eq(system_logs.stream, 'alert'),
-    and(isNull(system_logs.stream), inArray(system_logs.status, ['ERROR', 'FAILED']))
-);
+const isStructuredRow = isNotNull(system_logs.stream);
+const isAlertRow = eq(system_logs.stream, 'alert');
 const isOpenAlertRow = and(isAlertRow, isNull(system_logs.acknowledged_at), isNull(system_logs.resolved_at));
 
 export interface AlertGroupOptions {
@@ -243,17 +195,36 @@ function severityRank(severity: LogSeverity | null | undefined): number {
     }
 }
 
-function isLegacyAdminType(type: string | null | undefined): boolean {
-    if (!type) return false;
-    return type.startsWith('admin_') || LEGACY_ADMIN_TYPE_SET.has(type);
-}
-
 function normalizeFromIso(from: string): string {
     return from.length === 10 ? `${from}T00:00:00.000Z` : from;
 }
 
 function normalizeToIso(to: string): string {
     return to.length === 10 ? `${to}T23:59:59.999Z` : to;
+}
+
+function formatReadableErrorText(raw: string): string {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+        return trimmed;
+    }
+    try {
+        const parsed: unknown = JSON.parse(trimmed);
+        if (!isPlainRecord(parsed)) return trimmed;
+        const message = typeof parsed.message === 'string' ? parsed.message.trim() : '';
+        const errorLabel = typeof parsed.error === 'string' ? parsed.error.trim() : '';
+        const statusCode =
+            typeof parsed.statusCode === 'number' || typeof parsed.statusCode === 'string'
+                ? String(parsed.statusCode)
+                : '';
+        if (message) {
+            const prefix = [statusCode, errorLabel].filter(Boolean).join(' ');
+            return prefix ? `${prefix}: ${message}` : message;
+        }
+    } catch {
+        // Keep original text if not valid JSON
+    }
+    return trimmed;
 }
 
 export function mapDbRowToSystemLog(row: typeof system_logs.$inferSelect): SystemLog {
@@ -278,7 +249,7 @@ export function mapDbRowToSystemLog(row: typeof system_logs.$inferSelect): Syste
         resource_type: row.resource_type ?? null,
         resource_id: row.resource_id ?? null,
         resource_label: row.resource_label ?? null,
-        summary: row.summary ?? null,
+        summary: row.summary ? formatReadableErrorText(row.summary) : null,
         fingerprint: row.fingerprint ?? null,
         diff: normalizeDiff(row.diff),
         metadata: isPlainRecord(row.metadata) ? row.metadata : null,
@@ -289,21 +260,9 @@ export function mapDbRowToSystemLog(row: typeof system_logs.$inferSelect): Syste
 }
 
 function buildLogConditions(filter: LogFilter): SQL | undefined {
-    const conditions: (SQL | undefined)[] = [];
+    const conditions: (SQL | undefined)[] = [isStructuredRow];
 
-    if (filter.stream === 'alert') {
-        conditions.push(isAlertRow);
-    } else if (filter.stream === 'audit') {
-        conditions.push(
-            or(
-                eq(system_logs.stream, 'audit'),
-                and(
-                    isNull(system_logs.stream),
-                    or(ilike(system_logs.type, 'admin\\_%'), inArray(system_logs.type, LEGACY_ADMIN_TYPES))
-                )
-            )
-        );
-    } else if (filter.stream) {
+    if (filter.stream) {
         conditions.push(eq(system_logs.stream, filter.stream));
     }
 
@@ -560,6 +519,7 @@ export async function getGroupedAlertsInternal(options: AlertGroupOptions = {}):
         const groups: AlertGroup[] = [];
         for (const [key, bucket] of grouped) {
             const latest = bucket[0];
+            const mappedLatest = mapDbRowToSystemLog(latest);
             let firstSeen = latest.created_at ?? '';
             let lastSeen = latest.created_at ?? '';
             let firstMs = firstSeen ? toUtcMs(firstSeen) : Number.NaN;
@@ -593,10 +553,10 @@ export async function getGroupedAlertsInternal(options: AlertGroupOptions = {}):
 
             groups.push({
                 fingerprint: key,
-                action: latest.action ?? null,
-                domain: asDomain(latest.domain),
-                severity: asSeverity(latest.severity),
-                summary: latest.summary ?? null,
+                action: mappedLatest.action ?? null,
+                domain: mappedLatest.domain ?? null,
+                severity: mappedLatest.severity ?? null,
+                summary: mappedLatest.summary ?? null,
                 count: bucket.length,
                 firstSeen,
                 lastSeen,
@@ -606,10 +566,10 @@ export async function getGroupedAlertsInternal(options: AlertGroupOptions = {}):
                 resolutionNote: unresolved ? null : (resolvedRow?.resolution_note ?? null),
                 sampleLogId: latest.id,
                 latestStatus: latest.status,
-                resourceType: latest.resource_type ?? null,
-                resourceId: latest.resource_id ?? null,
-                resourceLabel: latest.resource_label ?? null,
-                actorLabel: latest.actor_label ?? null,
+                resourceType: mappedLatest.resource_type ?? null,
+                resourceId: mappedLatest.resource_id ?? null,
+                resourceLabel: mappedLatest.resource_label ?? null,
+                actorLabel: mappedLatest.actor_label ?? null,
             });
         }
 
@@ -681,10 +641,9 @@ export async function getLoggingOverviewInternal(
                 severity: system_logs.severity,
                 outcome: system_logs.outcome,
                 status: system_logs.status,
-                type: system_logs.type,
                 created_at: system_logs.created_at,
             }).from(system_logs)
-                .where(gte(system_logs.created_at, sinceRange))
+                .where(and(isStructuredRow, gte(system_logs.created_at, sinceRange)))
                 .orderBy(desc(system_logs.created_at))
                 .limit(OVERVIEW_SCAN_LIMIT),
             db.select({
@@ -694,10 +653,12 @@ export async function getLoggingOverviewInternal(
                 severity: system_logs.severity,
             }).from(system_logs)
                 .where(
-                    or(
-                        inArray(system_logs.action, ['sync.job.completed', 'sync.job.failed']),
-                        eq(system_logs.type, 'system_sync_summary'),
-                        and(eq(system_logs.domain, 'sync'), eq(system_logs.stream, 'health'))
+                    and(
+                        isStructuredRow,
+                        or(
+                            inArray(system_logs.action, ['sync.job.completed', 'sync.job.failed']),
+                            and(eq(system_logs.domain, 'sync'), eq(system_logs.stream, 'health'))
+                        )
                     )
                 )
                 .orderBy(desc(system_logs.created_at))
@@ -728,12 +689,9 @@ export async function getLoggingOverviewInternal(
             const isFailure =
                 row.outcome === 'failure' ||
                 row.severity === 'error' ||
-                row.severity === 'critical' ||
-                (!row.stream && (row.status === 'ERROR' || row.status === 'FAILED'));
-            const isAudit = row.stream === 'audit' || (!row.stream && isLegacyAdminType(row.type));
-            const isAlert =
-                row.stream === 'alert' ||
-                (!row.stream && (row.status === 'ERROR' || row.status === 'FAILED'));
+                row.severity === 'critical';
+            const isAudit = row.stream === 'audit';
+            const isAlert = row.stream === 'alert';
 
             if (Number.isFinite(createdMs) && createdMs >= since24hMs) {
                 if (isAudit) adminActions24h += 1;
@@ -742,8 +700,8 @@ export async function getLoggingOverviewInternal(
 
             const trendPoint = trendMap.get(dayKey);
             if (trendPoint) {
-                if (row.stream === 'alert' || isAlert) trendPoint.alerts += 1;
-                else if (row.stream === 'audit' || isAudit) trendPoint.audit += 1;
+                if (row.stream === 'alert') trendPoint.alerts += 1;
+                else if (row.stream === 'audit') trendPoint.audit += 1;
                 else if (row.stream === 'health') trendPoint.health += 1;
                 else if (row.stream === 'telemetry') trendPoint.telemetry += 1;
 
@@ -794,29 +752,65 @@ export async function getLoggingOverviewInternal(
     }
 }
 
-async function resolveTargetCondition(target: { logId?: string; fingerprint?: string }): Promise<SQL | null> {
-    let fp = target.fingerprint?.trim() || null;
-    const validLogId = isUuid(target.logId) ? target.logId.trim() : null;
-    if (!fp && validLogId) {
-        const rows = await db
-            .select({ id: system_logs.id, fingerprint: system_logs.fingerprint })
-            .from(system_logs)
-            .where(eq(system_logs.id, validLogId))
-            .limit(1);
-        fp = rows.at(0)?.fingerprint ?? null;
-    }
-    if (fp) {
-        return eq(system_logs.fingerprint, fp);
-    }
-    if (validLogId) {
-        return eq(system_logs.id, validLogId);
-    }
-    return null;
+export interface AlertTarget {
+    logId?: string;
+    logIds?: string[];
+    fingerprint?: string;
+    fingerprints?: string[];
 }
 
-export async function acknowledgeAlertsInternal(
-    target: { logId?: string; fingerprint?: string }
-): Promise<number> {
+async function resolveTargetCondition(target: AlertTarget): Promise<SQL | null> {
+    const validLogIds = new Set<string>();
+    if (isUuid(target.logId)) {
+        validLogIds.add(target.logId.trim());
+    }
+    for (const id of target.logIds ?? []) {
+        if (isUuid(id)) {
+            validLogIds.add(id.trim());
+        }
+    }
+
+    const realFingerprints = new Set<string>();
+    const rawFingerprints = [
+        ...(target.fingerprint ? [target.fingerprint] : []),
+        ...(target.fingerprints ?? []),
+    ];
+    for (const raw of rawFingerprints) {
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        if (isUuid(trimmed)) {
+            validLogIds.add(trimmed);
+            continue;
+        }
+        realFingerprints.add(trimmed);
+    }
+
+    if (realFingerprints.size === 0 && validLogIds.size === 1) {
+        const onlyId = Array.from(validLogIds)[0];
+        const rows = await db
+            .select({ fingerprint: system_logs.fingerprint })
+            .from(system_logs)
+            .where(eq(system_logs.id, onlyId))
+            .limit(1);
+        const foundFp = rows.at(0)?.fingerprint?.trim();
+        if (foundFp) {
+            realFingerprints.add(foundFp);
+        }
+    }
+
+    const matchers: SQL[] = [];
+    if (realFingerprints.size > 0) {
+        matchers.push(inArray(system_logs.fingerprint, Array.from(realFingerprints)));
+    }
+    if (validLogIds.size > 0) {
+        matchers.push(inArray(system_logs.id, Array.from(validLogIds)));
+    }
+
+    if (matchers.length === 0) return null;
+    return matchers.length === 1 ? matchers[0] : (or(...matchers) ?? null);
+}
+
+export async function acknowledgeAlertsInternal(target: AlertTarget): Promise<number> {
     const targetCond = await resolveTargetCondition(target);
     if (!targetCond) return 0;
 
@@ -829,12 +823,12 @@ export async function acknowledgeAlertsInternal(
     return updated.length;
 }
 
-export async function resolveAlertsInternal(target: {
-    logId?: string;
-    fingerprint?: string;
-    resolvedBy: string;
-    resolutionNote?: string | null;
-}): Promise<number> {
+export async function resolveAlertsInternal(
+    target: AlertTarget & {
+        resolvedBy: string;
+        resolutionNote?: string | null;
+    }
+): Promise<number> {
     const targetCond = await resolveTargetCondition(target);
     if (!targetCond) return 0;
 
@@ -851,6 +845,54 @@ export async function resolveAlertsInternal(target: {
             resolution_note: target.resolutionNote ?? null,
         })
         .where(and(targetCond, isNull(system_logs.resolved_at)))
+        .returning({ id: system_logs.id });
+
+    return updated.length;
+}
+
+export async function resolveAllOpenAlertsInternal(options: {
+    domain?: LogDomain;
+    severity?: LogSeverity;
+    search?: string;
+    resolvedBy: string;
+    resolutionNote?: string | null;
+}): Promise<number> {
+    const conditions: (SQL | undefined)[] = [isAlertRow, isNull(system_logs.resolved_at)];
+    if (options.domain) {
+        conditions.push(eq(system_logs.domain, options.domain));
+    }
+    if (options.severity) {
+        conditions.push(eq(system_logs.severity, options.severity));
+    }
+    if (options.search) {
+        const trimmed = options.search.trim();
+        if (trimmed.length > 0) {
+            const pattern = `%${escapeLike(trimmed)}%`;
+            conditions.push(
+                or(
+                    ilike(system_logs.summary, pattern),
+                    ilike(system_logs.action, pattern),
+                    ilike(system_logs.resource_label, pattern),
+                    ilike(system_logs.type, pattern)
+                )
+            );
+        }
+    }
+
+    const whereCond = and(...conditions.filter((c): c is SQL => c !== undefined));
+    const nowIso = new Date().toISOString();
+
+    await db.update(system_logs)
+        .set({ acknowledged_at: nowIso })
+        .where(and(whereCond, isNull(system_logs.acknowledged_at)));
+
+    const updated = await db.update(system_logs)
+        .set({
+            resolved_at: nowIso,
+            resolved_by: options.resolvedBy,
+            resolution_note: options.resolutionNote ?? null,
+        })
+        .where(whereCond)
         .returning({ id: system_logs.id });
 
     return updated.length;
