@@ -231,11 +231,26 @@ export type LoggingStats = z.infer<typeof LoggingStatsSchema>;
 
 export const ResolveAlertSchema = z.object({
     logId: z.string().uuid().optional(),
+    logIds: z.array(z.string().uuid()).max(1000).optional(),
     fingerprint: z.string().trim().min(1).max(128).optional(),
+    fingerprints: z.array(z.string().trim().min(1).max(128)).max(500).optional(),
     resolution_note: z.string().trim().min(1, 'Resolutienotitie mag niet leeg zijn.').max(2000).optional().nullable(),
 }).refine(
-    (data) => Boolean(data.logId) || Boolean(data.fingerprint),
-    { message: 'Geef een logId of fingerprint op.' }
+    (data) =>
+        Boolean(data.logId) ||
+        Boolean(data.fingerprint) ||
+        (data.logIds !== undefined && data.logIds.length > 0) ||
+        (data.fingerprints !== undefined && data.fingerprints.length > 0),
+    { message: 'Geef een logId, logIds, fingerprint of fingerprints op.' }
 );
 
 export type ResolveAlertInput = z.infer<typeof ResolveAlertSchema>;
+
+export const ResolveAllOpenAlertsSchema = z.object({
+    domain: LogDomainSchema.optional(),
+    severity: LogSeveritySchema.optional(),
+    search: z.string().trim().optional(),
+    resolution_note: z.string().trim().min(1, 'Resolutienotitie mag niet leeg zijn.').max(2000).optional().nullable(),
+});
+
+export type ResolveAllOpenAlertsInput = z.infer<typeof ResolveAllOpenAlertsSchema>;
