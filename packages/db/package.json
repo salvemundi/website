@@ -11,6 +11,8 @@
   },
   "scripts": {
     "type-check": "bun check",
+    "lint": "eslint src",
+    "migrate": "bun src/migrate.ts",
     "generate": "drizzle-kit generate",
     "pull": "drizzle-kit pull",
     "dev:init": "node dev/init-local-db.mjs",

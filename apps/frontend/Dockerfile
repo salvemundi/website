@@ -15,6 +15,7 @@ COPY apps/services/mobile-notification-service/package.json ./apps/services/mobi
 COPY apps/services/monitoring-service/package.json ./apps/services/monitoring-service/
 COPY packages/validations/package.json ./packages/validations/
 COPY packages/db/package.json ./packages/db/
+COPY packages/logging/package.json ./packages/logging/
 
 FROM manifests AS prod-deps
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --production --frozen-lockfile --filter=@salvemundi/frontend...
@@ -24,6 +25,7 @@ RUN --mount=type=cache,id=bun,target=/bun-cache bun install --frozen-lockfile --
 
 COPY packages/db ./packages/db
 COPY packages/validations ./packages/validations
+COPY packages/logging ./packages/logging
 
 COPY apps/frontend ./apps/frontend
 RUN BETTER_AUTH_SECRET=dummy_secret_at_least_32_characters_long_v7_salve_mundi \

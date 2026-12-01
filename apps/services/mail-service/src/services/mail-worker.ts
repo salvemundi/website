@@ -1,8 +1,11 @@
 import { safeConsoleError } from '../utils/logger.js';
+import { db } from '@salvemundi/db';
+import { createServiceLogger } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { MailerService } from './mailer.js';
-import { AuditService } from './audit.js';
 import { z } from 'zod';
+
+const workerLogger = createServiceLogger('mail-service', { domain: 'mail' }, db);
 
 export const MailTaskSchema = z.object({
     to: z.string(),
@@ -18,6 +21,41 @@ export class MailWorkerService {
     private static readonly QUEUE_KEY = 'mail_queue';
     private static shouldStop = false;
 
+    private static isStopped(): boolean {
+        return this.shouldStop;
+    }
+
+    private static extractMailMetadata(
+        to: string,
+        templateId: string,
+        data: Record<string, unknown>,
+        extra?: Record<string, unknown>
+    ): Record<string, unknown> {
+        const metadata: Record<string, unknown> = {
+            emailadres: to,
+            template_id: templateId,
+            ...(Object.keys(data).length > 0 ? { task_data: data } : {}),
+            ...(extra ?? {}),
+        };
+
+        if ('expiryDate' in data) {
+            metadata.membership_expiry = data.expiryDate;
+        }
+        if ('daysLeft' in data) {
+            metadata.days_left = data.daysLeft;
+            const days = Number(data.daysLeft);
+            if (days === 30) {
+                metadata.milestone = '30 dagen tot verloop';
+            } else if (days === 7) {
+                metadata.milestone = '7 dagen tot verloop';
+            } else if (days === 0) {
+                metadata.milestone = 'verlopen (0 tot -14 dagen)';
+            }
+        }
+
+        return metadata;
+    }
+
     static async queueMail(redis: Redis, to: string, templateId: string, data: Record<string, unknown>) {
         const task: MailTask = {
             to,
@@ -31,13 +69,16 @@ export class MailWorkerService {
     }
 
     static async startWorker(redis: Redis): Promise<void> {
-        while (!this.shouldStop) {
+        while (!this.isStopped()) {
             try {
                 const now = Date.now();
                 const tasks = await redis.zrangebyscore(this.QUEUE_KEY, 0, now, 'LIMIT', 0, 5);
+                if (this.isStopped()) break;
 
                 if (tasks.length === 0) {
-                    await new Promise(resolve => setTimeout(resolve, 5000));
+                    if (!this.isStopped()) {
+                        await new Promise(resolve => setTimeout(resolve, 5000));
+                    }
                     continue;
                 }
 
@@ -52,12 +93,26 @@ export class MailWorkerService {
                         parsedResult = JSON.parse(taskJson);
                     } catch (err) {
                         safeConsoleError('[mail-worker.ts][startWorker] ', err);
+                        await workerLogger.warn('mail.queue.corrupt_task', {
+                            error: err,
+                            resourceType: 'mail_queue',
+                            resourceId: this.QUEUE_KEY,
+                            resourceLabel: 'mail_queue',
+                            metadata: { stage: 'json_parse' }
+                        });
                         continue;
                     }
 
                     const validated = MailTaskSchema.safeParse(parsedResult);
                     if (!validated.success) {
                         safeConsoleError('[mail-worker.ts][startWorker] ', validated.error);
+                        await workerLogger.warn('mail.queue.corrupt_task', {
+                            error: validated.error,
+                            resourceType: 'mail_queue',
+                            resourceId: this.QUEUE_KEY,
+                            resourceLabel: 'mail_queue',
+                            metadata: { stage: 'schema_validation' }
+                        });
                         continue;
                     }
 
@@ -67,7 +122,14 @@ export class MailWorkerService {
                         const success = await MailerService.send(redis, task.to, task.templateId, task.data);
 
                         if (success) {
-                            await AuditService.logMail(task.to, task.templateId, 'SUCCESS', undefined, task.data);
+                            await workerLogger.info('mail.message.sent', {
+                                resourceType: 'email',
+                                resourceId: task.templateId,
+                                resourceLabel: task.templateId,
+                                metadata: this.extractMailMetadata(task.to, task.templateId, task.data, {
+                                    retries: task.retries
+                                })
+                            });
                         } else {
                             throw new Error('MailerService returned false');
                         }
@@ -76,7 +138,16 @@ export class MailWorkerService {
 
                         task.retries += 1;
                         if (task.retries >= task.maxRetries) {
-                            await AuditService.logMail(task.to, task.templateId, 'FAILED', 'Max retries reached', task.data);
+                            await workerLogger.error('mail.message.failed', error, {
+                                resourceType: 'email',
+                                resourceId: task.templateId,
+                                resourceLabel: task.templateId,
+                                errorMessage: error instanceof Error ? `${error.message} (max retries reached)` : 'Max retries reached',
+                                metadata: this.extractMailMetadata(task.to, task.templateId, task.data, {
+                                    retries: task.retries,
+                                    max_retries: task.maxRetries
+                                })
+                            });
                         } else {
                             const delay = 60000 * Math.pow(task.retries, 2);
                             const newScore = Date.now() + delay;
@@ -98,7 +169,9 @@ export class MailWorkerService {
                 }
 
                 safeConsoleError('[mail-worker.ts][startWorker] ', error);
-                await new Promise(resolve => setTimeout(resolve, 5000));
+                if (!this.isStopped()) {
+                    await new Promise(resolve => setTimeout(resolve, 5000));
+                }
             }
         }
     }

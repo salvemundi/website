@@ -5,11 +5,11 @@ import withBundleAnalyzer from '@next/bundle-analyzer';
 process.env.SERWIST_SUPPRESS_TURBOPACK_WARNING = '1';
 
 const nextConfig: NextConfig = {
-    transpilePackages: ['@salvemundi/db', '@salvemundi/validations'],
+    transpilePackages: ['@salvemundi/db', '@salvemundi/validations', '@salvemundi/logging'],
     serverExternalPackages: ['sharp'],
     experimental: {
         serverSourceMaps: true,
-        optimizePackageImports: ['lucide-react', 'maplibre-gl', '@mantine/core', '@mantine/dates', '@mantine/hooks', '@mantine/notifications'],
+        optimizePackageImports: ['lucide-react', 'maplibre-gl', '@mantine/core', '@mantine/charts', '@mantine/dates', '@mantine/hooks', '@mantine/notifications'],
         serverActions: {
             bodySizeLimit: '20mb'
         },

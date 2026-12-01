@@ -47,7 +47,7 @@ const start = async () => {
             process.exit(1);
         });
 
-        DirectusRetryService.startWorker(fastify.redis).catch((error: unknown) => {
+        DirectusRetryService.startWorker(fastify.redis, fastify.db).catch((error: unknown) => {
             safeConsoleError('[server.ts][start] ', error);
             process.exit(1);
         });

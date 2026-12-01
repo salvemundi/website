@@ -1,45 +1,77 @@
 import Link from '@/components/ui/Link';
 import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Button, Container, Group, Stack, Title } from '@mantine/core';
+import BeheerGuard from '@/components/ui/beheer/BeheerGuard';
+import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import AuditLogIsland from '@/components/islands/beheer/AuditLogIsland';
+import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { canAccess } from '@/shared/lib/permissions';
 import {
-    getPendingSignupsAction,
+    getAlertGroupsAction,
     getAuditSettingsAction,
-    getSystemLogsAction
+    getLoggingOverviewAction,
+    getPendingSignupsAction,
+    getStructuredLogsAction,
 } from '@/server/actions/infrastructure/audit.actions';
 
+const GUARD_TITLE = 'Audit Logboek';
+const GUARD_DESCRIPTION = 'Deze systeemfunctie is exclusief gereserveerd voor de ICT-commissie.';
+
 export default async function AuditLoggingPage() {
+    const session = await getEnrichedSession();
+    if (!session || !canAccess(session.user.committees, 'logging')) {
+        return (
+            <BeheerGuard
+                feature="logging"
+                title={GUARD_TITLE}
+                description={GUARD_DESCRIPTION}
+            >
+                <Container size="xl" py="lg">
+                    <BeheerUnauthorized
+                        title={GUARD_TITLE}
+                        description={GUARD_DESCRIPTION}
+                    />
+                </Container>
+            </BeheerGuard>
+        );
+    }
+
     const [
+        overviewRes,
+        alertsRes,
+        auditRes,
+        healthRes,
+        telemetryRes,
         signupsRes,
         settingsRes,
-        adminLogsRes,
-        systemLogsRes
     ] = await Promise.all([
+        getLoggingOverviewAction('14d'),
+        getAlertGroupsAction({ includeResolved: false }),
+        getStructuredLogsAction({ stream: 'audit', limit: 50, offset: 0 }),
+        getStructuredLogsAction({ stream: 'health', limit: 50, offset: 0 }),
+        getStructuredLogsAction({ stream: 'telemetry', limit: 50, offset: 0 }),
         getPendingSignupsAction(),
         getAuditSettingsAction(),
-        getSystemLogsAction(50, 'admin'),
-        getSystemLogsAction(50, 'system')
     ]);
 
-    const combinedResolvedNames = {
-        ...(adminLogsRes.success ? adminLogsRes.resolvedNames || {} : {}),
-        ...(systemLogsRes.success ? systemLogsRes.resolvedNames || {} : {})
-    };
-
     const initialData = {
+        overview: overviewRes.success ? overviewRes.data : null,
+        alerts: alertsRes.success ? alertsRes.data : { groups: [], openCount: 0 },
+        auditLogs: auditRes.success ? { logs: auditRes.data.logs, total: auditRes.data.totalCount } : { logs: [], total: 0 },
+        healthLogs: healthRes.success ? { logs: healthRes.data.logs, total: healthRes.data.totalCount } : { logs: [], total: 0 },
+        telemetryLogs: telemetryRes.success ? { logs: telemetryRes.data.logs, total: telemetryRes.data.totalCount } : { logs: [], total: 0 },
         signups: signupsRes.success ? signupsRes.data : [],
         manualApproval: settingsRes.success ? settingsRes.data.manual_approval : false,
-        adminLogs: adminLogsRes.success ? adminLogsRes.data : [],
-        adminLogsTotal: adminLogsRes.success ? adminLogsRes.totalCount : 0,
-        systemLogs: systemLogsRes.success ? systemLogsRes.data : [],
-        systemLogsTotal: systemLogsRes.success ? systemLogsRes.totalCount : 0,
-        idNameLookup: combinedResolvedNames
     };
 
     return (
-        <Container size="xl" py="lg">
-            <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
+        <BeheerGuard
+            feature="logging"
+            title={GUARD_TITLE}
+            description={GUARD_DESCRIPTION}
+        >
+            <Container size="xl" py="lg">
+                <Stack gap="lg">
                     <Group gap="md" wrap="wrap">
                         <Button
                             component={Link}
@@ -50,32 +82,13 @@ export default async function AuditLoggingPage() {
                             Terug
                         </Button>
                         <Title order={1} size="h2" c="brand">
-                            Audit &amp; Logboek
+                            Logboek &amp; Monitoring
                         </Title>
                     </Group>
 
-                    <Paper withBorder px="md" py="xs">
-                        <Group gap="md" wrap="nowrap">
-                            <Stack gap={2} align="center" px={4}>
-                                <Text size="xs" c="dimmed" fw={600} lh={1}>Wachtrij</Text>
-                                <Text size="sm" fw={700} lh={1}>{initialData.signups.length}</Text>
-                            </Stack>
-                            <Divider orientation="vertical" />
-                            <Stack gap={2} align="center" px={4}>
-                                <Text size="xs" c="dimmed" fw={600} lh={1}>Commissie</Text>
-                                <Text size="sm" fw={700} lh={1}>{initialData.adminLogsTotal}</Text>
-                            </Stack>
-                            <Divider orientation="vertical" />
-                            <Stack gap={2} align="center" px={4}>
-                                <Text size="xs" c="dimmed" fw={600} lh={1}>Systeem</Text>
-                                <Text size="sm" fw={700} lh={1}>{initialData.systemLogsTotal}</Text>
-                            </Stack>
-                        </Group>
-                    </Paper>
-                </Group>
-
-                <AuditLogIsland initialData={initialData} />
-            </Stack>
-        </Container>
+                    <AuditLogIsland initialData={initialData} />
+                </Stack>
+            </Container>
+        </BeheerGuard>
     );
 }

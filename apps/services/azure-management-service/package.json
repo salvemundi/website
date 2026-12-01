@@ -14,6 +14,8 @@
     "@azure/identity": "catalog:",
     "@fastify/multipart": "^10.0.0",
     "@microsoft/microsoft-graph-client": "catalog:",
+    "@salvemundi/db": "workspace:*",
+    "@salvemundi/logging": "workspace:*",
     "@salvemundi/validations": "workspace:*",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",

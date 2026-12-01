@@ -198,8 +198,6 @@ export default async function KroegentochtPage() {
     return (
         <PublicPageShell
             title="Kroegentocht"
-            backgroundImage="/img/backgrounds/Kroto2025.jpg"
-            imageFilter="brightness(0.55)"
             description="DÉ activiteit van het jaar! Verken de beste kroegen van Eindhoven met je medestudenten."
         >
             <Container size="xl" py="xl">

@@ -8,6 +8,10 @@ The API returns 404 unless **both** `ENV_NAME=acc` and `MOBILE_API_ENABLED=true`
 
 No migration, deployment, GitHub environment activation or APNs activation is performed by adding these files. Review and deploy to acceptance before enabling its variable.
 
+## Public access and pilot accounts
+
+acc.salvemundi.nl is VPN-only. Only the mobile paths are opened publicly in Nginx Proxy Manager, and only accounts in `MOBILE_PILOT_ALLOWED_USER_IDS` can sign in. See [acc-public-mobile-access.md](acc-public-mobile-access.md).
+
 ## Database boundary
 
 The existing deployment points acceptance and production at the same PostgreSQL host and Directus instance. Database names come from environment-scoped secrets; source alone cannot establish whether their databases are different. Verify the selected database before migrations or tests that create bookings.

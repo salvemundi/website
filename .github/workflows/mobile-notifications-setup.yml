@@ -12,6 +12,9 @@ on:
       shared_database_pilot_ack:
         type: boolean
         default: false
+      testflight_pilot:
+        type: boolean
+        default: false
       test_user_ids:
         type: string
         default: ''
@@ -31,12 +34,13 @@ jobs:
     environment: Acceptance
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate fixed setup choices
         env:
           SETUP_ACTION: ${{ inputs.action }}
           CONFIRM_ISOLATION: ${{ inputs.confirm_isolation }}
           SHARED_PILOT_ACK: ${{ inputs.shared_database_pilot_ack }}
+          TESTFLIGHT_PILOT: ${{ inputs.testflight_pilot }}
           TEST_USER_IDS: ${{ inputs.test_user_ids }}
         run: |
           python3 - <<'PY'
@@ -44,6 +48,8 @@ jobs:
           assert os.environ['SETUP_ACTION'] in {'check','configure','migrate','start','test'}, 'Invalid action'
           assert all(re.fullmatch(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}',v.strip()) for v in os.environ['TEST_USER_IDS'].split(',') if v.strip()), 'Invalid member UUID list'
           shared=os.environ['SHARED_PILOT_ACK']=='true'
+          if os.environ['TESTFLIGHT_PILOT']=='true':
+              assert shared, 'TestFlight requires the single-account shared pilot'
           if shared:
               assert os.environ['SETUP_ACTION'] != 'migrate', 'Shared pilot never permits migrations'
               assert os.environ['CONFIRM_ISOLATION'] != 'true', 'Shared pilot must not claim isolation'
@@ -96,6 +102,7 @@ jobs:
           SETUP_ACTION: ${{ inputs.action }}
           CONFIRM_ISOLATION: ${{ inputs.confirm_isolation }}
           SHARED_PILOT_ACK: ${{ inputs.shared_database_pilot_ack }}
+          TESTFLIGHT_PILOT: ${{ inputs.testflight_pilot }}
           TEST_USER_IDS: ${{ inputs.test_user_ids }}
           APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
           APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
@@ -106,7 +113,7 @@ jobs:
           python3 - <<'PY' | ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key "$SSH_USER@$VPN_IP" "python3 /opt/salve-mundi-v7/mobile-setup/$GITHUB_SHA/apps/mobile/deployment/setup.py"
           import json,os
           action=os.environ['SETUP_ACTION']
-          payload={'action':action,'commit':os.environ['GITHUB_SHA'],'confirm_isolation':os.environ['CONFIRM_ISOLATION']=='true','shared_database_pilot_ack':os.environ['SHARED_PILOT_ACK']=='true'}
+          payload={'action':action,'commit':os.environ['GITHUB_SHA'],'confirm_isolation':os.environ['CONFIRM_ISOLATION']=='true','shared_database_pilot_ack':os.environ['SHARED_PILOT_ACK']=='true','testflight_pilot':os.environ['TESTFLIGHT_PILOT']=='true'}
           if payload['shared_database_pilot_ack']:
               payload['test_user_email']=os.environ['TEST_USER_EMAIL']
           if action=='configure':

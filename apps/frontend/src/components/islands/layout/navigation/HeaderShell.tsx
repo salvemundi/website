@@ -19,7 +19,6 @@ export function HeaderShell({ children, mobileMenu }: HeaderShellProps) {
     const [mounted, setMounted] = useState(false);
     const headerRef = useRef<HTMLElement | null>(null);
  
-    // Auto-login flow
     useEffect(() => {
         const needLogin = searchParams.get('needLogin');
         const callbackURL = searchParams.get('callbackURL') || '/lidmaatschap';
@@ -33,7 +32,6 @@ export function HeaderShell({ children, mobileMenu }: HeaderShellProps) {
         }
     }, [searchParams, pathname, router]);
  
-    // Scroll listener & mounting
     useEffect(() => {
         setMounted(true);
         const handleScroll = () => setIsScrolled(window.scrollY > 10);
@@ -41,26 +39,21 @@ export function HeaderShell({ children, mobileMenu }: HeaderShellProps) {
         handleScroll();
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
-
-    // Height calculation (CSS variables) - Optimized to avoid forced reflows
     useEffect(() => {
         const el = headerRef.current;
         if (!el) return;
 
         const applyHeight = (h: number) => {
-            // Gebruik requestAnimationFrame om style updates te batchen
             requestAnimationFrame(() => {
                 document.documentElement.style.setProperty('--header-height', `${Math.round(h)}px`);
             });
         };
 
-        // Initiële meting
         applyHeight(el.offsetHeight || 80);
         
         const ro = new ResizeObserver((entries) => {
             const entry = entries[0] as ResizeObserverEntry | undefined;
             if (entry) {
-                // Gebruik de data uit de observer entry in plaats van el.offsetHeight te pollen
                 const height = entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height;
                 applyHeight(height);
             }
@@ -69,8 +62,6 @@ export function HeaderShell({ children, mobileMenu }: HeaderShellProps) {
         ro.observe(el);
         return () => ro.disconnect();
     }, []);
-
-    // Hide header on certain routes
     if (pathname.startsWith('/intro/planning')) {
         return null;
     }

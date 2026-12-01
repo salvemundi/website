@@ -8,7 +8,6 @@ import { safeConsoleError } from '@/server/utils/logger';
 
 export { getDisabledRoutes };
 
-
 export async function getDocumenten(): Promise<Document[]> {
     try {
         const rawData = await db.query.documents.findMany({
