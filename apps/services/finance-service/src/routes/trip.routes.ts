@@ -2,6 +2,7 @@ import { type FastifyInstance } from 'fastify';
 import { getMollieClient } from '../services/mollie.service.js';
 import crypto from 'node:crypto';
 import { verifyInternalToken } from '../middleware/auth.js';
+import { getFinanceLogger } from '../utils/logger.js';
 import { schema, eq } from '@salvemundi/db';
 
 interface TripPaymentRequest {
@@ -163,6 +164,15 @@ export default async function tripRoutes(fastify: FastifyInstance) {
                             .where(eq(schema.trip_signups.id, signupId));
                     } catch (error: unknown) {
                         fastify.log.error(error, '[trip.routes.ts][tripRoutes] Betalingsherinnering e-mail mislukt');
+                        await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
+                            resourceType: 'trip_signup',
+                            resourceId: String(signupId),
+                            metadata: {
+                                trip_id: tripId,
+                                payment_type: paymentType,
+                                stage: 'send_trip_payment_reminder'
+                            }
+                        });
                         return reply.status(500).send({ error: 'Betalingsherinnering e-mail mislukt' });
                     }
                 }
@@ -227,6 +237,16 @@ export default async function tripRoutes(fastify: FastifyInstance) {
                 signupId,
                 tripId
             }, '[trip.routes.ts][tripRoutes] Error in payment');
+
+            await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
+                resourceType: 'trip_signup',
+                resourceId: String(signupId),
+                metadata: {
+                    trip_id: tripId,
+                    payment_type: paymentType,
+                    stage: 'create_trip_payment'
+                }
+            });
 
             return reply.status(500).send({
                 error: 'Interne serverfout bij het verwerken van de betaling.',

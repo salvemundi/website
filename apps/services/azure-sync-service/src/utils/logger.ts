@@ -1,4 +1,4 @@
-import { sanitizePayload, redactString } from './log-sanitizer.js';
+import { sanitizePayload, redactString } from '@salvemundi/logging';
 
 export function logInternalError(message: string, context?: unknown) {
     const sanitizedMessage = redactString(message);

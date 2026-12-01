@@ -2,8 +2,8 @@ import { safeConsoleError, logInfo } from '../../utils/logger.js';
 import { GraphService, type AzureUser } from '../graph.service.js';
 import { TokenService } from '../token.service.js';
 import { type Redis } from 'ioredis';
-import { db } from '../../plugins/db.js';
-import { schema, sql } from '@salvemundi/db';
+import { db } from '@salvemundi/db';
+import { cleanupExpiredLogs, logEvent } from '@salvemundi/logging';
 import {
     type SyncStatus, type SyncOptions, type SyncContext,
     SYNC_REDIS_KEY, SYNC_ABORT_KEY, GROUP_ACTIVE_LID,
@@ -145,6 +145,23 @@ export class SyncJob {
             s.active = false; s.status = 'failed'; s.endTime = new Date().toISOString();
             s.fatalError = { message: error instanceof Error ? error.message : String(error) };
             await persistSyncStatus(redis, s);
+            await logEvent(
+                {
+                    action: 'sync.job.failed',
+                    actorType: 'service',
+                    actorLabel: 'azure-sync-service',
+                    resourceType: 'sync_job',
+                    resourceId: jobId,
+                    resourceLabel: jobId,
+                    error,
+                    metadata: {
+                        job_id: jobId,
+                        processed: s.processed,
+                        errors: s.errorCount,
+                    },
+                },
+                db
+            );
         }
     }
 
@@ -214,34 +231,39 @@ export class SyncJob {
         }
     }
 
-    private static async logSummary(jobId: string, status: SyncStatus) {
+    static async logSummary(
+        jobId: string,
+        status: Pick<SyncStatus, 'movedActiveCount' | 'movedExpiredCount' | 'errorCount' | 'processed' | 'startTime'> &
+            Partial<Pick<SyncStatus, 'movedActiveUsers' | 'movedExpiredUsers'>>
+    ): Promise<void> {
         const movedActive = status.movedActiveCount;
         const movedExpired = status.movedExpiredCount;
         const errors = status.errorCount;
 
-        if (movedActive === 0 && movedExpired === 0 && errors === 0) {
-            return;
+        if (movedActive > 0 || movedExpired > 0 || errors > 0) {
+            await logEvent(
+                {
+                    action: errors > 0 ? 'sync.job.failed' : 'sync.job.completed',
+                    actorType: 'service',
+                    actorLabel: 'azure-sync-service',
+                    resourceType: 'sync_job',
+                    resourceId: jobId,
+                    resourceLabel: jobId,
+                    metadata: {
+                        job_id: jobId,
+                        processed: status.processed,
+                        moved_active: movedActive,
+                        moved_expired: movedExpired,
+                        errors,
+                        duration_ms: status.startTime ? (Date.now() - new Date(status.startTime).getTime()) : null,
+                        moved_active_users: status.movedActiveUsers ?? [],
+                        moved_expired_users: status.movedExpiredUsers ?? []
+                    }
+                },
+                db
+            );
         }
 
-        await db
-            .insert(schema.system_logs)
-            .values({
-                type: 'system_sync_summary',
-                status: errors > 0 ? 'ERROR' : 'SUCCESS',
-                payload: JSON.stringify({
-                    job_id: jobId, processed: status.processed, moved_active: movedActive,
-                    moved_expired: movedExpired, errors: errors,
-                    duration_ms: status.startTime ? (Date.now() - new Date(status.startTime).getTime()) : null,
-                    moved_active_users: status.movedActiveUsers,
-                    moved_expired_users: status.movedExpiredUsers,
-                    environment: process.env.ENV_NAME
-                })
-            });
-        try {
-            await db.execute(sql`DELETE FROM system_logs WHERE created_at < NOW() - INTERVAL '90 days'`);
-        } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            safeConsoleError(`[sync-job.ts][logSummary] Error while cleaning up old logs:`, message);
-        }
+        await cleanupExpiredLogs(db);
     }
 }

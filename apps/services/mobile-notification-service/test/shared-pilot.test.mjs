@@ -72,3 +72,23 @@ test('actual claim, reclaim, completion, reconciliation and cleanup SQL mutates 
   for(const {sql}of mutations){assert.match(sql,/^\s*(?:INSERT INTO|UPDATE|DELETE FROM) mobile_/);assert.match(sql,/'acc'/);}
  }finally{f.db.close();}
 });
+
+const testflight={...env,MOBILE_APNS_ALLOW_PRODUCTION:'true',MOBILE_NOTIFICATION_TESTFLIGHT_PILOT:'true'};
+test('explicit TestFlight pilot keeps account and database anchors',()=>{
+ assert.equal(sharedPilotAllowed(testflight),true);
+ assert.equal(deviceAllowed({user_id:user,environment:'acc',apns_environment:'production'},testflight),true);
+ for(const patch of [{MOBILE_NOTIFICATION_ALLOWED_USER_IDS:`${user},${other}`},{MOBILE_NOTIFICATION_SHARED_DB_USER_ID:other},{DB_NAME:'other'},{ENV_NAME:'prod'},{MOBILE_NOTIFICATION_TESTFLIGHT_PILOT:'false'}])assert.equal(sharedPilotAllowed({...testflight,...patch}),false);
+ assert.equal(deviceAllowed({user_id:other,environment:'acc',apns_environment:'production'},testflight),false);
+});
+test('TestFlight worker delivers only the pilot account and preserves other accounts and business rows',async()=>{
+ const f=fixture();const before=f.db.prepare('SELECT * FROM event_signups').all();const sent=[];
+ try{
+  await reconcile(f.client,testflight);
+  await deliver(f.client,testflight,async device=>{assert.equal(device.user_id,user);sent.push(device.apns_environment);return{status:200};});
+  assert(sent.includes('production'));
+  await removeOldOutbox(f.client,testflight);await removeExpiredDevices(f.client,testflight);
+  for(const id of [2,5,7])assert.equal(f.db.prepare('SELECT count(*) AS n FROM mobile_devices WHERE id=?').get(id).n,1);
+  for(const offset of [0,10,20])assert.ok(f.db.prepare('SELECT * FROM mobile_notification_outbox WHERE id=?').get(2+offset));
+  assert.deepEqual(f.db.prepare('SELECT * FROM event_signups').all(),before);
+ }finally{f.db.close();}
+});

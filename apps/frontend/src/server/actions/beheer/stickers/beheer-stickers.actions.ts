@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidateTag, revalidatePath } from "next/cache";
-import { logAuditAction } from "@/server/actions/infrastructure/audit.actions";
+import { logFrontendAdminAction } from "@/server/utils/audit-logger";
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -62,12 +62,31 @@ export async function deleteSticker(id: number) {
     await requireStickerBeheer();
 
     try {
+        const existingRows = await db.select().from(schema.Stickers).where(eq(schema.Stickers.id, id)).limit(1);
+        const existing = existingRows.at(0);
+
         await db.delete(schema.Stickers).where(eq(schema.Stickers.id, id));
         revalidatePath('/beheer/stickers');
         revalidatePath('/stickers');
         revalidateTag('stickers', 'max');
 
-        await logAuditAction('admin_sticker_deleted', 'SUCCESS', { context: 'sticker', sticker_id: id });
+        await logFrontendAdminAction({
+            action: 'systeem.sticker.deleted',
+            resource: {
+                type: 'sticker',
+                id: String(id),
+                label: existing?.location_name || existing?.city || `Sticker #${id}`,
+            },
+            before: existing
+                ? {
+                    location_name: existing.location_name,
+                    status: existing.status,
+                    city: existing.city,
+                    country: existing.country,
+                    address: existing.address,
+                }
+                : undefined,
+        });
 
         return { success: true };
     } catch (error: unknown) {
@@ -80,11 +99,36 @@ export async function updateSticker(id: number, data: Partial<{ [key: string]: u
     await requireStickerBeheer();
 
     try {
+        const existingRows = await db.select().from(schema.Stickers).where(eq(schema.Stickers.id, id)).limit(1);
+        const existing = existingRows.at(0);
+
         const updated = await db.update(schema.Stickers).set(data).where(eq(schema.Stickers.id, id)).returning();
+        const updatedRow = updated.at(0);
         revalidatePath('/beheer/stickers');
         revalidatePath('/stickers');
         revalidateTag('stickers', 'max');
-        return updated[0];
+
+        await logFrontendAdminAction({
+            action: 'systeem.sticker.updated',
+            resource: {
+                type: 'sticker',
+                id: String(id),
+                label: updatedRow?.location_name || existing?.location_name || `Sticker #${id}`,
+            },
+            before: existing
+                ? {
+                    location_name: existing.location_name,
+                    status: existing.status,
+                    description: existing.description,
+                    city: existing.city,
+                    country: existing.country,
+                    address: existing.address,
+                }
+                : undefined,
+            after: data,
+        });
+
+        return updatedRow;
     } catch (error: unknown) {
         safeConsoleError(`[beheer-stickers.actions.ts][updateSticker] Failed to update sticker ${id}:`, error);
         throw new Error('Could not update sticker');

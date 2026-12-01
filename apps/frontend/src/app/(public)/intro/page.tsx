@@ -16,7 +16,7 @@ import {
     VisuallyHidden
 } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { hasParentSignup, getIntroSignupStatusPublic } from '@/server/actions/public/intro.actions';
+import { hasParentSignup, getIntroSignupStatusPublic, getIntroGalleryPublic } from '@/server/actions/public/intro.actions';
 import { IntroStudentIsland } from '@/components/islands/intro/IntroStudentIsland';
 import { IntroParentIsland } from '@/components/islands/intro/IntroParentIsland';
 import { IntroLightboxIsland } from '@/components/islands/intro/IntroLightboxIsland';
@@ -124,9 +124,10 @@ export default async function IntroPage() {
 
     const session = await getEnrichedSession();
     const user = session?.user;
-    const [isAlreadyParent, signupStatus] = await Promise.all([
+    const [isAlreadyParent, signupStatus, gallery] = await Promise.all([
         user ? hasParentSignup() : Promise.resolve(false),
-        getIntroSignupStatusPublic()
+        getIntroSignupStatusPublic(),
+        user ? Promise.resolve([]) : getIntroGalleryPublic(),
     ]);
 
     return (
@@ -163,7 +164,7 @@ export default async function IntroPage() {
                             <Card padding="xl" style={{ flex: 1 }}>
                                 {user ? <IntroInfoParent /> : <IntroInfoStudent />}
                             </Card>
-                            {!user && <IntroLightboxIsland />}
+                            {!user && gallery.length > 0 && <IntroLightboxIsland images={gallery} />}
                         </Stack>
 
                         <Stack gap="lg">

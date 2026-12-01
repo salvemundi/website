@@ -34,7 +34,7 @@ export default async function QRCodePage() {
         incrementIntroQrScanCount()
     ]);
 
-    const planningImageUrl = planningImage ? getImageUrl(planningImage, { width: 1600, fit: 'inside' }) : null;
+    const planningImageUrl = planningImage ? getImageUrl(planningImage) : null;
 
     return (
         <PublicPageShell>

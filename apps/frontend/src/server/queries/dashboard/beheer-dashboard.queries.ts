@@ -56,7 +56,11 @@ export async function getDashboardStatsInternal(): Promise<DashboardStats> {
                 )
             ),
             db.select({ count: count() }).from(system_logs).where(
-                eq(system_logs.status, 'FAILED')
+                and(
+                    eq(system_logs.stream, 'alert'),
+                    isNull(system_logs.acknowledged_at),
+                    isNull(system_logs.resolved_at)
+                )
             ),
             db.select({ count: count() }).from(Stickers),
             db.select({ count: count() }).from(Stickers).where(

@@ -4,7 +4,6 @@ import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry } from "@serwist/precaching";
 import { 
   Serwist, 
-  NetworkFirst, 
   CacheFirst,
   NetworkOnly,
   ExpirationPlugin, 
@@ -26,16 +25,30 @@ const serwist = new Serwist({
   runtimeCaching: [
     {
       matcher: ({ url }) => url.pathname.startsWith("/api/assets/"),
-      handler: new NetworkFirst({
+      handler: new CacheFirst({
         cacheName: "directus-assets",
-        networkTimeoutSeconds: 3,
         plugins: [
           new CacheableResponsePlugin({
             statuses: [0, 200]
           }),
           new ExpirationPlugin({
-            maxEntries: 100,
-            maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+            maxEntries: 200,
+            maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+          }),
+        ]
+      })
+    },
+    {
+      matcher: ({ url }) => url.pathname === "/_next/image",
+      handler: new CacheFirst({
+        cacheName: "next-image-cache",
+        plugins: [
+          new CacheableResponsePlugin({
+            statuses: [0, 200]
+          }),
+          new ExpirationPlugin({
+            maxEntries: 200,
+            maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
           }),
         ]
       })

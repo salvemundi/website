@@ -1,7 +1,7 @@
 'use server';
 
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const FINANCE_URL = process.env.FINANCE_SERVICE_URL;
@@ -45,12 +45,11 @@ export async function sendPaymentEmail(signupId: number, tripId: number, payment
             }
 
             safeConsoleError('[trip-mail.actions.ts][sendPaymentEmail] ', parsedError);
-            await logAuditAction('system_mail_error', 'ERROR', {
-                context: 'reis',
-                signup_id: signupId,
-                trip_id: tripId,
-                payment_type: paymentType,
-                errorMessage: parsedError
+            await logFrontendAdminAction({
+                action: 'reis.mail.failed',
+                resource: { type: 'trip_signup', id: String(signupId), label: `Reis-aanmelding #${signupId}` },
+                errorMessage: parsedError,
+                metadata: { trip_id: tripId, signup_id: signupId, payment_type: paymentType },
             });
             return { success: false, error: parsedError };
         }
@@ -58,12 +57,12 @@ export async function sendPaymentEmail(signupId: number, tripId: number, payment
         return { success: true };
     } catch (error) {
         safeConsoleError('[trip-mail.actions.ts][sendPaymentEmail] ', error);
-        await logAuditAction('system_mail_error', 'ERROR', {
-            context: 'reis',
-            signup_id: signupId,
-            trip_id: tripId,
-            payment_type: paymentType,
-            errorMessage: error instanceof Error ? error.message : String(error)
+        await logFrontendAdminAction({
+            action: 'reis.mail.failed',
+            resource: { type: 'trip_signup', id: String(signupId), label: `Reis-aanmelding #${signupId}` },
+            error,
+            errorMessage: error instanceof Error ? error.message : String(error),
+            metadata: { trip_id: tripId, signup_id: signupId, payment_type: paymentType },
         });
         return { success: false, error: error instanceof Error ? error.message : 'Onbekende fout' };
     }
@@ -104,11 +103,11 @@ export async function sendBulkTripEmail(data: {
         if (!response.ok) {
             const errorData = (await response.json().catch(() => ({}))) as unknown;
             safeConsoleError('[trip-mail.actions.ts][sendBulkTripEmail] ', errorData);
-            await logAuditAction('system_mail_error', 'ERROR', {
-                context: 'reis',
-                trip_id: data.tripId,
-                recipient_count: data.recipients.length,
-                errorMessage: JSON.stringify(errorData)
+            await logFrontendAdminAction({
+                action: 'reis.mail.failed',
+                resource: { type: 'trip', id: String(data.tripId), label: `Reis #${data.tripId}` },
+                errorMessage: JSON.stringify(errorData),
+                metadata: { trip_id: data.tripId, recipient_count: data.recipients.length },
             });
             return { success: false, error: 'Bulk e-mail verzenden mislukt' };
         }
@@ -116,11 +115,12 @@ export async function sendBulkTripEmail(data: {
         return { success: true };
     } catch (error) {
         safeConsoleError('[trip-mail.actions.ts][sendBulkTripEmail] ', error);
-        await logAuditAction('system_mail_error', 'ERROR', {
-            context: 'reis',
-            trip_id: data.tripId,
-            recipient_count: data.recipients.length,
-            errorMessage: error instanceof Error ? error.message : String(error)
+        await logFrontendAdminAction({
+            action: 'reis.mail.failed',
+            resource: { type: 'trip', id: String(data.tripId), label: `Reis #${data.tripId}` },
+            error,
+            errorMessage: error instanceof Error ? error.message : String(error),
+            metadata: { trip_id: data.tripId, recipient_count: data.recipients.length },
         });
         return { success: false, error: error instanceof Error ? error.message : 'Verzenden mislukt' };
     }
@@ -147,12 +147,12 @@ export async function sendBulkPaymentEmails(tripId: number, signupIds: number[],
         } catch (error) {
             const errMsg = error instanceof Error ? error.message : String(error);
             safeConsoleError('[trip-mail.actions.ts][sendBulkPaymentEmails] ', error);
-            await logAuditAction('system_mail_error', 'ERROR', {
-                context: 'reis',
-                trip_id: tripId,
-                signup_id: signupId,
-                payment_type: paymentType,
-                errorMessage: errMsg
+            await logFrontendAdminAction({
+                action: 'reis.mail.failed',
+                resource: { type: 'trip_signup', id: String(signupId), label: `Reis-aanmelding #${signupId}` },
+                error,
+                errorMessage: errMsg,
+                metadata: { trip_id: tripId, signup_id: signupId, payment_type: paymentType },
             });
             results.failCount++;
             errors.push(`Deelnemer #${signupId}: ${errMsg}`);

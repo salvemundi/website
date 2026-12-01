@@ -3,9 +3,10 @@
 import * as signups from './beheer-intro-signup.actions';
 import * as planning from './beheer-intro-planning.actions';
 import * as confidants from './beheer-intro-confidants.actions';
+import * as gallery from './beheer-intro-gallery.actions';
 import * as settings from './beheer-intro-settings.actions';
 import * as groups from './beheer-intro-groups.actions';
-import { type IntroSignup, type IntroParentSignup, type IntroPlanningItem, type IntroConfidant, type IntroGroup } from '@salvemundi/validations/schema/intro.zod';
+import { type IntroSignup, type IntroParentSignup, type IntroPlanningItem, type IntroConfidant, type IntroGalleryItem, type IntroGroup } from '@salvemundi/validations/schema/intro.zod';
 
 export async function getIntroSignups(): Promise<IntroSignup[]> {
     return signups.getIntroSignups();
@@ -134,4 +135,33 @@ export async function addGroupLeader(groupId: number, userId: string) {
 
 export async function removeGroupLeader(groupId: number, userId: string) {
     return groups.removeGroupLeader(groupId, userId);
+}
+
+export async function getIntroGallery(): Promise<IntroGalleryItem[]> {
+    return gallery.getIntroGallery();
+}
+
+export async function uploadIntroGalleryImage(
+    formData: FormData
+): Promise<{ success: true; data: IntroGalleryItem } | { success: false; error: string }> {
+    return gallery.uploadIntroGalleryImage(formData);
+}
+
+export async function updateIntroGalleryItem(
+    id: number,
+    data: { alt?: string | null; sort_order?: number }
+): Promise<{ success: boolean; error?: string }> {
+    return gallery.updateIntroGalleryItem(id, data);
+}
+
+export async function reorderIntroGalleryItems(
+    orderedIds: number[]
+): Promise<{ success: boolean; error?: string }> {
+    return gallery.reorderIntroGalleryItems(orderedIds);
+}
+
+export async function deleteIntroGalleryItem(
+    id: number
+): Promise<{ success: boolean; error?: string }> {
+    return gallery.deleteIntroGalleryItem(id);
 }

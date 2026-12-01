@@ -26,7 +26,6 @@ import {
 import { updateMemberProfileAction } from '@/server/actions/beheer/leden/beheer-leden-profile.actions';
 import { renewMembershipAction } from '@/server/actions/beheer/leden/beheer-leden-membership.actions';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
-import { getImageUrl } from '@/lib/utils/image-utils';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { useAdminToast } from '@/hooks/use-beheer-toast';
 import {
@@ -260,7 +259,7 @@ export default function LedenDetailIsland({
                         style={{ overflow: 'hidden', flexShrink: 0 }}
                     >
                         <MediaAsset
-                            asset={getImageUrl(localMember.avatar, { width: 150, height: 150, fit: 'cover' }) || ''}
+                            asset={localMember.avatar}
                             alt="avatar"
                             width={112}
                             height={112}

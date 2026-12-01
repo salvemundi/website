@@ -1,0 +1,725 @@
+import type {
+  EventDefinition,
+  EventSummaryContext,
+  LegacyLogStatus,
+  LogDomain,
+  LogOutcome,
+  LogSeverity,
+  LogStream,
+  NormalizedStatusResult,
+} from './types';
+
+function withTarget(base: string, ctx?: EventSummaryContext): string {
+  const label = ctx?.resourceLabel?.trim() || ctx?.resourceId?.trim();
+  return label ? `${base}: ${label}` : base;
+}
+
+function defineEvent<const TAction extends string>(
+  action: TAction,
+  stream: LogStream,
+  domain: LogDomain,
+  defaultSeverity: LogSeverity,
+  defaultOutcome: LogOutcome,
+  legacyType: string,
+  fallbackSummary: string,
+  describeFn?: (ctx?: EventSummaryContext) => string
+): EventDefinition<TAction> {
+  return {
+    action,
+    stream,
+    domain,
+    defaultSeverity,
+    defaultOutcome,
+    legacyType,
+    describe: describeFn ?? ((ctx) => withTarget(fallbackSummary, ctx)),
+  };
+}
+
+export const EVENT_REGISTRY = {
+  // 1-39: Canonical M1 backfill actions
+  'mail.message.sent': defineEvent(
+    'mail.message.sent',
+    'telemetry',
+    'mail',
+    'info',
+    'success',
+    'email',
+    'E-mail verzonden'
+  ),
+  'mail.message.failed': defineEvent(
+    'mail.message.failed',
+    'alert',
+    'mail',
+    'error',
+    'failure',
+    'system_mail_error',
+    'Fout bij verzenden van e-mail',
+    (ctx) => {
+      const base = withTarget('Fout bij verzenden van e-mail', ctx);
+      return ctx?.errorMessage ? `${base} (${ctx.errorMessage})` : base;
+    }
+  ),
+  'finance.payment.succeeded': defineEvent(
+    'finance.payment.succeeded',
+    'telemetry',
+    'finance',
+    'info',
+    'success',
+    'system_payment_succeeded',
+    'Betaling verwerkt'
+  ),
+  'sync.membership.renewed': defineEvent(
+    'sync.membership.renewed',
+    'health',
+    'sync',
+    'info',
+    'success',
+    'membership_renewal',
+    'Lidmaatschap automatisch verlengd'
+  ),
+  'sync.membership.provisioned': defineEvent(
+    'sync.membership.provisioned',
+    'health',
+    'sync',
+    'info',
+    'success',
+    'membership_provisioning',
+    'Nieuw lid-account aangemaakt in Azure'
+  ),
+  'sync.job.completed': defineEvent(
+    'sync.job.completed',
+    'health',
+    'sync',
+    'info',
+    'success',
+    'system_sync_summary',
+    'Azure-synchronisatie voltooid'
+  ),
+  'sync.membership.provisioning_failed': defineEvent(
+    'sync.membership.provisioning_failed',
+    'alert',
+    'sync',
+    'error',
+    'failure',
+    'system_provisioning_failed',
+    'Aanmaken van lid-account mislukt'
+  ),
+  'auth.impersonation.started': defineEvent(
+    'auth.impersonation.started',
+    'audit',
+    'auth',
+    'info',
+    'success',
+    'admin_impersonation_started',
+    'Impersonatie gestart'
+  ),
+  'auth.impersonation.ended': defineEvent(
+    'auth.impersonation.ended',
+    'audit',
+    'auth',
+    'info',
+    'success',
+    'admin_impersonation_ended',
+    'Impersonatie beëindigd'
+  ),
+  'activiteiten.signup.checked_in': defineEvent(
+    'activiteiten.signup.checked_in',
+    'telemetry',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_event_signup_checked_in',
+    'Deelnemer ingecheckt bij activiteit'
+  ),
+  'activiteiten.signup.checked_out': defineEvent(
+    'activiteiten.signup.checked_out',
+    'telemetry',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_event_signup_checked_out',
+    'Deelnemer uitgecheckt bij activiteit'
+  ),
+  'activiteiten.signup.scanned': defineEvent(
+    'activiteiten.signup.scanned',
+    'telemetry',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_event_signup_scanned',
+    'QR-ticket gescand bij activiteit'
+  ),
+  'activiteiten.activity.created': defineEvent(
+    'activiteiten.activity.created',
+    'audit',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_activity_created',
+    'Activiteit aangemaakt'
+  ),
+  'activiteiten.activity.updated': defineEvent(
+    'activiteiten.activity.updated',
+    'audit',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_activity_updated',
+    'Activiteit bijgewerkt'
+  ),
+  'activiteiten.activity.deleted': defineEvent(
+    'activiteiten.activity.deleted',
+    'audit',
+    'activiteiten',
+    'warning',
+    'success',
+    'admin_activity_deleted',
+    'Activiteit verwijderd'
+  ),
+  'activiteiten.signup.deleted': defineEvent(
+    'activiteiten.signup.deleted',
+    'audit',
+    'activiteiten',
+    'warning',
+    'success',
+    'admin_event_signup_deleted',
+    'Activiteitinschrijving verwijderd'
+  ),
+  'activiteiten.signup.manual_created': defineEvent(
+    'activiteiten.signup.manual_created',
+    'audit',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_event_signup_manual_created',
+    'Handmatige activiteitinschrijving aangemaakt'
+  ),
+  'activiteiten.mail.bulk_sent': defineEvent(
+    'activiteiten.mail.bulk_sent',
+    'audit',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_event_bulk_mail_sent',
+    'Bulk-e-mail verzonden naar activiteitdeelnemers'
+  ),
+  'reis.trip.updated': defineEvent(
+    'reis.trip.updated',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'admin_trip_updated',
+    'Reis bijgewerkt'
+  ),
+  'reis.trip.visibility_toggled': defineEvent(
+    'reis.trip.visibility_toggled',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'admin_trip_visibility_toggled',
+    'Zichtbaarheid van reis gewijzigd'
+  ),
+  'reis.signup.status_updated': defineEvent(
+    'reis.signup.status_updated',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'admin_trip_signup_status_updated',
+    'Status van reisinschrijving bijgewerkt'
+  ),
+  'reis.signup.activities_updated': defineEvent(
+    'reis.signup.activities_updated',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'admin_trip_signup_activities_updated',
+    'Reisactiviteiten bijgewerkt'
+  ),
+  'reis.signup.updated': defineEvent(
+    'reis.signup.updated',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'admin_trip_signup_updated',
+    'Reisinschrijving bijgewerkt'
+  ),
+  'reis.signup.deleted': defineEvent(
+    'reis.signup.deleted',
+    'audit',
+    'reis',
+    'warning',
+    'success',
+    'admin_trip_signup_deleted',
+    'Reisinschrijving verwijderd'
+  ),
+  'webshop.product.created': defineEvent(
+    'webshop.product.created',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'admin_webshop_product_created',
+    'Webshopproduct aangemaakt'
+  ),
+  'webshop.product.updated': defineEvent(
+    'webshop.product.updated',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'admin_webshop_product_updated',
+    'Webshopproduct bijgewerkt'
+  ),
+  'webshop.drop_window.created': defineEvent(
+    'webshop.drop_window.created',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'admin_webshop_drop_window_created',
+    'Webshop drop-window aangemaakt'
+  ),
+  'webshop.drop_window.updated': defineEvent(
+    'webshop.drop_window.updated',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'admin_webshop_drop_window_updated',
+    'Webshop drop-window bijgewerkt'
+  ),
+  'webshop.drop_window.deleted': defineEvent(
+    'webshop.drop_window.deleted',
+    'audit',
+    'webshop',
+    'warning',
+    'success',
+    'admin_webshop_drop_window_deleted',
+    'Webshop drop-window verwijderd'
+  ),
+  'webshop.order.picked_up_toggled': defineEvent(
+    'webshop.order.picked_up_toggled',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'admin_webshop_order_picked_up_toggled',
+    'Ophaalstatus van webshopbestelling gewijzigd'
+  ),
+  'leden.membership.renewed': defineEvent(
+    'leden.membership.renewed',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'admin_membership_renewed',
+    'Lidmaatschap handmatig verlengd'
+  ),
+  'leden.profile.updated': defineEvent(
+    'leden.profile.updated',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'admin_member_profile_updated',
+    'Lidprofiel bijgewerkt'
+  ),
+  'leden.azure_membership.failed': defineEvent(
+    'leden.azure_membership.failed',
+    'alert',
+    'leden',
+    'error',
+    'failure',
+    'admin_azure_membership_updated',
+    'Bijwerken van Azure-lidmaatschap mislukt'
+  ),
+  'leden.azure_membership.updated': defineEvent(
+    'leden.azure_membership.updated',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'admin_azure_membership_updated',
+    'Azure-lidmaatschap bijgewerkt'
+  ),
+  'systeem.settings.updated': defineEvent(
+    'systeem.settings.updated',
+    'audit',
+    'systeem',
+    'info',
+    'success',
+    'admin_settings_change',
+    'Systeeminstellingen gewijzigd'
+  ),
+  'systeem.sticker.deleted': defineEvent(
+    'systeem.sticker.deleted',
+    'audit',
+    'systeem',
+    'warning',
+    'success',
+    'admin_sticker_deleted',
+    'Sticker verwijderd'
+  ),
+  'vacatures.vacancy.created': defineEvent(
+    'vacatures.vacancy.created',
+    'audit',
+    'vacatures',
+    'info',
+    'success',
+    'admin_vacancy_created',
+    'Vacature aangemaakt'
+  ),
+  'vacatures.vacancy.updated': defineEvent(
+    'vacatures.vacancy.updated',
+    'audit',
+    'vacatures',
+    'info',
+    'success',
+    'admin_vacancy_updated',
+    'Vacature bijgewerkt'
+  ),
+  'vacatures.vacancy.deleted': defineEvent(
+    'vacatures.vacancy.deleted',
+    'audit',
+    'vacatures',
+    'warning',
+    'success',
+    'admin_vacancy_deleted',
+    'Vacature verwijderd'
+  ),
+
+  // 40-46: Additional microservice actions
+  'finance.payment.failed': defineEvent(
+    'finance.payment.failed',
+    'alert',
+    'finance',
+    'error',
+    'failure',
+    'system_payment_failed',
+    'Betaling verwerken mislukt'
+  ),
+  'finance.webhook.failed': defineEvent(
+    'finance.webhook.failed',
+    'alert',
+    'finance',
+    'error',
+    'failure',
+    'system_finance_webhook_failed',
+    'Verwerken van betaalwebhook mislukt'
+  ),
+  'finance.directus_retry.exhausted': defineEvent(
+    'finance.directus_retry.exhausted',
+    'alert',
+    'finance',
+    'error',
+    'failure',
+    'system_directus_retry_exhausted',
+    'Directus-herpogingen voor betaling uitgeput'
+  ),
+  'sync.job.failed': defineEvent(
+    'sync.job.failed',
+    'alert',
+    'sync',
+    'error',
+    'failure',
+    'system_sync_summary',
+    'Azure-synchronisatie mislukt'
+  ),
+  'sync.membership.renewal_failed': defineEvent(
+    'sync.membership.renewal_failed',
+    'alert',
+    'sync',
+    'error',
+    'failure',
+    'system_membership_renewal_failed',
+    'Automatische verlenging van lidmaatschap mislukt'
+  ),
+  'sync.event.processing_failed': defineEvent(
+    'sync.event.processing_failed',
+    'alert',
+    'sync',
+    'error',
+    'failure',
+    'system_sync_event_failed',
+    'Verwerken van synchronisatie-event mislukt'
+  ),
+  'mail.queue.corrupt_task': defineEvent(
+    'mail.queue.corrupt_task',
+    'alert',
+    'mail',
+    'warning',
+    'failure',
+    'system_mail_corrupt_task',
+    'Corrupte e-mailtaak aangetroffen in wachtrij'
+  ),
+
+  // 47-66: Additional frontend actions covering all 67 call sites
+  'vacatures.submission.approved': defineEvent(
+    'vacatures.submission.approved',
+    'audit',
+    'vacatures',
+    'info',
+    'success',
+    'admin_vacancy_submission_approved',
+    'Vacature-inzending goedgekeurd'
+  ),
+  'vacatures.submission.rejected': defineEvent(
+    'vacatures.submission.rejected',
+    'audit',
+    'vacatures',
+    'info',
+    'success',
+    'admin_vacancy_submission_rejected',
+    'Vacature-inzending afgewezen'
+  ),
+  'vacatures.submission.deleted': defineEvent(
+    'vacatures.submission.deleted',
+    'audit',
+    'vacatures',
+    'warning',
+    'success',
+    'admin_vacancy_submission_deleted',
+    'Vacature-inzending verwijderd'
+  ),
+  'webshop.product.deleted': defineEvent(
+    'webshop.product.deleted',
+    'audit',
+    'webshop',
+    'warning',
+    'success',
+    'admin_webshop_product_deleted',
+    'Webshopproduct verwijderd'
+  ),
+  'webshop.preorder.status_updated': defineEvent(
+    'webshop.preorder.status_updated',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'admin_webshop_preorder_status_updated',
+    'Status van webshop pre-order bijgewerkt'
+  ),
+  'activiteiten.activity.create_failed': defineEvent(
+    'activiteiten.activity.create_failed',
+    'alert',
+    'activiteiten',
+    'error',
+    'failure',
+    'system_activity_create_failed',
+    'Aanmaken van activiteit mislukt'
+  ),
+  'activiteiten.activity.update_failed': defineEvent(
+    'activiteiten.activity.update_failed',
+    'alert',
+    'activiteiten',
+    'error',
+    'failure',
+    'system_activity_update_failed',
+    'Bijwerken van activiteit mislukt'
+  ),
+  'activiteiten.activity.image_updated': defineEvent(
+    'activiteiten.activity.image_updated',
+    'audit',
+    'activiteiten',
+    'info',
+    'success',
+    'admin_activity_image_updated',
+    'Afbeelding van activiteit bijgewerkt'
+  ),
+  'activiteiten.signup.delete_failed': defineEvent(
+    'activiteiten.signup.delete_failed',
+    'alert',
+    'activiteiten',
+    'error',
+    'failure',
+    'system_event_signup_delete_failed',
+    'Verwijderen van activiteitinschrijving mislukt'
+  ),
+  'activiteiten.signup.create_failed': defineEvent(
+    'activiteiten.signup.create_failed',
+    'alert',
+    'activiteiten',
+    'error',
+    'failure',
+    'system_activity_signup_failed',
+    'Aanmaken van activiteitinschrijving mislukt'
+  ),
+  'activiteiten.signup.checkin_rollback': defineEvent(
+    'activiteiten.signup.checkin_rollback',
+    'alert',
+    'activiteiten',
+    'error',
+    'failure',
+    'system_event_signup_checkin_rollback',
+    'Check-in bij activiteit teruggedraaid'
+  ),
+  'reis.trip.created': defineEvent(
+    'reis.trip.created',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'admin_trip_created',
+    'Reis aangemaakt'
+  ),
+  'reis.trip.deleted': defineEvent(
+    'reis.trip.deleted',
+    'audit',
+    'reis',
+    'warning',
+    'success',
+    'admin_trip_deleted',
+    'Reis verwijderd'
+  ),
+  'reis.mail.failed': defineEvent(
+    'reis.mail.failed',
+    'alert',
+    'reis',
+    'error',
+    'failure',
+    'system_mail_error',
+    'Verzenden van reis-e-mail mislukt'
+  ),
+  'activiteiten.mail.failed': defineEvent(
+    'activiteiten.mail.failed',
+    'alert',
+    'activiteiten',
+    'error',
+    'failure',
+    'system_mail_error',
+    'Verzenden van activiteit-e-mail mislukt'
+  ),
+  'leden.membership.reminder_sent': defineEvent(
+    'leden.membership.reminder_sent',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'admin_membership_reminder_sent',
+    'Lidmaatschapsherinnering verzonden'
+  ),
+  'leden.membership.reminder_failed': defineEvent(
+    'leden.membership.reminder_failed',
+    'alert',
+    'leden',
+    'error',
+    'failure',
+    'admin_membership_reminder_sent',
+    'Verzenden van lidmaatschapsherinnering mislukt'
+  ),
+  'leden.azure_membership.provisioned': defineEvent(
+    'leden.azure_membership.provisioned',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'admin_azure_provisioning',
+    'Azure-lidmaatschap aangemaakt'
+  ),
+  'leden.signup.approved': defineEvent(
+    'leden.signup.approved',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'admin_signup_approved',
+    'Lidaanmelding goedgekeurd'
+  ),
+  'leden.signup.rejected': defineEvent(
+    'leden.signup.rejected',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'admin_signup_rejected',
+    'Lidaanmelding afgewezen'
+  ),
+
+  // 67-69: Optional frontend actions
+  'webshop.product.toggled': defineEvent(
+    'webshop.product.toggled',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'admin_webshop_product_toggled',
+    'Zichtbaarheid van webshopproduct gewijzigd'
+  ),
+  'systeem.sticker.updated': defineEvent(
+    'systeem.sticker.updated',
+    'audit',
+    'systeem',
+    'info',
+    'success',
+    'admin_sticker_updated',
+    'Sticker bijgewerkt'
+  ),
+  'systeem.feature_flag.toggled': defineEvent(
+    'systeem.feature_flag.toggled',
+    'audit',
+    'systeem',
+    'info',
+    'success',
+    'admin_feature_flag_toggled',
+    'Feature flag gewijzigd'
+  ),
+} as const satisfies Record<string, EventDefinition>;
+
+export type EventAction = keyof typeof EVENT_REGISTRY;
+
+export const EVENT_ACTIONS = Object.keys(EVENT_REGISTRY) as EventAction[];
+
+const EVENT_REGISTRY_MAP = new Map<string, EventDefinition>(Object.entries(EVENT_REGISTRY));
+
+export function getEventDefinition(action: string): EventDefinition | undefined {
+  return EVENT_REGISTRY_MAP.get(action);
+}
+
+export function normalizeLegacyStatus(
+  status: string,
+  severity?: LogSeverity
+): NormalizedStatusResult {
+  const normalized = status.trim().toUpperCase();
+
+  if (
+    normalized === 'ERROR' ||
+    normalized === 'FAILED' ||
+    normalized === 'FAILURE' ||
+    normalized === 'CRITICAL'
+  ) {
+    return { status: 'FAILED', outcome: 'failure' };
+  }
+
+  if (severity === 'error' || severity === 'critical') {
+    return { status: 'FAILED', outcome: 'failure' };
+  }
+
+  if (normalized === 'WARNING' || normalized === 'WARN') {
+    return { status: 'WARNING', outcome: 'success' };
+  }
+
+  if (normalized === 'INFO' || normalized === 'DEBUG') {
+    return { status: 'INFO', outcome: 'success' };
+  }
+
+  if (normalized === 'SUCCESS' || normalized === 'OK') {
+    const resolvedStatus: LegacyLogStatus =
+      severity === 'warning' ? 'WARNING' : 'SUCCESS';
+    return { status: resolvedStatus, outcome: 'success' };
+  }
+
+  if (severity === 'warning') {
+    return { status: 'WARNING', outcome: 'success' };
+  }
+
+  if (severity === 'debug') {
+    return { status: 'INFO', outcome: 'success' };
+  }
+
+  return { status: 'SUCCESS', outcome: 'success' };
+}

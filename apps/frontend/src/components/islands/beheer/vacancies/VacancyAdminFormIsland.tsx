@@ -303,7 +303,6 @@ export default function VacancyAdminFormIsland({ vacancyId, initialData }: Vacan
                                                         alt="Voorbeeld"
                                                         fill
                                                         objectFit="cover"
-                                                        unoptimized={!!imagePreview}
                                                     />
                                                 </Box>
                                             )}

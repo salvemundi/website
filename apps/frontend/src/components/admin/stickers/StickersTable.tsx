@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { getImageUrl } from '@/lib/utils/image-utils';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import {
     Search,
@@ -162,7 +161,7 @@ export default function StickersTable({ stickers, onDelete, onApprove }: Sticker
                                                     ) : (
                                                         <Box pos="relative" w={48} h={48}>
                                                             <MediaAsset
-                                                                asset={getImageUrl(sticker.image, { width: 100, height: 100, fit: 'cover' }) || ''}
+                                                                asset={sticker.image}
                                                                 alt="Sticker"
                                                                 fill
                                                                 sizes="48px"
