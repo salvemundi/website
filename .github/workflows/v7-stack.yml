@@ -37,8 +37,8 @@ on:
       - "apps/services/mcp-service/**"
       - "packages/**"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - "bun.lock"
+      - "bunfig.toml"
       - "docker-compose.yml"
       - ".github/workflows/v7-stack.yml"
   pull_request:
@@ -54,8 +54,8 @@ on:
       - "apps/services/mcp-service/**"
       - "packages/**"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - "bun.lock"
+      - "bunfig.toml"
       - "docker-compose.yml"
       - ".github/workflows/v7-stack.yml"
 
@@ -110,8 +110,7 @@ jobs:
 
           shared_exact = {
               "package.json",
-              "pnpm-lock.yaml",
-              "pnpm-workspace.yaml",
+              "bun.lock",
               ".github/workflows/v7-stack.yml",
           }
 
@@ -194,25 +193,29 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:packages
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - run: bun install --frozen-lockfile
       - name: Verify mobile activity administration and widget permissions
-        run: node --experimental-vm-modules --test apps/mobile/tests/mobile-admin*.test.mjs apps/mobile/tests/mobile-notification-preferences.test.mjs
+        run: bun test apps/mobile/tests/mobile-admin*.test.mjs apps/mobile/tests/mobile-notification-preferences.test.mjs
       - name: Verify notification pilot isolation and TestFlight gates
         run: |
           node --test apps/services/mobile-notification-service/test/*.test.mjs
           python3 -m unittest discover -s apps/mobile/deployment -p test_setup.py
-      - run: pnpm type-check
-      - run: pnpm lint
-      - run: pnpm knip
-      - run: pnpm --filter=@salvemundi/mcp-service test
-      - run: pnpm --filter=@salvemundi/logging test
-      - run: pnpm --filter=@salvemundi/azure-sync-service test
+      - run: bun run type-check
+      - run: bun run lint
+      - run: bun run knip
+      - run: bun run --filter=@salvemundi/mcp-service test
+      - run: bun run --filter=@salvemundi/logging test
+      - run: bun run --filter=@salvemundi/azure-sync-service test
 
   build-frontend:
     needs: prepare
@@ -478,7 +481,7 @@ jobs:
           docker compose --env-file ".env.${ENV_NAME}" pull
           echo "Running database migrations..."
           # -T and </dev/null prevent docker compose run from consuming the rest of the SSH heredoc stdin.
-          docker compose --env-file ".env.${ENV_NAME}" run --rm -T --no-deps --entrypoint node sync-service node_modules/@salvemundi/db/dist/migrate.js < /dev/null
+          docker compose --env-file ".env.${ENV_NAME}" run --rm -T --no-deps --entrypoint bun sync-service db/dist/migrate.js < /dev/null
           echo "Starting updated containers..."
           docker compose --env-file ".env.${ENV_NAME}" up -d
           docker compose --env-file ".env.${ENV_NAME}" ps
