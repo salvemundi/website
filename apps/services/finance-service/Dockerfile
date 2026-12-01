@@ -14,11 +14,13 @@ COPY apps/services/mobile-notification-service/package.json ./apps/services/mobi
 COPY apps/services/monitoring-service/package.json ./apps/services/monitoring-service/
 COPY packages/validations/package.json ./packages/validations/
 COPY packages/db/package.json ./packages/db/
+COPY packages/logging/package.json ./packages/logging/
 
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --production --frozen-lockfile --filter=@salvemundi/finance-service...
 
 COPY packages/db ./packages/db
 COPY packages/validations ./packages/validations
+COPY packages/logging ./packages/logging
 COPY apps/services/finance-service ./apps/services/finance-service
 RUN bun run --filter=@salvemundi/finance-service build
 

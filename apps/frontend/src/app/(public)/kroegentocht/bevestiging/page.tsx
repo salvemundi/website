@@ -54,8 +54,6 @@ export default async function KroegentochtConfirmationPage({ searchParams }: Pag
     return (
         <PublicPageShell
             title="Bevestiging Betaling"
-            backgroundImage="/img/backgrounds/Kroto2025.jpg"
-            imageFilter="brightness(0.55)"
         >
             <Container size="sm" py="xl">
                 <Center mih="75vh">

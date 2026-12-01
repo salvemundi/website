@@ -37,13 +37,8 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
     const slideUrls = banners.length
         ? [...banners]
             .sort((a, b) => a.display_order - b.display_order)
-            .map((b) => getImageUrl(b.afbeelding_id, {
-                width: 1200,
-                height: 800,
-                fit: 'cover',
-                quality: 90
-            }))
-        : [getImageUrl(null, { width: 1200, height: 800, quality: 90 })];
+            .map((b) => getImageUrl(b.afbeelding_id))
+        : [getImageUrl(null)];
 
     const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
     const nextEvent: Activiteit | null = activiteiten

@@ -59,7 +59,7 @@ export default function IntroConfidantsTab({ confidants, onSave, onDelete, savin
     const startEditing = (item: Partial<IntroConfidant>) => {
         setEditing(item);
         setImageFile(null);
-        setImagePreview(item.image ? getImageUrl(item.image, { width: 200, height: 200, fit: 'cover' }) : null);
+        setImagePreview(item.image ? getImageUrl(item.image) : null);
         setUploadError(null);
     };
 
@@ -177,7 +177,7 @@ export default function IntroConfidantsTab({ confidants, onSave, onDelete, savin
                                         }}
                                     >
                                         {imagePreview ? (
-                                            <Image unoptimized src={imagePreview} alt="Voorbeeld" width={100} height={100} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                            <Image unoptimized={imagePreview.startsWith('blob:') || imagePreview.startsWith('data:')} src={imagePreview} alt="Voorbeeld" width={100} height={100} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                         ) : (
                                             <ImageIcon size={24} opacity={0.4} />
                                         )}
@@ -279,7 +279,7 @@ export default function IntroConfidantsTab({ confidants, onSave, onDelete, savin
 
             <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
                 {confidants.map(item => {
-                    const imageUrl = item.image ? getImageUrl(item.image, { width: 100, height: 100, fit: 'cover' }) : null;
+                    const imageUrl = item.image ? getImageUrl(item.image) : null;
                     return (
                         <Card key={item.id} withBorder padding="lg">
                             <Stack justify="space-between" h="100%" gap="md">
@@ -299,7 +299,7 @@ export default function IntroConfidantsTab({ confidants, onSave, onDelete, savin
                                             }}
                                         >
                                             {imageUrl ? (
-                                                <Image unoptimized src={imageUrl} alt={item.name} width={100} height={100} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                <Image src={imageUrl} alt={item.name} width={100} height={100} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                             ) : (
                                                 <ImageIcon size={20} opacity={0.4} />
                                             )}

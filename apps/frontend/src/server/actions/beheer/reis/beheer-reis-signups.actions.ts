@@ -19,7 +19,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 
 export async function getTripSignups(tripId: number): Promise<TripSignup[]> {
     await requireBeheerFeature('reis');
@@ -46,11 +46,13 @@ export async function updateSignupStatus(
         const success = await updateTripSignupDb(signupId, { status: status as TripSignup['status'] });
         if (!success) throw new Error('Database update mislukt');
 
-        await logAuditAction('admin_trip_signup_status_updated', 'SUCCESS', {
-            context: 'reis',
-            signup_id: signupId,
-            old_status: oldStatus,
-            new_status: status
+        const signupLabel = `${signup.first_name || ''} ${signup.last_name || ''}`.trim() || `Aanmelding #${signupId}`;
+        await logFrontendAdminAction({
+            action: 'reis.signup.status_updated',
+            resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
+            before: { status: oldStatus },
+            after: { status },
+            metadata: { trip_id: signup.trip_id },
         });
 
         if (status === 'confirmed' && oldStatus !== 'confirmed' && signup.email) {
@@ -109,12 +111,27 @@ export async function deleteTripSignup(
     await requireBeheerFeature('reis');
 
     try {
+        const existing = await fetchTripSignupByIdDb(signupId);
         const success = await deleteTripSignupDb(signupId);
         if (!success) throw new Error('Database delete mislukt');
 
-        await logAuditAction('admin_trip_signup_deleted', 'SUCCESS', {
-            context: 'reis',
-            signup_id: signupId
+        const signupLabel = existing
+            ? `${existing.first_name || ''} ${existing.last_name || ''}`.trim() || `Aanmelding #${signupId}`
+            : `Aanmelding #${signupId}`;
+        await logFrontendAdminAction({
+            action: 'reis.signup.deleted',
+            resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
+            before: existing
+                ? {
+                    first_name: existing.first_name,
+                    last_name: existing.last_name,
+                    status: existing.status,
+                    role: existing.role,
+                    trip_id: existing.trip_id,
+                    deposit_paid: existing.deposit_paid,
+                    full_payment_paid: existing.full_payment_paid,
+                }
+                : undefined,
         });
 
         const { revalidatePath, revalidateTag } = await import('next/cache');
@@ -162,13 +179,33 @@ export async function updateTripSignup(
     }
 
     try {
+        const existing = await fetchTripSignupByIdDb(id);
         const success = await updateTripSignupDb(id, validated.data);
         if (!success) throw new Error('Database update mislukt');
 
-        await logAuditAction('admin_trip_signup_updated', 'SUCCESS', {
-            context: 'reis',
-            signup_id: id,
-            updates: validated.data
+        const firstName = validated.data.first_name ?? existing?.first_name ?? '';
+        const lastName = validated.data.last_name ?? existing?.last_name ?? '';
+        const signupLabel = `${firstName} ${lastName}`.trim() || `Aanmelding #${id}`;
+        await logFrontendAdminAction({
+            action: 'reis.signup.updated',
+            resource: { type: 'trip_signup', id: String(id), label: signupLabel },
+            before: existing
+                ? {
+                    first_name: existing.first_name,
+                    last_name: existing.last_name,
+                    email: existing.email,
+                    phone_number: existing.phone_number,
+                    willing_to_drive: existing.willing_to_drive,
+                    deposit_paid: existing.deposit_paid,
+                    full_payment_paid: existing.full_payment_paid,
+                    date_of_birth: existing.date_of_birth,
+                    status: existing.status,
+                    role: existing.role,
+                    allergies: existing.allergies,
+                    special_notes: existing.special_notes,
+                }
+                : undefined,
+            after: validated.data,
         });
 
         const { revalidatePath, revalidateTag } = await import('next/cache');
@@ -215,10 +252,15 @@ export async function updateSignupActivities(
             });
         }
 
-        await logAuditAction('admin_trip_signup_activities_updated', 'SUCCESS', {
-            context: 'reis',
-            signup_id: signupId,
-            activity_ids: activityIds
+        const existingSignup = await fetchTripSignupByIdDb(signupId).catch(() => null);
+        const signupLabel = existingSignup
+            ? `${existingSignup.first_name || ''} ${existingSignup.last_name || ''}`.trim() || `Aanmelding #${signupId}`
+            : `Aanmelding #${signupId}`;
+        await logFrontendAdminAction({
+            action: 'reis.signup.activities_updated',
+            resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
+            before: { activity_ids: currentActivityIds },
+            after: { activity_ids: activityIds },
         });
 
         revalidatePath('/beheer/reis');

@@ -8,6 +8,7 @@ import {
     getIntroParentSignups,
     getIntroPlanning,
     getIntroConfidants,
+    getIntroGallery,
     getIntroPlanningImage,
     getIntroInfoBooklet,
     getIntroQrScanCount,
@@ -25,11 +26,12 @@ export const metadata: Metadata = {
 };
 
 export default async function BeheerIntroPage() {
-    const [signups, parents, planning, confidants, settings, planningImage, infoBooklet, qrScanCount, groups, approvedOuders, attendanceVisible, signupSettings] = await Promise.all([
+    const [signups, parents, planning, confidants, gallery, settings, planningImage, infoBooklet, qrScanCount, groups, approvedOuders, attendanceVisible, signupSettings] = await Promise.all([
         getIntroSignups(),
         getIntroParentSignups(),
         getIntroPlanning(),
         getIntroConfidants(),
+        getIntroGallery(),
         getIntroSettings(),
         getIntroPlanningImage(),
         getIntroInfoBooklet(),
@@ -77,6 +79,7 @@ export default async function BeheerIntroPage() {
                     initialParents={parents}
                     initialPlanning={planning}
                     initialConfidants={confidants}
+                    initialGallery={gallery}
                     initialGroups={groups}
                     initialApprovedOuders={approvedOuders}
                     initialIntroVisible={introVisible}

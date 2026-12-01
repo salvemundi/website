@@ -88,3 +88,14 @@ test('shared pilot destination gate fails before DB connection on persisted anch
  assert.equal(pilotDestinationAllowed({...shared,DB_NAME:undefined}),false);
  assert.deepEqual(await run({...shared,MOBILE_NOTIFICATION_SHARED_DB_USER_ID:other},[]),{status:'unavailable'});
 });
+
+test('explicit TestFlight test selects production token only with shared pilot opt-in',async()=>{
+ for(const enabled of [false,true]){
+  const f=fixture('camel','shared-database');let sent=0;
+  f.db.exec("UPDATE mobile_devices SET apns_environment='production'");
+  try{
+   const result=await testDelivery(f.client,{...shared,MOBILE_APNS_ALLOW_PRODUCTION:'true',MOBILE_NOTIFICATION_TESTFLIGHT_PILOT:String(enabled)},async device=>{sent++;assert.equal(device.user_id,user);assert.equal(device.apns_environment,'production');return{status:200};});
+   assert.equal(result.status,enabled?'delivered':'unavailable');assert.equal(sent,enabled?1:0);
+  }finally{f.db.close();}
+ }
+});

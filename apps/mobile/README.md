@@ -11,13 +11,14 @@ identity, membership, pricing, capacity, payment and QR validity.
 | Path | What |
 | --- | --- |
 | [`docs/`](docs/) | Operator and setup documentation (see below) |
-| [`deployment/`](deployment/) | `setup.py` (focused acceptance setup actions run over SSH) and its Python tests `test_setup.py` |
+| [`deployment/`](deployment/) | `setup.py` (focused acceptance setup actions run over SSH) and its Python tests `test_setup.py`; `nginx-proxy-manager/` config for the public mobile paths |
 | [`tests/`](tests/) | Node tests for the mobile API/auth/admin/widget/preferences (`mobile-*.test.mjs`) |
 | [`docker-compose.mobile-acceptance.yml`](docker-compose.mobile-acceptance.yml) | Standalone opt-in compose file for the acceptance notification worker |
 
 ### Docs
 
 - [`mobile-acceptance.md`](docs/mobile-acceptance.md): overview of the acceptance boundary and checks
+- [`acc-public-mobile-access.md`](docs/acc-public-mobile-access.md): opening the mobile paths through the acc VPN, rate limits, log redaction, pilot sign-in allowlist
 - [`mobile-notifications-acceptance.md`](docs/mobile-notifications-acceptance.md): worker setup, APNs configuration, stop instructions
 - [`mobile-notification-readiness.md`](docs/mobile-notification-readiness.md): read-only readiness doctor
 - [`mobile-notifications-github-setup.md`](docs/mobile-notifications-github-setup.md): GitHub workflow driven setup

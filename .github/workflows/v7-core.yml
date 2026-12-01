@@ -12,12 +12,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: v7-core-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy-core:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: Production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Connect to NetBird VPN
         uses: Alemiz112/netbird-connect@v1
@@ -26,10 +31,13 @@ jobs:
           management-url: ${{ secrets.NETBIRD_MANAGEMENT_URL }}
 
       - name: Wait for VPN routing to be ready
+        env:
+          VPN_IP: ${{ secrets.VPN_IP }}
         run: |
-          echo "Waiting for SSH port on ${{ secrets.VPN_IP }} to be reachable..."
+          set -euo pipefail
+          echo "Waiting for SSH port on ${VPN_IP} to be reachable..."
           for i in {1..30}; do
-            if timeout 1 bash -c 'cat < /dev/null > /dev/tcp/${{ secrets.VPN_IP }}/22' >/dev/null 2>&1; then
+            if nc -z -w 1 "${VPN_IP}" 22; then
               echo "VPS SSH port is reachable!"
               exit 0
             fi
@@ -40,27 +48,44 @@ jobs:
           exit 1
 
       - name: Inject Redis Password into databases.json
+        env:
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
         run: |
-          sed "s/REDIS_PASSWORD_PLACEHOLDER/${{ secrets.REDIS_PASSWORD }}/g" infrastructure/databases.json.template > infrastructure/databases.json
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          template = Path("infrastructure/databases.json.template").read_text(encoding="utf-8")
+          rendered = template.replace("REDIS_PASSWORD_PLACEHOLDER", os.environ["REDIS_PASSWORD"])
+          Path("infrastructure/databases.json").write_text(rendered, encoding="utf-8")
+          PY
 
       - name: Setup SSH key
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
+          umask 077
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Copy Infrastructure files to VPS
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          VPN_IP: ${{ secrets.VPN_IP }}
         run: |
-          scp -i ~/.ssh/deploy_key infrastructure/docker-compose.yml ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}:/opt/salve-mundi-v7/infra/docker-compose.yml
-          scp -i ~/.ssh/deploy_key infrastructure/databases.json ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}:/opt/salve-mundi-v7/infra/databases.json
+          set -euo pipefail
+          scp -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key infrastructure/docker-compose.yml "${SSH_USER}@${VPN_IP}:/opt/salve-mundi-v7/infra/docker-compose.yml"
+          scp -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key infrastructure/databases.json "${SSH_USER}@${VPN_IP}:/opt/salve-mundi-v7/infra/databases.json"
 
       - name: Deploy Core Stack via SSH
         run: |
-          ssh -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }} bash << 'ENDSSH'
-          set -e
+          ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}" bash << 'ENDSSH'
+          set -euo pipefail
           cd /opt/salve-mundi-v7/infra
 
+          umask 077
           cat > .env << 'EOF'
           PUBLIC_URL="https://${{ secrets.DIRECTUS_HOST }}"
           CORS_ORIGIN="https://${{ secrets.DIRECTUS_HOST }}"
@@ -86,5 +111,10 @@ jobs:
           docker volume rm v7-core_v7_core_redisinsight_data || true
 
           docker compose -p v7-core up -d --remove-orphans
+          docker compose -p v7-core ps
           echo "--- Core Infrastructure Deployed ---"
           ENDSSH
+
+      - name: Cleanup runner SSH material
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts infrastructure/databases.json

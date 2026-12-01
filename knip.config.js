@@ -10,6 +10,9 @@ const config = {
       next: {
         entry: ["src/app/**/*.{ts,tsx}", "src/pages/**/*.{ts,tsx}", "next.config.ts"]
       },
+      ignore: [
+        "public/map/worker/**"
+      ],
       ignoreDependencies: [
         "@serwist/sw",
         "@serwist/webpack-plugin"
@@ -20,6 +23,7 @@ const config = {
       entry: ["src/index.ts", "src/server.ts"]
     },
     "packages/db": {},
+    "packages/logging": {},
     "packages/validations": {}
   }
 };

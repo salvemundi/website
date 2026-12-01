@@ -215,7 +215,6 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
                                                             alt="Preview"
                                                             fill
                                                             objectFit="contain"
-                                                            unoptimized
                                                         />
                                                         <Group
                                                             gap="xs"

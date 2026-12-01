@@ -2,6 +2,7 @@ import { safeConsoleError, logInfo, logWarn } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { ProvisionWorkerService } from './provision-worker.js';
 import { AuditService } from './audit.service.js';
+import { DbService } from './db.service.js';
 import { PaymentSuccessEventSchema } from '@salvemundi/validations';
 
 export class EventListenerService {
@@ -92,6 +93,9 @@ export class EventListenerService {
 
                             if (!res.ok) throw new Error(`Management service error: ${await res.text()}`);
 
+                            if (data.paymentId) {
+                                await DbService.markPaymentProcessed(data.paymentId);
+                            }
                             await AuditService.logMembershipProvisioning(data.email, data.firstName || '', data.lastName || '', data.paymentId);
                             logInfo('[event-listener.ts][handleEvent] ', `Triggered new user provisioning for ${data.email}`);
                         } else {
@@ -105,6 +109,7 @@ export class EventListenerService {
         } catch (error: unknown) {
             const typedError = error instanceof Error ? error : new Error(String(error));
             safeConsoleError('[event-listener.ts][handleEvent] ', `Error handling event: ${typedError.message}`);
+            await AuditService.logEventProcessingFailed(message.id, typedError);
         }
     }
 

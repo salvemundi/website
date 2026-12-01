@@ -329,7 +329,7 @@ export default function VacancySubmissionFormIsland() {
                                                     overflow: 'hidden',
                                                 }}
                                             >
-                                                <MediaAsset asset={imagePreview} alt="Voorbeeld" fill objectFit="cover" unoptimized />
+                                                <MediaAsset asset={imagePreview} alt="Voorbeeld" fill objectFit="cover" />
                                             </Box>
                                         )}
                                         <FileButton

@@ -1,7 +1,7 @@
 'use server';
 
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import type { EnrichedUser, ImpersonationInfo, ExtendedSession } from '@/types/auth';
+import type { EnrichedUser, ImpersonationInfo } from '@/types/auth';
 import { COMMITTEES, type BeheerFeature } from '@/shared/lib/permissions-config';
 import { checkFeatureAccess, getPermissions } from '@/shared/lib/permissions';
 import { fetchUserMetadataDb, fetchUserCommitteesDb } from "@/server/internal/leden/leden-db.utils";
@@ -11,6 +11,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { unstable_cache, revalidatePath, updateTag } from 'next/cache';
 import { isAccEnvironment } from '@/lib/config/feature-flags';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 
 type DirectusUserSelect = typeof schema.directus_users.$inferSelect;
 type CommitteeSelect = typeof schema.committees.$inferSelect;
@@ -107,16 +108,15 @@ export async function checkBeheerAccess() {
 
         // Resolve impersonation info from session first (most reliable), fall back to cookie if needed.
         let impersonationInfo: ImpersonationInfo | null = null;
-        const extendedSession = session as unknown as ExtendedSession | null;
 
-        if (extendedSession?.impersonatedBy) {
+        if (session.impersonatedBy) {
             impersonationInfo = {
-                id: extendedSession.impersonatedBy.id,
-                name: extendedSession.impersonatedBy.name,
-                email: extendedSession.impersonatedBy.email,
-                isNormallyAdmin: extendedSession.impersonatedBy.isNormallyAdmin,
-                targetName: extendedSession.user.name || extendedSession.user.email,
-                targetCommittees: extendedSession.user.committees?.map(c => c.name) || []
+                id: session.impersonatedBy.id,
+                name: session.impersonatedBy.name,
+                email: session.impersonatedBy.email,
+                isNormallyAdmin: session.impersonatedBy.isNormallyAdmin,
+                targetName: session.user.name || session.user.email,
+                targetCommittees: session.user.committees?.map(c => c.name) || []
             };
         } else {
             const cookieStore = await cookies();
@@ -239,6 +239,18 @@ export async function toggleFeatureFlag(
         for (const path of pathsToRevalidate) {
             revalidatePath(path);
         }
+
+        await logFrontendAdminAction({
+            action: 'systeem.feature_flag.toggled',
+            resource: {
+                type: 'feature_flag',
+                id: rows[0]?.id ? String(rows[0].id) : routeMatch,
+                label: `${name} (${routeMatch})`,
+            },
+            before: { is_active: oldStatus },
+            after: { is_active: newStatus },
+            metadata: { route_match: routeMatch, name },
+        });
 
         return { success: true, show: newStatus };
     } catch (error) {

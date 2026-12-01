@@ -4,8 +4,9 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { type DirectusUser } from '@salvemundi/validations/schema/members.zod';
 import { getRedis } from "@/server/auth/redis-client";
+import { getEnrichedSession } from "@/server/auth/auth-utils";
 import { checkBeheerAccess, enforceFeatureAccess } from "@/server/actions/beheer/beheer-utils.actions";
-import { logAuditAction } from "@/server/actions/infrastructure/audit.actions";
+import { logFrontendAdminAction } from "@/server/utils/audit-logger";
 import { safeConsoleError } from '@/server/utils/logger';
 
 const IMPERSONATION_TOKEN_COOKIE = 'directus_impersonation_token';
@@ -90,10 +91,11 @@ export async function setImpersonateToken(token: string) {
         revalidatePath('/beheer/impersonate');
         revalidatePath('/', 'layout');
 
-        await logAuditAction('admin_impersonation_started', 'INFO', {
-            target_id: targetUser.id,
-            target_name: finalTargetName,
-            started_by: adminName
+        await logFrontendAdminAction({
+            action: 'auth.impersonation.started',
+            actor: { type: 'user', id: user.id, label: adminName },
+            resource: { type: 'user', id: targetUser.id, label: finalTargetName },
+            metadata: { started_by: adminName, target_committees: targetCommittees },
         });
 
         return {
@@ -120,6 +122,17 @@ export async function clearImpersonateToken() {
         return { success: false, error: "Je bent niet in test modus of hebt onvoldoende rechten." };
     }
 
+    const sessionBeforeClear = await getEnrichedSession().catch(() => null);
+    const targetNameFromSession = sessionBeforeClear?.user
+        ? (sessionBeforeClear.user.name ||
+            `${sessionBeforeClear.user.first_name || ''} ${sessionBeforeClear.user.last_name || ''}`.trim() ||
+            sessionBeforeClear.user.email)
+        : null;
+    const endedById = sessionBeforeClear?.impersonatedBy?.id || (impersonation.id || null);
+    const endedByName = sessionBeforeClear?.impersonatedBy?.name || impersonation.name || 'Onbekend';
+    const targetUserId = sessionBeforeClear?.user.id ?? null;
+    const targetUserLabel = impersonation.targetName ?? targetNameFromSession ?? null;
+
     cookieStore.delete(IMPERSONATION_TOKEN_COOKIE);
     cookieStore.delete('impersonation_info');
 
@@ -135,8 +148,23 @@ export async function clearImpersonateToken() {
         await redis.del(`impersonation:${testToken}`);
     }
 
-    await logAuditAction('admin_impersonation_ended', 'INFO', {
-        ended_by: impersonation.name || 'Onbekend'
+    await logFrontendAdminAction({
+        action: 'auth.impersonation.ended',
+        actor: {
+            type: 'user',
+            id: targetUserId ?? endedById,
+            label: targetUserLabel || endedByName,
+        },
+        impersonatedBy: {
+            id: endedById,
+            label: endedByName,
+        },
+        resource: {
+            type: 'user',
+            id: targetUserId,
+            label: targetUserLabel,
+        },
+        metadata: { ended_by: endedByName },
     });
 
     revalidatePath('/beheer/impersonate');
