@@ -481,7 +481,7 @@ jobs:
           docker compose --env-file ".env.${ENV_NAME}" pull
           echo "Running database migrations..."
           # -T and </dev/null prevent docker compose run from consuming the rest of the SSH heredoc stdin.
-          docker compose --env-file ".env.${ENV_NAME}" run --rm -T --no-deps --entrypoint bun sync-service node_modules/@salvemundi/db/src/migrate.ts < /dev/null
+          docker compose --env-file ".env.${ENV_NAME}" run --rm -T --no-deps --entrypoint bun sync-service db/dist/migrate.js < /dev/null
           echo "Starting updated containers..."
           docker compose --env-file ".env.${ENV_NAME}" up -d
           docker compose --env-file ".env.${ENV_NAME}" ps
