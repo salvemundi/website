@@ -6,13 +6,15 @@
   "scripts": {
     "dev": "bun --watch src/server.ts",
     "type-check": "bun check",
-    "lint": "eslint src"
+    "lint": "eslint src test",
+    "test": "vitest run"
   },
   "dependencies": {
     "@azure/identity": "catalog:",
     "@directus/sdk": "catalog:",
     "@microsoft/microsoft-graph-client": "catalog:",
     "@salvemundi/db": "workspace:*",
+    "@salvemundi/logging": "workspace:*",
     "@salvemundi/validations": "workspace:*",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "5.1.1"
   }
 }

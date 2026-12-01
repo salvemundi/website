@@ -2,10 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { fetchPreorderByIdDb, fetchPreorderWithLinesDb, updatePreorderDb, restoreStockForLinesDb } from '@/server/internal/webshop/webshop-preorder-db.utils';;
+import { fetchPreorderByIdDb, fetchPreorderWithLinesDb, updatePreorderDb, restoreStockForLinesDb } from '@/server/internal/webshop/webshop-preorder-db.utils';
 import { webshopPreorderStatusUpdateSchema } from '@salvemundi/validations/schema/beheer-webshop.zod';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 
 export async function updatePreorderStatus(id: number, status: string) {
     await requireBeheerFeature('webshop');
@@ -27,7 +27,13 @@ export async function updatePreorderStatus(id: number, status: string) {
             if (preorderWithLines) await restoreStockForLinesDb(preorderWithLines.lines);
         }
 
-        await logAuditAction('admin_webshop_preorder_status_updated', 'SUCCESS', { preorder_id: id, status });
+        const preorderLabel = `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${id}`;
+        await logFrontendAdminAction({
+            action: 'webshop.preorder.status_updated',
+            resource: { type: 'webshop_preorder', id: String(id), label: preorderLabel },
+            before: existing ? { status: existing.status } : undefined,
+            after: { status: validated.data.status },
+        });
         revalidatePath('/beheer/webshop/bestellingen');
         return { success: true };
     } catch (error) {
@@ -40,13 +46,20 @@ export async function toggleOrderPickedUp(id: number, pickedUp: boolean) {
     await requireBeheerFeature('webshop_pickup');
 
     try {
+        const existing = await fetchPreorderByIdDb(id);
         const ok = await updatePreorderDb(id, {
             picked_up: pickedUp,
             picked_up_at: pickedUp ? new Date().toISOString() : null
         });
         if (!ok) throw new Error('Update failed');
 
-        await logAuditAction('admin_webshop_order_picked_up_toggled', 'SUCCESS', { preorder_id: id, picked_up: pickedUp });
+        const preorderLabel = `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${id}`;
+        await logFrontendAdminAction({
+            action: 'webshop.order.picked_up_toggled',
+            resource: { type: 'webshop_preorder', id: String(id), label: preorderLabel },
+            before: { picked_up: existing?.picked_up ?? !pickedUp },
+            after: { picked_up: pickedUp },
+        });
         revalidatePath('/beheer/webshop/afhalen');
         return { success: true };
     } catch (error) {

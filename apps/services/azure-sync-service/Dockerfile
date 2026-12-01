@@ -14,12 +14,14 @@ COPY apps/services/mobile-notification-service/package.json ./apps/services/mobi
 COPY apps/services/monitoring-service/package.json ./apps/services/monitoring-service/
 COPY packages/validations/package.json ./packages/validations/
 COPY packages/db/package.json ./packages/db/
+COPY packages/logging/package.json ./packages/logging/
 
 # TODO: use proper bun build
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --production --frozen-lockfile --filter=@salvemundi/azure-sync-service...
 
 COPY packages/db ./packages/db
 COPY packages/validations ./packages/validations
+COPY packages/logging ./packages/logging
 COPY apps/services/azure-sync-service ./apps/services/azure-sync-service
 
 FROM oven/bun:1.4.5-alpine AS runner

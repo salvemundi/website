@@ -12,6 +12,7 @@
     "@directus/sdk": "catalog:",
     "@mollie/api-client": "^4.5.0",
     "@salvemundi/db": "workspace:*",
+    "@salvemundi/logging": "workspace:*",
     "@salvemundi/validations": "workspace:*",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",

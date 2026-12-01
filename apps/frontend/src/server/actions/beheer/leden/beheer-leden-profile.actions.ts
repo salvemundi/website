@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
@@ -34,7 +34,7 @@ export async function updateMemberProfileAction(
 
     try {
         const user = await db.query.directus_users.findFirst({
-            columns: { email: true, entra_id: true },
+            columns: { email: true, entra_id: true, first_name: true, last_name: true, phone_number: true, date_of_birth: true },
             where: eq(schema.directus_users.id, directusUserId)
         });
         if (!user) return { success: false, error: 'Lid niet gevonden' };
@@ -70,10 +70,17 @@ export async function updateMemberProfileAction(
         const emailSlugForUpdate = user.email?.split('@')[0]?.replace(/\./g, '-') ?? directusUserId;
         revalidatePath(`/beheer/leden/${encodeURIComponent(emailSlugForUpdate)}`);
 
-        await logAuditAction('admin_member_profile_updated', 'SUCCESS', {
-            context: 'lidmaatschap',
-            member_id: directusUserId,
-            updates: payload
+        const memberLabel = `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || directusUserId;
+        await logFrontendAdminAction({
+            action: 'leden.profile.updated',
+            resource: { type: 'member', id: directusUserId, label: memberLabel },
+            before: {
+                first_name: user.first_name,
+                last_name: user.last_name,
+                phone_number: user.phone_number,
+                date_of_birth: user.date_of_birth,
+            },
+            after: payload,
         });
 
         return { success: true };

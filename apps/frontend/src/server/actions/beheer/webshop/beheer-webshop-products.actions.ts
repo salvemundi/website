@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { createDropWindowDb, updateDropWindowDb, deleteDropWindowDb, createProductDb, updateProductDb, deleteProductDb, fetchProductVariantsDb, createProductVariantDb, updateProductVariantDb, deleteProductVariantDb, fetchProductMediaDb, createProductMediaDb, deleteProductMediaDb } from '@/server/internal/webshop/webshop-product-db.utils';;
+import { fetchDropWindowByIdDb, fetchProductByIdDb, createDropWindowDb, updateDropWindowDb, deleteDropWindowDb, createProductDb, updateProductDb, deleteProductDb, fetchProductVariantsDb, createProductVariantDb, updateProductVariantDb, deleteProductVariantDb, fetchProductMediaDb, createProductMediaDb, deleteProductMediaDb } from '@/server/internal/webshop/webshop-product-db.utils';
 import {
     webshopDropWindowBeheerSchema,
     webshopProductBeheerSchema,
@@ -11,7 +11,7 @@ import {
     type WebshopProductVariantBeheer,
 } from '@salvemundi/validations/schema/beheer-webshop.zod';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { uploadToDirectus } from '@/server/utils/media';
 
 function revalidateWebshop() {
@@ -64,13 +64,25 @@ export async function saveDropWindow(formData: FormData) {
 
         if (idRaw) {
             const id = Number(idRaw);
+            const existing = await fetchDropWindowByIdDb(id);
             const ok = await updateDropWindowDb(id, data);
             if (!ok) throw new Error('Update failed');
-            await logAuditAction('admin_webshop_drop_window_updated', 'SUCCESS', { drop_window_id: id });
+            await logFrontendAdminAction({
+                action: 'webshop.drop_window.updated',
+                resource: { type: 'webshop_drop_window', id: String(id), label: data.name },
+                before: existing
+                    ? { name: existing.name, status: existing.status, opens_at: existing.opens_at, closes_at: existing.closes_at }
+                    : undefined,
+                after: { name: data.name, status: data.status, opens_at: data.opens_at, closes_at: data.closes_at },
+            });
         } else {
             const id = await createDropWindowDb(data);
             if (!id) throw new Error('Insert failed');
-            await logAuditAction('admin_webshop_drop_window_created', 'SUCCESS', { drop_window_id: id });
+            await logFrontendAdminAction({
+                action: 'webshop.drop_window.created',
+                resource: { type: 'webshop_drop_window', id: String(id), label: data.name },
+                after: { name: data.name, status: data.status, opens_at: data.opens_at, closes_at: data.closes_at },
+            });
         }
 
         revalidateWebshop();
@@ -84,8 +96,19 @@ export async function saveDropWindow(formData: FormData) {
 export async function deleteDropWindow(id: number) {
     await requireBeheerFeature('webshop');
     try {
+        const existing = await fetchDropWindowByIdDb(id);
         await deleteDropWindowDb(id);
-        await logAuditAction('admin_webshop_drop_window_deleted', 'SUCCESS', { drop_window_id: id });
+        await logFrontendAdminAction({
+            action: 'webshop.drop_window.deleted',
+            resource: {
+                type: 'webshop_drop_window',
+                id: String(id),
+                label: existing?.name ?? `Drop-window #${id}`,
+            },
+            before: existing
+                ? { name: existing.name, status: existing.status, opens_at: existing.opens_at, closes_at: existing.closes_at }
+                : undefined,
+        });
         revalidateWebshop();
         return { success: true };
     } catch (error) {
@@ -199,18 +222,57 @@ export async function saveProduct(formData: FormData) {
         let productId: number;
         if (idRaw) {
             productId = Number(idRaw);
+            const existing = await fetchProductByIdDb(productId);
             const ok = await updateProductDb(productId, dbData);
             if (!ok) throw new Error('Update failed');
 
             const existingMedia = await fetchProductMediaDb(productId);
             await Promise.all(existingMedia.map(m => deleteProductMediaDb(m.id)));
 
-            await logAuditAction('admin_webshop_product_updated', 'SUCCESS', { product_id: productId });
+            await logFrontendAdminAction({
+                action: 'webshop.product.updated',
+                resource: { type: 'webshop_product', id: String(productId), label: dbData.name },
+                before: existing
+                    ? {
+                        name: existing.name,
+                        slug: existing.slug,
+                        type: existing.type,
+                        price: existing.price,
+                        stock_quantity: existing.stock_quantity,
+                        max_orders: existing.max_orders,
+                        is_active: existing.is_active,
+                        drop_window_id: existing.drop_window_id,
+                    }
+                    : undefined,
+                after: {
+                    name: dbData.name,
+                    slug: dbData.slug,
+                    type: dbData.type,
+                    price: dbData.price,
+                    stock_quantity: dbData.stock_quantity,
+                    max_orders: dbData.max_orders,
+                    is_active: dbData.is_active,
+                    drop_window_id: dbData.drop_window_id,
+                },
+            });
         } else {
             const newId = await createProductDb(dbData);
             if (!newId) throw new Error('Insert failed');
             productId = newId;
-            await logAuditAction('admin_webshop_product_created', 'SUCCESS', { product_id: productId });
+            await logFrontendAdminAction({
+                action: 'webshop.product.created',
+                resource: { type: 'webshop_product', id: String(productId), label: dbData.name },
+                after: {
+                    name: dbData.name,
+                    slug: dbData.slug,
+                    type: dbData.type,
+                    price: dbData.price,
+                    stock_quantity: dbData.stock_quantity,
+                    max_orders: dbData.max_orders,
+                    is_active: dbData.is_active,
+                    drop_window_id: dbData.drop_window_id,
+                },
+            });
         }
 
         // Variants are matched on size/color and updated in place (not delete + recreate), so
@@ -243,8 +305,25 @@ export async function saveProduct(formData: FormData) {
 export async function deleteProduct(id: number) {
     await requireBeheerFeature('webshop');
     try {
+        const existing = await fetchProductByIdDb(id);
         await deleteProductDb(id);
-        await logAuditAction('admin_webshop_product_deleted', 'SUCCESS', { product_id: id });
+        await logFrontendAdminAction({
+            action: 'webshop.product.deleted',
+            resource: {
+                type: 'webshop_product',
+                id: String(id),
+                label: existing?.name ?? `Product #${id}`,
+            },
+            before: existing
+                ? {
+                    name: existing.name,
+                    slug: existing.slug,
+                    type: existing.type,
+                    price: existing.price,
+                    is_active: existing.is_active,
+                }
+                : undefined,
+        });
         revalidateWebshop();
         return { success: true };
     } catch (error) {
@@ -256,7 +335,19 @@ export async function deleteProduct(id: number) {
 export async function toggleProductActive(id: number, currentActive: boolean) {
     await requireBeheerFeature('webshop');
     try {
-        await updateProductDb(id, { is_active: !currentActive });
+        const existing = await fetchProductByIdDb(id);
+        const nextActive = !currentActive;
+        await updateProductDb(id, { is_active: nextActive });
+        await logFrontendAdminAction({
+            action: 'webshop.product.toggled',
+            resource: {
+                type: 'webshop_product',
+                id: String(id),
+                label: existing?.name ?? `Product #${id}`,
+            },
+            before: { is_active: existing?.is_active ?? currentActive },
+            after: { is_active: nextActive },
+        });
         revalidateWebshop();
         return { success: true };
     } catch (error) {

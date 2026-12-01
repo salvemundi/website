@@ -33,7 +33,7 @@ export async function databaseChecks(client, env) {
     try {
         const { rows } = await client.query('SELECT current_database() AS name');
         if (env.MOBILE_NOTIFICATION_SHARED_DB_PILOT === 'true') {
-            checks.push({ name: 'explicit single-account sandbox pilot on SHARED database (NOT isolated)', passed: sharedPilotAllowed(env) && env.MOBILE_ACCEPTANCE_DB_ISOLATION_CONFIRMED !== 'true' && rows[0]?.name === env.DB_NAME });
+            checks.push({ name: 'explicit single-account APNs pilot on SHARED database (NOT isolated)', passed: sharedPilotAllowed(env) && env.MOBILE_ACCEPTANCE_DB_ISOLATION_CONFIRMED !== 'true' && rows[0]?.name === env.DB_NAME });
         } else {
         checks.push({ name: 'acceptance database explicitly isolated from production', passed: env.MOBILE_ACCEPTANCE_DB_ISOLATION_CONFIRMED === 'true' && Boolean(env.PRODUCTION_DB_NAME) && typeof rows[0]?.name === 'string' && rows[0].name !== env.PRODUCTION_DB_NAME });
         }

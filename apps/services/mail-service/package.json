@@ -12,6 +12,7 @@
     "@azure/identity": "catalog:",
     "@fastify/rate-limit": "^11.0.0",
     "@salvemundi/db": "workspace:*",
+    "@salvemundi/logging": "workspace:*",
     "@salvemundi/validations": "workspace:*",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",

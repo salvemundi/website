@@ -1,31 +1,18 @@
-export function safeConsoleError(context: string, error?: unknown) {
-    let message: string;
+import { createServiceLogger } from '@salvemundi/logging';
+import { db } from '../services/db.js';
 
-    if (error instanceof Error) {
-        message = error.message;
-    } else if (typeof error === 'string') {
-        message = error;
-    } else if (typeof error === 'object' && error !== null) {
-        try {
-            message = JSON.stringify(error);
-        } catch {
-            message = '[Unserializable Object]';
-        }
-    } else if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint' || typeof error === 'symbol') {
-        message = String(error);
-    } else {
-        message = 'Onbekende fout';
-    }
+export const mailLogger = createServiceLogger('mail-service', { domain: 'mail' }, db);
 
-    console.error(`[${context}] ${message}`);
+export function safeConsoleError(context: string, error?: unknown): void {
+    mailLogger.safeConsoleError(context, error);
 }
 
 export function safeConsoleLog(message: string): void;
 export function safeConsoleLog(context: string, message: string): void;
-export function safeConsoleLog(contextOrMessage: string, message?: string) {
+export function safeConsoleLog(contextOrMessage: string, message?: string): void {
     if (message !== undefined) {
-        console.log(`[${contextOrMessage}] ${message}`);
+        mailLogger.logInfo(`[${contextOrMessage}] ${message}`);
     } else {
-        console.log(contextOrMessage);
+        mailLogger.logInfo(contextOrMessage);
     }
 }

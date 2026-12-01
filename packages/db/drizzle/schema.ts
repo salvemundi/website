@@ -1198,17 +1198,11 @@ export const events_members = pgTable("events_members", {
 
 export const hero_banners = pgTable("hero_banners", {
 	id: serial().primaryKey().notNull(),
-	user_created: uuid(),
 	date_created: timestamp({ withTimezone: true, mode: 'string' }),
 	image: uuid(),
 	sort: integer(),
 	title: varchar({ length: 255 }),
 }, (table) => [
-	foreignKey({
-			columns: [table.user_created],
-			foreignColumns: [directus_users.id],
-			name: "hero_banners_user_created_directus_users_id_fk"
-		}),
 	foreignKey({
 			columns: [table.image],
 			foreignColumns: [directus_files.id],
@@ -1674,7 +1668,39 @@ export const system_logs = pgTable("system_logs", {
 	payload: jsonb(),
 	created_at: timestamp({ mode: 'string' }).defaultNow(),
 	acknowledged_at: timestamp({ withTimezone: true, mode: 'string' }),
-});
+	environment: varchar({ length: 32 }),
+	stream: varchar({ length: 32 }),
+	domain: varchar({ length: 64 }),
+	action: varchar({ length: 128 }),
+	severity: varchar({ length: 20 }),
+	outcome: varchar({ length: 20 }),
+	actor_type: varchar({ length: 32 }),
+	actor_id: varchar({ length: 255 }),
+	actor_label: varchar({ length: 255 }),
+	impersonated_by_id: varchar({ length: 255 }),
+	impersonated_by_label: varchar({ length: 255 }),
+	resource_type: varchar({ length: 64 }),
+	resource_id: varchar({ length: 255 }),
+	resource_label: varchar({ length: 255 }),
+	summary: text(),
+	fingerprint: varchar({ length: 128 }),
+	diff: jsonb().$type<{ before?: Record<string, unknown>; after?: Record<string, unknown> }>(),
+	metadata: jsonb().$type<Record<string, unknown>>(),
+	resolved_at: timestamp({ withTimezone: true, mode: 'string' }),
+	resolved_by: varchar({ length: 255 }),
+	resolution_note: text(),
+}, (table) => [
+	index("idx_system_logs_created_at").using("btree", table.created_at.desc().nullsLast()),
+	index("idx_system_logs_stream_created").using("btree", table.stream.asc().nullsLast(), table.created_at.desc().nullsLast()),
+	index("idx_system_logs_domain_created").using("btree", table.domain.asc().nullsLast(), table.created_at.desc().nullsLast()),
+	index("idx_system_logs_action").using("btree", table.action.asc().nullsLast()),
+	index("idx_system_logs_severity_created").using("btree", table.severity.asc().nullsLast(), table.created_at.desc().nullsLast()),
+	index("idx_system_logs_fingerprint").using("btree", table.fingerprint.asc().nullsLast()),
+	index("idx_system_logs_resolved_at").using("btree", table.resolved_at.asc().nullsLast()),
+	index("idx_system_logs_open_alerts")
+		.using("btree", table.created_at.desc().nullsLast())
+		.where(sql`stream = 'alert' AND acknowledged_at IS NULL AND resolved_at IS NULL`),
+]);
 
 export const intro_confidants = pgTable("intro_confidants", {
 	id: serial().primaryKey().notNull(),
@@ -1778,9 +1804,11 @@ export const transactions = pgTable("transactions", {
 	mollie_id: varchar({ length: 255 }).notNull(),
 	access_token: uuid(),
 	webshop_preorder: integer(),
+	membership_processed_at: timestamp({ withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("idx_transactions_created_at").using("btree", table.created_at.asc().nullsLast().op("timestamptz_ops")),
 	index("idx_transactions_user_id").using("btree", table.user_id.asc().nullsLast().op("uuid_ops")),
+	index("idx_transactions_mollie_id").using("btree", table.mollie_id.asc().nullsLast()),
 	foreignKey({
 			columns: [table.user_id],
 			foreignColumns: [directus_users.id],
@@ -1974,6 +2002,21 @@ export const intro_settings = pgTable("intro_settings", {
 			foreignColumns: [directus_files.id],
 			name: "intro_settings_planning_image_foreign"
 		}).onDelete("set null"),
+]);
+
+export const intro_gallery = pgTable("intro_gallery", {
+	id: serial().primaryKey().notNull(),
+	image: uuid().notNull(),
+	alt: varchar({ length: 255 }),
+	sort_order: integer().default(0).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("idx_intro_gallery_sort").using("btree", table.sort_order.asc().nullsLast().op("int4_ops"), table.id.asc().nullsLast().op("int4_ops")),
+	foreignKey({
+			columns: [table.image],
+			foreignColumns: [directus_files.id],
+			name: "intro_gallery_image_directus_files_id_fk"
+		}).onDelete("cascade"),
 ]);
 
 export const directus_users = pgTable("directus_users", {

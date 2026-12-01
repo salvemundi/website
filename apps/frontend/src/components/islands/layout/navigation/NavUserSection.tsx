@@ -32,12 +32,15 @@ export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectio
                     component={Link}
                     href={ROUTES.ADMIN}
                     size="sm"
-                    leftSection={<Shield size={16} />}
+                    px={{ base: 'xs', md: 'sm' }}
                     aria-label="Beheer"
                 >
-                    <Text span visibleFrom="lg">
-                        Beheer
-                    </Text>
+                    <Group gap={8} wrap="nowrap">
+                        <Shield size={16} />
+                        <Text span visibleFrom="md" fz="sm" fw={600}>
+                            Beheer
+                        </Text>
+                    </Group>
                 </Button>
             )}
 
@@ -46,7 +49,10 @@ export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectio
                     component={Link}
                     href={ROUTES.ACCOUNT}
                     size="sm"
-                    leftSection={
+                    px={{ base: 'xs', md: 'sm' }}
+                    aria-label="Mijn profiel"
+                >
+                    <Group gap={8} wrap="nowrap">
                         <Avatar
                             src={user.avatar ? getImageUrl(user.avatar) : undefined}
                             alt={user.name || 'Profiel'}
@@ -55,12 +61,10 @@ export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectio
                         >
                             <User size={14} />
                         </Avatar>
-                    }
-                    aria-label="Mijn profiel"
-                >
-                    <Text span visibleFrom="lg">
-                        Mijn profiel
-                    </Text>
+                        <Text span visibleFrom="md" fz="sm" fw={600}>
+                            Mijn profiel
+                        </Text>
+                    </Group>
                 </Button>
             ) : (
                 <Button

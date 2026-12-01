@@ -1,20 +1,15 @@
-export function safeConsoleError(context: string, error?: unknown) {
-    let message: string;
+import { createServiceLogger, type DatabaseClient, type ServiceLogger } from '@salvemundi/logging';
+import { db } from '@salvemundi/db';
 
-    if (error instanceof Error) {
-        message = error.message;
-    } else if (typeof error === 'string') {
-        message = error;
-    } else if (typeof error === 'object' && error !== null) {
-        try {
-            message = JSON.stringify(error);
-        } catch {
-            message = '[Unserializable Object]';
-        }
-    } else if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint' || typeof error === 'symbol') {
-        message = String(error);
-    } else {
-        message = 'Onbekende fout';
+export const financeLogger = createServiceLogger('finance-service', { domain: 'finance' }, db);
+
+export function getFinanceLogger(targetDb?: DatabaseClient): ServiceLogger {
+    if (!targetDb || targetDb === db) {
+        return financeLogger;
     }
-    console.error(`[${context}] ${message}`);
+    return createServiceLogger('finance-service', { domain: 'finance' }, targetDb);
+}
+
+export function safeConsoleError(context: string, error?: unknown): void {
+    financeLogger.safeConsoleError(context, error);
 }

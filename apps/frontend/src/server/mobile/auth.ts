@@ -5,7 +5,7 @@ import { pool } from '@/lib/database/db';
 import { getRedis } from '@/server/auth/redis-client';
 import { MobileError, mobileResponse, readMobileJSON } from './http';
 import { MOBILE_CALLBACK, hashMobileToken, newOpaqueCode, validChallenge, verifyPKCE, validBrowserFlowCookie } from './security';
-import { createMobileSession, requireMobileUser } from './session';
+import { createMobileSession, requireMobileUser, requirePilotUser } from './session';
 import { rateLimit } from '@/server/utils/ratelimit';
 import { getSessionColumns } from './session-columns';
 
@@ -73,6 +73,7 @@ export async function completeMobileLogin(request: Request) {
         WHERE s.id=$1 AND s.${columns.userId}=$2 AND s.${columns.expiresAt} > NOW() AND u.status='active' AND s.id NOT LIKE 'mobile:%'
     `, [session.session.id, session.user.id]);
     if (!verified.rows[0]) throw new MobileError('unauthorized', 'Aanmelden mislukt.', 401);
+    requirePilotUser(verified.rows[0].user_id);
     if (await redis.getdel(`mobile:login:${flowId}`) !== raw) throw new MobileError('login_expired', 'Aanmeldsessie is al gebruikt.', 401);
     const code = newOpaqueCode();
     await redis.set(`mobile:grant:${hashMobileToken(code)}`, JSON.stringify({ ...flow, userId: verified.rows[0].user_id }), 'EX', 60);
