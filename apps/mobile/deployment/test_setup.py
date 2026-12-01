@@ -10,6 +10,29 @@ spec.loader.exec_module(setup)
 
 
 class SetupTests(unittest.TestCase):
+    def test_testflight_requires_explicit_shared_pilot(self):
+        base = {'action': 'check', 'commit': 'a' * 40, 'testflight_pilot': True}
+        with self.assertRaises(ValueError):
+            setup.validate(base)
+        setup.validate(dict(base, shared_database_pilot_ack=True, test_user_email='pilot@example.org'))
+        for value in ['true', 1, None]:
+            with self.assertRaises(ValueError):
+                setup.validate(dict(base, shared_database_pilot_ack=True, test_user_email='pilot@example.org', testflight_pilot=value))
+
+    def test_testflight_configuration_preserves_single_user_and_delivery_off(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(setup, 'ROOT', Path(directory)):
+            user = '00000000-0000-4000-8000-000000000001'
+            setup.configure({'testflight_pilot': True, 'shared_database_pilot_ack': True,
+                'test_user_ids': user, '_shared_user_id': user, '_shared_database_name': 'shared',
+                'key_id': 'ABCDEFGHIJ', 'team_id': 'ABCDEFGHIJ',
+                'private_key': '-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----'})
+            values = setup.read_selected_environment(setup.ROOT / '.env.mobile-acc', setup.MOBILE_KEYS)
+            self.assertEqual(values['MOBILE_APNS_ALLOW_PRODUCTION'], 'true')
+            self.assertEqual(values['MOBILE_NOTIFICATION_TESTFLIGHT_PILOT'], 'true')
+            self.assertEqual(values['MOBILE_NOTIFICATION_ALLOWED_USER_IDS'], user)
+            self.assertEqual(values['MOBILE_NOTIFICATION_SHARED_DB_USER_ID'], user)
+            self.assertEqual(values['MOBILE_NOTIFICATIONS_ENABLED'], 'false')
+
     def test_only_fixed_actions_and_commits(self):
         for action in setup.ACTIONS:
             value = {'action': action, 'commit': 'a' * 40, 'confirm_isolation': True}

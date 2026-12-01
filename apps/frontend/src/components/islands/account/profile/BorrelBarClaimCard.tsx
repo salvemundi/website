@@ -39,7 +39,7 @@ export default function BorrelBarClaimCard({ initialStatus }: BorrelBarClaimCard
 
     const hasClaimed = status.hasClaimed;
     const passUrl = status.passUrl;
-    const logoUrl = status.logoImageId ? getImageUrl(status.logoImageId, { width: 96, height: 96, fit: 'inside' }) : null;
+    const logoUrl = status.logoImageId ? getImageUrl(status.logoImageId) : null;
 
     return (
         <Stack gap={6} style={{ gridColumn: '1 / -1' }}>

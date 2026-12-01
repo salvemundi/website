@@ -101,8 +101,8 @@ export default function CoboBoardMembersGrid({ boardMembers: initialMembers, cob
                                                 src={getImageUrl(member.user.avatar)}
                                                 alt={memberName}
                                                 fill
+                                                sizes="128px"
                                                 style={{ objectFit: 'cover' }}
-                                                unoptimized
                                             />
                                         ) : (
                                             <Box pos="relative" w="100%" h="100%" p="md" style={{ opacity: 0.45 }}>

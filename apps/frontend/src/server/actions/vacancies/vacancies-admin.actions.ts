@@ -8,7 +8,7 @@ import {
     withAdminQueryAction,
     type ActionFieldErrors,
 } from '@/server/actions/action-wrapper';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import type { AdminVacancyDetailDTO, AdminVacancyListItemDTO } from '@/server/dto/vacancy.dto';
 import { extractBaseVacancyFormFields, extractVacancyAttachments } from './vacancy-form.utils';
 import { createVacancyService } from './vacancy-service.utils';
@@ -123,10 +123,23 @@ const executeCreateVacancy = withAdminAction<
             return { success: false, error: outcome.error };
         }
 
-        await logAuditAction('admin_vacancy_created', 'SUCCESS', {
-            context: 'vacature',
-            context_name: input.fields.title,
-            id: outcome.id,
+        await logFrontendAdminAction({
+            action: 'vacatures.vacancy.created',
+            resource: {
+                type: 'vacancy',
+                id: String(outcome.id),
+                label: input.fields.title,
+            },
+            after: {
+                title: input.fields.title,
+                company: input.fields.company,
+                type: input.fields.type,
+                location: input.fields.location,
+                is_visible: input.fields.is_visible,
+                employment_type: input.fields.employment_type,
+                working_hours: input.fields.working_hours,
+                salary: input.fields.salary,
+            },
         });
         revalidateVacancyPaths();
         return { success: true, id: outcome.id };
@@ -162,7 +175,9 @@ const executeUpdateVacancy = withAdminAction<
     validationErrorMessage: 'Ongeldige invoer.',
     fallbackErrorMessage: 'Bijwerken van de vacature is mislukt.',
     handler: async (input) => {
-        const outcome = await createVacancyService().updateVacancy({
+        const service = createVacancyService();
+        const existing = await service.getAdminVacancyById(input.id).catch(() => null);
+        const outcome = await service.updateVacancy({
             id: input.id,
             data: input.fields,
             imageFile: input.imageFile,
@@ -175,10 +190,39 @@ const executeUpdateVacancy = withAdminAction<
             return { success: false, error: outcome.error };
         }
 
-        await logAuditAction('admin_vacancy_updated', 'SUCCESS', {
-            context: 'vacature',
-            context_name: input.fields.title,
-            id: input.id,
+        await logFrontendAdminAction({
+            action: 'vacatures.vacancy.updated',
+            resource: {
+                type: 'vacancy',
+                id: String(input.id),
+                label: input.fields.title,
+            },
+            before: existing
+                ? {
+                    title: existing.title,
+                    company: existing.company,
+                    type: existing.type,
+                    location: existing.location,
+                    is_visible: existing.is_visible,
+                    employment_type: existing.employment_type,
+                    working_hours: existing.working_hours,
+                    salary: existing.salary,
+                    skills: existing.skills,
+                    directions: existing.directions,
+                }
+                : undefined,
+            after: {
+                title: input.fields.title,
+                company: input.fields.company,
+                type: input.fields.type,
+                location: input.fields.location,
+                is_visible: input.fields.is_visible,
+                employment_type: input.fields.employment_type,
+                working_hours: input.fields.working_hours,
+                salary: input.fields.salary,
+                skills: input.fields.skills,
+                directions: input.fields.directions,
+            },
         });
         revalidateVacancyPaths();
         return { success: true };
@@ -192,12 +236,30 @@ const executeDeleteVacancy = withAdminAction<number, number, DeleteVacancyResult
     validationErrorMessage: 'Ongeldig vacature-ID.',
     fallbackErrorMessage: 'Verwijderen van de vacature is mislukt.',
     handler: async (id) => {
-        const outcome = await createVacancyService().deleteVacancy(id);
+        const service = createVacancyService();
+        const existing = await service.getAdminVacancyById(id).catch(() => null);
+        const outcome = await service.deleteVacancy(id);
         if (!outcome.success) {
             return { success: false, error: outcome.error };
         }
 
-        await logAuditAction('admin_vacancy_deleted', 'SUCCESS', { context: 'vacature', id });
+        await logFrontendAdminAction({
+            action: 'vacatures.vacancy.deleted',
+            resource: {
+                type: 'vacancy',
+                id: String(id),
+                label: existing?.title ?? `Vacature #${id}`,
+            },
+            before: existing
+                ? {
+                    title: existing.title,
+                    company: existing.company,
+                    type: existing.type,
+                    location: existing.location,
+                    is_visible: existing.is_visible,
+                }
+                : undefined,
+        });
         revalidateVacancyPaths();
         return { success: true };
     },
@@ -215,11 +277,16 @@ const executeApproveSubmission = withAdminAction<number, number, ApproveSubmissi
             return { success: false, error: outcome.error };
         }
 
-        await logAuditAction('admin_vacancy_submission_approved', 'SUCCESS', {
-            context: 'vacature',
-            context_name: outcome.title,
-            id: submissionId,
-            vacancy_id: outcome.vacancyId,
+        await logFrontendAdminAction({
+            action: 'vacatures.submission.approved',
+            resource: {
+                type: 'vacancy_submission',
+                id: String(submissionId),
+                label: outcome.title,
+            },
+            before: { status: 'pending_review' },
+            after: { status: 'approved', vacancy_id: outcome.vacancyId },
+            metadata: { vacancy_id: outcome.vacancyId },
         });
         revalidateVacancyPaths();
         return { success: true, vacancyId: outcome.vacancyId };
@@ -246,10 +313,16 @@ const executeRejectSubmission = withAdminAction<
             return { success: false, error: outcome.error };
         }
 
-        await logAuditAction('admin_vacancy_submission_rejected', 'SUCCESS', {
-            context: 'vacature',
-            context_name: outcome.title,
-            id: input.submissionId,
+        await logFrontendAdminAction({
+            action: 'vacatures.submission.rejected',
+            resource: {
+                type: 'vacancy_submission',
+                id: String(input.submissionId),
+                label: outcome.title,
+            },
+            before: { status: 'pending_review' },
+            after: { status: 'rejected', reason: input.reason },
+            metadata: { reason: input.reason },
         });
         revalidateVacancyPaths();
         return { success: true };
@@ -268,10 +341,14 @@ const executeDeleteSubmission = withAdminAction<number, number, DeleteSubmission
             return { success: false, error: outcome.error };
         }
 
-        await logAuditAction('admin_vacancy_submission_deleted', 'SUCCESS', {
-            context: 'vacature',
-            context_name: outcome.title,
-            id: submissionId,
+        await logFrontendAdminAction({
+            action: 'vacatures.submission.deleted',
+            resource: {
+                type: 'vacancy_submission',
+                id: String(submissionId),
+                label: outcome.title,
+            },
+            before: { title: outcome.title },
         });
         revalidateVacancyPaths();
         return { success: true };

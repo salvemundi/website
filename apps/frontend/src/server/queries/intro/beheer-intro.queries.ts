@@ -4,6 +4,7 @@ import { desc, asc, eq, sql, inArray } from 'drizzle-orm';
 import {
     type IntroPlanningItem,
     type IntroConfidant,
+    type IntroGalleryItem,
     type IntroGroupWithDetails,
     type IntroGroupMemberWithAttendance,
     type IntroGroupAttendanceStatus,
@@ -112,6 +113,27 @@ export async function getIntroConfidantsInternal(activeOnly = false): Promise<In
     } catch (error) {
         safeConsoleError('[beheer-intro.queries.ts][getIntroConfidantsInternal] failed:', error);
         throw new Error('Kon vertrouwenspersonen niet ophalen');
+    }
+}
+
+export async function getIntroGalleryInternal(): Promise<IntroGalleryItem[]> {
+    try {
+        const rows = await db
+            .select({
+                id: schema.intro_gallery.id,
+                image: schema.intro_gallery.image,
+                alt: schema.intro_gallery.alt,
+                sort_order: schema.intro_gallery.sort_order,
+                created_at: schema.intro_gallery.created_at,
+            })
+            .from(schema.intro_gallery)
+            .orderBy(asc(schema.intro_gallery.sort_order), asc(schema.intro_gallery.id))
+            .limit(100);
+
+        return rows;
+    } catch (error) {
+        safeConsoleError('[beheer-intro.queries.ts][getIntroGalleryInternal] failed:', error);
+        return [];
     }
 }
 

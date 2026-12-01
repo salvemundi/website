@@ -15,6 +15,7 @@ COPY apps/services/mobile-notification-service/package.json ./apps/services/mobi
 COPY apps/services/monitoring-service/package.json ./apps/services/monitoring-service/
 COPY packages/validations/package.json ./packages/validations/
 COPY packages/db/package.json ./packages/db/
+COPY packages/logging/package.json ./packages/logging/
 
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --frozen-lockfile --filter=@salvemundi/mail-service...
 
@@ -23,6 +24,9 @@ RUN bun run --filter=@salvemundi/db build
 
 COPY packages/validations ./packages/validations
 RUN bun run --filter=@salvemundi/validations build
+
+COPY packages/logging ./packages/logging
+RUN bun run --filter=@salvemundi/logging build
 
 COPY apps/services/mail-service ./apps/services/mail-service
 RUN bun run --filter=@salvemundi/mail-service build

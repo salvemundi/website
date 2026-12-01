@@ -58,6 +58,7 @@ async function harness() {
  synthetic(resolve(source,'server/utils/logger.ts'),{safeConsoleError(){}});
  synthetic(resolve(source,'server/auth/redis-client.ts'),{getRedis:async()=>({eval:async()=>1})});
  synthetic(resolve(source,'server/queries/audit/audit.queries.ts'),{insertSystemLogInternal:async entry=>state.audit.push(entry)});
+ synthetic(resolve(source,'server/utils/audit-logger.ts'),{logFrontendAdminAction:async entry=>state.audit.push(entry)});
  synthetic(resolve(source,'server/utils/media.ts'),{uploadToDirectus:async file=>file.size>10*1024*1024?{success:false,error:'too large'}:{success:true,id:'fixture-image-id'}});
  synthetic(resolve(source,'server/internal/activiteiten/activiteiten.utils.ts'),{getInternalHeaders:()=>({'Content-Type':'application/json'}),fetchWithTimeout:async(url,options)=>{state.mail.push({url,body:JSON.parse(options.body)});return new Response('{}',{status:200});}});
  synthetic(resolve(source,'server/internal/leden/leden-db.utils.ts'),{fetchUserCommitteesDb:async()=>{state.reads++;return state.committees;}});
@@ -124,7 +125,7 @@ test('event creation/edit validates destination, prices, dates and scheduled pub
  h.state.failWrite=true;assert.equal((await h.call('activityAdminUpdate',[id],h.form({title:'Failed rename'}),'PATCH')).status,503);
  assert.equal(h.db.prepare('SELECT COUNT(*) AS n FROM events WHERE name=?').get('Failed rename').n,0);
  const updated=await h.call('activityAdminUpdate',[id],h.form({title:'Published rename',status:'published'}),'PATCH');assert.equal(updated.status,200);assert.equal((await updated.json()).data.form.publishAt,null);
- assert.ok(h.state.audit.every(entry=>entry.payload.admin_id===userID));
+ assert.ok(h.state.audit.every(entry=>(entry.actor?.id??entry.payload?.admin_id)===userID));
 });
 test('manual member fields are canonical, paid/no charge, duplicates blocked; scoped cancellation only',async()=>{
  const h=await harness();const tx=h.db.prepare('SELECT COUNT(*) AS n FROM transactions').get().n;
