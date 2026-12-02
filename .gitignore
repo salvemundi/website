@@ -62,6 +62,7 @@ apps/frontend/public/sw.js
 apps/frontend/public/sw.js.map
 .pnpm-store
 playwright-report/
+apps/frontend/playwright/*
 scripts/
 .antigravity/
 .agents/
