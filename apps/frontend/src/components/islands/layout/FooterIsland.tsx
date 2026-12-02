@@ -32,6 +32,7 @@ interface FooterIslandProps {
     documents: Document[];
     disabledRoutes?: string[];
     committees: Committee[];
+    initialIsAuthenticated?: boolean;
 }
 
 function cleanCommitteeName(name: string): string {
@@ -76,6 +77,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
     documents,
     disabledRoutes = [],
     committees,
+    initialIsAuthenticated = false,
 }) => {
     const assetUrl = '/api/assets';
 
@@ -127,6 +129,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                     <Box key={link.href} ta="center" role="listitem">
                                         <ActiveLink
                                             href={link.href}
+                                            prefetch={false}
                                             data-footer-link=""
                                         >
                                             {link.name}
@@ -158,6 +161,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                         <Box key={committee.id} ta="center" role="listitem">
                                             <ActiveLink
                                                 href={`${ROUTES.COMMITTEES}/${slug}`}
+                                                prefetch={false}
                                                 data-footer-link=""
                                             >
                                                 {cleaned}
@@ -197,7 +201,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                         </Anchor>
                                     </Box>
 
-                                    <FooterWhatsAppLink />
+                                    <FooterWhatsAppLink initialIsAuthenticated={initialIsAuthenticated} />
                                 </Stack>
                             </FooterSection>
 

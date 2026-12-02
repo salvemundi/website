@@ -14,10 +14,12 @@ export type HeroNextEvent = Pick<Activiteit, 'name' | 'custom_url' | 'event_date
 
 interface HeroCtaCardProps {
     nextEvent: HeroNextEvent | null;
+    initialIsAuthenticated?: boolean;
 }
 
-export function HeroCtaCard({ nextEvent }: HeroCtaCardProps) {
-    const { isAuthenticated } = useAuth();
+export function HeroCtaCard({ nextEvent, initialIsAuthenticated = false }: HeroCtaCardProps) {
+    const { isAuthenticated: clientIsAuthenticated, isPending } = useAuth();
+    const isAuthenticated = isPending ? initialIsAuthenticated : clientIsAuthenticated;
 
     if (!isAuthenticated) {
         return (

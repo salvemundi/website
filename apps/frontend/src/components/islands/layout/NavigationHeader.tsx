@@ -54,19 +54,27 @@ interface NavigationHeaderProps {
     disabledRoutes?: string[];
     initialSession?: ExtendedSession | null;
     canAccessAdmin?: boolean;
+    nonce?: string;
 }
 
 const NavigationHeader = ({
     disabledRoutes = [],
     initialSession,
-    canAccessAdmin: initialCanAccessAdmin = false
+    canAccessAdmin: initialCanAccessAdmin = false,
+    nonce
 }: NavigationHeaderProps) => {
     const pathname = usePathname() || '/';
-    const { user: clientUser } = useAuth();
-    const user = initialSession?.user ?? clientUser;
+    const { user: clientUser, isPending } = useAuth();
+    const user = isPending ? (initialSession?.user ?? null) : (clientUser ?? null);
     const isAuthenticated = !!user;
 
-    const canAccessAdmin = !!(initialCanAccessAdmin || user?.permissions?.includes('ict') || (user?.committees && user.committees.length > 0));
+    const canAccessAdmin = Boolean(
+        user && (
+            initialCanAccessAdmin ||
+            user.permissions?.includes('ict') ||
+            (user.committees && user.committees.length > 0)
+        )
+    );
 
     const navItems = useMemo(() => getPublicNavRoutes(disabledRoutes), [disabledRoutes]);
     const navRef = useRef<HTMLDivElement | null>(null);
@@ -203,6 +211,7 @@ const NavigationHeader = ({
                                 >
                                     <Link
                                         href={link.href}
+                                        prefetch={false}
                                         aria-current={active ? 'page' : undefined}
                                         data-header-nav-link
                                     >
@@ -290,6 +299,7 @@ const NavigationHeader = ({
                                                 key={link.href}
                                                 component={Link}
                                                 href={link.href}
+                                                prefetch={false}
                                                 py={8}
                                                 px={12}
                                                 fz="sm"
@@ -309,7 +319,7 @@ const NavigationHeader = ({
                     </Group>
                 </Box>
 
-                <script>{SYNC_LAYOUT_SCRIPT}</script>
+                <script nonce={nonce}>{SYNC_LAYOUT_SCRIPT}</script>
 
                 <Group gap="xs" wrap="nowrap" justify="flex-end" style={{ flexShrink: 0 }}>
                     <NavUserSection

@@ -58,6 +58,8 @@ services:
       --requirepass ${REDIS_PASSWORD}
       --maxmemory 384mb
       --maxmemory-policy volatile-lru
+      --appendonly yes
+      --appendfsync everysec
     ports:
       - "${VPN_IP:-127.0.0.1}:6379:6379"
     healthcheck:

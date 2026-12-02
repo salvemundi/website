@@ -50,7 +50,7 @@ export const CommitteeCard = ({
     const imageUrl = getImageUrl(committee.image);
 
     return (
-        <Anchor component={NextLink} href={`/commissies/${slug}`} underline="never" h="100%" display="block">
+        <Anchor component={NextLink} href={`/commissies/${slug}`} prefetch={false} underline="never" h="100%" display="block">
             <Card
                 h="100%"
                 padding="lg"

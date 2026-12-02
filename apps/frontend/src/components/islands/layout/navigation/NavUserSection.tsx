@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { User, Shield } from 'lucide-react';
 import { Avatar, Button, Group, Text } from '@mantine/core';
 import { authClient } from '@/lib/auth';
@@ -18,9 +18,11 @@ interface NavUserSectionProps {
 }
 
 export function NavUserSection({ initialSession, user: propUser, canAccessAdmin }: NavUserSectionProps) {
-    const { user: clientUser } = useAuth();
+    const { user: clientUser, isPending } = useAuth();
 
-    const user = propUser ?? initialSession?.user ?? clientUser ?? null;
+    const user = propUser !== undefined
+        ? propUser
+        : (isPending ? (initialSession?.user ?? null) : (clientUser ?? null));
     const isAuthenticated = !!user;
 
     const showAdmin = isAuthenticated && canAccessAdmin;

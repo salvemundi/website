@@ -21,9 +21,10 @@ const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.Hero
 interface HeroIslandProps {
     banners?: HeroBanner[];
     activiteiten?: Activiteit[];
+    initialIsAuthenticated?: boolean;
 }
 
-export function HeroIsland({ banners = [], activiteiten = [] }: HeroIslandProps) {
+export function HeroIsland({ banners = [], activiteiten = [], initialIsAuthenticated = false }: HeroIslandProps) {
     const slideUrls = banners.length
         ? [...banners]
             .sort((a, b) => a.display_order - b.display_order)
@@ -65,7 +66,7 @@ export function HeroIsland({ banners = [], activiteiten = [] }: HeroIslandProps)
                             </Text>
                         </Stack>
 
-                        <HeroCtaCard nextEvent={nextEvent} />
+                        <HeroCtaCard nextEvent={nextEvent} initialIsAuthenticated={initialIsAuthenticated} />
                     </Stack>
                 </GridCol>
 

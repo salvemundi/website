@@ -478,6 +478,10 @@ a:hover [data-nav-underline],
   }
 }
 
+.mantine-Button-root[data-variant="filled"] {
+  --mantine-color-dimmed: color-mix(in srgb, var(--button-color, #ffffff) 78%, transparent);
+}
+
 a:has(> .mantine-Card-root),
 a:has(> .mantine-Paper-root) {
   display: block;
@@ -501,8 +505,25 @@ button:hover .mantine-Paper-root,
 .mantine-Card-root[style*="cursor: pointer"]:hover {
   transform: var(--card-hover-transform);
   box-shadow: var(--mantine-shadow-lg);
-  background-color: color-mix(in srgb, var(--mantine-color-brand-filled) 14%, var(--mantine-color-default)) !important;
+}
+
+a:hover .mantine-Card-root:not([data-branded-surface]),
+a:hover .mantine-Paper-root:not([data-branded-surface]),
+button:hover .mantine-Card-root:not([data-branded-surface]),
+button:hover .mantine-Paper-root:not([data-branded-surface]),
+.mantine-Card-root[role="button"]:not([data-branded-surface]):hover,
+.mantine-Card-root[style*="cursor: pointer"]:not([data-branded-surface]):hover {
+  --paper-bg: color-mix(in srgb, var(--mantine-color-brand-filled) 14%, var(--mantine-color-default));
   border-color: var(--mantine-color-brand-filled);
+}
+
+a:hover .mantine-Card-root[data-branded-surface],
+a:hover .mantine-Paper-root[data-branded-surface],
+button:hover .mantine-Card-root[data-branded-surface],
+button:hover .mantine-Paper-root[data-branded-surface],
+.mantine-Card-root[role="button"][data-branded-surface]:hover,
+.mantine-Card-root[style*="cursor: pointer"][data-branded-surface]:hover {
+  filter: brightness(1.06);
 }
 
 a:active .mantine-Card-root,
