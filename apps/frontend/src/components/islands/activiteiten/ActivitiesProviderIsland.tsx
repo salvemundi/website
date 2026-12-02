@@ -58,6 +58,9 @@ export default function ActivitiesProviderIsland({
                     setAllEvents(fetched);
                     setHasLoadedPast(true);
                 })
+                .catch(() => {
+                    setShowPastActivitiesState(false);
+                })
                 .finally(() => {
                     setIsLoadingPast(false);
                 });
@@ -221,7 +224,7 @@ export default function ActivitiesProviderIsland({
             {selectedDay && (
                 <DayDetails
                     selectedDay={selectedDay}
-                    activities={allEvents}
+                    activities={filteredEvents}
                     onClose={() => setSelectedDay(null)}
                     onEventClick={handleShowDetails}
                 />

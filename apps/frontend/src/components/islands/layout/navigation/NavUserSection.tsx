@@ -2,7 +2,6 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { User, Shield } from 'lucide-react';
 import { Avatar, Button, Group, Text } from '@mantine/core';
 import { authClient } from '@/lib/auth';
@@ -19,7 +18,6 @@ interface NavUserSectionProps {
 }
 
 export function NavUserSection({ initialSession, user: propUser, canAccessAdmin }: NavUserSectionProps) {
-    const searchParams = useSearchParams();
     const { user: clientUser } = useAuth();
 
     const user = propUser ?? initialSession?.user ?? clientUser ?? null;
@@ -72,9 +70,10 @@ export function NavUserSection({ initialSession, user: propUser, canAccessAdmin 
                 <Button
                     size="sm"
                     onClick={() => {
+                        const params = new URLSearchParams(window.location.search);
                         void authClient.signIn.social({
                             provider: 'microsoft',
-                            callbackURL: getLoginCallbackURL(searchParams.get('callbackURL'), ROUTES.MEMBERSHIP)
+                            callbackURL: getLoginCallbackURL(params.get('callbackURL'), ROUTES.MEMBERSHIP)
                         });
                     }}
                     type="button"

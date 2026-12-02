@@ -11,9 +11,13 @@ export function ImpersonationStatusClient() {
     const [impersonation, setImpersonation] = useState<ImpersonationInfo | null>(null);
 
     const userId = user?.id ?? null;
+    const canPotentiallyImpersonate = Boolean(
+        user?.permissions?.includes('ict') ||
+        (user?.committees && user.committees.length > 0)
+    );
 
     useEffect(() => {
-        if (!isAuthenticated || !userId) {
+        if (!isAuthenticated || !userId || !canPotentiallyImpersonate) {
             setImpersonation(null);
             return;
         }
@@ -34,7 +38,7 @@ export function ImpersonationStatusClient() {
         return () => {
             cancelled = true;
         };
-    }, [isAuthenticated, userId]);
+    }, [isAuthenticated, userId, canPotentiallyImpersonate]);
 
     if (!impersonation || !impersonation.targetName) return null;
 

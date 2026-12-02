@@ -7,23 +7,14 @@ import { applySecurityHeaders, generateCspNonce } from '@/server/security/securi
 import { sessionService } from '@/server/security/SessionService';
 import { mobileEnabled } from '@/server/mobile/policy';
 
+// Strictly session-independent public routes where SSR HTML contains zero user-specific data
+// (any auth UI in header/footer/hero hydrates client-side via useAuth()).
 const CACHEABLE_PUBLIC_EXACT_PATHS = new Set<string>([
     '/',
-    '/activiteiten',
     '/commissies',
     '/commissies/bestuur',
     '/commissies/oud-besturen',
-    '/clubs',
-    '/contact',
-    '/lidmaatschap',
     '/safe-havens',
-    '/intro',
-    '/reis',
-    '/merch',
-    '/stickers',
-    '/bijbanenbank',
-    '/kroegentocht',
-    '/cobo',
     '/qr-generator',
 ]);
 
@@ -34,7 +25,7 @@ function isCacheablePublicPath(pathname: string): boolean {
     if (CACHEABLE_PUBLIC_EXACT_PATHS.has(pathname)) {
         return true;
     }
-    return pathname.startsWith('/commissies/') || pathname.startsWith('/activiteiten/');
+    return pathname.startsWith('/commissies/');
 }
 
 function hasSessionOrPersonalizationCookie(request: NextRequest): boolean {

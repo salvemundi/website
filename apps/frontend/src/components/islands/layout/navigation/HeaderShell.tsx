@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Box, Flex } from '@mantine/core';
 import { authClient } from '@/lib/auth';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -14,23 +14,23 @@ interface HeaderShellProps {
 export function HeaderShell({ children, mobileMenu }: HeaderShellProps) {
     const pathname = usePathname();
     const router = useRouter();
-    const searchParams = useSearchParams();
     const [isScrolled, setIsScrolled] = useState(false);
     const [mounted, setMounted] = useState(false);
     const headerRef = useRef<HTMLElement | null>(null);
- 
+
     useEffect(() => {
-        const needLogin = searchParams.get('needLogin');
-        const callbackURL = searchParams.get('callbackURL') || '/lidmaatschap';
- 
+        const params = new URLSearchParams(window.location.search);
+        const needLogin = params.get('needLogin');
+        const callbackURL = params.get('callbackURL') || '/lidmaatschap';
+
         if (needLogin === 'true') {
             router.replace(pathname || '/');
-            authClient.signIn.social({ 
-                provider: 'microsoft', 
+            authClient.signIn.social({
+                provider: 'microsoft',
                 callbackURL
             }).catch(err => safeConsoleError('[HeaderShell.tsx][HeaderShell] [useEffect:Auto-login] Error during social sign-in', err));
         }
-    }, [searchParams, pathname, router]);
+    }, [pathname, router]);
  
     useEffect(() => {
         setMounted(true);
