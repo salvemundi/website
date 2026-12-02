@@ -24,7 +24,6 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@types/qrcode": "catalog:",
     "typescript": "catalog:"
   }
 }
