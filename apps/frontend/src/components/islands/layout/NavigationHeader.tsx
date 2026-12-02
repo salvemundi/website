@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Box, Group, Text, Menu, UnstyledButton } from '@mantine/core';
@@ -18,6 +18,7 @@ import { BRAND_CONFIG } from '@/lib/config/brand';
 
 const NAV_ITEM_GAP_PX = 16;
 const MORE_BUTTON_RESERVE_PX = 76;
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const SYNC_LAYOUT_SCRIPT = `
 (function() {
@@ -44,9 +45,7 @@ const SYNC_LAYOUT_SCRIPT = `
       overflowCount++;
     }
   }
-  if (overflowCount === 0) {
-    more.style.display = 'none';
-  }
+  more.style.display = overflowCount > 0 ? 'inline-flex' : 'none';
 })();
 `;
 
@@ -117,14 +116,25 @@ const NavigationHeader = ({
         }
     }, [navItems.length]);
 
-    useEffect(() => {
+    useIsomorphicLayoutEffect(() => {
         recalculate();
         const navEl = navRef.current;
         if (!navEl) return;
 
         const ro = new ResizeObserver(recalculate);
         ro.observe(navEl);
-        return () => ro.disconnect();
+
+        let cancelled = false;
+        if (typeof document !== 'undefined' && 'fonts' in document) {
+            void document.fonts.ready.then(() => {
+                if (!cancelled) recalculate();
+            });
+        }
+
+        return () => {
+            cancelled = true;
+            ro.disconnect();
+        };
     }, [recalculate]);
 
     const overflowNavItems = navItems.slice(visibleCount);
@@ -182,6 +192,7 @@ const NavigationHeader = ({
                     style={{
                         flex: 1,
                         minWidth: 0,
+                        overflowX: 'clip',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -196,6 +207,7 @@ const NavigationHeader = ({
                                 <Box
                                     key={link.href}
                                     data-nav-slot
+                                    suppressHydrationWarning
                                     style={{
                                         flexShrink: 0,
                                         display: isHidden ? 'none' : undefined,
@@ -241,6 +253,7 @@ const NavigationHeader = ({
                                 <UnstyledButton
                                     id="main-nav-more-btn"
                                     ref={moreBtnRef}
+                                    suppressHydrationWarning
                                     aria-current={isOverflowActive ? 'page' : undefined}
                                     data-header-nav-link
                                     style={{
@@ -309,8 +322,11 @@ const NavigationHeader = ({
                     </Group>
                 </Box>
 
+<<<<<<< Updated upstream
                 <script>{SYNC_LAYOUT_SCRIPT}</script>
 
+=======
+>>>>>>> Stashed changes
                 <Group gap="xs" wrap="nowrap" justify="flex-end" style={{ flexShrink: 0 }}>
                     <NavUserSection
                         initialSession={initialSession}
@@ -330,6 +346,7 @@ const NavigationHeader = ({
                     </Box>
                 </Group>
             </Group>
+            <script nonce={nonce}>{SYNC_LAYOUT_SCRIPT}</script>
         </HeaderShell>
     );
 };
