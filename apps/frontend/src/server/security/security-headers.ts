@@ -37,22 +37,15 @@ export function buildContentSecurityPolicy(options: SecurityHeaderOptions): stri
 }
 
 export function buildSecurityHeaders(options: SecurityHeaderOptions): SecurityHeaderEntry[] {
-    const headers: SecurityHeaderEntry[] = [
+    // HSTS is managed centrally at the edge (Cloudflare) so it covers all routes
+    // including static assets that bypass proxy.ts, without duplicate headers.
+    return [
         { name: 'Content-Security-Policy', value: buildContentSecurityPolicy(options) },
         { name: 'x-nonce', value: options.nonce },
         { name: 'X-Content-Type-Options', value: 'nosniff' },
         { name: 'X-Frame-Options', value: 'DENY' },
         { name: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     ];
-
-    if (!options.origin.includes('localhost')) {
-        headers.push({
-            name: 'Strict-Transport-Security',
-            value: 'max-age=63072000; includeSubDomains; preload',
-        });
-    }
-
-    return headers;
 }
 
 export function applySecurityHeaders(response: NextResponse, options: SecurityHeaderOptions): NextResponse {

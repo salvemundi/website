@@ -6,13 +6,17 @@ import FlipClock from './FlipClock';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getActivityUrl } from '@/shared/lib/utils/activity';
 
+export type BannerEventSummary = Pick<Activiteit, 'name' | 'event_date' | 'event_time' | 'custom_url'>;
+
 interface ActivitiesBannerIslandProps {
-    events: Activiteit[];
+    events?: Activiteit[];
+    nextEvent?: BannerEventSummary | null;
     serverTime?: string;
 }
 
-export default function ActivitiesBannerIsland({ events, serverTime }: ActivitiesBannerIslandProps) {
+export default function ActivitiesBannerIsland({ events = [], nextEvent, serverTime }: ActivitiesBannerIslandProps) {
     const upcomingEvent = useMemo(() => {
+        if (nextEvent !== undefined) return nextEvent;
         if (events.length === 0) return null;
 
         const now = serverTime ? new Date(serverTime) : new Date();
@@ -29,7 +33,7 @@ export default function ActivitiesBannerIsland({ events, serverTime }: Activitie
             .sort((a, b) => getEventTime(a) - getEventTime(b));
 
         return upcoming.length > 0 ? upcoming[0] : null;
-    }, [events, serverTime]);
+    }, [events, nextEvent, serverTime]);
 
     if (!upcomingEvent) return null;
 

@@ -8,6 +8,39 @@ export const dynamic = 'force-dynamic';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
+async function fetchDirectusOgImage(imageId: string): Promise<string | null> {
+    const directusUrl = process.env.INTERNAL_DIRECTUS_URL;
+    const token = process.env.DIRECTUS_STATIC_TOKEN;
+    if (!directusUrl || !token) return null;
+
+    const url = `${directusUrl.replace(/\/$/, '')}/assets/${encodeURIComponent(imageId)}?width=600&height=630&fit=cover&format=png`;
+
+    try {
+        const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(4000),
+            cache: 'no-store',
+        });
+
+        if (!res.ok) return null;
+
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.startsWith('image/png') && !contentType.startsWith('image/jpeg')) {
+            return null;
+        }
+
+        const arrayBuffer = await res.arrayBuffer();
+        if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > 2 * 1024 * 1024) {
+            return null;
+        }
+
+        const mimeType = contentType.split(';')[0].trim();
+        return `data:${mimeType};base64,${Buffer.from(arrayBuffer).toString('base64')}`;
+    } catch {
+        return null;
+    }
+}
+
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     const activity = await getActivityBySlug(id);
@@ -34,15 +67,13 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     const dateStr = activity?.event_date ? new Date(activity.event_date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) : 'Binnenkort';
     const timeStr = activity?.event_date ? new Date(activity.event_date).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '';
 
-    const imageId = activity?.image;
+    const rawImage = activity?.image;
+    const imageId = typeof rawImage === 'string'
+        ? rawImage
+        : (rawImage && typeof rawImage === 'object' ? rawImage.id : null);
 
-    const directusUrl = process.env.INTERNAL_DIRECTUS_URL;
-    const token = process.env.DIRECTUS_STATIC_TOKEN;
-    const imageUrl = imageId && directusUrl && token
-        ? `${directusUrl.replace(/\/$/, '')}/assets/${imageId}?access_token=${token}`
-        : null;
-
-    const showRightColumn = !!imageUrl;
+    const imageSrc = imageId ? await fetchDirectusOgImage(imageId) : null;
+    const showRightColumn = !!imageSrc;
 
     return new ImageResponse(
         (
@@ -100,7 +131,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                 </div>
 
                 {/* Right Column (40%) */}
-                {showRightColumn && (
+                {imageSrc && (
                     <div style={{
                         width: '40%',
                         height: '100%',
@@ -121,7 +152,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                         }}>
 
                             <img
-                                src={imageUrl}
+                                src={imageSrc}
                                 alt={title}
                                 style={{
                                     width: '100%',
@@ -134,6 +165,11 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                 )}
             </div>
         ),
-        { ...size }
+        {
+            ...size,
+            headers: {
+                'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800',
+            },
+        }
     );
 }

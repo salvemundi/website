@@ -27,8 +27,33 @@ export default async function ActivitiesPage() {
     const showPastCookie = cookieStore.get('activities_show_past')?.value;
     const initialShowPast = showPastCookie === 'true';
 
-    const events = await getActivities(email);
-    const serverTime = new Date().toISOString();
+    const events = await getActivities(email, {
+        includePast: initialShowPast,
+        forPublicList: true,
+    });
+    const now = new Date();
+    const serverTime = now.toISOString();
+
+    const getEventTimestamp = (event: (typeof events)[number]): number => {
+        const datePart = event.event_date.split('T')[0];
+        return event.event_time
+            ? new Date(`${datePart}T${event.event_time}`).getTime()
+            : new Date(event.event_date).getTime();
+    };
+
+    const nextUpcoming = [...events]
+        .filter((event) => getEventTimestamp(event) >= now.getTime())
+        .sort((a, b) => getEventTimestamp(a) - getEventTimestamp(b))
+        .at(0);
+
+    const nextEvent = nextUpcoming
+        ? {
+            name: nextUpcoming.name,
+            event_date: nextUpcoming.event_date,
+            event_time: nextUpcoming.event_time,
+            custom_url: nextUpcoming.custom_url,
+        }
+        : null;
 
     return (
         <Box mih="100vh">
@@ -37,7 +62,7 @@ export default async function ActivitiesPage() {
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Center>
-                        <ActivitiesBannerIsland events={events} serverTime={serverTime} />
+                        <ActivitiesBannerIsland nextEvent={nextEvent} serverTime={serverTime} />
                     </Center>
 
                     <Box>

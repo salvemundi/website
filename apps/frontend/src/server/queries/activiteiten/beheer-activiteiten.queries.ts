@@ -2,8 +2,14 @@ import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { eq, desc, sql, and, or, ilike, type SQL } from 'drizzle-orm';
 import { toLocalISOString } from '@/lib/utils/date-utils';
+import { stripHtml } from '@/shared/lib/text';
 import { activitiesSchema, type Activiteit, type EventSignup } from '@salvemundi/validations/schema/activity.zod';
 import { safeConsoleError } from '@/server/utils/logger';
+
+export interface GetActivitiesOptions {
+    includePast?: boolean;
+    forPublicList?: boolean;
+}
 
 export type EventDbRow = typeof schema.events.$inferSelect;
 
@@ -51,8 +57,38 @@ function formatEventRow(r: EventQueryResultRow) {
     };
 }
 
-export async function getActivitiesInternal(onlyPublished = true): Promise<Activiteit[]> {
-    const whereClause = onlyPublished ? eq(schema.events.status, 'published') : undefined;
+function slimForPublicList(event: ReturnType<typeof formatEventRow>) {
+    const plainDescription = event.description ? stripHtml(event.description) : '';
+    const truncatedDescription = plainDescription.length > 320
+        ? `${plainDescription.slice(0, 320).trimEnd()}...`
+        : plainDescription;
+
+    return {
+        ...event,
+        description: truncatedDescription,
+        description_logged_in: null,
+        image: null,
+    };
+}
+
+export async function getActivitiesInternal(
+    onlyPublished = true,
+    options: GetActivitiesOptions = {}
+): Promise<Activiteit[]> {
+    const { includePast = true, forPublicList = false } = options;
+
+    const filters: SQL<unknown>[] = [];
+    if (onlyPublished) {
+        filters.push(eq(schema.events.status, 'published'));
+    }
+    if (!includePast) {
+        // 1-day buffer ensures Europe/Amsterdam timezone edge cases are still handled client-side
+        filters.push(
+            sql`COALESCE(${schema.events.event_date_end}, ${schema.events.event_date}) >= (CURRENT_DATE - INTERVAL '1 day')`
+        );
+    }
+
+    const whereClause = filters.length > 1 ? and(...filters) : filters[0];
 
     const rows = await db.select({
         events: schema.events,
@@ -66,7 +102,10 @@ export async function getActivitiesInternal(onlyPublished = true): Promise<Activ
     .where(whereClause)
     .orderBy(desc(schema.events.event_date));
 
-    const mappedData = rows.map(formatEventRow);
+    const mappedData = rows.map((row) => {
+        const formatted = formatEventRow(row);
+        return forPublicList ? slimForPublicList(formatted) : formatted;
+    });
 
     const parsed = activitiesSchema.safeParse(mappedData);
     if (!parsed.success) {
@@ -102,16 +141,30 @@ export async function getActivityByIdInternal(id: string): Promise<Activiteit | 
 }
 
 export async function getActivityBySlugInternal(slug: string): Promise<Activiteit | null> {
+    if (/^\d+$/.test(slug)) {
+        return getActivityByIdInternal(slug);
+    }
+
     const { slugify } = await import('@/shared/lib/utils/slug');
-    const activities = await getActivitiesInternal(false);
+    const candidates = await db.select({
+        id: schema.events.id,
+        name: schema.events.name,
+        event_date: schema.events.event_date,
+    })
+    .from(schema.events)
+    .orderBy(desc(schema.events.event_date));
 
-    return activities.find(a => {
-        const genSlug = slugify(a.name);
-        const dateStr = a.event_date.split('T')[0];
-        const genSlugWithDate = `${genSlug}-${dateStr}`;
+    const match = candidates.find((candidate) => {
+        const genSlug = slugify(candidate.name);
+        const isoDate = toLocalISOString(candidate.event_date) || '';
+        const dateStr = isoDate.split('T')[0];
+        const genSlugWithDate = dateStr ? `${genSlug}-${dateStr}` : genSlug;
 
-        return genSlug === slug || genSlugWithDate === slug || a.id.toString() === slug;
-    }) || null;
+        return genSlug === slug || genSlugWithDate === slug || candidate.id.toString() === slug;
+    });
+
+    if (!match) return null;
+    return getActivityByIdInternal(String(match.id));
 }
 
 export type EventSignupWithAmount = EventSignup & { amount_paid: number | null };

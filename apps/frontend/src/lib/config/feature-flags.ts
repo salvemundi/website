@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { getRedis } from '@/server/auth/redis-client';
 import { unstable_noStore as noStore } from 'next/cache';
 import { db, schema } from '@salvemundi/db';
@@ -11,7 +12,7 @@ export function isAccEnvironment(): boolean {
     return process.env.ENV_NAME === 'acc';
 }
 
-export async function getDisabledRoutes(): Promise<string[]> {
+export const getDisabledRoutes = cache(async (): Promise<string[]> => {
     noStore();
 
     if (isAccEnvironment()) {
@@ -37,4 +38,4 @@ export async function getDisabledRoutes(): Promise<string[]> {
     } catch {
         return [];
     }
-}
+});

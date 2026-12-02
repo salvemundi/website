@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import dynamic from 'next/dynamic';
+import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
 import localFont from 'next/font/local';
 
@@ -20,6 +21,18 @@ import NavigationHeader from '@/components/islands/layout/NavigationHeader';
 import ImpersonationBanner from '@/components/ui/beheer/ImpersonationBanner';
 
 const FooterIsland = dynamic(() => import('@/components/islands/layout/FooterIsland'));
+
+const getCachedFooterDocuments = unstable_cache(
+    async () => getDocumenten(),
+    ['layout:footer:documents'],
+    { revalidate: 300 }
+);
+
+const getCachedFooterCommittees = unstable_cache(
+    async () => getCommittees(),
+    ['layout:footer:committees'],
+    { revalidate: 300 }
+);
 
 export const viewport: Viewport = {
     themeColor: [
@@ -164,9 +177,9 @@ async function FooterWrapper({ initialSession }: { initialSession: ExtendedSessi
     
     try {
         const results = await Promise.all([
-            getDocumenten(),
+            getCachedFooterDocuments(),
             getDisabledRoutes(),
-            getCommittees(),
+            getCachedFooterCommittees(),
         ]);
         documents = results[0];
         disabledRoutes = results[1];
