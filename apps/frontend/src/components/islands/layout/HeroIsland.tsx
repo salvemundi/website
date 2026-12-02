@@ -59,7 +59,7 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                                 <Text span inherit c="brand" display="block">Salve Mundi</Text>
                             </Title>
                             <Text fz={{ base: 'md', md: 'lg' }} c="dimmed" maw={560}>
-                                Dè studievereniging voor HBO-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
+                                Dè studievereniging voor Fontys-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
                             </Text>
                         </Stack>
 
