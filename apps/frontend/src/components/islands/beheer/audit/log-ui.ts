@@ -94,3 +94,10 @@ export function envBadgeColor(env: string): string {
     if (env === 'acceptatie' || env === 'acc') return 'accent';
     return 'brand';
 }
+
+export function outcomeLabel(outcome: string | null | undefined): string | null {
+    if (!outcome) return null;
+    if (outcome === 'success') return 'Geslaagd';
+    if (outcome === 'failure') return 'Mislukt';
+    return outcome;
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { Calendar, RefreshCw, Search } from 'lucide-react';
 import {
     ActionIcon,
     Badge,
@@ -18,6 +18,7 @@ import {
     Title,
     Tooltip,
 } from '@mantine/core';
+import { DatePickerInput } from '@mantine/dates';
 import type { LogDomain, LogFilterInput, LogSeverity, LogStream, SystemLog } from '@salvemundi/validations';
 import { useAdminToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
@@ -275,21 +276,24 @@ export default function LogsTab({
                             }}
                             w={160}
                         />
-                        <TextInput
+                        <DatePickerInput
+                            type="range"
                             size="xs"
-                            type="date"
-                            aria-label="Vanaf"
-                            value={activeFilters.from}
-                            onChange={(e): void => { applyFilterChange({ from: e.currentTarget.value }); }}
-                            w={140}
-                        />
-                        <TextInput
-                            size="xs"
-                            type="date"
-                            aria-label="Tot en met"
-                            value={activeFilters.to}
-                            onChange={(e): void => { applyFilterChange({ to: e.currentTarget.value }); }}
-                            w={140}
+                            allowSingleDateInRange
+                            clearable
+                            valueFormat="DD-MM-YYYY"
+                            placeholder="Periode kiezen"
+                            aria-label="Datumfilter"
+                            leftSection={<Calendar size={14} />}
+                            value={[activeFilters.from || null, activeFilters.to || null]}
+                            onChange={([start, end]): void => {
+                                if (start && !end) {
+                                    applyFilterChange({ from: start, to: '' });
+                                } else {
+                                    applyFilterChange({ from: start ?? '', to: end ?? '' });
+                                }
+                            }}
+                            w={{ base: 200, md: 230 }}
                         />
                     </Group>
                 </Stack>

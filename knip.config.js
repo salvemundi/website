@@ -1,7 +1,10 @@
 const config = {
   exclude: ["exports", "types"],
-  ignore: ["tests/**", "apps/mobile/tests/**"],
+  ignore: ["apps/frontend/public/**"],
   workspaces: {
+    ".": {
+      entry: ["tests/*.test.mjs", "apps/mobile/tests/*.test.mjs"]
+    },
     "apps/frontend": {
       entry: ["src/sw.ts"],
       next: {
@@ -19,9 +22,7 @@ const config = {
     "apps/services/*": {
       entry: ["src/index.ts", "src/server.ts"]
     },
-    "packages/db": {
-      entry: ["src/migrate.ts"]
-    },
+    "packages/db": {},
     "packages/logging": {},
     "packages/validations": {}
   }

@@ -10,6 +10,7 @@ import {
     LogFilterSchema,
     LogSeveritySchema,
     ResolveAlertSchema,
+    ResolveAllOpenAlertsSchema,
     type AlertGroup,
     type AuditSettings,
     type LogDomain,
@@ -18,6 +19,7 @@ import {
     type LogSeverity,
     type PendingSignup,
     type ResolveAlertInput,
+    type ResolveAllOpenAlertsInput,
     type SystemLog,
 } from '@salvemundi/validations';
 import { canAccess } from '@/shared/lib/permissions';
@@ -36,6 +38,7 @@ import {
     getStructuredLogsInternal,
     getSystemLogByIdInternal,
     resolveAlertsInternal,
+    resolveAllOpenAlertsInternal,
     type OverviewRange,
 } from '@/server/queries/audit/audit.queries';
 
@@ -213,11 +216,18 @@ export async function getLogByIdAction(logId: string): Promise<ActionResponse<Sy
 
 export async function acknowledgeAlertAction(input: {
     logId?: string;
+    logIds?: string[];
     fingerprint?: string;
+    fingerprints?: string[];
 }): Promise<ActionResponse<{ updated: number; updatedCount: number }>> {
     const admin = await checkAuditAccess();
     if (!admin) return { success: false, error: 'Unauthorized' };
-    if (!input.logId && !input.fingerprint) return { success: false, error: 'Geen melding opgegeven.' };
+    const hasTarget =
+        Boolean(input.logId) ||
+        Boolean(input.fingerprint) ||
+        (input.logIds !== undefined && input.logIds.length > 0) ||
+        (input.fingerprints !== undefined && input.fingerprints.length > 0);
+    if (!hasTarget) return { success: false, error: 'Geen melding opgegeven.' };
 
     try {
         const updated = await acknowledgeAlertsInternal(input);
@@ -242,7 +252,9 @@ export async function resolveAlertAction(
     try {
         const updated = await resolveAlertsInternal({
             logId: parsed.data.logId,
+            logIds: parsed.data.logIds,
             fingerprint: parsed.data.fingerprint,
+            fingerprints: parsed.data.fingerprints,
             resolvedBy: actorLabelOf(admin),
             resolutionNote: parsed.data.resolution_note ?? null,
         });
@@ -252,6 +264,32 @@ export async function resolveAlertAction(
     } catch (error: unknown) {
         safeConsoleError('[audit.actions.ts][resolveAlertAction] Failed to resolve alert:', error);
         return { success: false, error: 'Oplossen van melding mislukt.' };
+    }
+}
+
+export async function resolveAllOpenAlertsAction(
+    input: ResolveAllOpenAlertsInput = {}
+): Promise<ActionResponse<{ updated: number; updatedCount: number }>> {
+    const admin = await checkAuditAccess();
+    if (!admin) return { success: false, error: 'Unauthorized' };
+
+    const parsed = ResolveAllOpenAlertsSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: 'Ongeldige invoer.' };
+
+    try {
+        const updated = await resolveAllOpenAlertsInternal({
+            domain: parsed.data.domain,
+            severity: parsed.data.severity,
+            search: parsed.data.search,
+            resolvedBy: actorLabelOf(admin),
+            resolutionNote: parsed.data.resolution_note ?? null,
+        });
+        revalidatePath('/beheer/logging');
+        revalidatePath('/beheer');
+        return { success: true, data: { updated, updatedCount: updated } };
+    } catch (error: unknown) {
+        safeConsoleError('[audit.actions.ts][resolveAllOpenAlertsAction] Failed to resolve all open alerts:', error);
+        return { success: false, error: 'Oplossen van openstaande meldingen mislukt.' };
     }
 }
 

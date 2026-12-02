@@ -12,6 +12,7 @@ import {
     Drawer,
     Group,
     Loader,
+    Paper,
     Stack,
     Table,
     Text,
@@ -23,6 +24,7 @@ import { formatDate } from '@/shared/lib/utils/date';
 import {
     envBadgeColor,
     formatDiffValue,
+    outcomeLabel,
     resolveActor,
     resolveDomainLabel,
     resolveSeverity,
@@ -42,10 +44,11 @@ interface LogDetailDrawerProps {
 }
 
 function MetaRow({ label, value }: { label: string; value: string | null | undefined }) {
+    if (!value) return null;
     return (
         <Group gap="xs" wrap="nowrap" align="flex-start">
-            <Text size="xs" fw={600} c="dimmed" w={130}>{label}</Text>
-            <Text size="xs" style={{ wordBreak: 'break-word' }}>{value || '—'}</Text>
+            <Text size="xs" fw={600} c="dimmed" w={140} style={{ flexShrink: 0 }}>{label}</Text>
+            <Text size="xs" style={{ wordBreak: 'break-word' }}>{value}</Text>
         </Group>
     );
 }
@@ -94,6 +97,8 @@ export default function LogDetailDrawer({
     const rawJson = log ? JSON.stringify({ metadata: log.metadata ?? null, payload: log.payload ?? null }, null, 2) : '';
     const environment = log?.environment ?? null;
     const impersonator = log?.impersonated_by_label || log?.impersonated_by_id;
+    const resourceMeta = log ? [log.resource_type, log.resource_id].filter(Boolean).join(' / ') : '';
+    const resolvedOutcome = log ? (outcomeLabel(log.outcome) ?? log.status) : null;
 
     return (
         <Drawer opened={isOpened} onClose={onClose} position="right" size="lg" title="Details" padding="lg">
@@ -101,7 +106,7 @@ export default function LogDetailDrawer({
                 <Stack gap="md">
                     <Stack gap="xs">
                         <Title order={4}>{resolveSummary(log)}</Title>
-                        <Group gap="xs">
+                        <Group gap="xs" wrap="wrap">
                             <Badge color={severityColor(severity)}>{severityLabel(severity)}</Badge>
                             {log.stream && <Badge>{streamLabel(log.stream)}</Badge>}
                             <Badge>{resolveDomainLabel(log.domain)}</Badge>
@@ -113,20 +118,24 @@ export default function LogDetailDrawer({
                     {impersonator && (
                         <Alert color="accent" title="Impersonatie actief">
                             <Text size="xs">
-                                Uitgevoerd als <Text span fw={700}>{resolveActor(log)}</Text> via impersonatie door <Text span fw={700}>{impersonator}</Text>.
+                                Uitgevoerd door <Text span fw={700}>{impersonator}</Text>
+                                {log.resource_label ? (
+                                    <> namens <Text span fw={700}>{log.resource_label}</Text></>
+                                ) : null}.
                             </Text>
                         </Alert>
                     )}
 
-                    <Divider />
-
-                    <Stack gap={6}>
-                        <MetaRow label="Actie" value={log.action ?? log.type} />
-                        <MetaRow label="Uitgevoerd door" value={resolveActor(log)} />
-                        <MetaRow label="Onderwerp" value={log.resource_label} />
-                        <MetaRow label="Onderwerp type / id" value={[log.resource_type, log.resource_id].filter(Boolean).join(' / ')} />
-                        <MetaRow label="Resultaat" value={log.outcome} />
-                    </Stack>
+                    <Paper withBorder p="md">
+                        <Stack gap="xs">
+                            <MetaRow label="Actie" value={log.action ?? log.type} />
+                            <MetaRow label="Uitgevoerd door" value={resolveActor(log)} />
+                            <MetaRow label="Onderwerp" value={log.resource_label} />
+                            <MetaRow label="Type / ID" value={resourceMeta || null} />
+                            <MetaRow label="Resultaat" value={resolvedOutcome} />
+                            <MetaRow label="Omgeving" value={environment} />
+                        </Stack>
+                    </Paper>
 
                     {diffKeys.length > 0 && (
                         <Stack gap="xs">
