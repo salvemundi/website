@@ -7,6 +7,49 @@ import { applySecurityHeaders, generateCspNonce } from '@/server/security/securi
 import { sessionService } from '@/server/security/SessionService';
 import { mobileEnabled } from '@/server/mobile/policy';
 
+// Strictly session-independent public routes where SSR HTML contains zero user-specific data
+// (any auth UI in header/footer/hero hydrates client-side via useAuth()).
+const CACHEABLE_PUBLIC_EXACT_PATHS = new Set<string>([
+    '/',
+    '/commissies',
+    '/commissies/bestuur',
+    '/commissies/oud-besturen',
+    '/safe-havens',
+    '/qr-generator',
+]);
+
+function isCacheablePublicPath(pathname: string): boolean {
+    if (pathname.includes('/opengraph-image') || pathname.includes('/twitter-image')) {
+        return false;
+    }
+    if (CACHEABLE_PUBLIC_EXACT_PATHS.has(pathname)) {
+        return true;
+    }
+    return pathname.startsWith('/commissies/');
+}
+
+function hasSessionOrPersonalizationCookie(request: NextRequest): boolean {
+    for (const cookie of request.cookies.getAll()) {
+        const name = cookie.name.toLowerCase();
+        if (
+            name.includes('better-auth') ||
+            name.includes('impersonat') ||
+            name === 'activities_view_mode' ||
+            name === 'activities_show_past'
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function getPublicCdnCacheControl(pathname: string): string {
+    if (pathname === '/commissies' || pathname.startsWith('/commissies/') || pathname === '/safe-havens') {
+        return 'public, max-age=300, stale-while-revalidate=600';
+    }
+    return 'public, max-age=60, stale-while-revalidate=300';
+}
+
 function appendSetCookies(response: NextResponse, setCookieHeaders: readonly string[]): NextResponse {
     for (const cookieHeader of setCookieHeaders) {
         response.headers.append('set-cookie', cookieHeader);
@@ -16,23 +59,57 @@ function appendSetCookies(response: NextResponse, setCookieHeaders: readonly str
 
 async function proxy(request: NextRequest): Promise<NextResponse> {
     const { pathname, origin } = request.nextUrl;
-    const nonce = generateCspNonce();
+    const isPrefetch =
+        request.headers.get('x-next-prefetch') === '1' ||
+        request.headers.get('purpose') === 'prefetch' ||
+        request.headers.get('sec-purpose') === 'prefetch' ||
+        request.headers.has('next-router-prefetch') ||
+        request.headers.has('next-router-segment-prefetch');
+    const isDataRequest = pathname.includes('/_next/data/');
+    const isRscRequest =
+        request.headers.has('x-next-rsc') ||
+        request.headers.has('rsc') ||
+        request.headers.has('next-router-state-tree');
+    const isOgRoute = pathname.includes('/opengraph-image') || pathname.includes('/twitter-image');
 
-    const withSecurity = (res: NextResponse): NextResponse => applySecurityHeaders(res, { nonce, origin });
+    const isCacheableAnonymousPublic =
+        (request.method === 'GET' || request.method === 'HEAD') &&
+        request.nextUrl.search === '' &&
+        !isPrefetch &&
+        !isDataRequest &&
+        !isRscRequest &&
+        isCacheablePublicPath(pathname) &&
+        !hasSessionOrPersonalizationCookie(request);
+
+    const nonce = isCacheableAnonymousPublic ? undefined : generateCspNonce();
+
+    const withSecurity = (res: NextResponse): NextResponse => {
+        applySecurityHeaders(res, { nonce, origin });
+        if (isCacheableAnonymousPublic) {
+            const cdnCacheControl = getPublicCdnCacheControl(pathname);
+            res.headers.set('CDN-Cache-Control', cdnCacheControl);
+            res.headers.set('Cloudflare-CDN-Cache-Control', cdnCacheControl);
+        } else if (!isOgRoute) {
+            res.headers.set('CDN-Cache-Control', 'no-store');
+            res.headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+        }
+        return res;
+    };
 
     const forwardedFor = request.headers.get('x-forwarded-for');
     const clientIp = forwardedFor ? forwardedFor.split(',').at(0)?.trim() || 'unknown' : (request.headers.get('x-real-ip') || 'unknown');
 
     const nextWithNonce = (forceForward = false): NextResponse => {
         const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method);
-        const isPrefetch = request.headers.get('x-next-prefetch') === '1' || request.headers.get('purpose') === 'prefetch';
-        const isDataRequest = pathname.includes('/_next/data/');
-        const isRscRequest = request.headers.has('x-next-rsc');
 
         const requestHeaders = new Headers(request.headers);
         requestHeaders.delete('x-trusted-ip');
         requestHeaders.set('x-trusted-ip', clientIp);
-        requestHeaders.set('x-nonce', nonce);
+        if (nonce) {
+            requestHeaders.set('x-nonce', nonce);
+        } else {
+            requestHeaders.delete('x-nonce');
+        }
 
         if (!forceForward && (isMutation || isPrefetch || isDataRequest || isRscRequest)) {
             return withSecurity(NextResponse.next());

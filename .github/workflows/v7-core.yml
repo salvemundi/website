@@ -105,11 +105,12 @@ jobs:
           EOF
 
           docker network create salve-mundi-v7-shared || true
-          docker compose -p v7-core stop v7-core-redisinsight || true
-          docker volume rm v7-core_v7_core_redisinsight_data || true
+          docker compose -p v7-core --profile debug rm -sf v7-core-redisinsight || true
 
           docker compose -p v7-core up -d --remove-orphans
           docker compose -p v7-core ps
+          docker image prune -af
+          docker builder prune -af --filter "until=168h"
           echo "--- Core Infrastructure Deployed ---"
           ENDSSH
 

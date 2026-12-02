@@ -1,39 +1,29 @@
-import React from 'react';
-import Link from '@/components/ui/Link';
-import { Calendar, ChevronRight, Clock } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import {
-    Anchor,
     AspectRatio,
     Card,
     Container,
     Grid,
     GridCol,
-    Group,
     Stack,
     Text,
-    ThemeIcon,
     Title,
 } from '@mantine/core';
 import type { HeroBanner } from '@salvemundi/validations/schema/home.zod';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
-import { formatDateRange, getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
+import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
 import { formatTime } from '@/shared/lib/activity-utils';
-import { getActivityUrl } from '@/shared/lib/utils/activity';
-import { type ExtendedSession } from '@/types/auth';
+import { HeroCtaCard } from './HeroCtaCard';
 
 const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.HeroCarousel));
 
 interface HeroIslandProps {
     banners?: HeroBanner[];
     activiteiten?: Activiteit[];
-    initialSession?: ExtendedSession | null;
 }
 
-export function HeroIsland({ banners = [], activiteiten = [], initialSession }: HeroIslandProps) {
-    const isAuthenticated = !!initialSession?.user;
-
+export function HeroIsland({ banners = [], activiteiten = [] }: HeroIslandProps) {
     const slideUrls = banners.length
         ? [...banners]
             .sort((a, b) => a.display_order - b.display_order)
@@ -41,16 +31,24 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
         : [getImageUrl(null)];
 
     const now = new Date();
-    const nextEvent: Activiteit | null = activiteiten
+    const nextEventRow: Activiteit | null = activiteiten
         .filter((a) => !isActivityPast(a, now))
         .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b))
         .at(0) ?? null;
 
-    const startTime = formatTime(nextEvent?.event_time);
-    const endTime = formatTime(nextEvent?.event_time_end);
+    const startTime = formatTime(nextEventRow?.event_time);
+    const endTime = formatTime(nextEventRow?.event_time_end);
     const nextEventTimeRange = startTime ? (endTime ? `${startTime} - ${endTime}` : startTime) : null;
 
-    const showMembershipLink = !isAuthenticated;
+    const nextEvent = nextEventRow
+        ? {
+            name: nextEventRow.name,
+            custom_url: nextEventRow.custom_url,
+            event_date: nextEventRow.event_date,
+            event_date_end: nextEventRow.event_date_end,
+            timeRange: nextEventTimeRange,
+        }
+        : null;
 
     return (
         <Container component="section" id="home">
@@ -67,70 +65,7 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                             </Text>
                         </Stack>
 
-                        {showMembershipLink ? (
-                            <Anchor component={Link} href="/lidmaatschap" underline="never">
-                                <Card>
-                                    <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
-                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Word lid</Text>
-                                            <Text size="lg" fw={700} lineClamp={2}>Sluit je aan bij Salve Mundi</Text>
-                                            <Text size="sm" c="dimmed">Ontdek alle voordelen van een lidmaatschap!</Text>
-                                        </Stack>
-                                        <ThemeIcon size="lg" style={{ flexShrink: 0 }}>
-                                            <ChevronRight size={20} />
-                                        </ThemeIcon>
-                                    </Group>
-                                </Card>
-                            </Anchor>
-                        ) : nextEvent ? (
-                            <Anchor
-                                component={Link}
-                                href={getActivityUrl({ name: nextEvent.name || '', custom_url: nextEvent.custom_url })}
-                                underline="never"
-                            >
-                                <Card>
-                                    <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
-                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
-                                            <Text size="lg" fw={700} lineClamp={2}>
-                                                {nextEvent.name}
-                                            </Text>
-                                            <Group gap="md" wrap="wrap">
-                                                <Group gap={6} wrap="nowrap">
-                                                    <Text span c="brand" lh={1}>
-                                                        <Calendar size={14} />
-                                                    </Text>
-                                                    <Text size="sm" c="dimmed">
-                                                        {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
-                                                    </Text>
-                                                </Group>
-                                                {nextEventTimeRange && (
-                                                    <Group gap={6} wrap="nowrap">
-                                                        <Text span c="brand" lh={1}>
-                                                            <Clock size={14} />
-                                                        </Text>
-                                                        <Text size="sm" c="dimmed">
-                                                            {nextEventTimeRange}
-                                                        </Text>
-                                                    </Group>
-                                                )}
-                                            </Group>
-                                        </Stack>
-                                        <ThemeIcon size="lg" style={{ flexShrink: 0 }}>
-                                            <ChevronRight size={20} />
-                                        </ThemeIcon>
-                                    </Group>
-                                </Card>
-                            </Anchor>
-                        ) : (
-                            <Card>
-                                <Stack gap={4}>
-                                    <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
-                                    <Text size="lg" fw={700}>Binnenkort meer activiteiten</Text>
-                                    <Text size="sm" c="dimmed">Check regelmatig onze agenda.</Text>
-                                </Stack>
-                            </Card>
-                        )}
+                        <HeroCtaCard nextEvent={nextEvent} />
                     </Stack>
                 </GridCol>
 

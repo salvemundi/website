@@ -3,6 +3,9 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}-app
     image: ghcr.io/salvemundi/v7-app:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    mem_limit: ${FRONTEND_MEM_LIMIT:-1536m}
+    cpus: ${FRONTEND_CPUS:-2.0}
+    pids_limit: ${FRONTEND_PIDS_LIMIT:-256}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/favicon.ico"]
       interval: 30s
@@ -33,9 +36,12 @@ services:
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME}
-      - DB_HOST=v7-core-db
+      - DB_HOST=${DB_HOST:-v7-core-db}
       - DB_PORT=${DB_PORT}
+      - DB_POOL_MAX=${FRONTEND_DB_POOL_MAX:-8}
+      - DB_AUTH_POOL_MAX=${FRONTEND_DB_AUTH_POOL_MAX:-8}
       - REDIS_URL=${REDIS_URL}
+      - NODE_OPTIONS=--max-old-space-size=${FRONTEND_MAX_OLD_SPACE_SIZE:-1152}
       - NEXT_APP_INTERNAL_URL=http://localhost:3000
       - TRUST_PROXY=true
       - HOSTNAME=0.0.0.0
@@ -47,14 +53,14 @@ services:
     networks:
       - salve-mundi-v7-shared
       - proxy-network
-    deploy:
-      update_config:
-        order: start-first
 
   finance-service:
     container_name: ${COMPOSE_PROJECT_NAME}-finance
     image: ghcr.io/salvemundi/v7-finance:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    mem_limit: ${SERVICE_MEM_LIMIT:-384m}
+    cpus: ${SERVICE_CPUS:-0.5}
+    pids_limit: ${SERVICE_PIDS_LIMIT:-128}
     env_file:
       - .env.${ENV_NAME}
     # ports:
@@ -62,7 +68,8 @@ services:
     environment:
       - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN}
       - MOLLIE_API_KEY=${MOLLIE_API_KEY}
-      - DB_URL=postgresql://${DB_USER}:${DB_PASSWORD}@v7-core-db:${DB_PORT}/${DB_NAME}
+      - DB_URL=postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST:-v7-core-db}:${DB_PORT}/${DB_NAME}
+      - DB_POOL_MAX=${SERVICE_DB_POOL_MAX:-4}
       - DIRECTUS_STATIC_TOKEN=${DIRECTUS_STATIC_TOKEN}
       - DIRECTUS_SERVICE_URL=${INTERNAL_DIRECTUS_URL}
       - REDIS_URL=${REDIS_URL}
@@ -93,14 +100,14 @@ services:
     networks:
       - salve-mundi-v7-shared
       - proxy-network
-    deploy:
-      update_config:
-        order: start-first
 
   sync-service:
     container_name: ${COMPOSE_PROJECT_NAME}-sync
     image: ghcr.io/salvemundi/v7-sync:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    mem_limit: ${SERVICE_MEM_LIMIT:-384m}
+    cpus: ${SERVICE_CPUS:-0.5}
+    pids_limit: ${SERVICE_PIDS_LIMIT:-128}
     env_file:
       - .env.${ENV_NAME}
     # ports:
@@ -118,8 +125,9 @@ services:
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME}
-      - DB_HOST=v7-core-db
+      - DB_HOST=${DB_HOST:-v7-core-db}
       - DB_PORT=${DB_PORT}
+      - DB_POOL_MAX=${SERVICE_DB_POOL_MAX:-4}
       - AZURE_ACTIVE_LID_GROUP_ID=${AZURE_ACTIVE_LID_GROUP_ID:-2e17c12a-28d6-49ae-981a-8b5b8d88db8a}
       - AZURE_EXPIRED_LID_GROUP_ID=${AZURE_EXPIRED_LID_GROUP_ID:-98c1d807-613a-4a23-9618-3f8821d35fe9}
       - TZ=Europe/Amsterdam
@@ -143,14 +151,14 @@ services:
     networks:
       - salve-mundi-v7-shared
       - proxy-network
-    deploy:
-      update_config:
-        order: start-first
 
   mail-service:
     container_name: ${COMPOSE_PROJECT_NAME}-mail
     image: ghcr.io/salvemundi/v7-mail:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    mem_limit: ${SERVICE_MEM_LIMIT:-384m}
+    cpus: ${SERVICE_CPUS:-0.5}
+    pids_limit: ${SERVICE_PIDS_LIMIT:-128}
     env_file:
       - .env.${ENV_NAME}
     # ports:
@@ -169,8 +177,9 @@ services:
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME}
-      - DB_HOST=v7-core-db
+      - DB_HOST=${DB_HOST:-v7-core-db}
       - DB_PORT=${DB_PORT}
+      - DB_POOL_MAX=${SERVICE_DB_POOL_MAX:-4}
       - TZ=Europe/Amsterdam
     healthcheck:
       test:
@@ -192,14 +201,14 @@ services:
     networks:
       - salve-mundi-v7-shared
       - proxy-network
-    deploy:
-      update_config:
-        order: start-first
 
   management-service:
     container_name: ${COMPOSE_PROJECT_NAME}-management
     image: ghcr.io/salvemundi/v7-management:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    mem_limit: ${SERVICE_MEM_LIMIT:-384m}
+    cpus: ${SERVICE_CPUS:-0.5}
+    pids_limit: ${SERVICE_PIDS_LIMIT:-128}
     env_file:
       - .env.${ENV_NAME}
     # ports:
@@ -219,8 +228,9 @@ services:
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME}
-      - DB_HOST=v7-core-db
+      - DB_HOST=${DB_HOST:-v7-core-db}
       - DB_PORT=${DB_PORT}
+      - DB_POOL_MAX=${SERVICE_DB_POOL_MAX:-4}
       - TZ=Europe/Amsterdam
     healthcheck:
       test:
@@ -242,14 +252,16 @@ services:
     networks:
       - salve-mundi-v7-shared
       - proxy-network
-    deploy:
-      update_config:
-        order: start-first
 
+  # Centrale Uptime Kuma instantie. Alleen actief wanneer profiel 'monitoring' aanstaat (prod).
   monitoring-service:
+    profiles: ["monitoring"]
     container_name: ${COMPOSE_PROJECT_NAME}-monitoring
     image: louislam/uptime-kuma:1
     restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     env_file:
       - .env.${ENV_NAME}
     ports:
@@ -295,8 +307,6 @@ services:
       - MCP_ALLOWED_ORIGINS=${MCP_ALLOWED_ORIGINS:-}
       - MCP_FILES_PATH=${MCP_FILES_PATH:-/Sjablonen}
       - MCP_MAX_DOWNLOAD_BYTES=${MCP_MAX_DOWNLOAD_BYTES:-262144}
-      # Heap onder mem_limit: bij te veel geheugen een nette fout/herstart i.p.v. een OOM-kill van de container.
-      - NODE_OPTIONS=--max-old-space-size=384
       - MCP_SEARCH_FILE_PATHS=${MCP_SEARCH_FILE_PATHS:-}
       - MCP_MAX_SEARCH_FILES=${MCP_MAX_SEARCH_FILES:-5}
     read_only: true

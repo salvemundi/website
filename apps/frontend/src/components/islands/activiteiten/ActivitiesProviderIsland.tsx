@@ -9,6 +9,7 @@ import DayDetails from './DayDetails';
 import ActiviteitList from './ActiviteitList';
 import CalendarExportButton from './CalendarExportButton';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
+import { getPublicActivitiesWithPast } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { slugify } from '@/shared/lib/utils/slug';
 import { getActivityUrl } from '@/shared/lib/utils/activity';
 import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
@@ -40,22 +41,38 @@ export default function ActivitiesProviderIsland({
         document.cookie = `activities_view_mode=${mode}; path=/; max-age=31536000; SameSite=Lax`;
     }, []);
 
+    const [allEvents, setAllEvents] = useState<(Activiteit & { is_signed_up?: boolean })[]>(events);
+    const [hasLoadedPast, setHasLoadedPast] = useState<boolean>(initialShowPast);
+    const [isLoadingPast, setIsLoadingPast] = useState<boolean>(false);
     const [showPastActivities, setShowPastActivitiesState] = useState<boolean>(initialShowPast);
 
     const toggleShowPastActivities = useCallback(() => {
-        setShowPastActivitiesState(prev => {
-            const next = !prev;
-            document.cookie = `activities_show_past=${next}; path=/; max-age=31536000; SameSite=Lax`;
-            return next;
-        });
-    }, []);
+        const next = !showPastActivities;
+        setShowPastActivitiesState(next);
+        document.cookie = `activities_show_past=${next}; path=/; max-age=31536000; SameSite=Lax`;
+
+        if (next && !hasLoadedPast && !isLoadingPast) {
+            setIsLoadingPast(true);
+            void getPublicActivitiesWithPast()
+                .then((fetched) => {
+                    setAllEvents(fetched);
+                    setHasLoadedPast(true);
+                })
+                .catch(() => {
+                    setShowPastActivitiesState(false);
+                })
+                .finally(() => {
+                    setIsLoadingPast(false);
+                });
+        }
+    }, [showPastActivities, hasLoadedPast, isLoadingPast]);
 
     const [selectedDay, setSelectedDay] = useState<Date | null>(null);
     const [currentDate, setCurrentDate] = useState(serverTime ? new Date(serverTime) : new Date());
 
     const filteredEvents = useMemo(() => {
         const now = serverTime ? new Date(serverTime) : new Date();
-        let filtered = events;
+        let filtered = allEvents;
 
         if (!showPastActivities) {
             filtered = filtered.filter(event => !isActivityPast(event, now));
@@ -76,7 +93,7 @@ export default function ActivitiesProviderIsland({
                 return bTime - aTime;
             }
         });
-    }, [events, showPastActivities, serverTime]);
+    }, [allEvents, showPastActivities, serverTime]);
 
     const handleShowDetails = useCallback((activity: Activiteit) => {
         router.push(getActivityUrl({ name: activity.name || '', custom_url: activity.custom_url }));
@@ -87,11 +104,11 @@ export default function ActivitiesProviderIsland({
         const eventId = searchParams.get('event_id');
 
         if (status === 'success' && eventId) {
-            const event = events.find(e => e.id.toString() === eventId.toString());
+            const event = allEvents.find(e => e.id.toString() === eventId.toString());
             const slug = event ? slugify(event.name || '') : eventId;
             router.replace(`/activiteiten/${slug}`);
         }
-    }, [searchParams, router, events]);
+    }, [searchParams, router, allEvents]);
 
     return (
         <Stack gap="lg" w="100%">
@@ -145,6 +162,7 @@ export default function ActivitiesProviderIsland({
                         type="button"
                         size="sm"
                         variant={showPastActivities ? 'filled' : 'default'}
+                        loading={isLoadingPast}
                         onClick={toggleShowPastActivities}
                         rightSection={showPastActivities ? <EyeOff size={14} /> : <Eye size={14} />}
                     >
@@ -206,7 +224,7 @@ export default function ActivitiesProviderIsland({
             {selectedDay && (
                 <DayDetails
                     selectedDay={selectedDay}
-                    activities={events}
+                    activities={filteredEvents}
                     onClose={() => setSelectedDay(null)}
                     onEventClick={handleShowDetails}
                 />

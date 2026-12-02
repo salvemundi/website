@@ -111,6 +111,7 @@ jobs:
           shared_exact = {
               "package.json",
               "bun.lock",
+              "bunfig.toml",
               ".github/workflows/v7-stack.yml",
           }
 
@@ -194,6 +195,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -476,11 +479,41 @@ jobs:
             echo "REDIS_URL=redis://v7-core-redis:6379${REDIS_DB_SUFFIX}" >> ".env.${ENV_NAME}"
           fi
 
+          if [ "${ENV_NAME}" = "prod" ]; then
+            echo "FRONTEND_MEM_LIMIT=1536m" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_CPUS=2.0" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_PIDS_LIMIT=256" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_MAX_OLD_SPACE_SIZE=1152" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_POOL_MAX=8" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_AUTH_POOL_MAX=8" >> ".env.${ENV_NAME}"
+            echo "SERVICE_MEM_LIMIT=384m" >> ".env.${ENV_NAME}"
+            echo "SERVICE_CPUS=0.5" >> ".env.${ENV_NAME}"
+            echo "SERVICE_PIDS_LIMIT=128" >> ".env.${ENV_NAME}"
+            echo "SERVICE_DB_POOL_MAX=4" >> ".env.${ENV_NAME}"
+          else
+            echo "FRONTEND_MEM_LIMIT=768m" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_CPUS=1.0" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_PIDS_LIMIT=192" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_MAX_OLD_SPACE_SIZE=576" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_POOL_MAX=4" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_AUTH_POOL_MAX=4" >> ".env.${ENV_NAME}"
+            echo "SERVICE_MEM_LIMIT=256m" >> ".env.${ENV_NAME}"
+            echo "SERVICE_CPUS=0.25" >> ".env.${ENV_NAME}"
+            echo "SERVICE_PIDS_LIMIT=96" >> ".env.${ENV_NAME}"
+            echo "SERVICE_DB_POOL_MAX=2" >> ".env.${ENV_NAME}"
+          fi
+
+          # Compose profielen: centrale Uptime Kuma draait alleen op prod; MCP is opt-in per Environment.
+          PROFILES=""
+          if [ "${ENV_NAME}" = "prod" ]; then
+            PROFILES="monitoring"
+          fi
+
           # MCP-server (alleen-lezen Samu Bijbel) is opt-in per GitHub Environment (vars.MCP_ENABLED=true).
           # Alle MCP_* waarden komen uit de Environment-eigen secrets/vars; er zijn bewust geen defaults,
           # zodat Acceptance nooit productiecredentials of de productie-SharePointsite gebruikt.
           if [ "${{ vars.MCP_ENABLED }}" = "true" ]; then
-            echo "COMPOSE_PROFILES=mcp" >> ".env.${ENV_NAME}"
+            PROFILES="${PROFILES:+${PROFILES},}mcp"
             echo "MCP_PUBLIC_URL=${{ vars.MCP_PUBLIC_URL }}" >> ".env.${ENV_NAME}"
             echo "MCP_ENTRA_TENANT_ID=${{ secrets.AZURE_WEBSITEV7_TENANT_ID }}" >> ".env.${ENV_NAME}"
             echo "MCP_ENTRA_CLIENT_ID=${{ vars.MCP_ENTRA_CLIENT_ID }}" >> ".env.${ENV_NAME}"
@@ -492,6 +525,9 @@ jobs:
             echo "MCP_MAX_DOWNLOAD_BYTES=${{ vars.MCP_MAX_DOWNLOAD_BYTES || '262144' }}" >> ".env.${ENV_NAME}"
             echo "MCP_SEARCH_FILE_PATHS=${{ vars.MCP_SEARCH_FILE_PATHS }}" >> ".env.${ENV_NAME}"
             echo "MCP_MAX_SEARCH_FILES=${{ vars.MCP_MAX_SEARCH_FILES || '5' }}" >> ".env.${ENV_NAME}"
+          fi
+          if [ -n "${PROFILES}" ]; then
+            echo "COMPOSE_PROFILES=${PROFILES}" >> ".env.${ENV_NAME}"
           fi
 
           docker compose --env-file ".env.${ENV_NAME}" pull
@@ -516,6 +552,7 @@ jobs:
             fi
           done
           docker image prune -af
+          docker builder prune -af --filter "until=168h"
           echo "--- V7 Stack (${ENV_NAME}) Deployed ---"
           ENDSSH
 

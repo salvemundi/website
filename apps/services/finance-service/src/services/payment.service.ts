@@ -391,7 +391,7 @@ export class PaymentService {
 
         try {
             const validatedEvent = PaymentSuccessEventSchema.parse(eventData);
-            await fastify.redis.xadd('v7:events', '*', 'payload', JSON.stringify(validatedEvent));
+            await fastify.redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(validatedEvent));
             fastify.log.info(`[payment-service][event] Published PAYMENT_SUCCESS event for ${paymentId}`);
         } catch (eventErr) {
             fastify.log.error({ err: eventErr }, `[payment-service][event] Event validation failed for ${paymentId}`);

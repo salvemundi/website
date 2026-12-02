@@ -19,9 +19,22 @@ const globalForDb = globalThis as unknown as {
     conn: postgres.Sql | undefined;
 };
 
-const client = globalForDb.conn ?? postgres(connectionString, { 
-    prepare: false, 
-    max: process.env.NODE_ENV === 'production' ? 10 : 2 
+function resolvePoolMax(envValue: string | undefined, fallback: number): number {
+    if (!envValue) return fallback;
+    const parsed = Number.parseInt(envValue, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const poolMax = resolvePoolMax(
+    process.env.DB_POOL_MAX,
+    process.env.NODE_ENV === 'production' ? 8 : 2
+);
+
+const client = globalForDb.conn ?? postgres(connectionString, {
+    prepare: false,
+    max: poolMax,
+    idle_timeout: 20,
+    connect_timeout: 10,
 });
 if (process.env.NODE_ENV !== 'production') globalForDb.conn = client;
 

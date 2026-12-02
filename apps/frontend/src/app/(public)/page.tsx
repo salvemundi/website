@@ -15,9 +15,19 @@ export const metadata: Metadata = {
     description: 'Dé studievereniging voor Fontys-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.'
 };
 
-import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
 import { safeConsoleError } from '@/server/utils/logger';
+
+const getCachedHomeData = unstable_cache(
+    async () => Promise.all([
+        getHeroBanners(),
+        getUpcomingActiviteiten(4),
+        getSponsors(),
+    ]),
+    ['home:public-data'],
+    { revalidate: 60 }
+);
 
 export default async function HomePage() {
     return (
@@ -30,22 +40,12 @@ export default async function HomePage() {
 async function HomeContent() {
     await connection();
 
-    let session: Awaited<ReturnType<typeof getEnrichedSession>> | null = null;
     let banners: Awaited<ReturnType<typeof getHeroBanners>> = [];
     let activities: Awaited<ReturnType<typeof getUpcomingActiviteiten>> = [];
     let sponsors: Awaited<ReturnType<typeof getSponsors>> = [];
 
     try {
-        session = await getEnrichedSession().catch((error) => {
-            safeConsoleError('[page.tsx][HomeContent] Kon sessie niet ophalen:', error);
-            return null;
-        });
-
-        [banners, activities, sponsors] = await Promise.all([
-            getHeroBanners(),
-            getUpcomingActiviteiten(4),
-            getSponsors(),
-        ]);
+        [banners, activities, sponsors] = await getCachedHomeData();
     } catch (error) {
         safeConsoleError('[page.tsx][HomeContent] Critical data fetch error:', error);
         
@@ -59,14 +59,12 @@ async function HomeContent() {
         throw new Error(errorMessage);
     }
 
-    const user = session?.user ?? null;
-
     return (
         <>
-            <HeroIsland banners={banners} activiteiten={activities} initialSession={session} />
+            <HeroIsland banners={banners} activiteiten={activities} />
             <ActiviteitenSection activities={activities} />
             <WhySalveMundiSection />
-            <JoinSectionIsland serverUser={user} />
+            <JoinSectionIsland />
             <SponsorsSection sponsors={sponsors} />
             <PwaInstallIsland />
         </>
