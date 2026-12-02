@@ -1,14 +1,8 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { Fragment, useState, useTransition } from 'react';
-import Link from 'next/link';
-import {
-    ClipboardList,
-    Copy,
-    ChevronDown,
-    ChevronUp,
-    ChevronLeft,
-} from 'lucide-react';
+import { ClipboardList, Copy, ChevronDown, ChevronUp } from 'lucide-react';
 import {
     ActionIcon,
     Button,
@@ -80,14 +74,7 @@ export default function AdminWebshopPreordersIsland({ initialPreorders }: Props)
             <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group gap="md">
-                        <Button
-                            component={Link}
-                            href="/beheer/webshop"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/webshop" />
                         <Title order={1} size="h3" c="brand">
                             Webshop Bestellingen
                         </Title>

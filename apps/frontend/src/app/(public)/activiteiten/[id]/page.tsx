@@ -1,16 +1,15 @@
-import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { type Metadata } from 'next';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group } from '@mantine/core';
+import { Container, Group } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
 import ActivityDetailIsland from '@/components/islands/activiteiten/ActivityDetailIsland';
 import ActiviteitSignupIsland from '@/components/islands/activiteiten/ActiviteitSignupIsland';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { isEventPast, isDeadlinePassed } from '@/shared/lib/utils/date';
+import { isActivityPast, isDeadlinePassed } from '@/shared/lib/utils/date';
 
 interface PageProps {
     params: Promise<{ id: string }>;
@@ -57,11 +56,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
 
     if (!activity) notFound();
 
-    const isPastEvent = isEventPast(
-        activity.event_date_end || activity.event_date,
-        activity.event_time_end || activity.event_time,
-        !!activity.event_time_end
-    );
+    const isPastEvent = isActivityPast(activity);
     const isDeadlinePassedCheck = isDeadlinePassed(activity.registration_deadline);
 
     const isFull = activity.max_sign_ups !== null
@@ -100,15 +95,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
         <>
             <Container size="xl" pt="xl" pb={0}>
                 <Group>
-                    <Button
-                        component={Link}
-                        href="/activiteiten"
-                        title="Terug naar activiteiten"
-                        size="sm"
-                        leftSection={<ChevronLeft size={16} />}
-                    >
-                        Terug
-                    </Button>
+                    <BackButton href="/activiteiten" title="Terug naar activiteiten" />
                 </Group>
             </Container>
 

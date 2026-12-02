@@ -1,3 +1,5 @@
+import { amsterdamToUTC, toLocalISOString } from '@/lib/utils/date-utils';
+
 const TIMEZONE = 'Europe/Amsterdam';
 
 export const toDate = (d: string | Date | number): Date => {
@@ -132,18 +134,120 @@ export function formatDateRange(start: string | Date | number | undefined | null
     return startFormatted === endFormatted ? startFormatted : `${startFormatted} t/m ${endFormatted}`;
 }
 
+export interface ActivityDateFields {
+    event_date: string;
+    event_date_end?: string | null;
+    event_time?: string | null;
+    event_time_end?: string | null;
+}
+
+const DEFAULT_EVENT_DURATION_MS = 2 * 60 * 60 * 1000;
+
+function parseTimeParts(timeStr?: string | null): { hours: string; minutes: string } | null {
+    if (!timeStr) return null;
+    const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!match) return null;
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+    return {
+        hours: String(hours).padStart(2, '0'),
+        minutes: String(minutes).padStart(2, '0'),
+    };
+}
+
+function amsterdamDateTimeToDate(datePart: string, hours: string, minutes: string): Date | null {
+    const utcIso = amsterdamToUTC(`${datePart}T${hours}:${minutes}`);
+    if (!utcIso) return null;
+    const parsed = new Date(utcIso);
+    return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function hasTimezoneOffset(dateStr: string): boolean {
+    return dateStr.endsWith('Z') || dateStr.slice(10).includes('+') || dateStr.slice(10).includes('-');
+}
+
+function resolveExplicitEventDate(trimmed: string, datePart: string, timeStr?: string | null): Date | null {
+    const explicitTime = parseTimeParts(timeStr);
+    if (explicitTime) {
+        return amsterdamDateTimeToDate(datePart, explicitTime.hours, explicitTime.minutes);
+    }
+
+    if (!trimmed.includes('T') && !trimmed.includes(' ')) return null;
+
+    if (hasTimezoneOffset(trimmed)) {
+        const parsed = new Date(trimmed);
+        const localIso = !isNaN(parsed.getTime()) ? toLocalISOString(parsed, true) : null;
+        return localIso && localIso.slice(11, 16) !== '00:00' ? parsed : null;
+    }
+
+    const embeddedMatch = trimmed.match(/[T ](\d{1,2}):(\d{2})/);
+    const embeddedTime = embeddedMatch ? parseTimeParts(`${embeddedMatch[1]}:${embeddedMatch[2]}`) : null;
+    if (embeddedTime && (embeddedTime.hours !== '00' || embeddedTime.minutes !== '00')) {
+        return amsterdamDateTimeToDate(datePart, embeddedTime.hours, embeddedTime.minutes);
+    }
+
+    return null;
+}
+
 export function isEventPast(dateStr?: string, timeStr?: string | null, isEndTime: boolean = false, now: Date = new Date()): boolean {
     if (!dateStr) return false;
     try {
-        const date = new Date(dateStr);
-        if (timeStr && dateStr.length <= 10) {
-            const [hours, minutes] = timeStr.split(':').map(Number);
-            date.setHours(hours, minutes, 0, 0);
-            if (!isEndTime) date.setHours(date.getHours() + 2);
-            return date < now;
+        const trimmed = dateStr.trim();
+        const dateMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+
+        if (dateMatch) {
+            const datePart = dateMatch[1];
+            const eventDate = resolveExplicitEventDate(trimmed, datePart, timeStr);
+            if (eventDate) {
+                const cutoffMs = isEndTime ? eventDate.getTime() : eventDate.getTime() + DEFAULT_EVENT_DURATION_MS;
+                return cutoffMs < now.getTime();
+            }
+
+            const endOfAmsterdamDay = amsterdamDateTimeToDate(datePart, '23', '59');
+            if (endOfAmsterdamDay) {
+                return endOfAmsterdamDay.getTime() + 59_999 < now.getTime();
+            }
         }
-        return endOfDay(date) < now;
+
+        return endOfDay(new Date(trimmed)) < now;
     } catch { return false; }
+}
+
+export function isActivityPast(activity: ActivityDateFields, now: Date = new Date()): boolean {
+    const startDay = activity.event_date.slice(0, 10);
+    const endDay = activity.event_date_end?.slice(0, 10);
+    const isMultiDay = Boolean(endDay && startDay && endDay !== startDay);
+
+    return isEventPast(
+        activity.event_date_end || activity.event_date,
+        isMultiDay ? activity.event_time_end : (activity.event_time_end || activity.event_time),
+        Boolean(activity.event_time_end),
+        now
+    );
+}
+
+export function getActivityStartTimestamp(activity: ActivityDateFields): number {
+    if (!activity.event_date) return Number.MAX_SAFE_INTEGER;
+    const trimmed = activity.event_date.trim();
+    const dateMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+
+    if (dateMatch) {
+        const datePart = dateMatch[1];
+        const eventDate = resolveExplicitEventDate(trimmed, datePart, activity.event_time);
+        if (eventDate) return eventDate.getTime();
+
+        if (hasTimezoneOffset(trimmed)) {
+            const parsed = new Date(trimmed).getTime();
+            if (!isNaN(parsed)) return parsed;
+        }
+
+        const startOfAmsterdamDay = amsterdamDateTimeToDate(datePart, '00', '00');
+        if (startOfAmsterdamDay) return startOfAmsterdamDay.getTime();
+    }
+
+    const fallback = new Date(trimmed).getTime();
+    return isNaN(fallback) ? Number.MAX_SAFE_INTEGER : fallback;
 }
 
 export function isDeadlinePassed(deadline?: string | Date | null, now: Date = new Date()): boolean {
@@ -190,4 +294,4 @@ export function isEventOnDay(
     const e = new Date(validEnd.getFullYear(), validEnd.getMonth(), validEnd.getDate()).getTime();
 
     return d >= s && d <= e;
-}
+}

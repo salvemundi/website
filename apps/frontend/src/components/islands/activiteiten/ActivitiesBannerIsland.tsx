@@ -5,6 +5,7 @@ import { Center } from '@mantine/core';
 import FlipClock from './FlipClock';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getActivityUrl } from '@/shared/lib/utils/activity';
+import { getActivityStartTimestamp } from '@/shared/lib/utils/date';
 
 export type BannerEventSummary = Pick<Activiteit, 'name' | 'event_date' | 'event_time' | 'custom_url'>;
 
@@ -21,16 +22,9 @@ export default function ActivitiesBannerIsland({ events = [], nextEvent, serverT
 
         const now = serverTime ? new Date(serverTime) : new Date();
 
-        const getEventTime = (e: Activiteit) => {
-            const datePart = e.event_date.split('T')[0];
-            return e.event_time
-                ? new Date(`${datePart}T${e.event_time}`).getTime()
-                : new Date(e.event_date).getTime();
-        };
-
         const upcoming = [...events]
-            .filter(e => getEventTime(e) >= now.getTime())
-            .sort((a, b) => getEventTime(a) - getEventTime(b));
+            .filter(e => getActivityStartTimestamp(e) >= now.getTime())
+            .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b));
 
         return upcoming.length > 0 ? upcoming[0] : null;
     }, [events, nextEvent, serverTime]);

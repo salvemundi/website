@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { CheckCircle, AlertTriangle, X, Info, Users, ChevronDown, ChevronRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { CheckCircle, AlertTriangle, X, Info, Users, UserPlus, ChevronDown, ChevronRight } from 'lucide-react';
 import {
     Badge,
     Box,
@@ -18,60 +18,69 @@ import {
     ThemeIcon,
     UnstyledButton,
 } from '@mantine/core';
-import { SyncStatus } from '@/components/islands/beheer/sync/SyncContext';
+import { type SyncChange, type SyncResultFilter, type SyncStatus } from '@/shared/types/sync';
 
-interface LogItem {
+type LogRowType = 'success' | 'created' | 'warning' | 'error' | 'missing' | 'excluded';
+
+interface NormalizedLogEntry {
+    key: string;
     email: string;
+    type: LogRowType;
     message?: string;
     timestamp?: string;
     stack?: string;
-    changes?: { field: string; old: unknown; new: unknown }[];
-    reason?: string;
+    changes?: SyncChange[];
 }
 
-interface ResultRowProps {
-    email: string;
-    message?: string;
-    type: 'success' | 'warning' | 'error' | 'info' | 'excluded';
-    timestamp?: string;
-    stack?: string;
-    changes?: { field: string; old: unknown; new: unknown }[];
-}
-
-function getTypeIcon(type: ResultRowProps['type']): React.ReactNode {
+function getTypeIcon(type: LogRowType): React.ReactNode {
     switch (type) {
         case 'success':
             return <ThemeIcon color="success" size="md"><CheckCircle size={16} /></ThemeIcon>;
+        case 'created':
+            return <ThemeIcon color="brand" size="md"><UserPlus size={16} /></ThemeIcon>;
         case 'warning':
             return <ThemeIcon color="accent" size="md"><AlertTriangle size={16} /></ThemeIcon>;
         case 'error':
             return <ThemeIcon color="error" size="md"><X size={16} /></ThemeIcon>;
-        case 'info':
-            return <ThemeIcon size="md"><Info size={16} /></ThemeIcon>;
+        case 'missing':
+            return <ThemeIcon color="brand" size="md"><Info size={16} /></ThemeIcon>;
         case 'excluded':
             return <ThemeIcon size="md"><Users size={16} /></ThemeIcon>;
     }
 }
 
-function getBadgeColor(type: ResultRowProps['type']): string | undefined {
+function getBadgeMeta(type: LogRowType): { label: string; color?: string } {
     switch (type) {
         case 'success':
-            return 'success';
+            return { label: 'Bijgewerkt', color: 'success' };
+        case 'created':
+            return { label: 'Nieuw', color: 'brand' };
         case 'warning':
-            return 'accent';
+            return { label: 'Waarschuwing', color: 'accent' };
         case 'error':
-            return 'error';
-        case 'info':
-            return 'brand';
-        default:
-            return undefined;
+            return { label: 'Fout', color: 'error' };
+        case 'missing':
+            return { label: 'Missend', color: 'brand' };
+        case 'excluded':
+            return { label: 'Uitgesloten' };
     }
 }
 
-function ResultRow({ email, message, type, timestamp, stack, changes }: ResultRowProps) {
+function formatChangeValue(value: unknown): string {
+    if (value === null || value === undefined || value === '') return 'Leeg';
+    if (typeof value === 'boolean') return value ? 'Ja' : 'Nee';
+    return String(value);
+}
+
+interface ResultRowProps {
+    entry: NormalizedLogEntry;
+}
+
+function ResultRow({ entry }: ResultRowProps) {
     const [isExpanded, setIsExpanded] = useState(false);
+    const { email, message, type, timestamp, stack, changes } = entry;
     const hasDetails = Boolean(timestamp || stack || (changes && changes.length > 0));
-    const badgeColor = getBadgeColor(type);
+    const badge = getBadgeMeta(type);
 
     const rowHeader = (
         <Group align="flex-start" justify="space-between" wrap="nowrap" gap="md" p="md" w="100%">
@@ -90,12 +99,11 @@ function ResultRow({ email, message, type, timestamp, stack, changes }: ResultRo
             </Group>
             <Group gap="xs" wrap="nowrap">
                 <Badge
-                    variant={badgeColor ? 'light' : 'default'}
-                    color={badgeColor}
+                    variant={badge.color ? 'light' : 'default'}
+                    color={badge.color}
                     size="sm"
-                    tt="capitalize"
                 >
-                    {type}
+                    {badge.label}
                 </Badge>
                 {hasDetails && (
                     <ChevronDown
@@ -128,7 +136,7 @@ function ResultRow({ email, message, type, timestamp, stack, changes }: ResultRo
                                 {timestamp && (
                                     <Group gap="xs">
                                         <Text size="xs" fw={600} c="dimmed">Tijdstip:</Text>
-                                        <Text size="sm" fw={600}>{new Date(timestamp).toLocaleString()}</Text>
+                                        <Text size="sm" fw={600}>{new Date(timestamp).toLocaleString('nl-NL')}</Text>
                                     </Group>
                                 )}
                                 {stack && (
@@ -148,11 +156,11 @@ function ResultRow({ email, message, type, timestamp, stack, changes }: ResultRo
                                                     <Text size="xs" fw={700}>{change.field}</Text>
                                                     <Group gap="xs" wrap="wrap">
                                                         <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>
-                                                            {String(change.old ?? 'leeg')}
+                                                            {formatChangeValue(change.old)}
                                                         </Text>
                                                         <ChevronRight size={12} opacity={0.5} />
                                                         <Text size="xs" fw={600} c="success" style={{ wordBreak: 'break-all' }}>
-                                                            {String(change.new ?? 'leeg')}
+                                                            {formatChangeValue(change.new)}
                                                         </Text>
                                                     </Group>
                                                 </Paper>
@@ -171,122 +179,130 @@ function ResultRow({ email, message, type, timestamp, stack, changes }: ResultRo
 }
 
 interface SyncLogsProps {
-    resultFilter: string;
-    setResultFilter: (value: string) => void;
-    status: SyncStatus & {
-        errors?: LogItem[];
-        createdUsers?: LogItem[];
-        successfulUsers?: LogItem[];
-        warnings?: LogItem[];
-        missingData?: LogItem[];
-        excludedUsers?: LogItem[];
-    };
+    resultFilter: SyncResultFilter;
+    searchQuery: string;
+    status: SyncStatus;
 }
 
-export default function SyncLogs({ resultFilter, status }: SyncLogsProps) {
+export default function SyncLogs({ resultFilter, searchQuery, status }: SyncLogsProps) {
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 50;
 
-    React.useEffect(() => {
+    useEffect(() => {
         setCurrentPage(1);
-    }, [resultFilter]);
+    }, [resultFilter, searchQuery]);
 
-    const itemMap = new Map<string, React.ReactNode>();
+    const entryMap = new Map<string, NormalizedLogEntry>();
 
-    const addItem = (email: string, node: React.ReactNode, type: string) => {
-        const key = `${email}-${type}`;
-        if (resultFilter !== 'all') {
-            itemMap.set(key, node);
-        } else {
-            itemMap.set(email, node);
-        }
+    const addEntry = (entry: NormalizedLogEntry) => {
+        entryMap.set(entry.key, entry);
     };
 
     if (resultFilter === 'all' || resultFilter === 'errors') {
-        (status.errors || []).forEach((e, i) => {
-            addItem(e.email, (
-                <ResultRow
-                    key={`e-${i}`}
-                    email={e.email}
-                    message={e.message}
-                    type="error"
-                    timestamp={e.timestamp}
-                    stack={e.stack}
-                />
-            ), 'errors');
+        status.errors.forEach((e, i) => {
+            addEntry({
+                key: `error-${i}-${e.email}`,
+                email: e.email,
+                type: 'error',
+                message: e.message,
+                timestamp: e.timestamp,
+                stack: e.stack,
+            });
         });
     }
 
     if (resultFilter === 'all' || resultFilter === 'created') {
-        (status.createdUsers || []).forEach((u, i) => {
-            addItem(u.email, (
-                <ResultRow
-                    key={`c-${i}`}
-                    email={u.email}
-                    type="success"
-                    message="Nieuw lid aangemaakt"
-                    changes={u.changes}
-                />
-            ), 'created');
+        status.createdUsers.forEach((u, i) => {
+            addEntry({
+                key: `created-${i}-${u.email}`,
+                email: u.email,
+                type: 'created',
+                message: 'Nieuw lid aangemaakt',
+                changes: u.changes,
+            });
         });
     }
 
     if (resultFilter === 'all' || resultFilter === 'success') {
-        (status.successfulUsers || []).forEach((u, i) => {
-            if (resultFilter === 'all' && itemMap.has(u.email)) return;
-
-            addItem(u.email, (
-                <ResultRow
-                    key={`s-${i}`}
-                    email={u.email}
-                    type="success"
-                    changes={u.changes}
-                />
-            ), 'success');
+        status.successfulUsers.forEach((u, i) => {
+            const changeCount = u.changes?.length ?? 0;
+            addEntry({
+                key: `success-${i}-${u.email}`,
+                email: u.email,
+                type: 'success',
+                message: changeCount > 0 ? `${changeCount} ${changeCount === 1 ? 'wijziging' : 'wijzigingen'}` : undefined,
+                changes: u.changes,
+            });
         });
     }
 
     if (resultFilter === 'all' || resultFilter === 'warnings') {
-        (status.warnings || []).forEach((w, i) => {
-            if (resultFilter === 'all' && itemMap.has(w.email)) return;
-            addItem(w.email, <ResultRow key={`w-${i}`} email={w.email} message={w.message} type="warning" />, 'warnings');
+        status.warnings.forEach((w, i) => {
+            addEntry({
+                key: `warning-${i}-${w.email}`,
+                email: w.email,
+                type: 'warning',
+                message: w.message,
+            });
         });
     }
 
     if (resultFilter === 'all' || resultFilter === 'missing') {
-        (status.missingData || []).forEach((m, i) => {
-            if (resultFilter === 'all' && itemMap.has(m.email)) return;
-            addItem(m.email, <ResultRow key={`m-${i}`} email={m.email} message={m.reason} type="info" />, 'missing');
+        status.missingData.forEach((m, i) => {
+            addEntry({
+                key: `missing-${i}-${m.email}`,
+                email: m.email,
+                type: 'missing',
+                message: m.reason,
+            });
         });
     }
 
     if (resultFilter === 'all' || resultFilter === 'excluded') {
-        (status.excludedUsers || []).forEach((u, i) => {
-            if (resultFilter === 'all' && itemMap.has(u.email)) return;
-            addItem(u.email, <ResultRow key={`ex-${i}`} email={u.email} type="excluded" />, 'excluded');
+        status.excludedUsers.forEach((u, i) => {
+            addEntry({
+                key: `excluded-${i}-${u.email}`,
+                email: u.email,
+                type: 'excluded',
+            });
         });
     }
 
-    const items = Array.from(itemMap.values());
-    const totalItems = items.length;
+    const normalizedSearch = searchQuery.trim().toLowerCase();
+    const allEntries = Array.from(entryMap.values()).filter((entry) => {
+        if (!normalizedSearch) return true;
+        if (entry.email.toLowerCase().includes(normalizedSearch)) return true;
+        if (entry.message?.toLowerCase().includes(normalizedSearch)) return true;
+        if (entry.changes?.some(c => c.field.toLowerCase().includes(normalizedSearch))) return true;
+        return false;
+    });
+
+    const totalItems = allEntries.length;
     const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const paginatedItems = items.slice(startIndex, startIndex + itemsPerPage);
+    const safePage = Math.min(currentPage, totalPages);
+    const startIndex = (safePage - 1) * itemsPerPage;
+    const paginatedEntries = allEntries.slice(startIndex, startIndex + itemsPerPage);
 
     return (
         <Paper withBorder style={{ overflow: 'hidden' }}>
             <ScrollArea.Autosize mah={480}>
-                {paginatedItems.length === 0 ? (
+                {paginatedEntries.length === 0 ? (
                     <Center py={64}>
                         <Stack align="center" gap="sm">
                             <Users size={48} opacity={0.25} />
                             <Text size="sm" fw={600} c="dimmed" ta="center">
-                                Geen resultaten gevonden voor dit filter.
+                                {normalizedSearch
+                                    ? 'Geen resultaten gevonden voor je zoekopdracht.'
+                                    : 'Geen resultaten gevonden voor dit filter.'}
                             </Text>
                         </Stack>
                     </Center>
                 ) : (
-                    <Stack gap={0}>{paginatedItems}</Stack>
+                    <Stack gap={0}>
+                        {paginatedEntries.map((entry) => (
+                            <ResultRow key={entry.key} entry={entry} />
+                        ))}
+                    </Stack>
                 )}
             </ScrollArea.Autosize>
 
@@ -301,18 +317,20 @@ export default function SyncLogs({ resultFilter, status }: SyncLogsProps) {
                             <Button
                                 type="button"
                                 size="xs"
-                                disabled={currentPage === 1}
+                                variant="default"
+                                disabled={safePage === 1}
                                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                             >
                                 Vorige
                             </Button>
                             <Text size="xs" fw={700} px="xs">
-                                {currentPage} / {totalPages}
+                                {safePage} / {totalPages}
                             </Text>
                             <Button
                                 type="button"
                                 size="xs"
-                                disabled={currentPage === totalPages}
+                                variant="default"
+                                disabled={safePage === totalPages}
                                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                             >
                                 Volgende

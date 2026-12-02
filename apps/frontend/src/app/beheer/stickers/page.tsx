@@ -1,6 +1,5 @@
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { getStickers } from '@/server/actions/beheer/stickers/beheer-stickers.actions';
 import StickerManagementIsland from '@/components/islands/beheer/StickerManagementIsland';
 
@@ -20,14 +19,7 @@ export default async function StickersAdminPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Sticker Beheer
                         </Title>

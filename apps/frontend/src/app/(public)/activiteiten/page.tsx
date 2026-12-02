@@ -6,6 +6,7 @@ import ActivitiesProviderIsland from '@/components/islands/activiteiten/Activiti
 import { getActivities } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { generateCalendarToken } from '@/server/auth/calendar-token';
+import { getActivityStartTimestamp } from '@/shared/lib/utils/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,16 +35,9 @@ export default async function ActivitiesPage() {
     const now = new Date();
     const serverTime = now.toISOString();
 
-    const getEventTimestamp = (event: (typeof events)[number]): number => {
-        const datePart = event.event_date.split('T')[0];
-        return event.event_time
-            ? new Date(`${datePart}T${event.event_time}`).getTime()
-            : new Date(event.event_date).getTime();
-    };
-
     const nextUpcoming = [...events]
-        .filter((event) => getEventTimestamp(event) >= now.getTime())
-        .sort((a, b) => getEventTimestamp(a) - getEventTimestamp(b))
+        .filter((event) => getActivityStartTimestamp(event) >= now.getTime())
+        .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b))
         .at(0);
 
     const nextEvent = nextUpcoming

@@ -24,7 +24,7 @@ import {
 } from '@mantine/core';
 import { type BeheerActivity } from '@salvemundi/validations';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { isEventPast } from '@/shared/lib/utils/date';
+import { isActivityPast } from '@/shared/lib/utils/date';
 
 const formatDate = (dateString: string) =>
     new Intl.DateTimeFormat('nl-NL', {
@@ -50,11 +50,7 @@ export default function ActivityCard({
     onEdit = () => { }
 }: Props) {
     if (!event) return null;
-    const isPast = isEventPast(
-        event.event_date_end || event.event_date,
-        event.event_time_end || event.event_time,
-        !!event.event_time_end
-    );
+    const isPast = isActivityPast(event);
     const isDraft = event.status === 'draft';
     const isScheduled = event.status === 'published' && event.publish_date && new Date(event.publish_date) > new Date();
 

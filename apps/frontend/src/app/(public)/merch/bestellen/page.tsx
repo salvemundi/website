@@ -1,9 +1,9 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { ChevronLeft, Lock, LogIn, ShieldAlert } from 'lucide-react';
-import { Button, Card, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Lock, LogIn, ShieldAlert } from 'lucide-react';
+import { Card, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import WebshopCheckoutIsland from '@/components/islands/webshop/WebshopCheckoutIsland';
 import { getProductBySlug } from '@/server/actions/public/webshop.actions';
@@ -30,14 +30,7 @@ function BlockedCard({ icon: Icon, title, message }: { icon: typeof Lock; title:
                         {title}
                     </Title>
                     <Text c="dimmed">{message}</Text>
-                    <Button
-                        component={Link}
-                        href="/merch"
-                        size="sm"
-                        leftSection={<ChevronLeft size={16} />}
-                    >
-                        Terug naar merch
-                    </Button>
+                    <BackButton href="/merch" label="Terug naar merch" />
                 </Stack>
             </Card>
         </Center>
@@ -68,15 +61,7 @@ export default async function WebshopBestellenPage({ searchParams }: PageProps) 
             <Container size="md" py="xl">
                 <Stack gap="lg">
                     <Group>
-                        <Button
-                            component={Link}
-                            href={`/merch/${product.slug}`}
-                            title="Terug naar product"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href={`/merch/${product.slug}`} title="Terug naar product" />
                     </Group>
 
                     {isSoldOut ? (

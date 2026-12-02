@@ -1,6 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
-import { ChevronLeft, ClipboardList, ClipboardCheck } from 'lucide-react';
+import { ClipboardList, ClipboardCheck } from 'lucide-react';
 import { Button, Container, Group, Stack, Title } from '@mantine/core';
 import BeheerWebshopProductsIsland from '@/components/islands/beheer/webshop/BeheerWebshopProductsIsland';
 import WebshopVisibilityIsland from '@/components/islands/beheer/webshop/WebshopVisibilityIsland';
@@ -81,14 +82,7 @@ export default async function AdminWebshopPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Webshop Beheer
                         </Title>

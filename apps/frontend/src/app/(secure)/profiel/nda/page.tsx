@@ -1,6 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
-import { ChevronLeft, FileSignature } from 'lucide-react';
+import { FileSignature } from 'lucide-react';
 import { Button, Card, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { getMyNdas } from '@/server/actions/nda/member-nda.actions';
 
@@ -31,14 +32,7 @@ export default async function MyNdasPage() {
             <Stack gap="xl">
                 <Stack component="header" gap="md">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/profiel"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug naar profiel
-                        </Button>
+                        <BackButton href="/profiel" label="Terug naar profiel" />
                     </Group>
                     <Title order={1}>Mijn NDA&apos;s</Title>
                 </Stack>

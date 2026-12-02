@@ -13,6 +13,19 @@ export interface DirectusUserRecord {
     membership_status?: string | null;
 }
 
+function formatMembershipStatus(status: string): string {
+    switch (status) {
+        case 'active':
+            return 'Actief';
+        case 'expired':
+            return 'Verlopen';
+        case 'none':
+            return 'Geen';
+        default:
+            return status;
+    }
+}
+
 export class SyncLifecycle {
     static async handleLifecycle(
         ctx: SyncContext,
@@ -37,26 +50,35 @@ export class SyncLifecycle {
             const today = new Date();
             today.setHours(0, 0, 0, 0);
 
-            const isActive = expiryDate && expiryDate >= today;
+            const isActive = expiryDate !== null && expiryDate >= today;
             const currentStatus = dUser.membership_status || 'none';
             const desiredStatus = isActive ? 'active' : 'expired';
 
-            const daysSinceExpiry = expiryDate ? (today.getTime() - expiryDate.getTime()) / (1000 * 60 * 60 * 24) : Infinity;
+            const daysSinceExpiry = expiryDate
+                ? Math.round((today.getTime() - expiryDate.getTime()) / (1000 * 60 * 60 * 24))
+                : Infinity;
             const ignoreGrace = ctx.options.ignoreGracePeriod ?? false;
             const shouldBeInActiveGroup = isActive || (!ignoreGrace && expiryDate !== null && daysSinceExpiry < 14);
 
-            const userInActiveGroup = ctx.mainMembershipState.get(aUser.id)?.has(GROUP_ACTIVE_LID) || false;
-            const userInExpiredGroup = ctx.mainMembershipState.get(aUser.id)?.has(GROUP_EXPIRED_LID) || false;
+            const userGroups = ctx.mainMembershipState.get(aUser.id) || new Set<string>();
+            const userInActiveGroup = userGroups.has(GROUP_ACTIVE_LID);
+            const userInExpiredGroup = userGroups.has(GROUP_EXPIRED_LID);
 
             if (currentStatus !== desiredStatus) {
+                const shouldSyncAccountStatus = !ctx.options.fields?.length || ctx.options.fields.includes('status');
                 await db
                     .update(schema.directus_users)
-                    .set({
-                        membership_status: desiredStatus,
-                        status: 'active'
-                    })
+                    .set(
+                        shouldSyncAccountStatus
+                            ? { membership_status: desiredStatus, status: 'active' }
+                            : { membership_status: desiredStatus }
+                    )
                     .where(eq(schema.directus_users.id, String(dUser.id)));
-                changes.push({ field: 'membership_status', old: currentStatus, new: desiredStatus });
+                changes.push({
+                    field: 'Lidmaatschapsstatus',
+                    old: formatMembershipStatus(currentStatus),
+                    new: formatMembershipStatus(desiredStatus)
+                });
                 const userEntry = {
                     email: (aUser.mail || aUser.userPrincipalName || 'onbekend').toLowerCase(),
                     name: aUser.displayName || undefined,
@@ -77,28 +99,51 @@ export class SyncLifecycle {
                         await ExpiryCheckJob.notifyMember(ctx.redis, fullUser, 'expired');
                     }
                 } catch (error) {
-                    safeConsoleError(`[sync-lifecycle.ts][handleLifecycle] Failed to trigger expired email notification:`, error);
+                    safeConsoleError('[sync-lifecycle.ts][handleLifecycle] Failed to trigger expired email notification:', error);
                 }
             }
+
+            const beforeGroups = [
+                ...(userInActiveGroup ? ['Leden_Actief'] : []),
+                ...(userInExpiredGroup ? ['Leden_Verlopen'] : [])
+            ];
+
+            let groupChanged = false;
 
             if (shouldBeInActiveGroup) {
                 if (!userInActiveGroup) {
                     await ManagementService.addGroupMember(GROUP_ACTIVE_LID, aUser.id);
-                    changes.push({ field: 'Azure Group', old: 'Nee', new: 'Toevoegen aan Leden_Actief' });
+                    userGroups.add(GROUP_ACTIVE_LID);
+                    ctx.mainMembershipState.set(aUser.id, userGroups);
+                    groupChanged = true;
                 }
                 if (userInExpiredGroup) {
                     await ManagementService.removeGroupMember(GROUP_EXPIRED_LID, aUser.id);
-                    changes.push({ field: 'Azure Group', old: 'Ja', new: 'Verwijderen uit Leden_Verlopen' });
+                    userGroups.delete(GROUP_EXPIRED_LID);
+                    ctx.mainMembershipState.set(aUser.id, userGroups);
+                    groupChanged = true;
                 }
             } else {
                 if (userInActiveGroup) {
                     await ManagementService.removeGroupMember(GROUP_ACTIVE_LID, aUser.id);
-                    changes.push({ field: 'Azure Group', old: 'Ja', new: 'Verwijderen uit Leden_Actief' });
+                    userGroups.delete(GROUP_ACTIVE_LID);
+                    ctx.mainMembershipState.set(aUser.id, userGroups);
+                    groupChanged = true;
                 }
                 if (!userInExpiredGroup) {
                     await ManagementService.addGroupMember(GROUP_EXPIRED_LID, aUser.id);
-                    changes.push({ field: 'Azure Group', old: 'Nee', new: 'Toevoegen aan Leden_Verlopen' });
+                    userGroups.add(GROUP_EXPIRED_LID);
+                    ctx.mainMembershipState.set(aUser.id, userGroups);
+                    groupChanged = true;
                 }
+            }
+
+            if (groupChanged) {
+                changes.push({
+                    field: 'Azure-lidmaatschapsgroep',
+                    old: beforeGroups.length > 0 ? beforeGroups.join(' & ') : 'Geen',
+                    new: shouldBeInActiveGroup ? 'Leden_Actief' : 'Leden_Verlopen'
+                });
             }
         } finally {
             await ctx.redis.del(lockerKey);

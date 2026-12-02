@@ -3,12 +3,11 @@
 import {
     useState, useTransition, useMemo
 } from 'react';
-import Link from 'next/link';
 import {
-    Ticket, Plus, CheckCircle, Clock, ToggleLeft, ToggleRight, ChevronLeft
+    Ticket, Plus, CheckCircle, Clock, ToggleLeft, ToggleRight
 } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Badge,
     Button,
     Card,
@@ -142,14 +141,7 @@ export default function CouponManagementIsland({
             <Stack gap="xl">
                 <Group justify="space-between" align="center" wrap="wrap" gap="md">
                     <Group gap="md" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Coupons Beheer
                         </Title>

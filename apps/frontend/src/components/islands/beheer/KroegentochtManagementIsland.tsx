@@ -6,8 +6,8 @@ import {
     Settings,
     AlertCircle,
     RefreshCw,
-    ChevronLeft,
 } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
     ActionIcon,
     Alert,
@@ -158,14 +158,7 @@ export default function KroegentochtManagementIsland({
             <Stack gap="xl">
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
                     <Group gap="md" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
                                 Kroegentocht

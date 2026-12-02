@@ -1,7 +1,6 @@
-import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack } from '@mantine/core';
+import { Container, Group, Stack } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getPizzaStats } from '@/server/actions/public/pizza.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
@@ -27,14 +26,7 @@ export default async function PizzaStatsPage() {
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/pizza"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/pizza" />
                     </Group>
                     <PizzaStatsIsland stats={stats} />
                 </Stack>

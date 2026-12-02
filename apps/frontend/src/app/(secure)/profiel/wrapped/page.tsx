@@ -1,4 +1,5 @@
 import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { Button, Container, Stack, Text, Title } from '@mantine/core';
 import { getMySamuWrapped } from '@/server/actions/profile/samu-wrapped.actions';
 import SamuWrappedIsland from '@/components/islands/account/wrapped/SamuWrappedIsland';
@@ -28,7 +29,7 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
                         Je lidmaatschap is verlopen. Verleng je account voordat je jouw Samu Wrapped kunt bekijken.
                     </Text>
                     <Button component={Link} href="/lidmaatschap" mt="sm">Lidmaatschap verlengen</Button>
-                    <Button component={Link} href="/profiel" variant="subtle">Terug naar profiel</Button>
+                    <BackButton href="/profiel" label="Terug naar profiel" />
                 </Stack>
             </Container>
         );
@@ -43,7 +44,7 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
                     <Text c="dimmed">
                         Aan het einde van het jaar zie je hier jouw persoonlijke jaaroverzicht. Nog even geduld!
                     </Text>
-                    <Button component={Link} href="/profiel" mt="sm">Terug naar profiel</Button>
+                    <BackButton href="/profiel" label="Terug naar profiel" mt="sm" />
                 </Stack>
             </Container>
         );

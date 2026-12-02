@@ -13,7 +13,8 @@ import {
 import type { HeroBanner } from '@salvemundi/validations/schema/home.zod';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
-import { toLocalISOString } from '@/lib/utils/date-utils';
+import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
+import { formatTime } from '@/shared/lib/activity-utils';
 import { HeroCtaCard } from './HeroCtaCard';
 
 const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.HeroCarousel));
@@ -30,11 +31,15 @@ export function HeroIsland({ banners = [], activiteiten = [] }: HeroIslandProps)
             .map((b) => getImageUrl(b.afbeelding_id))
         : [getImageUrl(null)];
 
-    const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
+    const now = new Date();
     const nextEventRow: Activiteit | null = activiteiten
-        .filter((a) => (a.event_date_end || a.event_date).slice(0, 10) >= today)
-        .sort((a, b) => a.event_date.localeCompare(b.event_date))
+        .filter((a) => !isActivityPast(a, now))
+        .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b))
         .at(0) ?? null;
+
+    const startTime = formatTime(nextEventRow?.event_time);
+    const endTime = formatTime(nextEventRow?.event_time_end);
+    const nextEventTimeRange = startTime ? (endTime ? `${startTime} - ${endTime}` : startTime) : null;
 
     const nextEvent = nextEventRow
         ? {
@@ -42,6 +47,7 @@ export function HeroIsland({ banners = [], activiteiten = [] }: HeroIslandProps)
             custom_url: nextEventRow.custom_url,
             event_date: nextEventRow.event_date,
             event_date_end: nextEventRow.event_date_end,
+            timeRange: nextEventTimeRange,
         }
         : null;
 
@@ -56,7 +62,7 @@ export function HeroIsland({ banners = [], activiteiten = [] }: HeroIslandProps)
                                 <Text span inherit c="brand" display="block">Salve Mundi</Text>
                             </Title>
                             <Text fz={{ base: 'md', md: 'lg' }} c="dimmed" maw={560}>
-                                Dè studievereniging voor Fontys-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
+                                Dé studievereniging voor Fontys-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
                             </Text>
                         </Stack>
 
