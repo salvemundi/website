@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { DEFAULT_MAX_PAYLOAD_BYTES, redactString, sanitizePayload } from '../src/index';
 
 describe('redactString', () => {

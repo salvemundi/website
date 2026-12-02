@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   EVENT_ACTIONS,
   EVENT_REGISTRY,
@@ -61,11 +63,11 @@ describe('EVENT_REGISTRY', () => {
     }
 
     for (const [key, def] of Object.entries(EVENT_REGISTRY)) {
-      expect(def.action).toBe(key);
+      expect<string>(def.action).toBe(key);
       expect(key).toMatch(/^[a-z]+\.[a-z_]+\.[a-z_]+$/);
       expect(key.startsWith(`${def.domain}.`)).toBe(true);
-      expect(LOG_STREAMS).toContain(def.stream);
-      expect(LOG_DOMAINS).toContain(def.domain);
+      expect<readonly string[]>(LOG_STREAMS).toContain(def.stream);
+      expect<readonly string[]>(LOG_DOMAINS).toContain(def.domain);
       expect(LOG_SEVERITIES).toContain(def.defaultSeverity);
       expect(LOG_OUTCOMES).toContain(def.defaultOutcome);
       expect(def.legacyType.length).toBeGreaterThan(0);
@@ -84,34 +86,28 @@ describe('EVENT_REGISTRY', () => {
     expect(getEventDefinition('constructor')).toBeUndefined();
   });
 
-  it('imports cleanly without throwing when all DB environment variables are unset', async () => {
+  it('imports cleanly without throwing when all DB environment variables are unset', () => {
     const keys = ['DATABASE_URL', 'DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_PORT', 'VPN_IP'] as const;
-    const saved = new Map<string, string | undefined>(
-      keys.map((key) => {
-        const raw: unknown = Reflect.get(process.env, key);
-        return [key, typeof raw === 'string' ? raw : undefined];
-      })
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const key of keys) {
+      Reflect.deleteProperty(env, key);
+    }
+
+    const packageDir = fileURLToPath(new URL('..', import.meta.url));
+    const stdout = execFileSync(
+      process.execPath,
+      [
+        '-e',
+        "import { EVENT_ACTIONS, redactString, logEvent, cleanupExpiredLogs } from './src/index.ts'; console.log(JSON.stringify({ len: EVENT_ACTIONS.length, redact: typeof redactString, log: typeof logEvent, cleanup: typeof cleanupExpiredLogs }));",
+      ],
+      { cwd: packageDir, env, encoding: 'utf8' }
     );
 
-    try {
-      for (const key of keys) {
-        Reflect.deleteProperty(process.env, key);
-      }
-      vi.resetModules();
-      const mod = await import('../src/index.js');
-      expect(mod.EVENT_ACTIONS).toHaveLength(69);
-      expect(typeof mod.redactString).toBe('function');
-      expect(typeof mod.logEvent).toBe('function');
-      expect(typeof mod.cleanupExpiredLogs).toBe('function');
-    } finally {
-      for (const [key, val] of saved.entries()) {
-        if (val === undefined) {
-          Reflect.deleteProperty(process.env, key);
-        } else {
-          Reflect.set(process.env, key, val);
-        }
-      }
-    }
+    const parsed = JSON.parse(stdout.trim()) as { len: number; redact: string; log: string; cleanup: string };
+    expect(parsed.len).toBe(69);
+    expect(parsed.redact).toBe('function');
+    expect(parsed.log).toBe('function');
+    expect(parsed.cleanup).toBe('function');
   });
 });
 

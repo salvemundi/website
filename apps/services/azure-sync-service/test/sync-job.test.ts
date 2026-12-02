@@ -1,52 +1,41 @@
+import './mock-db.js';
+import { setMockDb } from './mock-db.js';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as SchemaModule from '@salvemundi/db/schema';
+import { beforeEach, describe, expect, it } from 'bun:test';
 
-const mocks = vi.hoisted(() => {
-    process.env.AZURE_ACTIVE_LID_GROUP_ID = '11111111-1111-1111-1111-111111111111';
-    process.env.AZURE_EXPIRED_LID_GROUP_ID = '22222222-2222-2222-2222-222222222222';
+process.env.AZURE_ACTIVE_LID_GROUP_ID = '11111111-1111-1111-1111-111111111111';
+process.env.AZURE_EXPIRED_LID_GROUP_ID = '22222222-2222-2222-2222-222222222222';
 
-    const insertedLogs: Array<Record<string, unknown>> = [];
-    const deletePredicates: unknown[] = [];
+const insertedLogs: Array<Record<string, unknown>> = [];
+const deletePredicates: unknown[] = [];
 
-    const mockDb = {
-        insert: () => ({
-            values: async (row: Record<string, unknown>) => {
-                insertedLogs.push(row);
-                return [];
-            },
-        }),
-        delete: () => ({
-            where: (predicate: unknown) => {
-                deletePredicates.push(predicate);
-                return {
-                    returning: async () => [],
-                };
-            },
-        }),
-    };
-
-    return {
-        insertedLogs,
-        deletePredicates,
-        mockDb,
-        reset: () => {
-            insertedLogs.length = 0;
-            deletePredicates.length = 0;
+const dbDelegate = {
+    insert: () => ({
+        values: async (row: Record<string, unknown>) => {
+            insertedLogs.push(row);
+            return [];
         },
-    };
-});
+    }),
+    delete: () => ({
+        where: (predicate: unknown) => {
+            deletePredicates.push(predicate);
+            return {
+                returning: async () => [],
+            };
+        },
+    }),
+};
 
-vi.mock('@salvemundi/db', async () => {
-    const schema = await vi.importActual<typeof SchemaModule>('@salvemundi/db/schema');
-    return {
-        db: mocks.mockDb,
-        client: { end: vi.fn() },
-        schema,
-    };
-});
+const mocks = {
+    insertedLogs,
+    deletePredicates,
+    reset: () => {
+        insertedLogs.length = 0;
+        deletePredicates.length = 0;
+    },
+};
 
-import { SyncJob } from '../src/services/sync/sync-job.js';
+const { SyncJob } = await import('../src/services/sync/sync-job.js');
 
 const dialect = new PgDialect();
 
@@ -57,6 +46,7 @@ function compileDeletes() {
 describe('SyncJob.logSummary & tiered retention cleanup', () => {
     beforeEach(() => {
         mocks.reset();
+        setMockDb(dbDelegate);
     });
 
     it('skips summary logEvent when there are no moves or errors while still executing all 4 tiered cleanup deletes', async () => {

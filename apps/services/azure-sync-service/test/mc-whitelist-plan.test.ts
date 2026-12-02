@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { desiredWhitelistEntry, isMembershipActive, planWhitelistOps } from '../src/services/mc-whitelist/mc-whitelist-plan.js';
 
 const TODAY = '2026-11-29';

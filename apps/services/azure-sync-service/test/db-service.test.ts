@@ -1,6 +1,8 @@
+import './mock-db.js';
+import { setMockDb } from './mock-db.js';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as SchemaModule from '@salvemundi/db/schema';
+import { beforeEach, describe, expect, it } from 'bun:test';
+import * as realSchema from '@salvemundi/db/schema';
 
 interface RecordedQuery {
     type: 'select' | 'update';
@@ -9,73 +11,62 @@ interface RecordedQuery {
     setValues?: Record<string, unknown>;
 }
 
-const mocks = vi.hoisted(() => {
-    const recorded: RecordedQuery[] = [];
-    let selectResult: unknown[] = [];
+const recorded: RecordedQuery[] = [];
+let selectResult: unknown[] = [];
 
-    const mockDb = {
-        select: () => ({
-            from: (table: unknown) => ({
-                where: (predicate: unknown) => {
-                    recorded.push({
-                        type: 'select',
-                        table,
-                        predicate,
-                    });
-                    return {
-                        limit: async () => selectResult,
-                    };
-                },
-            }),
+const dbDelegate = {
+    select: () => ({
+        from: (table: unknown) => ({
+            where: (predicate: unknown) => {
+                recorded.push({
+                    type: 'select',
+                    table,
+                    predicate,
+                });
+                return {
+                    limit: async () => selectResult,
+                };
+            },
         }),
-        update: (table: unknown) => ({
-            set: (values: Record<string, unknown>) => ({
-                where: async (predicate: unknown) => {
-                    recorded.push({
-                        type: 'update',
-                        table,
-                        predicate,
-                        setValues: values,
-                    });
-                    return [];
-                },
-            }),
+    }),
+    update: (table: unknown) => ({
+        set: (values: Record<string, unknown>) => ({
+            where: async (predicate: unknown) => {
+                recorded.push({
+                    type: 'update',
+                    table,
+                    predicate,
+                    setValues: values,
+                });
+                return [];
+            },
         }),
-    };
+    }),
+};
 
-    return {
-        recorded,
-        mockDb,
-        setSelectResult: (rows: unknown[]) => {
-            selectResult = rows;
-        },
-        reset: () => {
-            recorded.length = 0;
-            selectResult = [];
-        },
-    };
-});
+const mocks = {
+    recorded,
+    setSelectResult: (rows: unknown[]) => {
+        selectResult = rows;
+    },
+    reset: () => {
+        recorded.length = 0;
+        selectResult = [];
+    },
+};
 
-vi.mock('@salvemundi/db', async () => {
-    const schema = await vi.importActual<typeof SchemaModule>('@salvemundi/db/schema');
-    return {
-        db: mocks.mockDb,
-        schema,
-    };
-});
-
-import * as realSchema from '@salvemundi/db/schema';
-import { DbService } from '../src/services/db.service.js';
+const { DbService } = await import('../src/services/db.service.js');
 
 const dialect = new PgDialect();
 
 describe('DbService payment idempotency & transaction lookup', () => {
     beforeEach(() => {
         mocks.reset();
+        setMockDb(dbDelegate);
     });
 
     it('returns false immediately without querying DB when paymentId is empty', async () => {
-        await expect(DbService.hasPaymentBeenProcessed('')).resolves.toBe(false);
+        expect(await DbService.hasPaymentBeenProcessed('')).toBe(false);
         expect(mocks.recorded).toHaveLength(0);
     });
 
@@ -97,7 +88,7 @@ describe('DbService payment idempotency & transaction lookup', () => {
 
     it('returns true when transactions.membership_processed_at is non-null', async () => {
         mocks.setSelectResult([{ id: 42 }]);
-        await expect(DbService.hasPaymentBeenProcessed('tr_processed')).resolves.toBe(true);
+        expect(await DbService.hasPaymentBeenProcessed('tr_processed')).toBe(true);
     });
 
     it('markPaymentProcessed stamps membership_processed_at with ISO UTC timestamp where mollie_id matches and membership_processed_at IS NULL', async () => {
@@ -121,10 +112,10 @@ describe('DbService payment idempotency & transaction lookup', () => {
 
     it('getTransactionByMollieId returns null when absent and row when found', async () => {
         mocks.setSelectResult([]);
-        await expect(DbService.getTransactionByMollieId('tr_missing')).resolves.toBeNull();
+        expect(await DbService.getTransactionByMollieId('tr_missing')).toBeNull();
 
         const txRow = { id: 7, mollie_id: 'tr_found', created_at: '2026-05-01T10:00:00.000Z' };
         mocks.setSelectResult([txRow]);
-        await expect(DbService.getTransactionByMollieId('tr_found')).resolves.toEqual(txRow);
+        expect<unknown>(await DbService.getTransactionByMollieId('tr_found')).toEqual(txRow);
     });
 });

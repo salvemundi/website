@@ -8,7 +8,7 @@
     "build": "bun build src/server.ts --target=bun --outdir dist",
     "type-check": "bun check",
     "lint": "eslint src test",
-    "test": "vitest run"
+    "test": "bun test"
   },
   "dependencies": {
     "@azure/identity": "catalog:",
@@ -24,8 +24,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/bun": "1.4.5",
     "@types/node": "catalog:",
-    "typescript": "catalog:",
-    "vitest": "5.1.1"
+    "typescript": "catalog:"
   }
 }

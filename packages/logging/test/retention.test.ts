@@ -1,5 +1,5 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { cleanupExpiredLogs, RETENTION_DAYS, type DatabaseClient } from '../src/index';
 
 interface RecordedDelete {
@@ -35,7 +35,7 @@ function createRetentionMockDb(counts: [number, number, number, number]): {
 
 describe('cleanupExpiredLogs', () => {
   afterEach(() => {
-    vi.restoreAllMocks();
+    mock.restore();
   });
 
   it('enforces exact retention cutoffs for all 4 streams and excludes stream IS NULL and open alerts', async () => {
@@ -86,7 +86,7 @@ describe('cleanupExpiredLogs', () => {
   });
 
   it('catches DB errors without throwing and returns zero counts', async () => {
-    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const stderrSpy = spyOn(process.stderr, 'write').mockImplementation(() => true);
     const failingDb = {
       delete: () => ({
         where: () => ({

@@ -1,108 +1,71 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as SchemaModule from '@salvemundi/db/schema';
+import './mock-db.js';
+import { setMockDb } from './mock-db.js';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import type { Redis } from 'ioredis';
 
-const mocks = vi.hoisted(() => {
-    process.env.AZURE_ACTIVE_LID_GROUP_ID = '11111111-1111-1111-1111-111111111111';
-    process.env.AZURE_EXPIRED_LID_GROUP_ID = '22222222-2222-2222-2222-222222222222';
-    delete process.env.AZURE_MANAGEMENT_SERVICE_URL;
-    delete process.env.INTERNAL_SERVICE_TOKEN;
+process.env.AZURE_ACTIVE_LID_GROUP_ID = '11111111-1111-1111-1111-111111111111';
+process.env.AZURE_EXPIRED_LID_GROUP_ID = '22222222-2222-2222-2222-222222222222';
+delete process.env.AZURE_MANAGEMENT_SERVICE_URL;
+delete process.env.INTERNAL_SERVICE_TOKEN;
 
-    const insertedLogs: Array<Record<string, unknown>> = [];
+const { DbService } = await import('../src/services/db.service.js');
+const { ManagementService } = await import('../src/services/management.service.js');
+const { TokenService } = await import('../src/services/token.service.js');
+const { SyncJob } = await import('../src/services/sync/sync-job.js');
+const { AuditService } = await import('../src/services/audit.service.js');
+const { ProvisionWorkerService } = await import('../src/services/provision-worker.js');
 
-    const mockDb = {
-        insert: () => ({
-            values: async (row: Record<string, unknown>) => {
-                insertedLogs.push(row);
-                return [];
-            },
-        }),
-    };
+const insertedLogs: Array<Record<string, unknown>> = [];
 
-    const getUserById = vi.fn();
-    const getUserByEntraId = vi.fn();
-    const hasPaymentBeenProcessed = vi.fn();
-    const getTransactionByMollieId = vi.fn();
-    const updateUser = vi.fn();
-    const markPaymentProcessed = vi.fn();
-    const addGroupMember = vi.fn(async () => undefined);
-    const removeGroupMember = vi.fn(async () => undefined);
-
-    return {
-        insertedLogs,
-        mockDb,
-        getUserById,
-        getUserByEntraId,
-        hasPaymentBeenProcessed,
-        getTransactionByMollieId,
-        updateUser,
-        markPaymentProcessed,
-        addGroupMember,
-        removeGroupMember,
-        reset: () => {
-            insertedLogs.length = 0;
-            getUserById.mockReset();
-            getUserByEntraId.mockReset();
-            hasPaymentBeenProcessed.mockReset();
-            getTransactionByMollieId.mockReset();
-            updateUser.mockReset();
-            markPaymentProcessed.mockReset();
-            addGroupMember.mockClear();
-            removeGroupMember.mockClear();
+const dbDelegate = {
+    insert: () => ({
+        values: async (row: Record<string, unknown>) => {
+            insertedLogs.push(row);
+            return [];
         },
-    };
-});
+    }),
+};
 
-vi.mock('@salvemundi/db', async () => {
-    const schema = await vi.importActual<typeof SchemaModule>('@salvemundi/db/schema');
-    return {
-        db: mocks.mockDb,
-        client: { end: vi.fn() },
-        schema,
-    };
-});
+const getUserById = mock();
+const getUserByEntraId = mock();
+const hasPaymentBeenProcessed = mock();
+const getTransactionByMollieId = mock();
+const updateUser = mock();
+const markPaymentProcessed = mock();
+const addGroupMember = mock(async () => undefined);
+const removeGroupMember = mock(async () => undefined);
 
-vi.mock('../src/services/db.service.js', () => ({
-    DbService: {
-        getUserById: mocks.getUserById,
-        getUserByEntraId: mocks.getUserByEntraId,
-        hasPaymentBeenProcessed: mocks.hasPaymentBeenProcessed,
-        getTransactionByMollieId: mocks.getTransactionByMollieId,
-        updateUser: mocks.updateUser,
-        markPaymentProcessed: mocks.markPaymentProcessed,
+const mocks = {
+    insertedLogs,
+    getUserById,
+    getUserByEntraId,
+    hasPaymentBeenProcessed,
+    getTransactionByMollieId,
+    updateUser,
+    markPaymentProcessed,
+    addGroupMember,
+    removeGroupMember,
+    reset: () => {
+        insertedLogs.length = 0;
+        getUserById.mockReset();
+        getUserByEntraId.mockReset();
+        hasPaymentBeenProcessed.mockReset();
+        getTransactionByMollieId.mockReset();
+        updateUser.mockReset();
+        markPaymentProcessed.mockReset();
+        addGroupMember.mockClear();
+        removeGroupMember.mockClear();
     },
-}));
-
-vi.mock('../src/services/management.service.js', () => ({
-    ManagementService: {
-        addGroupMember: mocks.addGroupMember,
-        removeGroupMember: mocks.removeGroupMember,
-    },
-}));
-
-vi.mock('../src/services/token.service.js', () => ({
-    TokenService: {
-        getAccessToken: vi.fn(async () => 'mock-token'),
-    },
-}));
-
-vi.mock('../src/services/sync/sync-job.js', () => ({
-    SyncJob: {
-        syncByEntraId: vi.fn(async () => undefined),
-    },
-}));
-
-import { AuditService } from '../src/services/audit.service.js';
-import { ProvisionWorkerService } from '../src/services/provision-worker.js';
+};
 
 function createSingleBatchRedis(taskPayload: Record<string, unknown>) {
-    const zadd = vi.fn(async () => 1);
-    const zrem = vi.fn(async () => {
+    const zadd = mock(async () => 1);
+    const zrem = mock(async () => {
         ProvisionWorkerService.stop();
         return 1;
     });
     let served = false;
-    const zrangebyscore = vi.fn(async () => {
+    const zrangebyscore = mock(async () => {
         if (!served) {
             served = true;
             return [JSON.stringify(taskPayload)];
@@ -121,9 +84,24 @@ function createSingleBatchRedis(taskPayload: Record<string, unknown>) {
 describe('ProvisionWorkerService', () => {
     beforeEach(() => {
         mocks.reset();
+        setMockDb(dbDelegate);
+        spyOn(DbService, 'getUserById').mockImplementation(mocks.getUserById as typeof DbService.getUserById);
+        spyOn(DbService, 'getUserByEntraId').mockImplementation(mocks.getUserByEntraId as typeof DbService.getUserByEntraId);
+        spyOn(DbService, 'hasPaymentBeenProcessed').mockImplementation(mocks.hasPaymentBeenProcessed as typeof DbService.hasPaymentBeenProcessed);
+        spyOn(DbService, 'getTransactionByMollieId').mockImplementation(mocks.getTransactionByMollieId as typeof DbService.getTransactionByMollieId);
+        spyOn(DbService, 'updateUser').mockImplementation(mocks.updateUser as typeof DbService.updateUser);
+        spyOn(DbService, 'markPaymentProcessed').mockImplementation(mocks.markPaymentProcessed as typeof DbService.markPaymentProcessed);
+        spyOn(ManagementService, 'addGroupMember').mockImplementation(mocks.addGroupMember);
+        spyOn(ManagementService, 'removeGroupMember').mockImplementation(mocks.removeGroupMember);
+        spyOn(TokenService, 'getAccessToken').mockImplementation(async () => 'mock-token');
+        spyOn(SyncJob, 'syncByEntraId').mockImplementation(async () => undefined);
         (ProvisionWorkerService as unknown as { shouldStop: boolean }).shouldStop = false;
-        vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-        vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        spyOn(process.stdout, 'write').mockImplementation(() => true);
+        spyOn(process.stderr, 'write').mockImplementation(() => true);
+    });
+
+    afterEach(() => {
+        mock.restore();
     });
 
     it('skips renewal when hasPaymentBeenProcessed returns true and removes queue item', async () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import {
   createServiceLogger,
   formatDomainLabel,
@@ -37,7 +37,7 @@ function createMockInsertDb(shouldReject = false): {
 
 describe('logEvent, logAdminAction & createServiceLogger', () => {
   afterEach(() => {
-    vi.restoreAllMocks();
+    mock.restore();
   });
 
   it('writes structured fields, legacy fallback columns, sanitized metadata, diff, and fingerprint', async () => {
@@ -84,11 +84,10 @@ describe('logEvent, logAdminAction & createServiceLogger', () => {
 
   it('catches DB errors without throwing and writes a sanitized message to stderr', async () => {
     const { db } = createMockInsertDb(true);
-    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const stderrSpy = spyOn(process.stderr, 'write').mockImplementation(() => true);
 
-    await expect(
-      logEvent({ action: 'sync.job.completed' }, db)
-    ).resolves.toBeUndefined();
+    const result = await logEvent({ action: 'sync.job.completed' }, db);
+    expect(result).toBeUndefined();
 
     expect(stderrSpy).toHaveBeenCalledTimes(1);
     const written = String(stderrSpy.mock.calls[0][0]);
@@ -129,8 +128,8 @@ describe('logEvent, logAdminAction & createServiceLogger', () => {
 
   it('createServiceLogger binds service identity and sanitizes stdout/stderr helpers without double-logging', async () => {
     const { db, calls } = createMockInsertDb();
-    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const stdoutSpy = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const stderrSpy = spyOn(process.stderr, 'write').mockImplementation(() => true);
 
     const logger = createServiceLogger('finance-service', { domain: 'finance' }, db);
 
