@@ -478,6 +478,12 @@ a:hover [data-nav-underline],
   }
 }
 
+a:has(> .mantine-Card-root),
+a:has(> .mantine-Paper-root) {
+  display: block;
+  border-radius: var(--mantine-radius-default);
+}
+
 a .mantine-Card-root,
 a .mantine-Paper-root,
 button .mantine-Card-root,
