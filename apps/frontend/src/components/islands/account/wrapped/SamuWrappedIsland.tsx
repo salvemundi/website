@@ -57,7 +57,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
 
     const lastIndex = slides.length - 1;
     const isLast = index === lastIndex;
-    const current = slides[index];
+    const current = slides.at(index) ?? slides[0];
 
     /** Naar een slide gaan, met een kleurveeg in de richting van de navigatie. */
     const go = useCallback((target: number) => {
@@ -105,13 +105,22 @@ export default function SamuWrappedIsland({ stats }: Props) {
     // Toetsenbord (desktop)
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
-            else if (e.key === 'ArrowLeft') prev();
-            else if (e.key === 'p') setPaused((p) => !p);
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                if (intro) {
+                    setIntro(false);
+                    return;
+                }
+                next();
+            } else if (e.key === 'ArrowLeft') {
+                if (!intro) prev();
+            } else if (e.key === 'p') {
+                setPaused((p) => !p);
+            }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [next, prev]);
+    }, [intro, next, prev]);
 
     // Pauzeren als de app naar de achtergrond gaat
     useEffect(() => {
@@ -120,9 +129,9 @@ export default function SamuWrappedIsland({ stats }: Props) {
         return () => document.removeEventListener('visibilitychange', onVisibility);
     }, []);
 
-    /** Tikken op een quizknop is geen navigatie. */
+    /** Tikken op een actieve knop of link is geen navigatie (uitgeschakelde quizknoppen wel). */
     const isControl = (e: ReactPointerEvent<HTMLDivElement>) =>
-        e.target instanceof Element && e.target.closest('button, a') !== null;
+        e.target instanceof Element && e.target.closest('button:not(:disabled), a') !== null;
 
     const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
         if (isControl(e)) return;
@@ -153,8 +162,8 @@ export default function SamuWrappedIsland({ stats }: Props) {
             return;
         }
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
-            const width = e.currentTarget.getBoundingClientRect().width;
-            if (e.clientX < width * 0.3) prev(); else next();
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (e.clientX - rect.left < rect.width * 0.3) prev(); else next();
         }
     };
 

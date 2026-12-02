@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import { Box, Group, Text, Menu, UnstyledButton } from '@mantine/core';
 import { ChevronDown } from 'lucide-react';
 import { isPathActive } from '@/lib/utils/link-utils';
-import { IconMap } from '@/lib/utils/icons';
 import Image from 'next/image';
 import { ThemeToggle } from '@/components/islands/layout/ThemeToggle';
 import { getPublicNavRoutes } from '@/lib/config/routes';
@@ -228,11 +227,11 @@ const NavigationHeader = ({
                         })}
 
                         <Menu
-                            trigger="hover"
-                            openDelay={60}
-                            closeDelay={140}
+                            trigger="click-hover"
+                            openDelay={40}
+                            closeDelay={350}
                             position="bottom-start"
-                            offset={18}
+                            offset={10}
                             radius="md"
                             shadow="sm"
                         >
@@ -284,21 +283,18 @@ const NavigationHeader = ({
                                 >
                                     {overflowNavItems.map((link) => {
                                         const active = isPathActive(pathname, link.href);
-                                        const IconComponent = IconMap[link.icon];
                                         return (
                                             <Menu.Item
                                                 key={link.href}
                                                 component={Link}
                                                 href={link.href}
-                                                leftSection={<IconComponent size={15} opacity={0.75} />}
                                                 py={8}
-                                                px={10}
+                                                px={12}
                                                 fz="sm"
                                                 fw={active ? 600 : 500}
                                                 c={active ? 'brand' : undefined}
                                                 style={{
                                                     borderRadius: 'var(--mantine-radius-sm)',
-                                                    backgroundColor: 'transparent',
                                                 }}
                                             >
                                                 {link.name}

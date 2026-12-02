@@ -100,8 +100,8 @@ const SEVERITY_SET = new Set<string>(LOG_SEVERITIES);
 const OUTCOME_SET = new Set<string>(LOG_OUTCOMES);
 const ACTOR_TYPE_SET = new Set<string>(LOG_ACTOR_TYPES);
 
-const isStructuredRow = isNotNull(system_logs.stream);
-const isAlertRow = eq(system_logs.stream, 'alert');
+const isStructuredRow = and(isNotNull(system_logs.stream), isNotNull(system_logs.fingerprint));
+const isAlertRow = and(eq(system_logs.stream, 'alert'), isNotNull(system_logs.fingerprint));
 const isOpenAlertRow = and(isAlertRow, isNull(system_logs.acknowledged_at), isNull(system_logs.resolved_at));
 
 export interface AlertGroupOptions {
