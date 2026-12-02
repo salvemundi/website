@@ -1,39 +1,29 @@
 import React from 'react';
-import Link from '@/components/ui/Link';
-import { ChevronRight } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import {
-    Anchor,
     AspectRatio,
     Card,
     Container,
     Grid,
     GridCol,
-    Group,
     Stack,
     Text,
-    ThemeIcon,
     Title,
 } from '@mantine/core';
 import type { HeroBanner } from '@salvemundi/validations/schema/home.zod';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { toLocalISOString } from '@/lib/utils/date-utils';
-import { formatDateRange } from '@/shared/lib/utils/date';
-import { getActivityUrl } from '@/shared/lib/utils/activity';
-import { type ExtendedSession } from '@/types/auth';
+import { HeroCtaCard } from './HeroCtaCard';
 
 const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.HeroCarousel));
 
 interface HeroIslandProps {
     banners?: HeroBanner[];
     activiteiten?: Activiteit[];
-    initialSession?: ExtendedSession | null;
 }
 
-export function HeroIsland({ banners = [], activiteiten = [], initialSession }: HeroIslandProps) {
-    const isAuthenticated = !!initialSession?.user;
-
+export function HeroIsland({ banners = [], activiteiten = [] }: HeroIslandProps) {
     const slideUrls = banners.length
         ? [...banners]
             .sort((a, b) => a.display_order - b.display_order)
@@ -41,12 +31,19 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
         : [getImageUrl(null)];
 
     const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
-    const nextEvent: Activiteit | null = activiteiten
+    const nextEventRow: Activiteit | null = activiteiten
         .filter((a) => (a.event_date_end || a.event_date).slice(0, 10) >= today)
         .sort((a, b) => a.event_date.localeCompare(b.event_date))
         .at(0) ?? null;
 
-    const showMembershipLink = !isAuthenticated;
+    const nextEvent = nextEventRow
+        ? {
+            name: nextEventRow.name,
+            custom_url: nextEventRow.custom_url,
+            event_date: nextEventRow.event_date,
+            event_date_end: nextEventRow.event_date_end,
+        }
+        : null;
 
     return (
         <Container component="section" id="home">
@@ -63,53 +60,7 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                             </Text>
                         </Stack>
 
-                        {showMembershipLink ? (
-                            <Anchor component={Link} href="/lidmaatschap" underline="never">
-                                <Card>
-                                    <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
-                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Word lid</Text>
-                                            <Text size="lg" fw={700} lineClamp={2}>Sluit je aan bij Salve Mundi</Text>
-                                            <Text size="sm" c="dimmed">Ontdek alle voordelen van een lidmaatschap!</Text>
-                                        </Stack>
-                                        <ThemeIcon size="lg" style={{ flexShrink: 0 }}>
-                                            <ChevronRight size={20} />
-                                        </ThemeIcon>
-                                    </Group>
-                                </Card>
-                            </Anchor>
-                        ) : nextEvent ? (
-                            <Anchor
-                                component={Link}
-                                href={getActivityUrl({ name: nextEvent.name || '', custom_url: nextEvent.custom_url })}
-                                underline="never"
-                            >
-                                <Card>
-                                    <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
-                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
-                                            <Text size="lg" fw={700} lineClamp={2}>
-                                                {nextEvent.name}
-                                            </Text>
-                                            <Text size="sm" c="dimmed">
-                                                {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
-                                            </Text>
-                                        </Stack>
-                                        <ThemeIcon size="lg" style={{ flexShrink: 0 }}>
-                                            <ChevronRight size={20} />
-                                        </ThemeIcon>
-                                    </Group>
-                                </Card>
-                            </Anchor>
-                        ) : (
-                            <Card>
-                                <Stack gap={4}>
-                                    <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
-                                    <Text size="lg" fw={700}>Binnenkort meer activiteiten</Text>
-                                    <Text size="sm" c="dimmed">Check regelmatig onze agenda.</Text>
-                                </Stack>
-                            </Card>
-                        )}
+                        <HeroCtaCard nextEvent={nextEvent} />
                     </Stack>
                 </GridCol>
 

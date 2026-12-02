@@ -7,6 +7,8 @@ import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { CommitteeDetail } from '@/components/ui/commissies/CommitteeDetail';
 import { getCommitteeBySlug } from '@/server/actions/public/committees.actions';
 
+export const revalidate = 300;
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await params;
     const committee = await getCommitteeBySlug(slug);

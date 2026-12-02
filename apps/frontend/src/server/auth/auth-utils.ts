@@ -40,6 +40,11 @@ async function fetchEnrichedSession(requestHeaders?: Headers): Promise<ExtendedS
 
         if (!h) return null;
 
+        const cookieHeader = h.get('cookie') || '';
+        if (!cookieHeader.includes('better-auth')) {
+            return null;
+        }
+
         const session = await auth.api.getSession({
             headers: h
         });

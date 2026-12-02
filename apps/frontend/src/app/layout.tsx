@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import dynamic from 'next/dynamic';
 import { unstable_cache } from 'next/cache';
-import { connection } from 'next/server';
 import localFont from 'next/font/local';
 
 import { Box, mantineHtmlProps } from '@mantine/core';
@@ -10,15 +9,13 @@ import { MantineAppProvider } from '@/components/providers/MantineAppProvider';
 import { BRAND_COLORS } from '@/lib/config/theme';
 import './globals.css';
 
-import type { ExtendedSession, ImpersonationInfo } from '@/types/auth';
-import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { getDocumenten, getDisabledRoutes } from '@/server/actions/public/website.actions';
+import { getDocumenten } from '@/server/actions/public/website.actions';
 import { getCommittees } from '@/server/actions/public/committees.actions';
+import { getCachedDisabledRoutes } from '@/lib/config/feature-flags';
 import { safeConsoleError } from '@/server/utils/logger';
 
 import NavigationHeader from '@/components/islands/layout/NavigationHeader';
-import ImpersonationBanner from '@/components/ui/beheer/ImpersonationBanner';
+import { ImpersonationStatusClient } from '@/components/islands/layout/ImpersonationStatusClient';
 
 const FooterIsland = dynamic(() => import('@/components/islands/layout/FooterIsland'));
 
@@ -120,17 +117,12 @@ const poppins = localFont({
 });
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-    const session = await getEnrichedSession();
-    const adminAccess = await checkBeheerAccess();
-
-    const { impersonation, isAuthorized } = adminAccess;
-
     return (
         <html lang="nl" {...mantineHtmlProps} data-mantine-color-scheme="dark">
             <body className={`${poppins.variable} flex min-h-screen flex-col font-sans antialiased`}>
                 <MantineAppProvider>
-                    <ImpersonationWrapper impersonation={impersonation} />
-                    <HeaderWrapper initialSession={session} isAuthorized={isAuthorized} />
+                    <ImpersonationStatusClient />
+                    <HeaderWrapper />
                     <Box
                         component="main"
                         style={{
@@ -141,7 +133,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                         }}
                     >
                         {children}
-                        <FooterWrapper initialSession={session} />
+                        <FooterWrapper />
                     </Box>
                 </MantineAppProvider>
             </body>
@@ -149,36 +141,26 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     );
 }
 
-async function HeaderWrapper({ initialSession, isAuthorized }: { initialSession: ExtendedSession | null, isAuthorized: boolean }) {
-    await connection();
+async function HeaderWrapper() {
     let disabledRoutes: string[] = [];
     try {
-        disabledRoutes = await getDisabledRoutes();
+        disabledRoutes = await getCachedDisabledRoutes();
     } catch (error) {
         safeConsoleError('[layout.tsx][HeaderWrapper] ', error);
-        initialSession = null;
-        isAuthorized = false;
     }
 
-    return (
-        <NavigationHeader
-            disabledRoutes={disabledRoutes}
-            initialSession={initialSession}
-            canAccessAdmin={isAuthorized}
-        />
-    );
+    return <NavigationHeader disabledRoutes={disabledRoutes} />;
 }
 
-async function FooterWrapper({ initialSession }: { initialSession: ExtendedSession | null }) {
-    await connection();
+async function FooterWrapper() {
     let documents: Awaited<ReturnType<typeof getDocumenten>> = [];
     let disabledRoutes: string[] = [];
     let committees: Awaited<ReturnType<typeof getCommittees>> = [];
-    
+
     try {
         const results = await Promise.all([
             getCachedFooterDocuments(),
-            getDisabledRoutes(),
+            getCachedDisabledRoutes(),
             getCachedFooterCommittees(),
         ]);
         documents = results[0];
@@ -194,22 +176,7 @@ async function FooterWrapper({ initialSession }: { initialSession: ExtendedSessi
                 documents={documents}
                 disabledRoutes={disabledRoutes}
                 committees={committees}
-                initialSession={initialSession}
             />
         </Box>
-    );
-}
-
-async function ImpersonationWrapper({ impersonation }: { impersonation: ImpersonationInfo | null }) {
-    await connection();
-
-    if (!impersonation || !impersonation.targetName) return null;
-
-    return (
-        <ImpersonationBanner
-            targetName={impersonation.targetName}
-            adminName={impersonation.name}
-            committees={impersonation.targetCommittees ?? []}
-        />
     );
 }

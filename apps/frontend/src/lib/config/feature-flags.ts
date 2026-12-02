@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { getRedis } from '@/server/auth/redis-client';
-import { unstable_noStore as noStore } from 'next/cache';
+import { unstable_cache, unstable_noStore as noStore } from 'next/cache';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 
@@ -12,9 +12,7 @@ export function isAccEnvironment(): boolean {
     return process.env.ENV_NAME === 'acc';
 }
 
-export const getDisabledRoutes = cache(async (): Promise<string[]> => {
-    noStore();
-
+async function fetchDisabledRoutesInternal(): Promise<string[]> {
     if (isAccEnvironment()) {
         return [];
     }
@@ -38,4 +36,15 @@ export const getDisabledRoutes = cache(async (): Promise<string[]> => {
     } catch {
         return [];
     }
+}
+
+export const getDisabledRoutes = cache(async (): Promise<string[]> => {
+    noStore();
+    return fetchDisabledRoutesInternal();
 });
+
+export const getCachedDisabledRoutes = unstable_cache(
+    async (): Promise<string[]> => fetchDisabledRoutesInternal(),
+    ['layout:disabled_routes'],
+    { revalidate: CACHE_TTL }
+);

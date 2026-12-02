@@ -12,6 +12,7 @@ import { getPublicNavRoutes } from '@/lib/config/routes';
 import { HeaderShell } from './navigation/HeaderShell';
 import { NavUserSection } from './navigation/NavUserSection';
 import { MobileNav } from './navigation/MobileNav';
+import { useAuth } from '@/features/auth/providers/auth-provider';
 import { type ExtendedSession } from '@/types/auth';
 import { BRAND_CONFIG } from '@/lib/config/brand';
 
@@ -61,7 +62,8 @@ const NavigationHeader = ({
     canAccessAdmin: initialCanAccessAdmin = false
 }: NavigationHeaderProps) => {
     const pathname = usePathname() || '/';
-    const user = initialSession?.user ?? null;
+    const { user: clientUser } = useAuth();
+    const user = initialSession?.user ?? clientUser;
     const isAuthenticated = !!user;
 
     const canAccessAdmin = !!(initialCanAccessAdmin || user?.permissions?.includes('ict') || (user?.committees && user.committees.length > 0));
