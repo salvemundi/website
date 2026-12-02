@@ -1,5 +1,5 @@
 import { request } from 'node:http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { fragmentStart } from '../src/tools/index.js';
 import { callTool, makeApp, page, rpc, sourceOf, token } from './helpers.js';
 
