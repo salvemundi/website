@@ -21,9 +21,22 @@ const globalForPool = globalThis as unknown as {
     pool: Pool | undefined;
 };
 
-export const pool = globalForPool.pool ?? new Pool({ 
-    connectionString, 
-    max: process.env.NODE_ENV === 'production' ? 20 : 2 
+function resolvePoolMax(envValue: string | undefined, fallback: number): number {
+    if (!envValue) return fallback;
+    const parsed = Number.parseInt(envValue, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const authPoolMax = resolvePoolMax(
+    process.env.DB_AUTH_POOL_MAX || process.env.DB_POOL_MAX,
+    process.env.NODE_ENV === 'production' ? 8 : 2
+);
+
+export const pool = globalForPool.pool ?? new Pool({
+    connectionString,
+    max: authPoolMax,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
 });
 
 if (!globalForPool.pool) {
