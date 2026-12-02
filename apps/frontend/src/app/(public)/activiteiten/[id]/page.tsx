@@ -10,7 +10,7 @@ import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteit
 import ActivityDetailIsland from '@/components/islands/activiteiten/ActivityDetailIsland';
 import ActiviteitSignupIsland from '@/components/islands/activiteiten/ActiviteitSignupIsland';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { isEventPast, isDeadlinePassed } from '@/shared/lib/utils/date';
+import { isActivityPast, isDeadlinePassed } from '@/shared/lib/utils/date';
 
 interface PageProps {
     params: Promise<{ id: string }>;
@@ -57,11 +57,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
 
     if (!activity) notFound();
 
-    const isPastEvent = isEventPast(
-        activity.event_date_end || activity.event_date,
-        activity.event_time_end || activity.event_time,
-        !!activity.event_time_end
-    );
+    const isPastEvent = isActivityPast(activity);
     const isDeadlinePassedCheck = isDeadlinePassed(activity.registration_deadline);
 
     const isFull = activity.max_sign_ups !== null

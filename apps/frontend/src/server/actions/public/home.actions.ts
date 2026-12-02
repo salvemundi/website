@@ -14,6 +14,7 @@ import {
 } from '@salvemundi/validations';
 
 import { toLocalISOString } from '@/lib/utils/date-utils';
+import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
 import { getActivitiesInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import { getUpcomingTrips } from "@/server/actions/events/reis/reis-public.actions";
 import { getDisabledRoutes } from '@/lib/config/feature-flags';
@@ -41,7 +42,7 @@ export const getHeroBanners = unstable_cache(async (): Promise<HeroBanner[]> => 
     return parsed.data;
 }, ['hero_banners_cache'], { tags: ['hero_banners'], revalidate: 3600 });
 
-const getUpcomingActiviteitenCached = unstable_cache(async (today: string, limit: number): Promise<Activiteit[]> => {
+const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Promise<Activiteit[]> => {
     const now = new Date();
 
     const [regularEvents, pubCrawlEvents, tripEvents, disabledRoutes] = await Promise.all([
@@ -49,7 +50,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string, limit
         db.query.pub_crawl_events.findMany({
             where: (events, { gte }) => gte(events.date, today),
             orderBy: (events, { asc }) => [asc(events.date)],
-            limit
+            limit: 20
         }),
         getUpcomingTrips(),
         getDisabledRoutes()
@@ -138,8 +139,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string, limit
             const relevantDate = (event.event_date_end || event.event_date).slice(0, 10);
             return relevantDate >= today;
         })
-        .sort((a, b) => a.event_date.localeCompare(b.event_date))
-        .slice(0, limit);
+        .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b));
 
     const parsed = activitiesSchema.safeParse(allEvents);
     if (!parsed.success) {
@@ -151,8 +151,14 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string, limit
 }, ['upcoming_activities_cache'], { tags: ['events', 'pub_crawl_events', 'trips'], revalidate: 3600 });
 
 export async function getUpcomingActiviteiten(limit: number = 4): Promise<Activiteit[]> {
-    const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
-    return getUpcomingActiviteitenCached(today, limit);
+    const now = new Date();
+    const today = toLocalISOString(now) ?? now.toISOString().slice(0, 10);
+    const candidates = await getUpcomingActiviteitenCached(today);
+
+    return candidates
+        .filter((event) => !isActivityPast(event, now))
+        .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b))
+        .slice(0, limit);
 }
 
 export const getSponsors = unstable_cache(async (): Promise<Sponsor[]> => {
