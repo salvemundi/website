@@ -5,7 +5,7 @@ import type { Config } from '../config.js';
 import { bronMeta, fail, notFound, ok, type ToolResult } from '../envelope.js';
 import { AccessDeniedError } from '../graph/client.js';
 import { FileUnreadableError } from '../graph/extract.js';
-import { FolderNotFoundError, type FileMeta, type FileSource } from '../graph/files.js';
+import { firstAvailable, FolderNotFoundError, type FileMeta, type FileSource } from '../graph/files.js';
 import type { BijbelPage, BijbelSource } from '../graph/source.js';
 import { SERVER_INSTRUCTIONS } from '../instructions.js';
 
@@ -18,18 +18,46 @@ export function tokenize(q: string): string[] {
 
 const count = (hay: string, needle: string) => hay.split(needle).length - 1;
 
-/** Treffer in één stuk tekst (sectie, pdf-pagina of dia): score en een letterlijk fragment vanaf de eerste treffer. */
+/**
+ * Regel waar het fragment begint: de regel met een treffer waar (samen met de volgende regel, want zinnen lopen in
+ * pdf's vaak over twee regels) de meeste verschillende zoekwoorden staan; bij gelijkspel de regel die er zelf de
+ * meeste heeft, dan de eerste. Begint die regel midden in een zin (kleine letter, geen lijstnummer), dan één regel
+ * eerder. Geen treffer in de tekst (alleen titel): het begin.
+ */
+export function fragmentStart(lines: string[], tokens: string[]): number {
+    const count = (s: string) => tokens.filter((t) => s.includes(t)).length;
+    let best = { at: -1, n: 0, own: 0, text: '' };
+    let prev: { at: number; line: string; lc: string } | null = null;
+    const consider = (at: number, line: string, lc: string, nextLc: string) => {
+        const own = count(lc);
+        if (own === 0) return;
+        const n = count(`${lc} ${nextLc}`);
+        if (n > best.n || (n === best.n && own > best.own)) best = { at, n, own, text: line };
+    };
+    for (const [i, line] of lines.entries()) {
+        const lc = line.toLowerCase();
+        if (prev) consider(prev.at, prev.line, prev.lc, lc);
+        prev = { at: i, line, lc };
+    }
+    if (prev) consider(prev.at, prev.line, prev.lc, '');
+    if (best.at < 0) return 0;
+    const start = best.text.trimStart();
+    // Vervolg van een zin: kleine letter, maar geen lijstnummer zoals "a.", "vi." of "(b)".
+    const continuation = /^\p{Ll}/u.test(start) && !/^\(?[a-z]{1,4}[.)]\s/.test(start);
+    return best.at > 0 && continuation ? best.at - 1 : best.at;
+}
+
+/** Treffer in één stuk tekst (sectie, pdf-pagina of dia): score en een letterlijk fragment rond de beste treffer. */
 function matchText(tekst: string, title: string, tokens: string[]): { score: number; fragment: string; afgekapt: boolean } | null {
     const text = tekst.toLowerCase();
     const titleLc = title.toLowerCase();
     const matched = tokens.filter((t) => text.includes(t) || titleLc.includes(t));
     if (matched.length === 0) return null;
     const score = matched.length * 1000 + tokens.reduce((n, t) => n + count(text, t) + 3 * count(titleLc, t), 0);
-    // Fragment = aaneengesloten letterlijke brontekst vanaf de eerste regel met een treffer (max. FRAGMENT_MAX),
-    // zodat een treffer op een kop ook de tekst eronder laat zien. Geen treffer in de tekst (alleen titel): het begin.
+    // Fragment = aaneengesloten letterlijke brontekst vanaf de beste regel (max. FRAGMENT_MAX), zodat een treffer op
+    // een kop ook de tekst eronder laat zien.
     const lines = tekst.split('\n');
-    const at = Math.max(0, lines.findIndex((l) => tokens.some((t) => l.toLowerCase().includes(t))));
-    const rest = lines.slice(at).join('\n');
+    const rest = lines.slice(fragmentStart(lines, tokens)).join('\n');
     return { score, fragment: rest.slice(0, FRAGMENT_MAX), afgekapt: rest.length > FRAGMENT_MAX };
 }
 
@@ -57,7 +85,8 @@ export function documentScore(f: FileMeta, tokens: string[]): number {
         [f.naam.replace(/\.[^.]+$/, ''), 5],
         [f.trefwoorden ?? '', 5],
         [f.beschrijving ?? '', 3],
-        [f.pad.split('/').slice(0, -1).join(' '), 2],
+        // De ingestelde map (pad is daaraan relatief) plus eventuele submappen.
+        [[f.map, ...f.pad.split('/').slice(0, -1)].join(' '), 2],
     ];
     const lc = fields.map(([s, w]) => [s.toLowerCase(), w] as const);
     const matched = tokens.filter((t) => lc.some(([s]) => s.includes(t)));
@@ -109,7 +138,9 @@ async function searchDocuments(docs: FileSource, tokens: string[], max: number):
         }
         if (tekst !== null) gelezen++;
         const inhoud = tekst === null ? [] : documentParts(tekst).flatMap((p) => {
-            const m = matchText(p.tekst, `${file.naam} ${p.titel ?? ''}`, tokens);
+            // Alleen de tekst en de kop van het deel tellen; de bestandsnaam telt al mee bij het kiezen van kandidaten
+            // (anders wordt bij een treffer op de naam elke pagina een "treffer").
+            const m = matchText(p.tekst, p.titel ?? '', tokens);
             return m ? [{ file, sectie: { nummer: p.nummer, titel: p.titel }, score: m.score + meta, fragment: m.fragment, afgekapt: m.afgekapt, opInhoud: true }] : [];
         });
         if (inhoud.length) hits.push(...inhoud);
@@ -308,17 +339,13 @@ export function createMcpServer(source: BijbelSource, cfg: ToolCfg, files?: File
     return server;
 }
 
-/** Eerst de sjablonenmap, dan de documentmappen: een ID is leesbaar als het in één van beide staat. */
+/**
+ * Eerst de sjablonenmap, dan de documentmappen: een ID is leesbaar als het in één van beide staat. Een ontbrekende of
+ * ontoegankelijke sjablonenmap blokkeert de documentmappen niet; elke bron leest alleen uit zijn eigen map.
+ */
 function readableFrom(...sources: (FileSource | undefined)[]): Pick<FileSource, 'read' | 'bytes'> {
     const list = sources.filter((s): s is FileSource => Boolean(s));
-    const first = async <T>(fn: (s: FileSource) => Promise<T | null>) => {
-        for (const s of list) {
-            const r = await fn(s);
-            if (r) return r;
-        }
-        return null;
-    };
-    return { read: (id) => first((s) => s.read(id)), bytes: (id) => first((s) => s.bytes(id)) };
+    return { read: (id) => firstAvailable(list, (s) => s.read(id)), bytes: (id) => firstAvailable(list, (s) => s.bytes(id)) };
 }
 
 function fileItem(f: FileMeta) {

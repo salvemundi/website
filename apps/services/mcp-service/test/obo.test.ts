@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, mock, vi } from 'bun:test';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getToken = vi.fn<() => Promise<{ token: string; expiresOnTimestamp: number }>>();
-mock.module('@azure/identity', () => ({
+vi.mock('@azure/identity', () => ({
     OnBehalfOfCredential: class {
         constructor(readonly o: { userAssertionToken: string }) {}
         getToken() {

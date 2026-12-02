@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'bun:test';
+import { describe, expect, it, vi } from 'vitest';
 import type { UserContext } from '../src/auth/jwt.js';
 import { FILE_FIELDS_EXPAND, resolveGraphUrl, SourceUnavailableError, type GraphReader } from '../src/graph/client.js';
-import { combineFileSources, createGraphFileSources, type FileMeta, type FileSource } from '../src/graph/files.js';
+import { combineFileSources, createGraphFileSources, FolderNotFoundError, type FileMeta, type FileSource, type FileSourceFactory } from '../src/graph/files.js';
 import { documentParts, documentScore } from '../src/tools/index.js';
 import { callTool, makeApp, page, rpc, sourceOf } from './helpers.js';
 
@@ -11,7 +11,7 @@ const user: UserContext = { key: 'a', token: 'user-token-a', scopes: ['bijbel.re
 
 const meta = (over: Partial<FileMeta> & Pick<FileMeta, 'id' | 'naam'>): FileMeta => ({
     pad: over.naam, type: over.naam.split('.').pop()!, grootte: 100, gewijzigd: '2026-10-01T00:00:00Z',
-    url: `https://contoso.sharepoint.com/sites/bijbel/Documenten/${over.naam}`, leesbaar: true, beschrijving: null, trefwoorden: null, ...over,
+    url: `https://contoso.sharepoint.com/sites/bijbel/Documenten/${over.naam}`, leesbaar: true, beschrijving: null, trefwoorden: null, map: 'Statuten en reglementen', ...over,
 });
 
 /** In-memory documentbron; telt welke bestanden op inhoud zijn gelezen. */
@@ -29,15 +29,15 @@ function memoryDocs(entries: { file: FileMeta; tekst: string }[]) {
 }
 
 const STATUTEN = {
-    file: meta({ id: 'S1', naam: 'Statuten 2024.pdf', pad: 'Statuten en reglementen/Statuten 2024.pdf', beschrijving: 'Statuten van Salve Mundi: lidmaatschap, bestuur, ALV en stemrecht.', trefwoorden: 'statuten, ALV, stemrecht' }),
+    file: meta({ id: 'S1', naam: 'Statuten 2024.pdf', beschrijving: 'Statuten van Salve Mundi: lidmaatschap, bestuur, ALV en stemrecht.', trefwoorden: 'statuten, ALV, stemrecht' }),
     tekst: '[Pagina 1]\nArtikel 1 Naam\nDe vereniging heet Salve Mundi.\n\n[Pagina 2]\nArtikel 9 Stemrecht\nIeder lid heeft één stem in de algemene ledenvergadering.',
 };
 const HUISREGELS = {
-    file: meta({ id: 'H1', naam: 'Huisregels.docx', pad: 'Statuten en reglementen/Huisregels.docx', beschrijving: 'Huisregels voor activiteiten en de verenigingsruimte.' }),
+    file: meta({ id: 'H1', naam: 'Huisregels.docx', beschrijving: 'Huisregels voor activiteiten en de verenigingsruimte.' }),
     tekst: 'Roken is niet toegestaan. Ieder lid ruimt zijn eigen rommel op.',
 };
 const REGLEMENT = {
-    file: meta({ id: 'R1', naam: 'Huishoudelijk reglement.docx', pad: 'Statuten en reglementen/Huishoudelijk reglement.docx', beschrijving: 'Contributie en declaraties.' }),
+    file: meta({ id: 'R1', naam: 'Huishoudelijk reglement.docx', beschrijving: 'Contributie en declaraties.' }),
     tekst: 'De contributie wordt jaarlijks door de ALV vastgesteld.',
 };
 
@@ -88,6 +88,7 @@ describe('bestandsbron met beschrijvingen', () => {
         const files = (await sources(g)(user).list()).files;
         expect(files.find((f) => f.id === 'S1')).toMatchObject({ beschrijving: 'Statuten van Salve Mundi', trefwoorden: 'ALV, stemrecht' });
         expect(files.find((f) => f.id === 'L1')).toMatchObject({ beschrijving: null, trefwoorden: null });
+        expect(files.every((f) => f.map === 'Statuten' && !f.pad.includes('/'))).toBe(true); // pad relatief, map apart
         expect(calls.find((c) => c.includes('/children'))).toContain(FILE_FIELDS_EXPAND);
     });
 
@@ -106,13 +107,25 @@ describe('bestandsbron met beschrijvingen', () => {
         expect((await both.read('R1'))?.file.naam).toBe('Huishoudelijk reglement.docx');
         expect(await both.read('BUITEN')).toBeNull();
     });
+
+    it('laat een ontbrekende map de andere mappen niet blokkeren', async () => {
+        const missing: FileSource = { list: () => Promise.reject(new FolderNotFoundError('weg')), read: () => Promise.reject(new FolderNotFoundError('weg')), bytes: () => Promise.reject(new FolderNotFoundError('weg')) };
+        const both = combineFileSources([missing, memoryDocs([REGLEMENT]).src]);
+        const snap = await both.list();
+        expect(snap.files.map((f) => f.id)).toEqual(['R1']);
+        expect(snap.truncated).toBe(true);
+        expect((await both.read('R1'))?.file.id).toBe('R1');
+        await expect(both.read('BUITEN')).rejects.toBeInstanceOf(FolderNotFoundError); // niets gevonden + fout: fout doorgeven
+        await expect(combineFileSources([missing, missing]).list()).rejects.toBeInstanceOf(FolderNotFoundError);
+    });
 });
 
 describe('kandidaten en delen', () => {
     it('scoort op naam, trefwoorden, beschrijving en map; anders geen kandidaat', () => {
         expect(documentScore(STATUTEN.file, ['stemrecht'])).toBeGreaterThan(documentScore(REGLEMENT.file, ['alv']));
         expect(documentScore(HUISREGELS.file, ['stemrecht'])).toBe(0);
-        expect(documentScore(HUISREGELS.file, ['reglementen'])).toBeGreaterThan(0); // via de map
+        expect(documentScore(HUISREGELS.file, ['reglementen'])).toBeGreaterThan(0); // via de ingestelde map, ook bij een bestand direct in die map
+        expect(documentScore({ ...HUISREGELS.file, map: 'Sjablonen' }, ['reglementen'])).toBe(0);
         expect(documentScore(STATUTEN.file, ['pdf'])).toBe(0); // extensie telt niet
     });
     it('splitst op [Pagina n] en [Dia n]; Word/tekst blijft één deel', () => {
@@ -142,6 +155,23 @@ describe('zoeken in documenten via MCP', () => {
         const withPage = makeApp(sourceOf([page({ secties: [{ nummer: 1, titel: 'ALV', tekst: 'De ALV is twee keer per jaar.' }] })]), {}, undefined, undefined, () => src);
         const hits = (await callTool(await withPage, 'zoek_in_bijbel', { query: 'ALV' })).data!.resultaten as Hit[];
         expect(new Set(hits.map((h) => h.bron_type))).toEqual(new Set(['pagina', 'document']));
+    });
+
+    it('maakt van een treffer op alleen de bestandsnaam geen inhoudstreffer per pagina', async () => {
+        const { src, read } = memoryDocs([{ ...STATUTEN, file: { ...STATUTEN.file, beschrijving: 'Oprichtingsakte.', trefwoorden: null } }]);
+        const hits = (await callTool(await app(src), 'zoek_in_bijbel', { query: 'statuten' })).data!.resultaten as Hit[];
+        expect(read).toHaveBeenCalledTimes(1); // wel kandidaat (op naam) en gelezen
+        expect(hits).toHaveLength(1);
+        expect(hits[0]).toMatchObject({ bron_type: 'document', type: 'document_beschrijving', sectie: null });
+    });
+
+    it('leest documenten ook als de sjablonenmap ontbreekt', async () => {
+        const { src } = memoryDocs([STATUTEN]);
+        const missing: FileSourceFactory = () => ({ list: () => Promise.reject(new FolderNotFoundError('weg')), read: () => Promise.reject(new FolderNotFoundError('weg')), bytes: () => Promise.reject(new FolderNotFoundError('weg')) });
+        const a = await makeApp(sourceOf([page()]), {}, undefined, missing, () => src);
+        expect((await callTool(a, 'lees_sjabloon', { bestand_id: 'S1' })).data).toMatchObject({ status: 'gevonden', naam: 'Statuten 2024.pdf' });
+        expect((await callTool(a, 'download_sjabloon', { bestand_id: 'S1' })).data).toMatchObject({ status: 'gevonden' });
+        expect((await callTool(a, 'lees_sjabloon', { bestand_id: 'BUITEN' })).isError).toBe(true); // nergens gevonden + map weg: nette fout
     });
 
     it('geeft de beschrijving als type document_beschrijving als alleen die overeenkomt', async () => {
