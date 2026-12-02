@@ -1,7 +1,6 @@
-import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack } from '@mantine/core';
+import { Container, Group, Stack } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getCameraPageData } from '@/server/actions/public/camera.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
@@ -30,14 +29,7 @@ export default async function CameraPage() {
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/profiel"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/profiel" />
                     </Group>
                     <Container size="md" p={0} w="100%">
                         <CameraRequestIsland

@@ -1,7 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { CheckCircle2, ChevronLeft, Clock, XCircle } from 'lucide-react';
-import { Button, Card, Center, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { Card, Center, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { getPreorderStatus, syncPreorderPaymentStatus } from '@/server/actions/public/webshop.actions';
 
@@ -25,14 +25,7 @@ function ErrorCard({ title, message }: { title: string; message: string }) {
                         {title}
                     </Title>
                     <Text c="dimmed">{message}</Text>
-                    <Button
-                        component={Link}
-                        href="/merch"
-                        size="sm"
-                        leftSection={<ChevronLeft size={16} />}
-                    >
-                        Terug naar merch
-                    </Button>
+                    <BackButton href="/merch" label="Terug naar merch" />
                 </Stack>
             </Card>
         </Center>
@@ -170,14 +163,7 @@ export default async function WebshopBevestigingPage({ searchParams }: PageProps
                         </Text>
 
                         <Center>
-                            <Button
-                                component={Link}
-                                href="/merch"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug naar merch
-                            </Button>
+                            <BackButton href="/merch" label="Terug naar merch" />
                         </Center>
                     </Stack>
                 </Card>

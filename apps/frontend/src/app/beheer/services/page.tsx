@@ -1,6 +1,5 @@
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import SystemManagementIsland from '@/components/islands/beheer/SystemManagementIsland';
 import { getServicesStatusAction } from '@/server/actions/infrastructure/services-status.actions';
 import { getSystemAutomationSettings } from '@/server/actions/beheer/services/beheer-automation.actions';
@@ -26,14 +25,7 @@ export default async function ServicesStatusPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Systeem &amp; Automatisering
                         </Title>

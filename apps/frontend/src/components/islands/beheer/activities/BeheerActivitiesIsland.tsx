@@ -3,9 +3,9 @@
 import { useState, useMemo, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronLeft, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Button,
     Container,
     Divider,
@@ -95,14 +95,7 @@ export default function AdminActivitiesIsland({
             <Stack gap="xl">
                 <Group justify="space-between" align="center" wrap="wrap" gap="md">
                     <Group gap="md" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Activiteiten Beheer
                         </Title>

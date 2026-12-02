@@ -1,7 +1,6 @@
-import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack } from '@mantine/core';
+import { Container, Group, Stack } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { TransactionsIsland } from '@/components/islands/account/TransactionsIsland';
 import { getUserTransactions } from '@/server/actions/profile/profiel.actions';
@@ -26,14 +25,7 @@ export default async function TransactiesPage() {
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/profiel"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/profiel" />
                     </Group>
                     <TransactionsIsland transactions={transactions} />
                 </Stack>

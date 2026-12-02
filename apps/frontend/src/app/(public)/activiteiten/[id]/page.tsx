@@ -1,9 +1,8 @@
-import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { type Metadata } from 'next';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group } from '@mantine/core';
+import { Container, Group } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
@@ -96,15 +95,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
         <>
             <Container size="xl" pt="xl" pb={0}>
                 <Group>
-                    <Button
-                        component={Link}
-                        href="/activiteiten"
-                        title="Terug naar activiteiten"
-                        size="sm"
-                        leftSection={<ChevronLeft size={16} />}
-                    >
-                        Terug
-                    </Button>
+                    <BackButton href="/activiteiten" title="Terug naar activiteiten" />
                 </Group>
             </Container>
 

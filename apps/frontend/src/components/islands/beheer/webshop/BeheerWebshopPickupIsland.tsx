@@ -1,8 +1,8 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useMemo, useState, useTransition } from 'react';
-import Link from 'next/link';
-import { ClipboardCheck, CheckCircle2, ChevronLeft, Package, Search } from 'lucide-react';
+import { ClipboardCheck, CheckCircle2, Package, Search } from 'lucide-react';
 import {
     Badge,
     Box,
@@ -195,14 +195,7 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
             <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group gap="md">
-                        <Button
-                            component={Link}
-                            href="/beheer/webshop"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/webshop" />
                         <Title order={1} size="h3" c="brand">
                             Afhaallijst
                         </Title>

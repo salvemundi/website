@@ -1,7 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { Home, Search, ArrowLeft } from 'lucide-react';
+import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
+import { Home, Search } from 'lucide-react';
 import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
 export default function NotFound() {
@@ -35,14 +36,7 @@ export default function NotFound() {
                             Terug naar Home
                         </Button>
 
-                        <Button
-                            type="button"
-                            size="md"
-                            onClick={() => window.history.back()}
-                            leftSection={<ArrowLeft size={16} />}
-                        >
-                            Vorige Pagina
-                        </Button>
+                        <BackButton size="md" label="Vorige Pagina" />
                     </Group>
                 </Stack>
             </Center>

@@ -1,7 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft, QrCode } from 'lucide-react';
-import { Badge, Button, Container, Group, Stack, Title } from '@mantine/core';
+import { QrCode } from 'lucide-react';
+import { Badge, Container, Group, Stack, Title } from '@mantine/core';
 import IntroManagementIsland from '@/components/islands/beheer/IntroManagementIsland';
 import {
     getIntroSignups,
@@ -49,14 +49,7 @@ export default async function BeheerIntroPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Introductie Beheer
                         </Title>

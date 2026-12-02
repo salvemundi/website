@@ -1,20 +1,10 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import {
-    Plus,
-    Pencil,
-    Trash2,
-    Check,
-    X,
-    Mail,
-    ShieldCheck,
-    Clock,
-    Link2,
-    ChevronLeft,
-} from 'lucide-react';
+import { Plus, Pencil, Trash2, Check, X, Mail, ShieldCheck, Clock, Link2 } from 'lucide-react';
 import {
     ActionIcon,
     Badge,
@@ -149,14 +139,7 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                 <Container size="xl" py={0}>
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md">
-                            <Button
-                                component={Link}
-                                href="/beheer"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer" />
                             <Title order={1} size="h3" c="brand">
                                 Bijbanenbank Beheer
                             </Title>

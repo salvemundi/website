@@ -1,9 +1,8 @@
 'use client';
 
 import React from 'react';
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Badge, Button, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Badge, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useSync } from './SyncContext';
 import { getSyncStateColor, getSyncStateLabel } from '@/shared/types/sync';
 
@@ -17,15 +16,7 @@ export default function SyncHeaderIsland() {
     return (
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
             <Group gap="md" wrap="wrap" align="center">
-                <Button
-                    component={Link}
-                    href="/beheer"
-                    size="sm"
-                    variant="default"
-                    leftSection={<ChevronLeft size={16} />}
-                >
-                    Terug
-                </Button>
+                <BackButton href="/beheer" />
                 <Title order={1} size="h2" c="brand">
                     Azure Sync
                 </Title>
