@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
 // Load the actual website registry; Docker copies this same source, never a second role map.
-const bundled = new URL('../permissions-config.ts', import.meta.url);
-const { COMMITTEES, FEATURE_ACCESS } = await import(existsSync(bundled) ? bundled.href : new URL('../../../frontend/src/shared/lib/permissions-config.ts', import.meta.url).href);
+const { COMMITTEES, FEATURE_ACCESS } = await import('../permissions-config.ts').catch(
+    () => import('../../../frontend/src/shared/lib/permissions-config.ts')
+);
 export function organizerScope(committees) {
     const groups = committees.map(c => c.azure_group_id);
     const global = groups.includes(COMMITTEES.ICT) || groups.some(id => FEATURE_ACCESS.commissies.includes(id));

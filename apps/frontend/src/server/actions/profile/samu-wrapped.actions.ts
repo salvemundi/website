@@ -36,6 +36,7 @@ export async function getMySamuWrapped(year?: number): Promise<SamuWrappedResult
     if (!user?.id || !user.email) return { status: 'unavailable' };
 
     if (!(await getSamuWrappedVisible())) return { status: 'unavailable' };
+    if (user.membership_status !== 'active') return { status: 'membership_expired' };
 
     const currentYear = new Date().getFullYear();
     const targetYear = year && Number.isInteger(year) && year >= 2020 && year <= currentYear

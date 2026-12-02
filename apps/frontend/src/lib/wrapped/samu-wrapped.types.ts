@@ -105,4 +105,5 @@ export interface SamuWrappedStats {
 
 export type SamuWrappedResult =
     | { status: 'ok'; stats: SamuWrappedStats }
+    | { status: 'membership_expired' }
     | { status: 'unavailable' };

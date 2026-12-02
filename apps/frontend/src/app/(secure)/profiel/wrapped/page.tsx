@@ -18,6 +18,22 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
     const { jaar } = await searchParams;
     const result = await getMySamuWrapped(jaar ? Number(jaar) : undefined);
 
+    if (result.status === 'membership_expired') {
+        return (
+            <Container size="xs" py={80}>
+                <Stack align="center" gap="md" ta="center">
+                    <Text fz={48}>🔒</Text>
+                    <Title order={1} fz="h2">Verleng je account</Title>
+                    <Text c="dimmed">
+                        Je lidmaatschap is verlopen. Verleng je account voordat je jouw Samu Wrapped kunt bekijken.
+                    </Text>
+                    <Button component={Link} href="/lidmaatschap" mt="sm">Lidmaatschap verlengen</Button>
+                    <Button component={Link} href="/profiel" variant="subtle">Terug naar profiel</Button>
+                </Stack>
+            </Container>
+        );
+    }
+
     if (result.status !== 'ok') {
         return (
             <Container size="xs" py={80}>

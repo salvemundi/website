@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from '@/components/ui/Link';
-import { ClipboardCheck, ArrowRight, FileSignature, Sparkles } from 'lucide-react';
+import { ClipboardCheck, ArrowRight, FileSignature } from 'lucide-react';
 import { Anchor, Card, Container, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { ProfielIsland } from '@/components/islands/account/ProfielIsland';
 import { getMyProfileView, getUserEventSignups, getUserPubCrawlSignups } from '@/server/actions/profile/profiel.actions';
@@ -42,17 +42,12 @@ export default async function ProfielPage() {
                                 style={{ background: 'linear-gradient(120deg, #F8CF45 0%, #e05b8a 45%, #5A3761 100%)' }}
                             >
                                 <Group justify="space-between" wrap="nowrap" gap="md">
-                                    <Group gap="md" wrap="nowrap">
-                                        <ThemeIcon size={48} variant="white" color="dark">
-                                            <Sparkles size={22} />
-                                        </ThemeIcon>
-                                        <Stack gap={2}>
-                                            <Text fw={900} size="lg">Jouw Samu Wrapped staat klaar!</Text>
-                                            <Text size="sm" opacity={0.85}>
-                                                Bekijk jouw jaar bij Salve Mundi in cijfers
-                                            </Text>
-                                        </Stack>
-                                    </Group>
+                                    <Stack gap={2}>
+                                        <Text fw={900} size="lg">Jouw Samu Wrapped staat klaar!</Text>
+                                        <Text size="sm" opacity={0.85}>
+                                            Bekijk jouw jaar bij Salve Mundi in cijfers
+                                        </Text>
+                                    </Stack>
                                     <ArrowRight size={20} />
                                 </Group>
                             </Card>

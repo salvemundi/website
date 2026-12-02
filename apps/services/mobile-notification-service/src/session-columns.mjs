@@ -14,17 +14,16 @@ export async function getWorkerSessionColumns(client) {
         ['auth_sessions']
     );
     const present = new Set(rows.map(row => row.column_name));
-    const resolved = {};
-    for (const [field, candidates] of Object.entries(approvedColumns)) {
+    const entries = Object.entries(approvedColumns).map(([field, candidates]) => {
         const matching = candidates.filter(candidate => present.has(candidate));
         if (matching.length !== 1) {
             const error = new Error('Unsupported mobile authentication session schema');
             error.code = 'MOBILE_SESSION_SCHEMA_UNSUPPORTED';
             throw error;
         }
-        resolved[field] = `"${matching[0]}"`;
-    }
-    const columns = Object.freeze(resolved);
+        return [field, `"${matching[0]}"`];
+    });
+    const columns = Object.freeze(Object.fromEntries(entries));
     // Only successful resolutions are cached; transient/configuration failures retry.
     resolvedClients.set(client, columns);
     return columns;

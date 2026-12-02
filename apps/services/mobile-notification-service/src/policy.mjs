@@ -71,14 +71,16 @@ export function changesFor(previous, current, initialized, now = new Date()) {
     }
     return changes;
 }
+const NOTIFICATION_FALLBACK_BODIES = new Map([
+    ['registrations', 'Je inschrijving is ontvangen. Bekijk je ticket in de app.'],
+    ['payments', 'De betaalstatus van je inschrijving is bijgewerkt.'],
+    ['eventChanges', 'Er is iets gewijzigd aan deze activiteit.'],
+    ['reminders', 'Binnen 24 uur begint deze activiteit.'],
+]);
+
 export function notificationPayload(kind, activityID, change = {}) {
-    const bodies = {
-        registrations: 'Je inschrijving is ontvangen. Bekijk je ticket in de app.',
-        payments: 'De betaalstatus van je inschrijving is bijgewerkt.',
-        eventChanges: 'Er is iets gewijzigd aan deze activiteit.',
-        reminders: 'Binnen 24 uur begint deze activiteit.'
-    };
-    const body = change.detail ? (kind === 'registrations' ? bodies[kind] : change.detail) : bodies[kind];
+    const defaultBody = NOTIFICATION_FALLBACK_BODIES.get(kind);
+    const body = change.detail ? (kind === 'registrations' ? defaultBody : change.detail) : defaultBody;
     const title = change.title ? String(change.title).slice(0, 100) : 'Salve Mundi';
     return { aps: { alert: { title, body }, sound: 'default' }, activityID };
 }
