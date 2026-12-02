@@ -4,7 +4,7 @@ import { getRedis } from '@/server/auth/redis-client';
 import { activityAdminForUser, requireActivityAdmin } from './activity-admin-auth';
 import { listAdminActivitySummaries } from './activity-admin-data';
 import { MobileError, mobileResponse, readMobileJSON } from './http';
-import { requireMobileUser, type MobileUser } from './session';
+import { requireMobileUser, requirePilotUser, type MobileUser } from './session';
 import { getSessionColumns } from './session-columns';
 import { adminWidgetTokenKey, isAdminWidgetToken, isCurrentWidgetActivity, newAdminWidgetToken, parseAdminWidgetGrant, widgetCredentialLifetimeSeconds, widgetSummaryLifetimeMilliseconds } from './admin-widget-security';
 
@@ -23,6 +23,8 @@ async function parentSession(userId: string, sessionId: string): Promise<WidgetP
     `, [sessionId, userId]);
     const user = rows.at(0);
     if (!user?.email) throw new MobileError('unauthorized', 'Open de app om opnieuw in te loggen.', 401);
+    // Widget grants follow the pilot allowlist too, so removal takes effect before the grant expires.
+    requirePilotUser(user.id);
     return user;
 }
 

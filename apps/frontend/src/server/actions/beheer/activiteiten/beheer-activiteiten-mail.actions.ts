@@ -3,7 +3,7 @@
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { logFrontendAdminAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const INTERNAL_SERVICE_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
@@ -76,30 +76,30 @@ export async function sendBulkEventEmail(data: {
         if (!response.ok) {
             const errorData = (await response.json().catch(() => ({}))) as unknown;
             safeConsoleError('[beheer-activiteiten-mail.actions.ts][sendBulkEventEmail] ', errorData);
-            await logAuditAction('system_mail_error', 'ERROR', {
-                context: 'activiteit',
-                event_id: data.eventId,
-                recipient_count: data.recipients.length,
-                errorMessage: JSON.stringify(errorData)
+            await logFrontendAdminAction({
+                action: 'activiteiten.mail.failed',
+                resource: { type: 'event', id: String(data.eventId), label: data.eventName },
+                errorMessage: JSON.stringify(errorData),
+                metadata: { event_id: data.eventId, recipient_count: data.recipients.length },
             });
             return { success: false, error: 'Bulk e-mail verzenden mislukt' };
         }
 
-        await logAuditAction('admin_event_bulk_mail_sent', 'SUCCESS', {
-            context: 'activiteit',
-            event_id: data.eventId,
-            context_name: data.eventName,
-            recipient_count: data.recipients.length
+        await logFrontendAdminAction({
+            action: 'activiteiten.mail.bulk_sent',
+            resource: { type: 'event', id: String(data.eventId), label: data.eventName },
+            metadata: { event_id: data.eventId, recipient_count: data.recipients.length },
         });
 
         return { success: true };
     } catch (error) {
         safeConsoleError('[beheer-activiteiten-mail.actions.ts][sendBulkEventEmail] ', error);
-        await logAuditAction('system_mail_error', 'ERROR', {
-            context: 'activiteit',
-            event_id: data.eventId,
-            recipient_count: data.recipients.length,
-            errorMessage: error instanceof Error ? error.message : String(error)
+        await logFrontendAdminAction({
+            action: 'activiteiten.mail.failed',
+            resource: { type: 'event', id: String(data.eventId), label: data.eventName },
+            error,
+            errorMessage: error instanceof Error ? error.message : String(error),
+            metadata: { event_id: data.eventId, recipient_count: data.recipients.length },
         });
         return { success: false, error: error instanceof Error ? error.message : 'Verzenden mislukt' };
     }

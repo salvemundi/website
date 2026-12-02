@@ -1,4 +1,4 @@
-import { safeConsoleError, safeConsoleLog } from '../utils/logger.js';
+import { mailLogger, safeConsoleError, safeConsoleLog } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { EventHandlers } from './event-handlers.js';
 
@@ -67,6 +67,12 @@ export class EventListenerService {
         } catch (error: unknown) {
             const typedError = error instanceof Error ? error : new Error(String(error));
             safeConsoleError('[event-listener.ts][handleEvent] ', `Error handling event: ${typedError.message}`);
+            await mailLogger.error('mail.message.failed', error, {
+                resourceType: 'redis_stream',
+                resourceId: this.STREAM_KEY,
+                resourceLabel: 'v7:events',
+                metadata: { message_id: message.id, stage: 'event_handler' }
+            });
         }
     }
 

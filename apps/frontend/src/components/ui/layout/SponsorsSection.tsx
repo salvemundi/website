@@ -37,7 +37,7 @@ export const SponsorsSection: React.FC<SponsorsSectionProps> = ({
                                     const key = `${sponsor.sponsor_id}-${set}-${index}`;
                                     const hasSponsorImage = !!sponsor.image;
                                     const src = hasSponsorImage
-                                        ? getImageUrl(sponsor.image, { width: 400, height: 200, fit: 'inside' })
+                                        ? getImageUrl(sponsor.image)
                                         : null;
 
                                     const imageContent = src ? (
@@ -48,7 +48,6 @@ export const SponsorsSection: React.FC<SponsorsSectionProps> = ({
                                             width={160}
                                             quality={90}
                                             className="sponsor-logo"
-                                            priority={true}
                                         />
                                     ) : (
                                         <FallbackLogo
@@ -56,7 +55,6 @@ export const SponsorsSection: React.FC<SponsorsSectionProps> = ({
                                             height={80}
                                             width={160}
                                             className="sponsor-logo"
-                                            priority
                                         />
                                     );
 

@@ -1,11 +1,9 @@
-FROM node:26-alpine AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@12.21.0
+FROM oven/bun:1.4.5-alpine AS base
+ENV BUN_INSTALL_CACHE_DIR="/bun-cache"
 WORKDIR /app
 
 FROM base AS builder
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY bun.lock bunfig.toml package.json ./
 COPY apps/frontend/package.json ./apps/frontend/
 COPY apps/services/finance-service/package.json ./apps/services/finance-service/
 COPY apps/services/azure-sync-service/package.json ./apps/services/azure-sync-service/
@@ -16,31 +14,26 @@ COPY apps/services/mobile-notification-service/package.json ./apps/services/mobi
 COPY apps/services/monitoring-service/package.json ./apps/services/monitoring-service/
 COPY packages/validations/package.json ./packages/validations/
 COPY packages/db/package.json ./packages/db/
+COPY packages/logging/package.json ./packages/logging/
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter=@salvemundi/azure-management-service...
+RUN --mount=type=cache,id=bun,target=/bun-cache bun install --production --frozen-lockfile --filter=@salvemundi/azure-management-service...
 
 COPY packages/db ./packages/db
-RUN pnpm --filter=@salvemundi/db build
-
 COPY packages/validations ./packages/validations
-RUN pnpm --filter=@salvemundi/validations build
-
+COPY packages/logging ./packages/logging
 COPY apps/services/azure-management-service ./apps/services/azure-management-service
-RUN pnpm --filter=@salvemundi/azure-management-service build
+RUN bun run --filter=@salvemundi/azure-management-service build
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm deploy --filter=@salvemundi/azure-management-service --prod --legacy /app/pruned
-
-FROM node:26-alpine AS runner
+FROM oven/bun:1.4.5-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
 RUN apk add --no-cache tzdata
 ENV TZ=Europe/Amsterdam
 
-COPY --from=builder --chown=node:node /app/pruned ./
-COPY --from=builder --chown=node:node /app/apps/services/azure-management-service/dist ./dist
+COPY --from=builder --chown=bun:bun /app/apps/services/azure-management-service/dist ./dist
 
-USER node
+USER bun
 
 EXPOSE 3004
-CMD ["node", "dist/server.js"]
+CMD ["bun", "dist/server.js"]

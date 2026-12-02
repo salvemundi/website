@@ -36,7 +36,6 @@ export default async function MembershipPage() {
     return (
         <PublicPageShell
             title={isGuest ? 'Word Lid!' : 'Mijn Lidmaatschap'}
-            backgroundImage=""
         >
             {isGuest ? (
                 <Container size="xl" py="xl">

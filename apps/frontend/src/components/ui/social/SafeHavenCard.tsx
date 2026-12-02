@@ -12,7 +12,7 @@ interface SafeHavenCardProps {
 
 export default function SafeHavenCard({ safeHaven }: SafeHavenCardProps) {
     const imageUrl = safeHaven?.image
-        ? getImageUrl(safeHaven.image, { width: 200, height: 200, fit: 'cover' })
+        ? getImageUrl(safeHaven.image)
         : null;
 
     return (
@@ -35,7 +35,7 @@ export default function SafeHavenCard({ safeHaven }: SafeHavenCardProps) {
                             src={imageUrl}
                             alt={safeHaven?.contact_name || 'Safe Haven'}
                             fill
-                            unoptimized
+                            sizes="80px"
                             className="object-cover"
                         />
                     ) : (

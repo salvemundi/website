@@ -37,13 +37,8 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
     const slideUrls = banners.length
         ? [...banners]
             .sort((a, b) => a.display_order - b.display_order)
-            .map((b) => getImageUrl(b.afbeelding_id, {
-                width: 1200,
-                height: 800,
-                fit: 'cover',
-                quality: 90
-            }))
-        : [getImageUrl(null, { width: 1200, height: 800, quality: 90 })];
+            .map((b) => getImageUrl(b.afbeelding_id))
+        : [getImageUrl(null)];
 
     const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
     const nextEvent: Activiteit | null = activiteiten
@@ -59,11 +54,11 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                 <GridCol span={{ base: 12, md: 7 }}>
                     <Stack gap="xl">
                         <Stack gap="md">
-                            <Title order={1} fz={{ base: '2.5rem', md: '4rem' }} lh={1.1}>
+                            <Title order={1} fz={{ base: '2rem', sm: '2.75rem', md: '4rem' }} lh={1.1}>
                                 <Text span inherit display="block">Studievereniging</Text>
                                 <Text span inherit c="brand" display="block">Salve Mundi</Text>
                             </Title>
-                            <Text size="lg" c="dimmed" maw={560}>
+                            <Text fz={{ base: 'md', md: 'lg' }} c="dimmed" maw={560}>
                                 Dè studievereniging voor HBO-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
                             </Text>
                         </Stack>
@@ -72,12 +67,12 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                             <Anchor component={Link} href="/lidmaatschap" underline="never">
                                 <Card>
                                     <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4}>
+                                        <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
                                             <Text size="xs" fw={700} c="brand" tt="uppercase">Word lid</Text>
-                                            <Text size="lg" fw={700} truncate>Sluit je aan bij Salve Mundi</Text>
-                                            <Text size="sm" c="dimmed" lineClamp={2}>Ontdek alle voordelen van een lidmaatschap!</Text>
+                                            <Text size="lg" fw={700} lineClamp={2}>Sluit je aan bij Salve Mundi</Text>
+                                            <Text size="sm" c="dimmed">Ontdek alle voordelen van een lidmaatschap!</Text>
                                         </Stack>
-                                        <ThemeIcon size="lg">
+                                        <ThemeIcon size="lg" style={{ flexShrink: 0 }}>
                                             <ChevronRight size={20} />
                                         </ThemeIcon>
                                     </Group>
@@ -91,16 +86,16 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                             >
                                 <Card>
                                     <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4}>
+                                        <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
                                             <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
-                                            <Text size="lg" fw={700} truncate>
-                                                {nextEvent.name} • {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
+                                            <Text size="lg" fw={700} lineClamp={2}>
+                                                {nextEvent.name}
                                             </Text>
-                                            <Text size="sm" c="dimmed" lineClamp={2}>
-                                                {nextEvent.description ?? 'Kom gezellig langs!'}
+                                            <Text size="sm" c="dimmed">
+                                                {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
                                             </Text>
                                         </Stack>
-                                        <ThemeIcon size="lg">
+                                        <ThemeIcon size="lg" style={{ flexShrink: 0 }}>
                                             <ChevronRight size={20} />
                                         </ThemeIcon>
                                     </Group>

@@ -5,6 +5,7 @@ import { getDisabledRoutes } from '@/lib/config/feature-flags';
 import { safeConsoleError } from '@/server/utils/logger';
 import { applySecurityHeaders, generateCspNonce } from '@/server/security/security-headers';
 import { sessionService } from '@/server/security/SessionService';
+import { mobileEnabled } from '@/server/mobile/policy';
 
 function appendSetCookies(response: NextResponse, setCookieHeaders: readonly string[]): NextResponse {
     for (const cookieHeader of setCookieHeaders) {
@@ -56,7 +57,7 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
     }
 
     if (pathname === '/api/mobile/v1' || pathname.startsWith('/api/mobile/v1/') || pathname === '/.well-known/apple-app-site-association') {
-        if (process.env.ENV_NAME !== 'acc' || process.env.MOBILE_API_ENABLED !== 'true') {
+        if (!mobileEnabled()) {
             return withSecurity(NextResponse.json({ error: { code: 'not_found', message: 'Niet gevonden.' } }, { status: 404 }));
         }
         return nextWithNonce(true);
