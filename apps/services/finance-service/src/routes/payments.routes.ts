@@ -239,7 +239,7 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
                 timestamp: new Date().toISOString()
             };
 
-            await fastify.redis.xadd('v7:events', '*', 'payload', JSON.stringify(eventData));
+            await fastify.redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(eventData));
             fastify.log.info(`[payments.routes.ts][paymentRoutes] Manually approved and published success event for ${mollieId}`);
 
             return { success: true };

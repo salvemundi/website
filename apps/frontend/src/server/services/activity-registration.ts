@@ -8,7 +8,8 @@ import { revalidateTag } from 'next/cache';
 import {
     getActivitiesInternal,
     getActivityByIdInternal,
-    getActivityBySlugInternal
+    getActivityBySlugInternal,
+    type GetActivitiesOptions
 } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import {
     countActiveEventSignupsDb,
@@ -28,8 +29,11 @@ interface FinancePaymentResponse {
     checkoutUrl?: string;
 }
 
-export async function getActivities(email?: string): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
-    const activities = await getActivitiesInternal(true);
+export async function getActivities(
+    email?: string,
+    options?: GetActivitiesOptions
+): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
+    const activities = await getActivitiesInternal(true, options);
 
     if (!email) return activities;
 
@@ -285,7 +289,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
                 accessToken: qrToken
             };
 
-            await redis.xadd('v7:events', '*', 'payload', JSON.stringify(eventPayload));
+            await redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(eventPayload));
 
             return {
                 success: true,
