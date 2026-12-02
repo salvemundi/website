@@ -314,6 +314,7 @@ const NavigationHeader = ({
                 <Group gap="xs" wrap="nowrap" justify="flex-end" style={{ flexShrink: 0 }}>
                     <NavUserSection
                         initialSession={initialSession}
+                        user={user}
                         canAccessAdmin={canAccessAdmin}
                     />
 
