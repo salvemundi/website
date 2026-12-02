@@ -8,15 +8,14 @@ import { MOBILE_CALLBACK, hashMobileToken, newOpaqueCode, validChallenge, verify
 import { createMobileSession, requireMobileUser, requirePilotUser } from './session';
 import { rateLimit } from '@/server/utils/ratelimit';
 import { getSessionColumns } from './session-columns';
+import { mobileAllowedAuthOrigin, mobilePublicOrigin } from './policy';
 
 interface LoginFlow { challenge: string; state: string; redirectURI: string; browserNonceHash: string }
 interface LoginGrant extends LoginFlow { userId: string }
 function publicOrigin(): string {
-    const origin = new URL(process.env.BETTER_AUTH_URL || 'https://acc.salvemundi.nl').origin;
-    const url = new URL(origin);
-    const local = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
-    if (origin !== 'https://acc.salvemundi.nl' && !local) {
-        throw new MobileError('configuration_error', 'Ongeldige acceptatieconfiguratie.', 503);
+    const origin = new URL(process.env.BETTER_AUTH_URL || mobilePublicOrigin()).origin;
+    if (!mobileAllowedAuthOrigin(origin)) {
+        throw new MobileError('configuration_error', 'Ongeldige serverconfiguratie.', 503);
     }
     return origin;
 }
