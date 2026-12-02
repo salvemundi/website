@@ -11,7 +11,7 @@ import CalendarExportButton from './CalendarExportButton';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { slugify } from '@/shared/lib/utils/slug';
 import { getActivityUrl } from '@/shared/lib/utils/activity';
-import { isEventPast } from '@/shared/lib/utils/date';
+import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
 
 interface ActivitiesProviderIslandProps {
     events?: (Activiteit & { is_signed_up?: boolean })[];
@@ -58,41 +58,17 @@ export default function ActivitiesProviderIsland({
         let filtered = events;
 
         if (!showPastActivities) {
-            filtered = filtered.filter(event => {
-                return !isEventPast(
-                    event.event_date_end || event.event_date,
-                    event.event_time_end || event.event_time,
-                    !!event.event_time_end,
-                    now
-                );
-            });
+            filtered = filtered.filter(event => !isActivityPast(event, now));
         }
 
         return [...filtered].sort((a, b) => {
-            const isAPast = isEventPast(
-                a.event_date_end || a.event_date,
-                a.event_time_end || a.event_time,
-                !!a.event_time_end,
-                now
-            );
-            const isBPast = isEventPast(
-                b.event_date_end || b.event_date,
-                b.event_time_end || b.event_time,
-                !!b.event_time_end,
-                now
-            );
+            const isAPast = isActivityPast(a, now);
+            const isBPast = isActivityPast(b, now);
 
             if (isAPast !== isBPast) return isAPast ? 1 : -1;
 
-            const getEventTime = (event: Activiteit) => {
-                const date = event.event_date;
-                return (event.event_time && date.length <= 10)
-                    ? new Date(`${date}T${event.event_time}`).getTime()
-                    : new Date(date).getTime();
-            };
-
-            const aTime = getEventTime(a);
-            const bTime = getEventTime(b);
+            const aTime = getActivityStartTimestamp(a);
+            const bTime = getActivityStartTimestamp(b);
 
             if (!isAPast) {
                 return aTime - bTime;

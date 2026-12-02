@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { CheckCircle2, Save, QrCode, ChevronLeft } from 'lucide-react';
+import { CheckCircle2, Save, QrCode } from 'lucide-react';
 import { ActionIcon, Box, Button, Card, Container, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
 import QRDisplay from '@/shared/ui/QRDisplay';
 import { type SignupData } from '../ConfirmationIsland';
 
@@ -93,14 +94,7 @@ export default function StatusPaidActivity({
             </Container>
 
             <Group justify="center" gap="md" wrap="wrap" pt="sm">
-                <Button
-                    component={Link}
-                    href="/activiteiten"
-                    size="lg"
-                    leftSection={<ChevronLeft size={18} />}
-                >
-                    Terug naar overzicht
-                </Button>
+                <BackButton href="/activiteiten" size="lg" label="Terug naar overzicht" />
                 {isLoggedIn && (
                     <Button
                         component={Link}

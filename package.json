@@ -37,7 +37,7 @@
     }
   },
   "scripts": {
-    "dev": "bun run --filter @salvemundi/frontend dev",
+    "dev": "bun run --cwd apps/frontend dev",
     "dev:services": "bun run --parallel --if-present --filter './apps/services/*' dev",
     "dev:infra": "docker compose -f infrastructure/dev/docker-compose.yml up -d --wait",
     "dev:infra:down": "docker compose -f infrastructure/dev/docker-compose.yml down",

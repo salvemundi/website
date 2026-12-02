@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronLeft, Key, Save, Shield, Trash } from 'lucide-react';
+import { Check, Key, Save, Shield, Trash } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Alert,
     Badge,
     Button,
@@ -82,14 +81,7 @@ export default function ImpersonateIsland({ activeToken, impersonatedName, imper
             <Stack gap="lg">
                 <Group justify="space-between" align="center" wrap="wrap" gap="md">
                     <Group gap="sm" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Test Modus
                         </Title>

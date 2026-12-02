@@ -253,7 +253,7 @@ services:
     env_file:
       - .env.${ENV_NAME}
     ports:
-      - "${MONITORING_PORT:-3006}:3001"
+      - "${VPN_IP:-127.0.0.1}:${MONITORING_PORT:-3006}:3001"
 
     environment:
       - TZ=Europe/Amsterdam

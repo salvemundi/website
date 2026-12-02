@@ -1,7 +1,6 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Card, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Card, Container, Group, Stack, Text, Title } from '@mantine/core';
 
 export const metadata: Metadata = {
     title: 'Safe Haven | SV Salve Mundi',
@@ -14,14 +13,7 @@ export default function SafeHavenPage() {
             <Stack gap="xl">
                 <Stack component="header" gap="md">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/profiel"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug naar profiel
-                        </Button>
+                        <BackButton href="/profiel" label="Terug naar profiel" />
                     </Group>
                     <Title order={1}>Safe Haven Beschikbaarheid</Title>
                 </Stack>

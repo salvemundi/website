@@ -3,9 +3,9 @@
 import { useState, useMemo, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronLeft, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Button,
     Container,
     Divider,
@@ -18,7 +18,7 @@ import {
 
 import ActivityCard from './ActivityCard';
 import ActivityFilters from './ActivityFilters';
-import { isEventPast } from '@/shared/lib/utils/date';
+import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
 import { type BeheerActivity } from '@salvemundi/validations';
 import { type Committee } from '@salvemundi/validations/schema/committees.zod';
 
@@ -57,27 +57,21 @@ export default function AdminActivitiesIsland({
 
     const filteredEvents = useMemo(() => {
         let result = events;
-        const eventIsPast = (e: BeheerActivity) => isEventPast(
-            e.event_date_end || e.event_date,
-            e.event_time_end || e.event_time,
-            !!e.event_time_end
-        );
-        if (filter === 'upcoming') result = result.filter(e => !eventIsPast(e));
-        else if (filter === 'past') result = result.filter(e => eventIsPast(e));
+        if (filter === 'upcoming') result = result.filter(e => !isActivityPast(e));
+        else if (filter === 'past') result = result.filter(e => isActivityPast(e));
         if (searchQuery) {
             const query = searchQuery.toLowerCase();
             result = result.filter(e => e.name.toLowerCase().includes(query) || e.location?.toLowerCase().includes(query));
         }
         if (selectedCommittee !== 'all') result = result.filter(e => String(e.committee_id) === selectedCommittee);
 
-        const getTime = (e: BeheerActivity) => (e.event_time && e.event_date.length <= 10)
-            ? new Date(`${e.event_date}T${e.event_time}`).getTime()
-            : new Date(e.event_date).getTime();
         return [...result].sort((a, b) => {
-            const aPast = eventIsPast(a);
-            const bPast = eventIsPast(b);
+            const aPast = isActivityPast(a);
+            const bPast = isActivityPast(b);
             if (aPast !== bPast) return aPast ? 1 : -1;
-            return aPast ? getTime(b) - getTime(a) : getTime(a) - getTime(b);
+            const aTime = getActivityStartTimestamp(a);
+            const bTime = getActivityStartTimestamp(b);
+            return aPast ? bTime - aTime : aTime - bTime;
         });
     }, [events, filter, searchQuery, selectedCommittee]);
 
@@ -86,11 +80,7 @@ export default function AdminActivitiesIsland({
     }, [filteredEvents, pageSize]);
 
     const stats = useMemo(() => {
-        const upcoming = displayedEvents.filter(e => e.event_date && !isEventPast(
-            e.event_date_end || e.event_date,
-            e.event_time_end || e.event_time,
-            !!e.event_time_end
-        )).length;
+        const upcoming = displayedEvents.filter(e => e.event_date && !isActivityPast(e)).length;
         const signups = displayedEvents.reduce((acc, curr) => acc + (curr.signup_count || 0), 0);
         return {
             upcoming,
@@ -105,14 +95,7 @@ export default function AdminActivitiesIsland({
             <Stack gap="xl">
                 <Group justify="space-between" align="center" wrap="wrap" gap="md">
                     <Group gap="md" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Activiteiten Beheer
                         </Title>

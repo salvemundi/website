@@ -1,7 +1,6 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Group, Stack, Text, Title } from '@mantine/core';
 import NdaOverviewIsland from '@/components/islands/beheer/nda/NdaOverviewIsland';
 import { getNdaOverview } from '@/server/actions/beheer/nda/beheer-nda-templates.actions';
 import { getNdaSettings, getBestuurMembersForSecretaryPicker } from '@/server/actions/beheer/nda/beheer-nda-settings.actions';
@@ -22,14 +21,7 @@ export default async function BeheerNdaPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
                                 NDA Beheer

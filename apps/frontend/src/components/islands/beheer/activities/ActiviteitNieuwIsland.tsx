@@ -1,11 +1,10 @@
 'use client';
 
 import { useOptimistic, useActionState, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Save, X } from 'lucide-react';
+import { Save, X } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Box,
     Button,
     Container,
@@ -139,14 +138,7 @@ export default function ActiviteitNieuwIsland({
         <Container size="xl" py="xl" pb={80}>
             <Stack gap="xl">
                 <Group gap="md" align="center">
-                    <ActionIcon
-                        component={Link}
-                        href="/beheer/activiteiten"
-                        size="lg"
-                        aria-label="Terug"
-                    >
-                        <ChevronLeft size={18} />
-                    </ActionIcon>
+                    <BackButton href="/beheer/activiteiten" />
                     <Title order={1} size="h2" c="brand">
                         Nieuwe activiteit
                     </Title>

@@ -1,6 +1,5 @@
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Container, Group, Stack, Title } from '@mantine/core';
 import BeheerGuard from '@/components/ui/beheer/BeheerGuard';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import AuditLogIsland from '@/components/islands/beheer/AuditLogIsland';
@@ -73,14 +72,7 @@ export default async function AuditLoggingPage() {
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Logboek &amp; Monitoring
                         </Title>

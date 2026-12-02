@@ -1,6 +1,5 @@
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, VisuallyHidden } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Container, Group, Stack, VisuallyHidden } from '@mantine/core';
 import { getMyTickets } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
 import TicketListIsland from '@/components/islands/activiteiten/TicketListIsland';
 
@@ -17,14 +16,7 @@ export default async function TicketsPage() {
             <VisuallyHidden component="h1">Mijn Tickets</VisuallyHidden>
             <Stack gap="xl">
                 <Group>
-                    <Button
-                        component={Link}
-                        href="/profiel"
-                        size="sm"
-                        leftSection={<ChevronLeft size={16} />}
-                    >
-                        Terug
-                    </Button>
+                    <BackButton href="/profiel" />
                 </Group>
                 <TicketListIsland tickets={tickets} />
             </Stack>

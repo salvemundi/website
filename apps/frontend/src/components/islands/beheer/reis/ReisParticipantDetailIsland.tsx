@@ -1,17 +1,8 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useState, useTransition, useActionState, useEffect } from 'react';
-import Link from 'next/link';
-import {
-    Save,
-    Trash,
-    ArrowLeft,
-    CheckCircle2,
-    Shield,
-    User,
-    CreditCard,
-    ChevronLeft,
-} from 'lucide-react';
+import { Save, Trash, ArrowLeft, CheckCircle2, Shield, User, CreditCard } from 'lucide-react';
 import {
     ActionIcon,
     Box,
@@ -180,14 +171,7 @@ export default function ReisParticipantDetailIsland({
                 <Container size="xl" py={0}>
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md">
-                            <Button
-                                component={Link}
-                                href="/beheer/reis"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer/reis" />
                             <Stack gap={0}>
                                 <Title order={1} size="h3" c="brand">
                                     {initialSignup.first_name} {initialSignup.last_name}

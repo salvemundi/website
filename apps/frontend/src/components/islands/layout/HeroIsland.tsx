@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from '@/components/ui/Link';
-import { ChevronRight } from 'lucide-react';
+import { Calendar, ChevronRight, Clock } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import {
     Anchor,
@@ -18,8 +18,8 @@ import {
 import type { HeroBanner } from '@salvemundi/validations/schema/home.zod';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
-import { toLocalISOString } from '@/lib/utils/date-utils';
-import { formatDateRange } from '@/shared/lib/utils/date';
+import { formatDateRange, getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
+import { formatTime } from '@/shared/lib/activity-utils';
 import { getActivityUrl } from '@/shared/lib/utils/activity';
 import { type ExtendedSession } from '@/types/auth';
 
@@ -40,11 +40,15 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
             .map((b) => getImageUrl(b.afbeelding_id))
         : [getImageUrl(null)];
 
-    const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
+    const now = new Date();
     const nextEvent: Activiteit | null = activiteiten
-        .filter((a) => (a.event_date_end || a.event_date).slice(0, 10) >= today)
-        .sort((a, b) => a.event_date.localeCompare(b.event_date))
+        .filter((a) => !isActivityPast(a, now))
+        .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b))
         .at(0) ?? null;
+
+    const startTime = formatTime(nextEvent?.event_time);
+    const endTime = formatTime(nextEvent?.event_time_end);
+    const nextEventTimeRange = startTime ? (endTime ? `${startTime} - ${endTime}` : startTime) : null;
 
     const showMembershipLink = !isAuthenticated;
 
@@ -59,7 +63,7 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                                 <Text span inherit c="brand" display="block">Salve Mundi</Text>
                             </Title>
                             <Text fz={{ base: 'md', md: 'lg' }} c="dimmed" maw={560}>
-                                Dè studievereniging voor Fontys-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
+                                Dé studievereniging voor Fontys-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
                             </Text>
                         </Stack>
 
@@ -91,9 +95,26 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                                             <Text size="lg" fw={700} lineClamp={2}>
                                                 {nextEvent.name}
                                             </Text>
-                                            <Text size="sm" c="dimmed">
-                                                {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
-                                            </Text>
+                                            <Group gap="md" wrap="wrap">
+                                                <Group gap={6} wrap="nowrap">
+                                                    <Text span c="brand" lh={1}>
+                                                        <Calendar size={14} />
+                                                    </Text>
+                                                    <Text size="sm" c="dimmed">
+                                                        {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
+                                                    </Text>
+                                                </Group>
+                                                {nextEventTimeRange && (
+                                                    <Group gap={6} wrap="nowrap">
+                                                        <Text span c="brand" lh={1}>
+                                                            <Clock size={14} />
+                                                        </Text>
+                                                        <Text size="sm" c="dimmed">
+                                                            {nextEventTimeRange}
+                                                        </Text>
+                                                    </Group>
+                                                )}
+                                            </Group>
                                         </Stack>
                                         <ThemeIcon size="lg" style={{ flexShrink: 0 }}>
                                             <ChevronRight size={20} />

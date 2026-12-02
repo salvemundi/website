@@ -1,10 +1,10 @@
 export const dynamic = 'force-dynamic';
 
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
 import { connection } from 'next/server';
-import { Wine, Calendar, ChevronLeft } from 'lucide-react';
-import { Button, Card, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Wine, Calendar } from 'lucide-react';
+import { Card, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
 import {
@@ -92,15 +92,7 @@ export default async function CoboWachtlijstPage() {
             <Container size="md" py="xl">
                 <Stack gap="lg">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/cobo"
-                            title="Terug naar CoBo overzicht"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/cobo" title="Terug naar CoBo overzicht" />
                     </Group>
 
                     <CoboPublicQueueIsland

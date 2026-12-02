@@ -1,12 +1,13 @@
 import { safeConsoleError, logInfo } from '../../utils/logger.js';
-import { GraphService, type AzureUser } from '../graph.service.js';
+import { GraphService } from '../graph.service.js';
 import { TokenService } from '../token.service.js';
 import { type Redis } from 'ioredis';
 import { db } from '@salvemundi/db';
 import { cleanupExpiredLogs, logEvent } from '@salvemundi/logging';
+import { AZURE_SYNC_FIELDS } from '@salvemundi/validations';
 import {
     type SyncStatus, type SyncOptions, type SyncContext,
-    SYNC_REDIS_KEY, SYNC_ABORT_KEY, GROUP_ACTIVE_LID,
+    SYNC_REDIS_KEY, SYNC_ABORT_KEY, GROUP_ACTIVE_LID, GROUP_EXPIRED_LID,
     getInitialStatus
 } from './sync-types.js';
 import { getSyncStatus, persistSyncStatus, shouldExcludeUser } from './sync-helpers.js';
@@ -21,9 +22,10 @@ export class SyncJob {
 
     static async run(redis: Redis, options: SyncOptions = { fields: [] }) {
         const jobId = Math.random().toString(36).substring(2, 11);
-        if (!options.fields?.length) {
-            options.fields = ['status', 'membership_status', 'membership_expiry', 'committees', 'profile_photo', 'geboortedatum', 'phone_number', 'originele_betaaldatum'];
-        }
+        const resolvedOptions: SyncOptions = {
+            ...options,
+            fields: options.fields?.length ? options.fields : [...AZURE_SYNC_FIELDS]
+        };
 
         const current = await getSyncStatus(redis);
         if (current.active && current.status === 'running') {
@@ -31,18 +33,36 @@ export class SyncJob {
             if (Date.now() - lastHeartbeat < 300000) return;
         }
 
-        if (!options.silent) logInfo(`[sync-job.ts][run] [${jobId}] Starting BULK synchronization job...`);
+        if (!resolvedOptions.silent) logInfo(`[sync-job.ts][run] [${jobId}] Starting BULK synchronization job...`);
         await redis.del(SYNC_ABORT_KEY);
+
+        const status: SyncStatus = {
+            ...getInitialStatus(),
+            jobId,
+            active: true,
+            status: 'running',
+            total: 0,
+            startTime: new Date().toISOString(),
+            lastHeartbeat: new Date().toISOString()
+        };
+        await redis.set(SYNC_REDIS_KEY, JSON.stringify(status), 'EX', 86400 * 7);
 
         try {
             const token = await TokenService.getAccessToken(redis);
 
-            if (!options.silent) logInfo(`[sync-job.ts][run] [${jobId}] Step 1: Fetching users & group data...`);
-            const [azureUsers, { committees, committeeCache, committeeByIdCache }, { allLeden, userCacheByEntra }, { membershipCache }] = await Promise.all([
+            if (!resolvedOptions.silent) logInfo(`[sync-job.ts][run] [${jobId}] Step 1: Fetching users & group data...`);
+            const [
+                azureUsers,
+                { committees, committeeCache, committeeByIdCache },
+                { allLeden, userCacheByEntra, userCacheByEmail },
+                { membershipCache },
+                isUpnConversionEnabled
+            ] = await Promise.all([
                 GraphService.getAllUsers(),
                 SyncCache.getCommittees(),
                 SyncCache.getUsers(),
-                SyncCache.getMemberships()
+                SyncCache.getMemberships(),
+                DbService.isFlagActive('auto_upn_conversion')
             ]);
 
             const [mainMembershipState, membershipMap] = await Promise.all([
@@ -53,33 +73,20 @@ export class SyncJob {
                 )
             ]);
 
-            const status: SyncStatus = {
-                ...getInitialStatus(), jobId, active: true, status: 'running',
-                total: azureUsers.length, startTime: new Date().toISOString(), lastHeartbeat: new Date().toISOString(),
-                successfulUsers: [],
-                createdUsers: [],
-                warnings: [],
-                missingData: [],
-                errors: [],
-                excludedUsers: [],
-                successCount: 0,
-                createdCount: 0,
-                warningCount: 0,
-                missingDataCount: 0,
-                errorCount: 0,
-                excludedCount: 0,
-                processed: 0
-            };
+            status.total = azureUsers.length;
+            status.lastHeartbeat = new Date().toISOString();
 
             const ctx: SyncContext & { membershipMap: Map<string, Map<number, boolean>> } = {
                 redis,
                 status,
-                options,
+                options: resolvedOptions,
                 token,
+                isUpnConversionEnabled,
                 committeeCache,
                 committeeByIdCache,
                 ownerCache: new Map(),
                 userCacheByEntra,
+                userCacheByEmail,
                 membershipCache,
                 membershipMap,
                 mainMembershipState
@@ -88,7 +95,7 @@ export class SyncJob {
             await redis.set(SYNC_REDIS_KEY, JSON.stringify(status), 'EX', 86400 * 7);
 
             let usersToProcess = azureUsers;
-            if (options.activeOnly) {
+            if (resolvedOptions.activeOnly) {
                 usersToProcess = azureUsers.filter(u => ctx.mainMembershipState.get(u.id)?.has(GROUP_ACTIVE_LID));
                 status.excludedCount = azureUsers.length - usersToProcess.length;
                 status.total = usersToProcess.length;
@@ -98,27 +105,36 @@ export class SyncJob {
             const CHUNK_SIZE = 50;
             for (let i = 0; i < usersToProcess.length; i += CHUNK_SIZE) {
                 if (await redis.get(SYNC_ABORT_KEY)) {
-                    status.active = false; status.status = 'aborted'; status.endTime = new Date().toISOString();
+                    status.active = false;
+                    status.status = 'aborted';
+                    status.endTime = new Date().toISOString();
                     await Promise.all([persistSyncStatus(redis, status, false), redis.del(SYNC_ABORT_KEY)]);
                     return;
                 }
 
                 const chunk = usersToProcess.slice(i, i + CHUNK_SIZE);
-                if (options.fields.includes('profile_photo')) {
+                if (resolvedOptions.fields?.includes('profile_photo')) {
                     ctx.photoCache = await GraphService.getUserPhotosBatch(chunk.map(u => u.id));
                 }
 
                 await Promise.all(chunk.map(async (aUser) => {
                     const email = (aUser.mail || aUser.userPrincipalName || 'Unknown').toLowerCase();
                     if (shouldExcludeUser(email)) {
-                        status.excludedCount++; status.excludedUsers.push({ email }); status.processed++;
+                        status.excludedCount++;
+                        status.excludedUsers.push({ email });
+                        status.processed++;
                     } else {
                         try {
                             await SyncProcessor.syncUserOptimized(ctx, aUser);
                             status.processed++;
                         } catch (error) {
-                            status.errorCount++; status.processed++;
-                            status.errors.push({ email, message: error instanceof Error ? error.message : String(error), timestamp: new Date().toISOString() });
+                            status.errorCount++;
+                            status.processed++;
+                            status.errors.push({
+                                email,
+                                message: error instanceof Error ? error.message : String(error),
+                                timestamp: new Date().toISOString()
+                            });
                         }
                     }
                 }));
@@ -132,17 +148,24 @@ export class SyncJob {
             for (const dUser of allLeden as unknown as Array<{ email: string | null; entra_id?: string | null }>) {
                 if (dUser.entra_id && !azureUserIds.has(dUser.entra_id)) {
                     status.warningCount++;
-                    status.warnings.push({ email: (dUser.email || 'Onbekend').toLowerCase(), message: 'Niet gevonden in Azure AD.' });
+                    status.warnings.push({
+                        email: (dUser.email || 'Onbekend').toLowerCase(),
+                        message: 'Niet gevonden in Azure AD.'
+                    });
                 }
             }
 
-            status.active = false; status.status = 'completed'; status.endTime = new Date().toISOString();
+            status.active = false;
+            status.status = 'completed';
+            status.endTime = new Date().toISOString();
             await persistSyncStatus(redis, status);
             await this.logSummary(jobId, status);
         } catch (error) {
             safeConsoleError(`[sync-job.ts][run] [${jobId}] Fatal error:`, error);
             const s = await getSyncStatus(redis);
-            s.active = false; s.status = 'failed'; s.endTime = new Date().toISOString();
+            s.active = false;
+            s.status = 'failed';
+            s.endTime = new Date().toISOString();
             s.fatalError = { message: error instanceof Error ? error.message : String(error) };
             await persistSyncStatus(redis, s);
             await logEvent(
@@ -165,68 +188,197 @@ export class SyncJob {
         }
     }
 
+    private static async isBulkSyncRunning(redis: Redis): Promise<boolean> {
+        const current = await getSyncStatus(redis);
+        if (!current.active || current.status !== 'running') return false;
+        if (current.jobId?.startsWith('single-')) return false;
+        const lastHeartbeat = current.lastHeartbeat ? new Date(current.lastHeartbeat).getTime() : 0;
+        return Date.now() - lastHeartbeat < 300000;
+    }
+
+    private static async persistSingleSyncStatus(redis: Redis, status: SyncStatus): Promise<void> {
+        if (await this.isBulkSyncRunning(redis)) return;
+        await persistSyncStatus(redis, status, false);
+    }
+
     static async syncByEntraId(redis: Redis, entraId: string, token: string, options: SyncOptions = { fields: [] }) {
-        if (!options.fields?.length) {
-            options.fields = ['status', 'membership_status', 'membership_expiry', 'committees', 'profile_photo', 'geboortedatum', 'phone_number', 'originele_betaaldatum'];
-        }
+        const resolvedOptions: SyncOptions = {
+            ...options,
+            fields: options.fields?.length ? options.fields : [...AZURE_SYNC_FIELDS]
+        };
 
+        const needsCommittees = Boolean(
+            resolvedOptions.fields?.includes('committees') || resolvedOptions.convertUpn
+        );
+        const needsLifecycleGroups = Boolean(
+            resolvedOptions.activeOnly ||
+            resolvedOptions.fields?.includes('membership_status') ||
+            resolvedOptions.fields?.includes('membership_expiry')
+        );
+        const needsUserGroups = needsCommittees || needsLifecycleGroups;
+
+        let existingDbUser = await DbService.getUserByEntraId(entraId);
         let actualEntraId = entraId;
-        const dbUser = await DbService.getUserById(entraId);
-        const dbEntraId = dbUser?.entra_id;
-        if (dbEntraId) {
-            actualEntraId = dbEntraId;
+
+        if (!existingDbUser) {
+            const byDirectusId = await DbService.getUserById(entraId);
+            if (byDirectusId?.entra_id) {
+                existingDbUser = byDirectusId;
+                actualEntraId = byDirectusId.entra_id;
+            }
         }
 
-        const [{ committeeCache, committeeByIdCache }, { userCacheByEntra }, { membershipCache }] = await Promise.all([
-            SyncCache.getCommittees(),
-            SyncCache.getUsers(),
-            SyncCache.getMemberships()
+        const [aUser, committeeData, isUpnConversionEnabled] = await Promise.all([
+            GraphService.getUser(actualEntraId),
+            needsCommittees
+                ? SyncCache.getCommittees()
+                : Promise.resolve({
+                    committees: [],
+                    committeeCache: new Map<string, Awaited<ReturnType<typeof SyncCache.getCommittees>>['committees'][0]>(),
+                    committeeByIdCache: new Map<number, Awaited<ReturnType<typeof SyncCache.getCommittees>>['committees'][0]>()
+                }),
+            resolvedOptions.convertUpn ? DbService.isFlagActive('auto_upn_conversion') : Promise.resolve(false)
         ]);
 
-        const aUser = await GraphService.getUser(actualEntraId) as unknown as AzureUser | null;
-        if (!aUser) throw new Error(`Entra ID ${actualEntraId} niet gevonden.`);
+        const { committeeCache, committeeByIdCache } = committeeData;
 
-        const userGroups = await GraphService.getUserGroups(aUser.id);
+        if (!aUser) {
+            throw new Error(`Entra ID ${actualEntraId} niet gevonden in Azure AD.`);
+        }
+
+        const email = (aUser.mail || aUser.userPrincipalName || 'Onbekend').toLowerCase();
+
+        if (!existingDbUser) {
+            existingDbUser = await DbService.getUserByEntraId(aUser.id);
+        }
+
+        const userCacheByEntra = new Map<string, NonNullable<typeof existingDbUser>>();
+        const userCacheByEmail = new Map<string, NonNullable<typeof existingDbUser>>();
+        const membershipCache = new Map<string, Awaited<ReturnType<typeof DbService.getCommitteeMembers>>>();
+
+        if (existingDbUser) {
+            userCacheByEntra.set(aUser.id, existingDbUser);
+            if (existingDbUser.email) {
+                userCacheByEmail.set(existingDbUser.email.toLowerCase(), existingDbUser);
+            }
+            if (needsCommittees) {
+                const userMemberships = await DbService.getCommitteeMembers(existingDbUser.id);
+                membershipCache.set(existingDbUser.id, userMemberships);
+            }
+        } else if (resolvedOptions.forceLink) {
+            const unlinkedUser = await DbService.getUserByEmail(email);
+            if (unlinkedUser) {
+                userCacheByEmail.set(email, unlinkedUser);
+                if (needsCommittees) {
+                    const userMemberships = await DbService.getCommitteeMembers(unlinkedUser.id);
+                    membershipCache.set(unlinkedUser.id, userMemberships);
+                }
+            }
+        }
+
+        const mainGroupsSet = new Set<string>();
         const userMap = new Map<number, boolean>();
-        for (const group of userGroups) {
-            const dComm = committeeCache.get(group.id);
-            if (dComm && typeof dComm.id === 'number') {
-                const owners = await GraphService.getGroupOwners(group.id);
-                userMap.set(dComm.id, owners.includes(aUser.id));
+
+        if (needsUserGroups) {
+            const [userGroups, ownedGroups] = await Promise.all([
+                GraphService.getUserGroups(aUser.id),
+                needsCommittees ? GraphService.getUserOwnedGroups(aUser.id) : Promise.resolve([])
+            ]);
+
+            const ownedGroupIds = new Set(ownedGroups.map(g => g.id));
+            const matchingCommitteeGroups: { groupId: string; committeeId: number }[] = [];
+
+            for (const group of userGroups) {
+                if (group.id === GROUP_ACTIVE_LID || group.id === GROUP_EXPIRED_LID) {
+                    mainGroupsSet.add(group.id);
+                }
+                if (needsCommittees) {
+                    const dComm = committeeCache.get(group.id);
+                    if (dComm && typeof dComm.id === 'number') {
+                        if (ownedGroupIds.has(group.id)) {
+                            userMap.set(dComm.id, true);
+                        } else {
+                            matchingCommitteeGroups.push({ groupId: group.id, committeeId: dComm.id });
+                        }
+                    }
+                }
+            }
+
+            if (needsCommittees) {
+                for (const group of ownedGroups) {
+                    const dComm = committeeCache.get(group.id);
+                    if (dComm && typeof dComm.id === 'number') {
+                        userMap.set(dComm.id, true);
+                    }
+                }
+
+                await Promise.all(
+                    matchingCommitteeGroups.map(async ({ groupId, committeeId }) => {
+                        const owners = await GraphService.getGroupOwners(groupId);
+                        userMap.set(committeeId, owners.includes(aUser.id));
+                    })
+                );
             }
         }
 
         const membershipMap = new Map([[aUser.id, userMap]]);
-        const mainMembershipState = await SyncCache.getMainMembershipState(entraId);
+        const mainMembershipState = new Map([[aUser.id, mainGroupsSet]]);
 
-        const status: SyncStatus = { ...getInitialStatus(), active: true, status: 'running', total: 1, jobId: `single-${entraId}`, startTime: new Date().toISOString() };
+        const status: SyncStatus = {
+            ...getInitialStatus(),
+            active: true,
+            status: 'running',
+            total: 1,
+            jobId: `single-${aUser.id}`,
+            startTime: new Date().toISOString()
+        };
+
         const ctx: SyncContext & { membershipMap: Map<string, Map<number, boolean>> } = {
             redis,
             status,
-            options,
+            options: resolvedOptions,
             token,
+            isUpnConversionEnabled,
             committeeCache,
             committeeByIdCache,
             ownerCache: new Map(),
             userCacheByEntra,
+            userCacheByEmail,
             membershipCache,
             membershipMap,
             mainMembershipState
         };
 
-        if (options.activeOnly && !mainMembershipState.get(entraId)?.has(GROUP_ACTIVE_LID)) {
-            status.active = false; status.status = 'completed'; status.excludedCount = 1; status.endTime = new Date().toISOString();
-            return await persistSyncStatus(redis, status, false);
+        if (resolvedOptions.activeOnly && !mainMembershipState.get(aUser.id)?.has(GROUP_ACTIVE_LID)) {
+            status.active = false;
+            status.status = 'completed';
+            status.excludedCount = 1;
+            status.excludedUsers.push({ email });
+            status.processed = 1;
+            status.endTime = new Date().toISOString();
+            await this.persistSingleSyncStatus(redis, status);
+            return;
         }
 
         try {
             await SyncProcessor.syncUserOptimized(ctx, aUser);
-            status.processed++; status.active = false; status.status = 'completed'; status.endTime = new Date().toISOString();
-            await persistSyncStatus(redis, status, false);
+            status.processed = 1;
+            status.active = false;
+            status.status = 'completed';
+            status.endTime = new Date().toISOString();
+            await this.persistSingleSyncStatus(redis, status);
         } catch (error) {
-            status.active = false; status.status = 'failed'; status.endTime = new Date().toISOString(); status.errorCount = 1;
-            status.errors.push({ email: aUser.mail || aUser.userPrincipalName, message: error instanceof Error ? error.message : String(error), timestamp: new Date().toISOString() });
-            await persistSyncStatus(redis, status, false);
+            status.active = false;
+            status.status = 'failed';
+            status.endTime = new Date().toISOString();
+            status.errorCount = 1;
+            status.processed = 1;
+            status.errors.push({
+                email,
+                message: error instanceof Error ? error.message : String(error),
+                timestamp: new Date().toISOString()
+            });
+            await this.persistSingleSyncStatus(redis, status);
             throw error;
         }
     }
