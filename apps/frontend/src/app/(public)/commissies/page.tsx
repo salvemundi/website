@@ -1,9 +1,16 @@
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
 import { Container, Divider, Stack, Text, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import CommitteesList from '@/components/ui/commissies/CommitteesList';
 import { getCommittees } from '@/server/actions/public/committees.actions';
+
+const getCachedCommittees = unstable_cache(
+    async () => getCommittees(),
+    ['public:committees'],
+    { revalidate: 300 }
+);
 
 export const metadata: Metadata = {
     title: 'Commissies | SV Salve Mundi',
@@ -12,7 +19,7 @@ export const metadata: Metadata = {
 
 export default async function CommissiesPage() {
     await connection();
-    const committees = await getCommittees();
+    const committees = await getCachedCommittees();
 
     return (
         <PublicPageShell>

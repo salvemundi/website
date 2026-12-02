@@ -2,7 +2,7 @@ import { Pool } from "pg";
 import { getRedis } from "@/server/auth/redis-client";
 import { getPermissions, type Committee } from "@/shared/lib/permissions";
 import { type AuthContext, type ExtendedSession } from "./types";
-import { extractHeadersSafely } from "./utils";
+import { extractHeadersSafely, extractSessionTokenFromHeaders } from "./utils";
 import { getImpersonatedUser } from "./impersonation";
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -27,31 +27,8 @@ export async function beforeHandler(ctx: AuthContext) {
         const requestHeaders = extractHeadersSafely(ctx);
         if (!requestHeaders) return;
 
-        const authHeader = requestHeaders.get("authorization");
         const cookieHeader = requestHeaders.get("cookie");
-
-        let token: string | undefined = undefined;
-        if (authHeader) {
-            token = authHeader.split(" ")[1];
-        }
-        if (!token && cookieHeader) {
-            const parts = cookieHeader.split("better-auth.session-token=");
-            if (parts.length > 1) {
-                const part = parts[1];
-                if (part) {
-                    token = part.split(";")[0];
-                }
-            }
-        }
-        if (!token && cookieHeader) {
-            const parts = cookieHeader.split("better-auth.session_token=");
-            if (parts.length > 1) {
-                const part = parts[1];
-                if (part) {
-                    token = part.split(";")[0];
-                }
-            }
-        }
+        const token = extractSessionTokenFromHeaders(requestHeaders);
 
         if (!token || (cookieHeader && cookieHeader.includes("directus_impersonation_token="))) return;
 
@@ -172,30 +149,7 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
                 }
             }
 
-            let token: string | undefined = undefined;
-            const authHeader = requestHeaders.get("authorization");
-            if (authHeader) {
-                token = authHeader.split(" ")[1];
-            }
-            const cookieHeader = requestHeaders.get("cookie");
-            if (!token && cookieHeader) {
-                const parts = cookieHeader.split("better-auth.session-token=");
-                if (parts.length > 1) {
-                    const part = parts[1];
-                    if (part) {
-                        token = part.split(";")[0];
-                    }
-                }
-            }
-            if (!token && cookieHeader) {
-                const parts = cookieHeader.split("better-auth.session_token=");
-                if (parts.length > 1) {
-                    const part = parts[1];
-                    if (part) {
-                        token = part.split(";")[0];
-                    }
-                }
-            }
+            const token = extractSessionTokenFromHeaders(requestHeaders);
 
             if (token && !sessionWithUser.impersonatedBy) {
                 try {

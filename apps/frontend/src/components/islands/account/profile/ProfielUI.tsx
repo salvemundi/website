@@ -55,7 +55,7 @@ export function QuickLink({
     label, subtitle, icon, onClick, href, locked, external
 }: QuickLinkProps) {
     const rightSection = (
-        <Group gap="xs" wrap="nowrap" c="dimmed">
+        <Group gap="xs" wrap="nowrap" style={{ opacity: 0.8 }}>
             {locked && <Lock size={14} />}
             {external && <ExternalLink size={14} />}
             <ChevronRight size={16} />
@@ -72,7 +72,7 @@ export function QuickLink({
                     {label}
                 </Text>
                 {subtitle && (
-                    <Text size="xs" c="dimmed" fw={500} lh={1.2}>
+                    <Text size="xs" opacity={0.8} fw={500} lh={1.2}>
                         {subtitle}
                     </Text>
                 )}

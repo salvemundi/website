@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { beforeHandler, afterHandler } from "./redis-session/handlers";
 import { type AuthContext } from "./redis-session/types";
 import { safeConsoleError } from '@/server/utils/logger';
-import { extractHeadersSafely } from "./redis-session/utils";
+import { extractHeadersSafely, extractSessionTokenFromHeaders } from "./redis-session/utils";
 import { getRedis } from "@/server/auth/redis-client";
 
 export function createRedisSessionPlugin(pool: Pool): BetterAuthPlugin {
@@ -38,16 +38,7 @@ export function createRedisSessionPlugin(pool: Pool): BetterAuthPlugin {
                         try {
                             const requestHeaders = extractHeadersSafely(ctx);
                             if (requestHeaders) {
-                                const authHeader = requestHeaders.get("authorization");
-                                const cookieHeader = requestHeaders.get("cookie");
-
-                                let token = authHeader?.split(" ")[1] || undefined;
-                                if (!token && cookieHeader) {
-                                    const match = cookieHeader.match(/better-auth\.session[-_]token=([^;]+)/);
-                                    if (match) {
-                                        token = match[1];
-                                    }
-                                }
+                                const token = extractSessionTokenFromHeaders(requestHeaders);
 
                                 if (token) {
                                     const redis = await getRedis();

@@ -39,6 +39,7 @@ export default async function ProfielPage() {
                         <Anchor component={Link} href="/profiel/wrapped" underline="never">
                             <Card
                                 c="white"
+                                mod={{ 'branded-surface': true }}
                                 style={{ background: 'linear-gradient(120deg, var(--mantine-color-purple-filled) 0%, var(--mantine-color-lightPurple-filled) 100%)' }}
                             >
                                 <Group justify="space-between" wrap="nowrap" gap="md">
