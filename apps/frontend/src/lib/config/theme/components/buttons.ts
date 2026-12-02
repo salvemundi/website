@@ -8,8 +8,14 @@ export const buttonComponents = {
             fw: 700,
         },
         styles: {
+            root: {
+                lineHeight: 1.35,
+            },
             inner: {
                 gap: 'var(--mantine-spacing-xs)',
+            },
+            label: {
+                lineHeight: 1.35,
             },
             section: {
                 marginInline: 0,

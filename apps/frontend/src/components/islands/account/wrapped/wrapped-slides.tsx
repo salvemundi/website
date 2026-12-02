@@ -86,7 +86,7 @@ function Kicker({ children, at = 0 }: { children: ReactNode; at?: number }) {
 function Huge({ children, at = 100, fitText }: { children: ReactNode; at?: number; fitText?: string }) {
     const style: CSSProperties = {
         ...delay(at),
-        ...(fitText ? oneLineFit(fitText, 6.5) : {}),
+        ...(fitText ? oneLineFit(fitText, 6.5, 3) : {}),
     };
     return <Box component="p" mod={{ 'wrapped-huge': true, ...reveal }} style={style}>{children}</Box>;
 }
@@ -666,10 +666,11 @@ function QuizSlide({ spec }: { spec: QuizSpec }) {
  * Houdt tekst op één regel en verkleint de letter als hij niet past.
  * Gebruikt container-query-eenheden (cqi) t.o.v. de breedte van de kaart.
  */
-function oneLineFit(text: string, maxRem: number): CSSProperties {
-    // ~0.62em per teken voor Poppins Black
-    const ems = Math.max(1, text.length * 0.62);
-    return { fontSize: `min(${maxRem}rem, calc(100cqi / ${ems.toFixed(2)}))`, whiteSpace: 'nowrap' };
+function oneLineFit(text: string, maxRem: number, horizontalPaddingRem = 0): CSSProperties {
+    // ~0.72em per teken voor Poppins Black (cijfers/valuta zijn breder dan gemiddeld)
+    const ems = Math.max(1, text.length * 0.72);
+    const available = horizontalPaddingRem > 0 ? `(100cqi - ${horizontalPaddingRem}rem)` : '100cqi';
+    return { fontSize: `min(${maxRem}rem, calc(${available} / ${ems.toFixed(2)}))`, whiteSpace: 'nowrap' };
 }
 
 interface ShareRow {

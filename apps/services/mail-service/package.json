@@ -20,12 +20,10 @@
     "fastify-plugin": "catalog:",
     "handlebars": "4.7.10",
     "ioredis": "catalog:",
-    "qrcode": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@types/qrcode": "catalog:",
     "typescript": "catalog:"
   }
 }

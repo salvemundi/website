@@ -204,8 +204,18 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
-      - name: Verify mobile activity administration and widget permissions
-        run: bun test apps/mobile/tests/mobile-admin*.test.mjs apps/mobile/tests/mobile-notification-preferences.test.mjs
+      - name: Verify mobile auth, pilot/production policy, administration and widget permissions
+        run: bun test apps/mobile/tests/*.test.mjs
+      - name: Production mobile setup summary
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: |
+          {
+            echo "### Mobile app on production after merge"
+            echo "- Mobile API on by default (Production environment variable \`MOBILE_API_ENABLED=false\` turns it off)"
+            echo "- Sign-in: every active account on https://salvemundi.nl (no pilot allowlist)"
+            echo "- Push notifications: off (acceptance pilot only)"
+            echo "- Acceptance keeps its pilot allowlist unchanged"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Verify notification pilot isolation and TestFlight gates
         run: |
           node --test apps/services/mobile-notification-service/test/*.test.mjs
@@ -410,19 +420,24 @@ jobs:
           else
             echo "BETTER_AUTH_TRUSTED_ORIGINS=https://acc.salvemundi.nl" >> ".env.${ENV_NAME}"
           fi
-          echo "FRONTEND_PORT=${FRONTEND_PORT}" >> ".env.${ENV_NAME}"
-          echo "FINANCE_PORT=${FINANCE_PORT}" >> ".env.${ENV_NAME}"
-          echo "MONITORING_PORT=${MONITORING_PORT}" >> ".env.${ENV_NAME}"
-          echo "ENV_NAME=${ENV_NAME}" >> ".env.${ENV_NAME}"
-          # The native app backend is acceptance-only, even if a production variable is set.
+          echo "FRONTEND_PORT=${FRONTEND_PORT}" >> .env.${ENV_NAME}
+          echo "FINANCE_PORT=${FINANCE_PORT}" >> .env.${ENV_NAME}
+          echo "MONITORING_PORT=${MONITORING_PORT}" >> .env.${ENV_NAME}
+          echo "ENV_NAME=${ENV_NAME}" >> .env.${ENV_NAME}
+          # Native app backend.
+          # - acc:  pilot. Only MOBILE_PILOT_ALLOWED_USER_IDS (directus_users UUIDs) may sign in; empty = nobody.
+          # - prod: open to every active account. On by default; set the Production variable
+          #         MOBILE_API_ENABLED=false as a kill switch. No pilot list and no push notifications.
           if [ "$ENV_NAME" = "acc" ]; then
-            echo "MOBILE_API_ENABLED=${{ vars.MOBILE_API_ENABLED || 'false' }}" >> ".env.${ENV_NAME}"
-            echo "MOBILE_APNS_ALLOW_PRODUCTION=${{ vars.MOBILE_APNS_ALLOW_PRODUCTION || 'false' }}" >> ".env.${ENV_NAME}"
-            echo "MOBILE_APPLE_TEAM_ID=${{ vars.MOBILE_APPLE_TEAM_ID }}" >> ".env.${ENV_NAME}"
-            # Pilot: only these directus_users UUIDs (approved ICT test accounts) may sign in. Empty = nobody.
-            echo "MOBILE_PILOT_ALLOWED_USER_IDS=${{ vars.MOBILE_PILOT_ALLOWED_USER_IDS }}" >> ".env.${ENV_NAME}"
+            echo "MOBILE_API_ENABLED=${{ vars.MOBILE_API_ENABLED || 'false' }}" >> .env.${ENV_NAME}
+            echo "MOBILE_APNS_ALLOW_PRODUCTION=${{ vars.MOBILE_APNS_ALLOW_PRODUCTION || 'false' }}" >> .env.${ENV_NAME}
+            echo "MOBILE_APPLE_TEAM_ID=${{ vars.MOBILE_APPLE_TEAM_ID }}" >> .env.${ENV_NAME}
+            echo "MOBILE_PILOT_ALLOWED_USER_IDS=${{ vars.MOBILE_PILOT_ALLOWED_USER_IDS }}" >> .env.${ENV_NAME}
           else
-            echo "MOBILE_API_ENABLED=false" >> ".env.${ENV_NAME}"
+            echo "MOBILE_API_ENABLED=${{ vars.MOBILE_API_ENABLED || 'true' }}" >> .env.${ENV_NAME}
+            echo "MOBILE_APNS_ALLOW_PRODUCTION=false" >> .env.${ENV_NAME}
+            # The Apple Team ID is public (it ships in the app's entitlements); same team as acceptance unless overridden.
+            echo "MOBILE_APPLE_TEAM_ID=${{ vars.MOBILE_APPLE_TEAM_ID || '66D4U5WW46' }}" >> .env.${ENV_NAME}
           fi
 
           echo "HOSTNAME=0.0.0.0" >> ".env.${ENV_NAME}"
