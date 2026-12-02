@@ -1,4 +1,4 @@
-import { Box, Container, Grid, GridCol, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Box, Container, Grid, GridCol, SimpleGrid, Stack, Title } from '@mantine/core';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import {
     DashboardHub,
@@ -68,14 +68,9 @@ export default async function BeheerPage() {
     return (
         <Container>
             <Stack gap="xl">
-                <Stack gap={4} align="center" ta="center">
-                    <Title order={1} c="brand">
-                        Beheer Dashboard
-                    </Title>
-                    <Text size="sm" c="dimmed">
-                        Welkom terug, {access.user.first_name || 'Admin'}.
-                    </Text>
-                </Stack>
+                <Title order={1} c="brand" ta="center">
+                    Beheer Dashboard
+                </Title>
 
                 {isLimitedAccess ? (
                     <Stack gap="xl" w="100%">

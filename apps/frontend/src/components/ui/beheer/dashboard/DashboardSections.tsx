@@ -85,7 +85,7 @@ export function DashboardHub({
             items: [
                 { title: 'Azure Sync', value: 'Beheer', icon: <Zap />, href: '/beheer/sync', disabled: !permissions.includes('sync') },
                 { title: 'Systeem Status', icon: <Activity />, href: '/beheer/services', disabled: !permissions.includes('services') },
-                { title: 'Logboek', value: stats.systemErrors, subtitle: stats.systemErrors > 0 ? 'Openstaande meldingen' : 'Geen openstaande meldingen', alert: stats.systemErrors > 0, icon: <FileText />, href: '/beheer/logging', disabled: !permissions.includes('logging') },
+                { title: 'Logboek', value: stats.systemErrors, alert: stats.systemErrors > 0, icon: <FileText />, href: '/beheer/logging', disabled: !permissions.includes('logging') },
                 { title: 'Test Modus', value: 'Start', icon: <UserCheck />, href: '/beheer/impersonate', disabled: !permissions.includes('impersonate') },
             ].filter((i) => !i.disabled),
         },

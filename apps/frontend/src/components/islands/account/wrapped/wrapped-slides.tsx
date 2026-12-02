@@ -82,9 +82,13 @@ function Kicker({ children, at = 0 }: { children: ReactNode; at?: number }) {
     return <Box component="p" mod={{ 'wrapped-kicker': true }} style={delay(at)}>{children}</Box>;
 }
 
-/** Groot cijfer, Poppins Black (chapter-number). */
-function Huge({ children, at = 100 }: { children: ReactNode; at?: number }) {
-    return <Box component="p" mod={{ 'wrapped-huge': true, ...reveal }} style={delay(at)}>{children}</Box>;
+/** Groot cijfer, Poppins Black (chapter-number). Met `fitText` schaalt hij mee zodat lange bedragen/getallen nooit buiten beeld lopen. */
+function Huge({ children, at = 100, fitText }: { children: ReactNode; at?: number; fitText?: string }) {
+    const style: CSSProperties = {
+        ...delay(at),
+        ...(fitText ? oneLineFit(fitText, 6.5) : {}),
+    };
+    return <Box component="p" mod={{ 'wrapped-huge': true, ...reveal }} style={style}>{children}</Box>;
 }
 
 /** Kop in Poppins Black, hoofdletters (chapter-title). */
@@ -121,7 +125,7 @@ function NameList({ names, at = 400 }: { names: string[]; at?: number }) {
     return (
         <Box mod={{ 'wrapped-namelist': true }}>
             {names.map((n, i) => (
-                <Box key={n} component="span" mod={{ 'wrapped-deflabel': true, ...item }} style={delay(at + i * STAGGER_MS)}>{n}</Box>
+                <Box key={`${n}-${i}`} component="span" mod={{ 'wrapped-deflabel': true, ...item }} style={delay(at + i * STAGGER_MS)}>{n}</Box>
             ))}
         </Box>
     );
@@ -420,7 +424,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
             content: (
                 <>
                     <Kicker>Je bent al</Kicker>
-                    <Huge><CountUp value={s.membership.daysMember} duration={1600} /></Huge>
+                    <Huge fitText={s.membership.daysMember.toLocaleString('nl-NL')}><CountUp value={s.membership.daysMember} duration={1600} /></Huge>
                     <Title at={400}>dagen lid</Title>
                     <Body at={600}>
                         {s.membership.hadBreak ? 'Voor het eerst lid' : 'Lid sinds'} {formatWrappedDate(s.membership.memberSince)} {s.membership.memberSince.slice(0, 4)}
@@ -437,6 +441,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
     }
 
     if (s.totalSpent >= 5) {
+        const formattedSpent = euroFmt.format(s.totalSpent);
         slides.push({
             id: 'spent',
             section: 'Uitgaven',
@@ -444,7 +449,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
             content: (
                 <>
                     <Kicker>Uitgegeven bij Salve Mundi</Kicker>
-                    <Huge>{euroFmt.format(s.totalSpent)}</Huge>
+                    <Huge fitText={formattedSpent}>{formattedSpent}</Huge>
                     <Body at={400}>Aan tickets, reizen en merch.</Body>
                     <Box component="p" mod={{ 'wrapped-note': true, ...rise }} style={delay(600)}>
                         Alleen jij ziet dit. Het staat niet op je deelkaart.

@@ -789,7 +789,9 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
   flex-direction: column;
   min-height: 0;
   position: relative;
+  overflow-x: hidden;
   overflow-y: auto;
+  container-type: inline-size;
   padding: 0 1.5rem;
   cursor: pointer;
   touch-action: pan-y;
