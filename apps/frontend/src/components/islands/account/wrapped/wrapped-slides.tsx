@@ -1,6 +1,6 @@
 'use client';
 
-import { Box, Image, UnstyledButton } from '@mantine/core';
+import { Box, Image, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { type SamuWrappedStats } from '@/lib/wrapped/samu-wrapped.types';
 
@@ -79,7 +79,7 @@ const STAGGER_MS = 80;
 
 /** Kleine kop boven een slide, ExtraBold Italic in hoofdletters (toc-entry). */
 function Kicker({ children, at = 0 }: { children: ReactNode; at?: number }) {
-    return <Box component="p" mod={{ 'wrapped-kicker': true }} style={delay(at)}>{children}</Box>;
+    return <Text inherit mod={{ 'wrapped-kicker': true }} style={delay(at)}>{children}</Text>;
 }
 
 /** Groot cijfer, Poppins Black (chapter-number). Met `fitText` schaalt hij mee zodat lange bedragen/getallen nooit buiten beeld lopen. */
@@ -88,7 +88,7 @@ function Huge({ children, at = 100, fitText }: { children: ReactNode; at?: numbe
         ...delay(at),
         ...(fitText ? oneLineFit(fitText, 6.5, 3) : {}),
     };
-    return <Box component="p" mod={{ 'wrapped-huge': true, ...reveal }} style={style}>{children}</Box>;
+    return <Text inherit mod={{ 'wrapped-huge': true, ...reveal }} style={style}>{children}</Text>;
 }
 
 /** Kop in Poppins Black, hoofdletters (chapter-title). */
@@ -98,12 +98,12 @@ function Title({ children, at = 150 }: { children: ReactNode; at?: number }) {
 
 /** Lopende tekst in Poppins Light (body). */
 function Body({ children, at = 300 }: { children: ReactNode; at?: number }) {
-    return <Box component="p" mod={{ 'wrapped-body': true, ...rise }} style={delay(at)}>{children}</Box>;
+    return <Text inherit mod={{ 'wrapped-body': true, ...rise }} style={delay(at)}>{children}</Text>;
 }
 
 /** Nadruk binnen lopende tekst (body-strong in de accentkleur). */
 function Strong({ children }: { children: ReactNode }) {
-    return <Box component="span" mod={{ 'wrapped-strong': true }}>{children}</Box>;
+    return <Text span inherit mod={{ 'wrapped-strong': true }}>{children}</Text>;
 }
 
 /** Definitielijst zoals de kernwaarden-pagina: label in Black Italic, waarde rechts. */
@@ -112,8 +112,8 @@ function DefList({ items, at = 400 }: { items: { label: string; value: ReactNode
         <Box mod={{ 'wrapped-deflist': true }} style={delay(at)}>
             {items.map((row, i) => (
                 <Box key={row.label} mod={{ 'wrapped-defrow': true, ...item }} style={delay(at + 120 + i * STAGGER_MS)}>
-                    <Box component="span" mod={{ 'wrapped-deflabel': true }}>{row.label}</Box>
-                    <Box component="span" mod={{ 'wrapped-defvalue': true }}>{row.value}</Box>
+                    <Text span inherit mod={{ 'wrapped-deflabel': true }}>{row.label}</Text>
+                    <Text span inherit mod={{ 'wrapped-defvalue': true }}>{row.value}</Text>
                 </Box>
             ))}
         </Box>
@@ -125,7 +125,7 @@ function NameList({ names, at = 400 }: { names: string[]; at?: number }) {
     return (
         <Box mod={{ 'wrapped-namelist': true }}>
             {names.map((n, i) => (
-                <Box key={`${n}-${i}`} component="span" mod={{ 'wrapped-deflabel': true, ...item }} style={delay(at + i * STAGGER_MS)}>{n}</Box>
+                <Text span inherit key={`${n}-${i}`} mod={{ 'wrapped-deflabel': true, ...item }} style={delay(at + i * STAGGER_MS)}>{n}</Text>
             ))}
         </Box>
     );
@@ -137,7 +137,7 @@ function Spacer() {
 
 /** Namen nooit midden in een woord afbreken; alleen tussen woorden. */
 function Name({ children }: { children: ReactNode }) {
-    return <Box component="span" mod={{ 'wrapped-name': true }}>{children}</Box>;
+    return <Text span inherit mod={{ 'wrapped-name': true }}>{children}</Text>;
 }
 
 /** Zet "commissie" op een eigen regel, zodat lange namen (bijv. "Activiteitencommissie") passen. */
@@ -146,8 +146,8 @@ function CommitteeName({ name }: { name: string }) {
     if (!match) return <>{name}</>;
     return (
         <>
-            <Box component="span" mod={{ 'wrapped-line': true }}>{match[1]}</Box>
-            <Box component="span" mod={{ 'wrapped-line': true }}>{match[2].toLowerCase()}</Box>
+            <Text span inherit mod={{ 'wrapped-line': true }}>{match[1]}</Text>
+            <Text span inherit mod={{ 'wrapped-line': true }}>{match[2].toLowerCase()}</Text>
         </>
     );
 }
@@ -173,16 +173,16 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Image src="/img/Logo_Light.svg" alt="Salve Mundi" fit="contain" h="100%" w="auto" />
                 </Box>
                 <Box component="h1" mod={{ 'wrapped-cover-title': true }}>
-                    <Box component="span" mod={{ 'wrapped-line': true, ...reveal }} style={delay(120)}>Samu</Box>
-                    <Box component="span" mod={{ 'wrapped-line': true, ...reveal }} style={delay(220)}>Wrapped</Box>
+                    <Text span inherit mod={{ 'wrapped-line': true, ...reveal }} style={delay(120)}>Samu</Text>
+                    <Text span inherit mod={{ 'wrapped-line': true, ...reveal }} style={delay(220)}>Wrapped</Text>
                 </Box>
-                <Box component="p" mod={{ 'wrapped-subtitle': true, ...reveal }} style={delay(340)}>{s.year}</Box>
+                <Text inherit mod={{ 'wrapped-subtitle': true, ...reveal }} style={delay(340)}>{s.year}</Text>
                 <Body at={450}>
                     Hoi <Name>{s.firstName}</Name>. Dit was jouw jaar bij Salve Mundi, in cijfers.
                 </Body>
-                <Box component="p" mod={{ 'wrapped-hint': true, ...rise }} style={delay(800)}>
+                <Text inherit mod={{ 'wrapped-hint': true, ...rise }} style={delay(800)}>
                     Tik om verder te gaan
-                </Box>
+                </Text>
             </>
         )
     });
@@ -311,7 +311,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
             content: (
                 <>
                     <Kicker>Je hoort bij de</Kicker>
-                    <Huge><Box component="span" mod={{ 'wrapped-huge-prefix': true }}>top</Box><CountUp value={s.topPercent} />%</Huge>
+                    <Huge><Text span inherit mod={{ 'wrapped-huge-prefix': true }}>top</Text><CountUp value={s.topPercent} />%</Huge>
                     <Title at={400}>actiefste leden van {s.year}</Title>
                     <Body at={600}>Gemeten over al je stats: activiteiten, kroegentochten, reizen, stickers, webshop en commissies.</Body>
                 </>
@@ -431,9 +431,9 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                         {years >= 1 ? <>, in totaal ruim <Strong>{years} jaar</Strong>.</> : '. Welkom bij de vereniging.'}
                     </Body>
                     {s.membership.hadBreak && (
-                        <Box component="p" mod={{ 'wrapped-note': true, ...rise }} style={delay(800)}>
+                        <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(800)}>
                             Periodes waarin je geen lid was, tellen niet mee.
-                        </Box>
+                        </Text>
                     )}
                 </>
             )
@@ -451,9 +451,9 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Kicker>Uitgegeven bij Salve Mundi</Kicker>
                     <Huge fitText={formattedSpent}>{formattedSpent}</Huge>
                     <Body at={400}>Aan tickets, reizen en merch.</Body>
-                    <Box component="p" mod={{ 'wrapped-note': true, ...rise }} style={delay(600)}>
+                    <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(600)}>
                         Alleen jij ziet dit. Het staat niet op je deelkaart.
-                    </Box>
+                    </Text>
                 </>
             )
         });
@@ -492,7 +492,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
         theme: 'brand',
         content: (
             <>
-                <Box component="p" mod={{ 'wrapped-badge-hero': true }} style={delay(0)} aria-hidden>{s.badges.featured.emoji}</Box>
+                <Text inherit mod={{ 'wrapped-badge-hero': true }} style={delay(0)} aria-hidden>{s.badges.featured.emoji}</Text>
                 <Kicker at={200}>Jouw meest unieke badge van {s.year}</Kicker>
                 <Title at={350}>{s.badges.featured.title}</Title>
                 <Body at={550}>{s.badges.featured.description}</Body>
@@ -520,16 +520,16 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Box mod={{ 'wrapped-badgelist': true }}>
                         {chunk.map((b, i) => (
                             <Box key={b.id} mod={{ 'wrapped-badgerow': true, ...item }} style={delay(300 + i * 140)}>
-                                <Box component="span" mod={{ 'wrapped-badge-emoji': true }} style={delay(420 + i * 140)} aria-hidden>{b.emoji}</Box>
-                                <Box component="span" mod={{ 'wrapped-badge-text': true }}>
-                                    <Box component="span" mod={{ 'wrapped-deflabel': true }}>{b.title}</Box>
-                                    <Box component="span" mod={{ 'wrapped-badge-desc': true }}>{b.description}</Box>
-                                </Box>
+                                <Text span inherit mod={{ 'wrapped-badge-emoji': true }} style={delay(420 + i * 140)} aria-hidden>{b.emoji}</Text>
+                                <Text span inherit mod={{ 'wrapped-badge-text': true }}>
+                                    <Text span inherit mod={{ 'wrapped-deflabel': true }}>{b.title}</Text>
+                                    <Text span inherit mod={{ 'wrapped-badge-desc': true }}>{b.description}</Text>
+                                </Text>
                             </Box>
                         ))}
                     </Box>
                     {pages > 1 && (
-                        <Box component="p" mod={{ 'wrapped-note': true, ...rise }} style={delay(500)}>{page + 1} / {pages}</Box>
+                        <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(500)}>{page + 1} / {pages}</Text>
                     )}
                 </>
             )
@@ -559,14 +559,15 @@ function YearHeatmap({ year, dates }: { year: number; dates: string[] }) {
                 const daysInMonth = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
                 return (
                     <Box key={m} mod={{ 'wrapped-heat-row': true, ...item }} style={{ ...delay(150 + m * 45), '--m': m } as CSSProperties}>
-                        <Box component="span" mod={{ 'wrapped-heat-label': true }}>{letter}</Box>
+                        <Text span inherit mod={{ 'wrapped-heat-label': true }}>{letter}</Text>
                         {Array.from({ length: 31 }, (_, d) => {
                             const key = `${year}-${String(m + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`;
                             const state = d >= daysInMonth ? 'none' : active.has(key) ? 'on' : 'off';
                             return (
-                                <Box
+                                <Text
+                                    span
+                                    inherit
                                     key={d}
-                                    component="span"
                                     mod={{ 'wrapped-heat-cell': state }}
                                     style={state === 'on' ? delay(450 + m * 45 + d * 8) : undefined}
                                 />
@@ -655,7 +656,7 @@ function QuizSlide({ spec }: { spec: QuizSpec }) {
                             ? 'Goed! Jij kent jezelf.'
                             : <>Bijna! Het waren er <Strong>{spec.answer.toLocaleString('nl-NL')}</Strong>.</>}
                     </Body>
-                    <Box component="p" mod={{ 'wrapped-hint': true, ...rise }} style={delay(200)}>Tik om verder te gaan</Box>
+                    <Text inherit mod={{ 'wrapped-hint': true, ...rise }} style={delay(200)}>Tik om verder te gaan</Text>
                 </>
             )}
         </>
@@ -704,30 +705,31 @@ export function WrappedShareCard({ stats: s }: { stats: SamuWrappedStats }) {
                 <Box mod={{ 'wrapped-card-mark': true }}>
                     <Image src={BEELDMERK.brand} alt="" fit="contain" h="100%" w="auto" />
                 </Box>
-                <Box component="span" mod={{ 'wrapped-card-brand': true }}>Salve Mundi</Box>
+                <Text span inherit mod={{ 'wrapped-card-brand': true }}>Salve Mundi</Text>
             </Box>
-            <Box component="p" mod={{ 'wrapped-card-title': true }}>Wrapped {s.year}</Box>
-            <Box component="p" mod={{ 'wrapped-card-name': true }} style={oneLineFit(s.firstName, 1.5)}>
+            <Text inherit mod={{ 'wrapped-card-title': true }}>Wrapped {s.year}</Text>
+            <Text inherit mod={{ 'wrapped-card-name': true }} style={oneLineFit(s.firstName, 1.5)}>
                 <Name>{s.firstName}</Name>
-            </Box>
-            <Box component="p" mod={{ 'wrapped-card-persona': true }}>{s.badges.featured.emoji} {s.badges.featured.title}</Box>
+            </Text>
+            <Text inherit mod={{ 'wrapped-card-persona': true }}>{s.badges.featured.emoji} {s.badges.featured.title}</Text>
             <Box mod={{ 'wrapped-rows': true }}>
                 {rows.slice(0, 5).map((r) => (
                     <Box key={r.label} mod={{ 'wrapped-row': r.text ? 'stacked' : true }}>
-                        <Box component="span" mod={{ 'wrapped-row-label': true }}>{r.label}</Box>
-                        <Box
-                            component="span"
+                        <Text span inherit mod={{ 'wrapped-row-label': true }}>{r.label}</Text>
+                        <Text
+                            span
+                            inherit
                             mod={{ 'wrapped-row-value': true }}
                             style={r.text ? oneLineFit(r.text, 1.25) : undefined}
                         >
                             {r.value}
-                        </Box>
+                        </Text>
                     </Box>
                 ))}
             </Box>
             <Box mod={{ 'wrapped-card-foot': true }}>
-                <Box component="span">salvemundi.nl</Box>
-                <Box component="span">Spreid je vleugels</Box>
+                <Text span inherit>salvemundi.nl</Text>
+                <Text span inherit>Spreid je vleugels</Text>
             </Box>
         </Box>
     );

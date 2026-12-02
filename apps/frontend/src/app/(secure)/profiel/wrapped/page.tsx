@@ -22,7 +22,7 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
         return (
             <Container size="xs" py={80}>
                 <Stack align="center" gap="md" ta="center">
-                    <Text fz={48}>🔒</Text>
+                    <Text fz="h1" lh={1}>🔒</Text>
                     <Title order={1} fz="h2">Verleng je account</Title>
                     <Text c="dimmed">
                         Je lidmaatschap is verlopen. Verleng je account voordat je jouw Samu Wrapped kunt bekijken.
@@ -38,7 +38,7 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
         return (
             <Container size="xs" py={80}>
                 <Stack align="center" gap="md" ta="center">
-                    <Text fz={48}>🎁</Text>
+                    <Text fz="h1" lh={1}>🎁</Text>
                     <Title order={1} fz="h2">Samu Wrapped komt eraan</Title>
                     <Text c="dimmed">
                         Aan het einde van het jaar zie je hier jouw persoonlijke jaaroverzicht. Nog even geduld!

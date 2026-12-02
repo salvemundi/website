@@ -715,11 +715,11 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
 
 /* Thema's: kleuren uit de brandguide */
 [data-wrapped-theme] {
-  --w-paars: #5a3761;
-  --w-wit-paars: #f0f1f9;
-  --w-geel: #f8cf45;
-  --w-licht-paars: #936695;
-  --w-blauw: #132a40;
+  --w-paars: var(--mantine-color-purple-filled);
+  --w-wit-paars: var(--mantine-color-lightBase-filled);
+  --w-geel: var(--mantine-color-accent-filled);
+  --w-licht-paars: var(--mantine-color-lightPurple-filled);
+  --w-blauw: var(--mantine-color-darkBase-filled);
 }
 [data-wrapped-theme="brand"] { --w-bg: var(--w-paars); --w-ink: var(--w-wit-paars); --w-title: var(--w-geel); --w-accent: var(--w-geel); }
 [data-wrapped-theme="dark"] { --w-bg: var(--w-blauw); --w-ink: var(--w-wit-paars); --w-title: var(--w-geel); --w-accent: var(--w-geel); }
@@ -732,7 +732,7 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
   z-index: 1000;
   display: flex;
   justify-content: center;
-  background: #0b1826;
+  background: var(--mantine-color-darkBase-filled);
   font-family: "Poppins", system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
@@ -949,21 +949,21 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
 /* Deelkaart: een pagina uit de brandguide */
 [data-wrapped-card] {
   padding: clamp(0.75rem, 2dvh, 1.25rem) 1.25rem clamp(0.6rem, 1.6dvh, 1rem);
-  background: #5a3761;
-  color: #f0f1f9;
+  background: var(--w-paars);
+  color: var(--w-wit-paars);
   font-family: "Poppins", system-ui, sans-serif;
   container-type: inline-size;
 }
 [data-wrapped-card-head] { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 300; }
 [data-wrapped-card-mark] { height: 22px; }
 [data-wrapped-card-brand] { font-weight: 900; text-transform: uppercase; letter-spacing: 0.02em; }
-[data-wrapped-card-title] { margin: clamp(0.5rem, 1.8dvh, 1.25rem) 0 0; font-size: clamp(1.375rem, 3.8dvh, 2rem); font-weight: 900; line-height: 1.05; text-transform: uppercase; color: #f8cf45; }
+[data-wrapped-card-title] { margin: clamp(0.5rem, 1.8dvh, 1.25rem) 0 0; font-size: clamp(1.375rem, 3.8dvh, 2rem); font-weight: 900; line-height: 1.05; text-transform: uppercase; color: var(--w-geel); }
 [data-wrapped-card-name] { margin: 0.25rem 0 0; font-size: clamp(1.125rem, 3dvh, 1.5rem); font-weight: 300; line-height: 1.2; hyphens: none; overflow-wrap: normal; word-break: normal; }
 [data-wrapped-card-persona] { margin: 0.25rem 0 0; font-size: 1rem; font-weight: 800; font-style: italic; text-transform: uppercase; hyphens: none; }
-[data-wrapped-rows] { margin-top: clamp(0.5rem, 1.5dvh, 1rem); border-top: 1px solid #f0f1f9; container-type: inline-size; }
-[data-wrapped-row] { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: clamp(0.25rem, 0.9dvh, 0.55rem) 0; border-bottom: 1px solid rgba(240, 241, 249, 0.35); }
+[data-wrapped-rows] { margin-top: clamp(0.5rem, 1.5dvh, 1rem); border-top: 1px solid var(--w-wit-paars); container-type: inline-size; }
+[data-wrapped-row] { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: clamp(0.25rem, 0.9dvh, 0.55rem) 0; border-bottom: 1px solid color-mix(in srgb, var(--w-wit-paars) 35%, transparent); }
 [data-wrapped-row-label] { font-size: 0.875rem; font-weight: 300; }
-[data-wrapped-row-value] { font-size: clamp(1rem, 2.6dvh, 1.25rem); font-weight: 900; line-height: 1.2; text-align: right; color: #f8cf45; hyphens: none; overflow-wrap: normal; word-break: normal; }
+[data-wrapped-row-value] { font-size: clamp(1rem, 2.6dvh, 1.25rem); font-weight: 900; line-height: 1.2; text-align: right; color: var(--w-geel); hyphens: none; overflow-wrap: normal; word-break: normal; }
 [data-wrapped-row="stacked"] { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
 [data-wrapped-row="stacked"] [data-wrapped-row-value] { align-self: stretch; text-align: left; }
 [data-wrapped-card-foot] { display: flex; justify-content: space-between; margin-top: clamp(0.4rem, 1.4dvh, 0.9rem); font-size: 0.75rem; font-weight: 300; }

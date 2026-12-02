@@ -22,11 +22,20 @@ export function mobilePublicOrigin(): string {
     return MOBILE_ENVIRONMENTS[mobileEnvironmentName() || 'acc'];
 }
 
-/** Login origins the mobile auth flow accepts: the environment's own origin, or a local http development server. */
+/** Login origins the mobile auth flow accepts: the environment's own origin, or a local http development server outside production. */
 export function mobileAllowedAuthOrigin(origin: string): boolean {
-    const url = new URL(origin);
-    if (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) return true;
-    return mobileEnvironmentName() !== null && origin === mobilePublicOrigin();
+    const env = mobileEnvironmentName();
+    if (env === null) return false;
+    if (origin === mobilePublicOrigin()) return true;
+    if (env !== 'prod') {
+        try {
+            const url = new URL(origin);
+            if (url.origin === origin && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) return true;
+        } catch {
+            return false;
+        }
+    }
+    return false;
 }
 
 // Push notifications only run as the acceptance pilot (tables, worker and setup are acc-scoped).

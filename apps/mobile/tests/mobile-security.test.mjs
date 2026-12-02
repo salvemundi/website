@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { verifyPKCE, validChallenge, hashMobileToken, newMobileToken, isNativeToken, MOBILE_CALLBACK, newOpaqueCode, validBrowserFlowCookie } from '../../frontend/src/server/mobile/security.ts';
-import { mobileEnabled, mobileAssociationID, mobilePublicOrigin, mobilePilotUserAllowed, mobileNotificationsAvailable } from '../../frontend/src/server/mobile/policy.ts';
+import { mobileEnabled, mobileAssociationID, mobilePublicOrigin, mobilePilotUserAllowed, mobileNotificationsAvailable, mobileAllowedAuthOrigin } from '../../frontend/src/server/mobile/policy.ts';
 
 test('native session secrets are random, hashed, and cannot be replayed using the stored value', () => {
     const first = newMobileToken();
@@ -100,5 +100,32 @@ test('pilot allowlist applies on acceptance only; production is open, origins an
         assert.equal(mobilePilotUserAllowed(member), false, 'unknown environment names keep the pilot gate');
     } finally {
         for (const key of keys) { if (original[key] === undefined) delete process.env[key]; else process.env[key] = original[key]; }
+    }
+});
+
+test('mobileAllowedAuthOrigin rejects localhost in production and unknown environments', () => {
+    const originalEnv = process.env.ENV_NAME;
+    try {
+        process.env.ENV_NAME = 'prod';
+        assert.equal(mobileAllowedAuthOrigin('https://salvemundi.nl'), true);
+        assert.equal(mobileAllowedAuthOrigin('http://localhost:3000'), false);
+        assert.equal(mobileAllowedAuthOrigin('http://127.0.0.1:3000'), false);
+        assert.equal(mobileAllowedAuthOrigin('https://acc.salvemundi.nl'), false);
+
+        process.env.ENV_NAME = 'acc';
+        assert.equal(mobileAllowedAuthOrigin('https://acc.salvemundi.nl'), true);
+        assert.equal(mobileAllowedAuthOrigin('http://localhost:3000'), true);
+        assert.equal(mobileAllowedAuthOrigin('http://127.0.0.1:3000'), true);
+        assert.equal(mobileAllowedAuthOrigin('http://localhost:3000/evil'), false);
+        assert.equal(mobileAllowedAuthOrigin('http://user:pass@localhost:3000'), false);
+        assert.equal(mobileAllowedAuthOrigin('https://salvemundi.nl'), false);
+        assert.equal(mobileAllowedAuthOrigin('not-a-url'), false);
+
+        process.env.ENV_NAME = '';
+        assert.equal(mobileAllowedAuthOrigin('http://localhost:3000'), false);
+        assert.equal(mobileAllowedAuthOrigin('https://salvemundi.nl'), false);
+    } finally {
+        if (originalEnv === undefined) delete process.env.ENV_NAME;
+        else process.env.ENV_NAME = originalEnv;
     }
 });

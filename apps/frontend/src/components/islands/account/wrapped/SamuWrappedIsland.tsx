@@ -1,6 +1,6 @@
 'use client';
 
-import { Box, Image, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Box, Image, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import Link from '@/components/ui/Link';
 import { toBlob } from 'html-to-image';
@@ -294,9 +294,9 @@ export default function SamuWrappedIsland({ stats }: Props) {
                                 <Image src={BEELDMERK.brand} alt="" fit="contain" h="100%" w="auto" />
                             </Box>
                             <Box mod={{ 'wrapped-intro-words': true }}>
-                                <Box component="span">Samu</Box>
-                                <Box component="span">Wrapped</Box>
-                                <Box component="span" mod={{ 'wrapped-intro-year': true }}>{stats.year}</Box>
+                                <Text span inherit>Samu</Text>
+                                <Text span inherit>Wrapped</Text>
+                                <Text span inherit mod={{ 'wrapped-intro-year': true }}>{stats.year}</Text>
                             </Box>
                         </Box>
                     </Box>
@@ -327,7 +327,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                             <Box mod={{ 'wrapped-brand-mark': true }}>
                                 <Image src={BEELDMERK[current.theme]} alt="" fit="contain" h="100%" w="auto" />
                             </Box>
-                            <Box component="span">Salve Mundi</Box>
+                            <Text span inherit>Salve Mundi</Text>
                         </Box>
                         <Box mod={{ 'wrapped-header-actions': true }}>
                             {paused && <Pause size={16} aria-label="Gepauzeerd" />}
@@ -360,7 +360,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                                 <Download size={18} /> Opslaan
                             </UnstyledButton>
                         </Box>
-                        {shareError && <Box component="p" mod={{ 'wrapped-error': true }} role="alert">{shareError}</Box>}
+                        {shareError && <Text inherit mod={{ 'wrapped-error': true }} role="alert">{shareError}</Text>}
                         <Box mod={{ 'wrapped-links': true }}>
                             <UnstyledButton mod={{ 'wrapped-link': true }} onClick={prev}>
                                 <ChevronLeft size={14} /> Vorige
@@ -397,8 +397,8 @@ export default function SamuWrappedIsland({ stats }: Props) {
 
                 {/* Voettekst zoals in de brandguide (niet op de laatste slide: daar moet alles zonder scrollen passen) */}
                 {!isLast && <Box mod={{ 'wrapped-footer': true }}>
-                    <Box component="span">{index + 1}.0 {current.section}</Box>
-                    <Box component="span">{pageNumber} / {pageTotal}</Box>
+                    <Text span inherit>{index + 1}.0 {current.section}</Text>
+                    <Text span inherit>{pageNumber} / {pageTotal}</Text>
                 </Box>}
 
                 {/* Toegankelijke navigatieknoppen voor toetsenbord/screenreaders */}
