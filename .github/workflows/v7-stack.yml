@@ -223,6 +223,7 @@ jobs:
       - run: bun run type-check
       - run: bun run lint
       - run: bun run knip
+      - run: bun run --filter=@salvemundi/db test
       - run: bun run --filter=@salvemundi/mcp-service test
       - run: bun run --filter=@salvemundi/logging test
       - run: bun run --filter=@salvemundi/azure-sync-service test
