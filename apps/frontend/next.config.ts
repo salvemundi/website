@@ -65,7 +65,7 @@ const nextConfig: NextConfig = {
             {
                 source: '/manifest.webmanifest',
                 headers: [
-                    { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+                    { key: 'Cache-Control', value: 'public, max-age=3600, stale-while-revalidate=86400' },
                 ],
             },
             {

@@ -1,4 +1,4 @@
-import { safeConsoleError } from '../utils/logger.js';
+import { financeLogger, safeConsoleError } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -56,11 +56,11 @@ export class CacheInvalidationService {
 
         await redis.zadd(this.QUEUE_KEY, Date.now(), JSON.stringify(task));
         this.wakeWorker();
-        safeConsoleError('[cache-invalidation.ts][queueInvalidation] ', `Queued task for user ${userId} in Sorted Set`);
+        financeLogger.logInfo(`[cache-invalidation.ts][queueInvalidation] Queued task for user ${userId} in Sorted Set`);
     }
 
     static async startWorker(redis: Redis) {
-        safeConsoleError('[cache-invalidation.ts][startWorker] ', 'Starting Retry Worker Loop...');
+        financeLogger.logInfo('[cache-invalidation.ts][startWorker] Starting Retry Worker Loop...');
 
         while (!this.shouldStop) {
             try {

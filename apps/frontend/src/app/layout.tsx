@@ -130,6 +130,7 @@ export const metadata: Metadata = {
 const poppins = localFont({
     variable: '--font-poppins',
     display: 'swap',
+    preload: false,
     src: [
         { path: '../../public/fonts/poppins/Poppins-Thin.ttf', weight: '100', style: 'normal' },
         { path: '../../public/fonts/poppins/Poppins-ExtraLight.ttf', weight: '200', style: 'normal' },

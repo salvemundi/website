@@ -74,6 +74,8 @@ export const CommitteeCard = ({
                             src={imageUrl}
                             alt=""
                             fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                            loading={index < 4 ? undefined : 'lazy'}
                             className="object-cover"
                             style={{ pointerEvents: 'none', opacity: 0.25, filter: 'blur(24px)', userSelect: 'none' }}
                         />
@@ -91,8 +93,10 @@ export const CommitteeCard = ({
                             src={imageUrl}
                             alt={committee.name || 'Committee'}
                             fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                             className={isBestuur ? 'object-contain' : 'object-cover'}
                             priority={index < 4}
+                            loading={index < 4 ? undefined : 'lazy'}
                         />
                     )}
                     <Box
@@ -140,7 +144,14 @@ export const CommitteeCard = ({
                                             }}
                                         >
                                             {member.avatar ? (
-                                                <Image src={member.avatar} alt="Member" fill className="object-cover" />
+                                                <Image
+                                                    src={member.avatar}
+                                                    alt="Member"
+                                                    fill
+                                                    sizes="24px"
+                                                    loading="lazy"
+                                                    className="object-cover"
+                                                />
                                             ) : (
                                                 <FallbackLogo alt="Member" className="object-cover" />
                                             )}

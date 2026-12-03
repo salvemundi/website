@@ -65,6 +65,7 @@ export const PUBLIC_ROUTES: string[] = [
     ROUTES.INTRO_QR_CODE,
     '/kroegentocht-scanner',
     '/api/assets',
+    '/api/client-errors',
     '/api/intro/planning.ics',
     '/api/activiteiten/ics',
     '/api/kroegentocht/tickets',

@@ -2,8 +2,8 @@
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, LayoutGrid, List, Calendar as CalendarIcon } from 'lucide-react';
-import { Box, Button, Group, Paper, Stack } from '@mantine/core';
+import { Eye, EyeOff, LayoutGrid, List, Calendar as CalendarIcon, Search } from 'lucide-react';
+import { Box, Button, CloseButton, Group, Paper, Stack, TextInput } from '@mantine/core';
 import CalendarView from './CalendarView';
 import DayDetails from './DayDetails';
 import ActiviteitList from './ActiviteitList';
@@ -45,6 +45,7 @@ export default function ActivitiesProviderIsland({
     const [hasLoadedPast, setHasLoadedPast] = useState<boolean>(initialShowPast);
     const [isLoadingPast, setIsLoadingPast] = useState<boolean>(false);
     const [showPastActivities, setShowPastActivitiesState] = useState<boolean>(initialShowPast);
+    const [searchQuery, setSearchQuery] = useState<string>('');
 
     const toggleShowPastActivities = useCallback(() => {
         const next = !showPastActivities;
@@ -78,6 +79,16 @@ export default function ActivitiesProviderIsland({
             filtered = filtered.filter(event => !isActivityPast(event, now));
         }
 
+        const normalizedQuery = searchQuery.trim().toLowerCase();
+        if (normalizedQuery) {
+            filtered = filtered.filter((event) => {
+                const nameMatch = event.name.toLowerCase().includes(normalizedQuery);
+                const locationMatch = (event.location ?? '').toLowerCase().includes(normalizedQuery);
+                const committeeMatch = (event.committee_name ?? '').toLowerCase().includes(normalizedQuery);
+                return nameMatch || locationMatch || committeeMatch;
+            });
+        }
+
         return [...filtered].sort((a, b) => {
             const isAPast = isActivityPast(a, now);
             const isBPast = isActivityPast(b, now);
@@ -93,7 +104,7 @@ export default function ActivitiesProviderIsland({
                 return bTime - aTime;
             }
         });
-    }, [allEvents, showPastActivities, serverTime]);
+    }, [allEvents, showPastActivities, searchQuery, serverTime]);
 
     const handleShowDetails = useCallback((activity: Activiteit) => {
         router.push(getActivityUrl({ name: activity.name || '', custom_url: activity.custom_url }));
@@ -153,6 +164,25 @@ export default function ActivitiesProviderIsland({
                 </Paper>
 
                 <Group gap="sm" wrap="wrap" w={{ base: '100%', sm: 'auto' }}>
+                    <TextInput
+                        size="sm"
+                        placeholder="Zoek activiteit..."
+                        aria-label="Zoek activiteit"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.currentTarget.value)}
+                        leftSection={<Search size={16} />}
+                        rightSection={
+                            searchQuery ? (
+                                <CloseButton
+                                    size="sm"
+                                    aria-label="Zoekopdracht wissen"
+                                    onClick={() => setSearchQuery('')}
+                                />
+                            ) : null
+                        }
+                        w={{ base: '100%', sm: 220 }}
+                    />
+
                     <CalendarExportButton
                         calendarToken={calendarToken}
                         isLoggedIn={isLoggedIn}

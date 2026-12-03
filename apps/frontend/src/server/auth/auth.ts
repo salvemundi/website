@@ -57,6 +57,11 @@ export const auth = betterAuth({
           }
         : authEnv.BETTER_AUTH_URL,
     trustedOrigins: authEnv.BETTER_AUTH_TRUSTED_ORIGINS ? trustedOriginsList : [authEnv.BETTER_AUTH_URL],
+    advanced: {
+        ipAddress: {
+            ipAddressHeaders: ['x-trusted-ip', 'cf-connecting-ip', 'x-real-ip'],
+        },
+    },
     socialProviders: {
         microsoft: {
             clientId: authEnv.AZURE_WEBSITEV7_AUTH_CLIENT_ID,
