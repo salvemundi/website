@@ -1,4 +1,4 @@
-import { safeConsoleError } from '../utils/logger.js';
+import { financeLogger, safeConsoleError } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -63,11 +63,11 @@ export class AzureRetryService {
 
         await redis.zadd(this.QUEUE_KEY, Date.now(), JSON.stringify(task));
         this.wakeWorker();
-        safeConsoleError('[azure-retry.service.ts][queueUpdate] ', `Queued Azure update for Entra ID ${entraId}`);
+        financeLogger.logInfo(`[azure-retry.service.ts][queueUpdate] Queued Azure update for Entra ID ${entraId}`);
     }
 
     static async startWorker(redis: Redis) {
-        safeConsoleError('[azure-retry.service.ts][startWorker] ', 'Starting Azure Update Worker Loop...');
+        financeLogger.logInfo('[azure-retry.service.ts][startWorker] Starting Azure Update Worker Loop...');
 
         while (!this.shouldStop) {
             try {
@@ -100,7 +100,7 @@ export class AzureRetryService {
                             }
 
                             await redis.zrem(this.QUEUE_KEY, taskStr);
-                            safeConsoleError('[azure-retry.service.ts][startWorker] ', `Successfully updated Azure user ${task.entraId}`);
+                            financeLogger.logInfo(`[azure-retry.service.ts][startWorker] Successfully updated Azure user ${task.entraId}`);
                         } catch (error: unknown) {
                             const typedError = error instanceof Error ? error : new Error(String(error));
                             safeConsoleError('[azure-retry.service.ts][startWorker] ', `Failed attempt ${task.retries + 1} for ${task.entraId}: ${typedError.message}`);

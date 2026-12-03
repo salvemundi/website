@@ -74,7 +74,7 @@ export default function MediaAsset({
             height={!fill ? (height || 300) : undefined}
             sizes={sizes ?? (fill ? '100vw' : undefined)}
             priority={priority}
-            loading={loading}
+            loading={priority ? undefined : (loading ?? 'lazy')}
             unoptimized={!shouldOptimize}
             style={mergedStyle}
         />
