@@ -1,13 +1,14 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft, QrCode } from 'lucide-react';
-import { Badge, Button, Container, Group, Stack, Title } from '@mantine/core';
+import { QrCode } from 'lucide-react';
+import { Badge, Container, Group, Stack, Title } from '@mantine/core';
 import IntroManagementIsland from '@/components/islands/beheer/IntroManagementIsland';
 import {
     getIntroSignups,
     getIntroParentSignups,
     getIntroPlanning,
     getIntroConfidants,
+    getIntroGallery,
     getIntroPlanningImage,
     getIntroInfoBooklet,
     getIntroQrScanCount,
@@ -25,11 +26,12 @@ export const metadata: Metadata = {
 };
 
 export default async function BeheerIntroPage() {
-    const [signups, parents, planning, confidants, settings, planningImage, infoBooklet, qrScanCount, groups, approvedOuders, attendanceVisible, signupSettings] = await Promise.all([
+    const [signups, parents, planning, confidants, gallery, settings, planningImage, infoBooklet, qrScanCount, groups, approvedOuders, attendanceVisible, signupSettings] = await Promise.all([
         getIntroSignups(),
         getIntroParentSignups(),
         getIntroPlanning(),
         getIntroConfidants(),
+        getIntroGallery(),
         getIntroSettings(),
         getIntroPlanningImage(),
         getIntroInfoBooklet(),
@@ -47,14 +49,7 @@ export default async function BeheerIntroPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Introductie Beheer
                         </Title>
@@ -77,6 +72,7 @@ export default async function BeheerIntroPage() {
                     initialParents={parents}
                     initialPlanning={planning}
                     initialConfidants={confidants}
+                    initialGallery={gallery}
                     initialGroups={groups}
                     initialApprovedOuders={approvedOuders}
                     initialIntroVisible={introVisible}

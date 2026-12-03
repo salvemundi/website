@@ -1,26 +1,28 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import Link from '@/components/ui/Link';
 import { User, Shield } from 'lucide-react';
 import { Avatar, Button, Group, Text } from '@mantine/core';
 import { authClient } from '@/lib/auth';
+import { useAuth } from '@/features/auth/providers/auth-provider';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { ROUTES } from '@/lib/config/routes';
 import { getLoginCallbackURL } from '@/lib/utils/login-redirect';
-import { type ExtendedSession } from '@/types/auth';
+import { type EnrichedUser, type ExtendedSession } from '@/types/auth';
 
 interface NavUserSectionProps {
     initialSession: ExtendedSession | null | undefined;
+    user?: EnrichedUser | null;
     canAccessAdmin: boolean;
 }
 
-export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectionProps) {
-    const searchParams = useSearchParams();
+export function NavUserSection({ initialSession, user: propUser, canAccessAdmin }: NavUserSectionProps) {
+    const { user: clientUser, isPending } = useAuth();
 
-    const session = initialSession;
-    const user = session?.user ?? null;
+    const user = propUser !== undefined
+        ? propUser
+        : (isPending ? (initialSession?.user ?? null) : (clientUser ?? null));
     const isAuthenticated = !!user;
 
     const showAdmin = isAuthenticated && canAccessAdmin;
@@ -32,12 +34,15 @@ export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectio
                     component={Link}
                     href={ROUTES.ADMIN}
                     size="sm"
-                    leftSection={<Shield size={16} />}
+                    px={{ base: 'xs', md: 'sm' }}
                     aria-label="Beheer"
                 >
-                    <Text span visibleFrom="lg">
-                        Beheer
-                    </Text>
+                    <Group gap={8} wrap="nowrap">
+                        <Shield size={16} />
+                        <Text span visibleFrom="md" fz="sm" fw={600}>
+                            Beheer
+                        </Text>
+                    </Group>
                 </Button>
             )}
 
@@ -46,7 +51,10 @@ export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectio
                     component={Link}
                     href={ROUTES.ACCOUNT}
                     size="sm"
-                    leftSection={
+                    px={{ base: 'xs', md: 'sm' }}
+                    aria-label="Mijn profiel"
+                >
+                    <Group gap={8} wrap="nowrap">
                         <Avatar
                             src={user.avatar ? getImageUrl(user.avatar) : undefined}
                             alt={user.name || 'Profiel'}
@@ -55,20 +63,19 @@ export function NavUserSection({ initialSession, canAccessAdmin }: NavUserSectio
                         >
                             <User size={14} />
                         </Avatar>
-                    }
-                    aria-label="Mijn profiel"
-                >
-                    <Text span visibleFrom="lg">
-                        Mijn profiel
-                    </Text>
+                        <Text span visibleFrom="md" fz="sm" fw={600}>
+                            Mijn profiel
+                        </Text>
+                    </Group>
                 </Button>
             ) : (
                 <Button
                     size="sm"
                     onClick={() => {
+                        const params = new URLSearchParams(window.location.search);
                         void authClient.signIn.social({
                             provider: 'microsoft',
-                            callbackURL: getLoginCallbackURL(searchParams.get('callbackURL'), ROUTES.MEMBERSHIP)
+                            callbackURL: getLoginCallbackURL(params.get('callbackURL'), ROUTES.MEMBERSHIP)
                         });
                     }}
                     type="button"

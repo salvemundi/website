@@ -2,6 +2,7 @@ import { type FastifyInstance } from 'fastify';
 import { MailRequestSchema } from '@salvemundi/validations';
 import { MailWorkerService } from '../services/mail-worker.js';
 import { verifyInternalToken } from '../middleware/auth.js';
+import { mailLogger } from '../utils/logger.js';
 import { z } from 'zod';
 
 const BulkMailRequestSchema = z.object({
@@ -34,7 +35,13 @@ export default async function mailRoutes(fastify: FastifyInstance) {
             return { success: true, message: 'Email queued for delivery' };
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
-            fastify.log.error(err, `[MAIL] Failed to queue email to ${to}`);
+            fastify.log.error(err, `[MAIL] Failed to queue email for template ${templateId}`);
+            await mailLogger.error('mail.message.failed', err, {
+                resourceType: 'email',
+                resourceId: templateId,
+                resourceLabel: templateId,
+                metadata: { stage: 'enqueue', emailadres: to }
+            });
             return reply.status(500).send({ error: 'Failed to queue email' });
         }
     });
@@ -73,6 +80,12 @@ export default async function mailRoutes(fastify: FastifyInstance) {
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
             fastify.log.error(err, '[MAIL] Failed to queue bulk emails');
+            await mailLogger.error('mail.message.failed', err, {
+                resourceType: 'email',
+                resourceId: template,
+                resourceLabel: template,
+                metadata: { stage: 'enqueue_bulk', recipient_count: to.length }
+            });
             return reply.status(500).send({ error: 'Failed to queue bulk emails' });
         }
     });

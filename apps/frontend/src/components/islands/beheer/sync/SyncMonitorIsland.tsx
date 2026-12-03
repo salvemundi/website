@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import SyncLogs from '@/components/admin/sync/SyncLogs';
-import { Activity, AlertCircle } from 'lucide-react';
+import { Activity, AlertCircle, RefreshCw, Search } from 'lucide-react';
 import {
+    ActionIcon,
     Alert,
     Badge,
     Box,
@@ -16,8 +17,10 @@ import {
     SimpleGrid,
     Stack,
     Text,
+    TextInput,
     ThemeIcon,
     Title,
+    Tooltip,
 } from '@mantine/core';
 import { useSync } from './SyncContext';
 
@@ -55,53 +58,91 @@ function FilterTab({ active, label, count, onClick, color = 'brand' }: FilterTab
 }
 
 export default function SyncMonitorIsland() {
-    const { status, resultFilter, setResultFilter, lastUpdated } = useSync();
+    const {
+        status,
+        connectionError,
+        resultFilter,
+        setResultFilter,
+        searchQuery,
+        setSearchQuery,
+        lastUpdated,
+        fetchStatus,
+    } = useSync();
 
     const [mounted, setMounted] = useState(false);
     const [showStack, setShowStack] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
 
     useEffect(() => {
         setMounted(true);
     }, []);
 
-    const processed = status?.processed ?? 0;
-    const total = status?.total ?? 0;
-    const progress = total > 0 ? (processed / total) * 100 : 0;
+    const handleManualRefresh = async () => {
+        setIsRefreshing(true);
+        try {
+            await fetchStatus();
+        } finally {
+            setIsRefreshing(false);
+        }
+    };
+
+    const progress = status.total > 0 ? Math.min(100, (status.processed / status.total) * 100) : 0;
+    const allLoggedCount =
+        status.errors.length +
+        status.createdUsers.length +
+        status.successfulUsers.length +
+        status.warnings.length +
+        status.missingData.length +
+        status.excludedUsers.length;
 
     return (
         <Card p="lg" shadow="sm">
             <Stack gap="lg">
-                <Group gap="md">
-                    <ThemeIcon size="lg">
-                        <Activity size={20} />
-                    </ThemeIcon>
-                    <Box>
-                        <Title order={3} size="h4">
-                            Sync Monitor
-                        </Title>
-                        <Text size="xs" c="dimmed">
-                            {lastUpdated && mounted
-                                ? `Laatste update: ${lastUpdated.toLocaleTimeString()}`
-                                : 'Real-time status & logs'}
-                        </Text>
-                    </Box>
+                <Group justify="space-between" align="center" wrap="nowrap">
+                    <Group gap="md">
+                        <ThemeIcon size="lg">
+                            <Activity size={20} />
+                        </ThemeIcon>
+                        <Stack gap={2}>
+                            <Title order={3} size="h4">
+                                Sync Monitor
+                            </Title>
+                            {lastUpdated && mounted && (
+                                <Text size="xs" c="dimmed">
+                                    Laatste update: {lastUpdated.toLocaleTimeString('nl-NL')}
+                                </Text>
+                            )}
+                        </Stack>
+                    </Group>
+
+                    <Tooltip label="Status verversen">
+                        <ActionIcon
+                            variant="default"
+                            size="lg"
+                            aria-label="Status verversen"
+                            loading={isRefreshing}
+                            onClick={() => { void handleManualRefresh(); }}
+                        >
+                            <RefreshCw size={16} />
+                        </ActionIcon>
+                    </Tooltip>
                 </Group>
 
-                {status?.error && (
+                {connectionError && (
                     <Alert
                         color="error"
                         icon={<AlertCircle size={18} />}
-                        title="Verbindingsfout met Sync Service"
+                        title="Verbindingsfout"
                     >
-                        {status.error} (Controleer of de service en de Netbird VPN verbinding actief zijn.)
+                        {connectionError}
                     </Alert>
                 )}
 
-                {status?.fatalError && (
+                {status.fatalError && (
                     <Alert
                         color="error"
                         icon={<AlertCircle size={18} />}
-                        title="Kritieke Fout Gedetecteerd"
+                        title="Kritieke fout gedetecteerd"
                     >
                         <Stack gap="xs">
                             <Text size="xs">{status.fatalError.message}</Text>
@@ -110,11 +151,12 @@ export default function SyncMonitorIsland() {
                                     <Button
                                         type="button"
                                         color="error"
+                                        variant="light"
                                         size="xs"
                                         w="fit-content"
                                         onClick={() => setShowStack(!showStack)}
                                     >
-                                        {showStack ? 'Verberg details' : 'Bekijk technische details (Stack Trace)'}
+                                        {showStack ? 'Verberg technische details' : 'Toon technische details'}
                                     </Button>
                                     {showStack && <Code block>{status.fatalError.stack}</Code>}
                                 </>
@@ -126,90 +168,82 @@ export default function SyncMonitorIsland() {
                 <Stack gap="xs">
                     <Group justify="space-between">
                         <Text size="xs" fw={600} c="dimmed">
-                            Voortgang ({processed} / {total})
+                            Voortgang ({status.processed} / {status.total})
                         </Text>
                         <Text size="xs" fw={700} c="brand">
                             {Math.round(progress)}%
                         </Text>
                     </Group>
-                    <Progress value={progress} size="md" />
+                    <Progress value={progress} size="md" animated={status.active} />
                 </Stack>
 
-                <SimpleGrid cols={{ base: 2, sm: 3, md: 4, xl: 7 }} spacing="xs">
+                <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="xs">
                     <FilterTab
                         active={resultFilter === 'all'}
                         label="Alles"
-                        count={status?.processed || 0}
+                        count={allLoggedCount}
                         onClick={() => setResultFilter('all')}
                         color="brand"
                     />
                     <FilterTab
                         active={resultFilter === 'success'}
-                        label="Success"
-                        count={status?.successCount || 0}
+                        label="Bijgewerkt"
+                        count={status.successCount}
                         onClick={() => setResultFilter('success')}
                         color="success"
                     />
                     <FilterTab
                         active={resultFilter === 'created'}
                         label="Nieuw"
-                        count={status?.createdCount || 0}
+                        count={status.createdCount}
                         onClick={() => setResultFilter('created')}
                         color="brand"
                     />
                     <FilterTab
                         active={resultFilter === 'warnings'}
-                        label="Warnings"
-                        count={status?.warningCount || 0}
+                        label="Waarschuwingen"
+                        count={status.warningCount}
                         onClick={() => setResultFilter('warnings')}
                         color="accent"
                     />
                     <FilterTab
                         active={resultFilter === 'missing'}
                         label="Missend"
-                        count={status?.missingDataCount || 0}
+                        count={status.missingDataCount}
                         onClick={() => setResultFilter('missing')}
                         color="brand"
                     />
                     <FilterTab
                         active={resultFilter === 'errors'}
-                        label="Errors"
-                        count={status?.errorCount || 0}
+                        label="Fouten"
+                        count={status.errorCount}
                         onClick={() => setResultFilter('errors')}
                         color="error"
                     />
                     <FilterTab
                         active={resultFilter === 'excluded'}
-                        label="Excluded"
-                        count={status?.excludedCount || 0}
+                        label="Uitgesloten"
+                        count={status.excludedCount}
                         onClick={() => setResultFilter('excluded')}
                         color="brand"
                     />
                 </SimpleGrid>
 
+                <TextInput
+                    placeholder="Zoek op e-mailadres of melding..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.currentTarget.value)}
+                    leftSection={<Search size={15} />}
+                    size="xs"
+                />
+
                 <Divider />
 
                 <Box mih={300}>
                     <SyncLogs
-                        status={
-                            status || {
-                                successfulUsers: [],
-                                createdUsers: [],
-                                warnings: [],
-                                missingData: [],
-                                errors: [],
-                                excludedUsers: [],
-                                processed: 0,
-                                total: 0,
-                                successCount: 0,
-                                errorCount: 0,
-                                warningCount: 0,
-                                missingDataCount: 0,
-                                excludedCount: 0,
-                            }
-                        }
-                        resultFilter={resultFilter || 'all'}
-                        setResultFilter={setResultFilter}
+                        status={status}
+                        resultFilter={resultFilter}
+                        searchQuery={searchQuery}
                     />
                 </Box>
             </Stack>

@@ -1,6 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
-import { Settings2, Plane, LayoutDashboard, ChevronLeft } from 'lucide-react';
+import { Settings2, Plane, LayoutDashboard } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { Button, Card, Center, Container, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
@@ -110,14 +111,7 @@ export default async function AdminReisPage({ searchParams }: AdminReisPageProps
                 <Stack gap="lg">
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md" wrap="wrap">
-                            <Button
-                                component={Link}
-                                href="/beheer"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer" />
                             <Title order={1} size="h2" c="brand">
                                 Reis Beheer
                             </Title>
@@ -147,14 +141,7 @@ export default async function AdminReisPage({ searchParams }: AdminReisPageProps
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             {activeTrip.name ?? 'Reis'}
                         </Title>

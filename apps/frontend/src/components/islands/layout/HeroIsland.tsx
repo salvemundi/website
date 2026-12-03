@@ -1,57 +1,55 @@
-import React from 'react';
-import Link from '@/components/ui/Link';
-import { ChevronRight } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import {
-    Anchor,
     AspectRatio,
     Card,
     Container,
     Grid,
     GridCol,
-    Group,
     Stack,
     Text,
-    ThemeIcon,
     Title,
 } from '@mantine/core';
 import type { HeroBanner } from '@salvemundi/validations/schema/home.zod';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
-import { toLocalISOString } from '@/lib/utils/date-utils';
-import { formatDateRange } from '@/shared/lib/utils/date';
-import { getActivityUrl } from '@/shared/lib/utils/activity';
-import { type ExtendedSession } from '@/types/auth';
+import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
+import { formatTime } from '@/shared/lib/activity-utils';
+import { HeroCtaCard } from './HeroCtaCard';
 
 const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.HeroCarousel));
 
 interface HeroIslandProps {
     banners?: HeroBanner[];
     activiteiten?: Activiteit[];
-    initialSession?: ExtendedSession | null;
+    initialIsAuthenticated?: boolean;
 }
 
-export function HeroIsland({ banners = [], activiteiten = [], initialSession }: HeroIslandProps) {
-    const isAuthenticated = !!initialSession?.user;
-
+export function HeroIsland({ banners = [], activiteiten = [], initialIsAuthenticated = false }: HeroIslandProps) {
     const slideUrls = banners.length
         ? [...banners]
             .sort((a, b) => a.display_order - b.display_order)
-            .map((b) => getImageUrl(b.afbeelding_id, {
-                width: 1200,
-                height: 800,
-                fit: 'cover',
-                quality: 90
-            }))
-        : [getImageUrl(null, { width: 1200, height: 800, quality: 90 })];
+            .map((b) => getImageUrl(b.afbeelding_id))
+        : [getImageUrl(null)];
 
-    const today = toLocalISOString(new Date()) ?? new Date().toISOString().slice(0, 10);
-    const nextEvent: Activiteit | null = activiteiten
-        .filter((a) => (a.event_date_end || a.event_date).slice(0, 10) >= today)
-        .sort((a, b) => a.event_date.localeCompare(b.event_date))
+    const now = new Date();
+    const nextEventRow: Activiteit | null = activiteiten
+        .filter((a) => !isActivityPast(a, now))
+        .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b))
         .at(0) ?? null;
 
-    const showMembershipLink = !isAuthenticated;
+    const startTime = formatTime(nextEventRow?.event_time);
+    const endTime = formatTime(nextEventRow?.event_time_end);
+    const nextEventTimeRange = startTime ? (endTime ? `${startTime} - ${endTime}` : startTime) : null;
+
+    const nextEvent = nextEventRow
+        ? {
+            name: nextEventRow.name,
+            custom_url: nextEventRow.custom_url,
+            event_date: nextEventRow.event_date,
+            event_date_end: nextEventRow.event_date_end,
+            timeRange: nextEventTimeRange,
+        }
+        : null;
 
     return (
         <Container component="section" id="home">
@@ -59,62 +57,16 @@ export function HeroIsland({ banners = [], activiteiten = [], initialSession }: 
                 <GridCol span={{ base: 12, md: 7 }}>
                     <Stack gap="xl">
                         <Stack gap="md">
-                            <Title order={1} fz={{ base: '2.5rem', md: '4rem' }} lh={1.1}>
+                            <Title order={1} fz={{ base: '2rem', sm: '2.75rem', md: '4rem' }} lh={1.1}>
                                 <Text span inherit display="block">Studievereniging</Text>
                                 <Text span inherit c="brand" display="block">Salve Mundi</Text>
                             </Title>
-                            <Text size="lg" c="dimmed" maw={560}>
-                                Dè studievereniging voor HBO-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
+                            <Text fz={{ base: 'md', md: 'lg' }} c="dimmed" maw={560}>
+                                Dé studievereniging voor Fontys-ICT-studenten in Eindhoven. Ontmoet nieuwe mensen, bouw aan je netwerk en maak het meeste van je studententijd.
                             </Text>
                         </Stack>
 
-                        {showMembershipLink ? (
-                            <Anchor component={Link} href="/lidmaatschap" underline="never">
-                                <Card>
-                                    <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4}>
-                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Word lid</Text>
-                                            <Text size="lg" fw={700} truncate>Sluit je aan bij Salve Mundi</Text>
-                                            <Text size="sm" c="dimmed" lineClamp={2}>Ontdek alle voordelen van een lidmaatschap!</Text>
-                                        </Stack>
-                                        <ThemeIcon size="lg">
-                                            <ChevronRight size={20} />
-                                        </ThemeIcon>
-                                    </Group>
-                                </Card>
-                            </Anchor>
-                        ) : nextEvent ? (
-                            <Anchor
-                                component={Link}
-                                href={getActivityUrl({ name: nextEvent.name || '', custom_url: nextEvent.custom_url })}
-                                underline="never"
-                            >
-                                <Card>
-                                    <Group justify="space-between" wrap="nowrap" gap="md">
-                                        <Stack gap={4}>
-                                            <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
-                                            <Text size="lg" fw={700} truncate>
-                                                {nextEvent.name} • {formatDateRange(nextEvent.event_date, nextEvent.event_date_end)}
-                                            </Text>
-                                            <Text size="sm" c="dimmed" lineClamp={2}>
-                                                {nextEvent.description ?? 'Kom gezellig langs!'}
-                                            </Text>
-                                        </Stack>
-                                        <ThemeIcon size="lg">
-                                            <ChevronRight size={20} />
-                                        </ThemeIcon>
-                                    </Group>
-                                </Card>
-                            </Anchor>
-                        ) : (
-                            <Card>
-                                <Stack gap={4}>
-                                    <Text size="xs" fw={700} c="brand" tt="uppercase">Volgende activiteit</Text>
-                                    <Text size="lg" fw={700}>Binnenkort meer activiteiten</Text>
-                                    <Text size="sm" c="dimmed">Check regelmatig onze agenda.</Text>
-                                </Stack>
-                            </Card>
-                        )}
+                        <HeroCtaCard nextEvent={nextEvent} initialIsAuthenticated={initialIsAuthenticated} />
                     </Stack>
                 </GridCol>
 

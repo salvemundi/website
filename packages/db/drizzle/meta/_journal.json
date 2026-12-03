@@ -3,17 +3,24 @@
   "dialect": "postgresql",
   "entries": [
     {
-      "idx": 0,
+      "idx": 2,
       "version": "7",
-      "when": 1782667859271,
-      "tag": "0000_elite_newton_destine",
+      "when": 1795375891368,
+      "tag": "0002_structured_system_logs",
       "breakpoints": true
     },
     {
-      "idx": 1,
+      "idx": 3,
       "version": "7",
-      "when": 1783950298282,
-      "tag": "0001_worthless_proteus",
+      "when": 1795611876827,
+      "tag": "0003_intro_gallery",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795800776438,
+      "tag": "0004_system_logs_environment",
       "breakpoints": true
     }
   ]

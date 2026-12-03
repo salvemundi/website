@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     return {
         name: 'SV Salve Mundi',
         short_name: 'Salve Mundi',
-        description: 'De officiële website van SV Salve Mundi, de studievereniging voor Fontys ICT Eindhoven.',
+        description: 'De officiële website van SV Salve Mundi, Dé studievereniging voor Fontys ICT Eindhoven.',
         start_url: '/',
         display: 'standalone',
         background_color: BRAND_COLORS.lightSurface,

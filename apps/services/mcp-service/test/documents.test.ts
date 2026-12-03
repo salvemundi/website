@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'bun:test';
 import type { UserContext } from '../src/auth/jwt.js';
 import { FILE_FIELDS_EXPAND, resolveGraphUrl, SourceUnavailableError, type GraphReader } from '../src/graph/client.js';
 import { combineFileSources, createGraphFileSources, FolderNotFoundError, type FileMeta, type FileSource, type FileSourceFactory } from '../src/graph/files.js';

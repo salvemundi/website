@@ -3,15 +3,16 @@
         "target": "ES2022",
         "module": "ESNext",
         "moduleResolution": "bundler",
-        "outDir": "./dist",
-        "rootDir": "./src",
+        "noEmit": true,
+        "types": ["node", "bun"],
         "strict": true,
         "esModuleInterop": true,
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": true
     },
     "include": [
-        "src/**/*"
+        "src/**/*",
+        "test/**/*"
     ],
     "exclude": [
         "node_modules",

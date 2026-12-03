@@ -13,7 +13,8 @@ export function sharedPilotAllowed(env) {
         && env.ENV_NAME === 'acc' && env.MOBILE_API_ENABLED === 'true' && env.MOBILE_NOTIFICATIONS_ENABLED === 'true'
         && users.length === 1 && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(users[0])
         && users[0] === env.MOBILE_NOTIFICATION_SHARED_DB_USER_ID
-        && env.MOBILE_APNS_ALLOW_PRODUCTION === 'false'
+        && (env.MOBILE_APNS_ALLOW_PRODUCTION === 'false'
+            || (env.MOBILE_APNS_ALLOW_PRODUCTION === 'true' && env.MOBILE_NOTIFICATION_TESTFLIGHT_PILOT === 'true'))
         && Boolean(env.DB_NAME) && env.DB_NAME === env.MOBILE_NOTIFICATION_SHARED_DB_EXPECTED_NAME
         && env.DB_NAME === env.PRODUCTION_DB_NAME;
 }
@@ -70,14 +71,16 @@ export function changesFor(previous, current, initialized, now = new Date()) {
     }
     return changes;
 }
+const NOTIFICATION_FALLBACK_BODIES = new Map([
+    ['registrations', 'Je inschrijving is ontvangen. Bekijk je ticket in de app.'],
+    ['payments', 'De betaalstatus van je inschrijving is bijgewerkt.'],
+    ['eventChanges', 'Er is iets gewijzigd aan deze activiteit.'],
+    ['reminders', 'Binnen 24 uur begint deze activiteit.'],
+]);
+
 export function notificationPayload(kind, activityID, change = {}) {
-    const bodies = {
-        registrations: 'Je inschrijving is ontvangen. Bekijk je ticket in de app.',
-        payments: 'De betaalstatus van je inschrijving is bijgewerkt.',
-        eventChanges: 'Er is iets gewijzigd aan deze activiteit.',
-        reminders: 'Binnen 24 uur begint deze activiteit.'
-    };
-    const body = change.detail ? (kind === 'registrations' ? bodies[kind] : change.detail) : bodies[kind];
+    const defaultBody = NOTIFICATION_FALLBACK_BODIES.get(kind);
+    const body = change.detail ? (kind === 'registrations' ? defaultBody : change.detail) : defaultBody;
     const title = change.title ? String(change.title).slice(0, 100) : 'Salve Mundi';
     return { aps: { alert: { title, body }, sound: 'default' }, activityID };
 }

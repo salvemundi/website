@@ -1,11 +1,18 @@
 const config = {
   exclude: ["exports", "types"],
+  ignore: ["apps/frontend/public/**"],
   workspaces: {
+    ".": {
+      entry: ["tests/*.test.mjs", "apps/mobile/tests/*.test.mjs"]
+    },
     "apps/frontend": {
       entry: ["src/sw.ts"],
       next: {
         entry: ["src/app/**/*.{ts,tsx}", "src/pages/**/*.{ts,tsx}", "next.config.ts"]
       },
+      ignore: [
+        "public/map/worker/**"
+      ],
       ignoreDependencies: [
         "@serwist/sw",
         "@serwist/webpack-plugin"
@@ -16,9 +23,8 @@ const config = {
       entry: ["src/index.ts", "src/server.ts"]
     },
     "packages/db": {},
-    "packages/validations": {
-      ignoreDependencies: ["directus-ts-typegen"]
-    }
+    "packages/logging": {},
+    "packages/validations": {}
   }
 };
 

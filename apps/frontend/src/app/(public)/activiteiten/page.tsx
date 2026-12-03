@@ -6,6 +6,7 @@ import ActivitiesProviderIsland from '@/components/islands/activiteiten/Activiti
 import { getActivities } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { generateCalendarToken } from '@/server/auth/calendar-token';
+import { getActivityStartTimestamp } from '@/shared/lib/utils/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,8 +28,26 @@ export default async function ActivitiesPage() {
     const showPastCookie = cookieStore.get('activities_show_past')?.value;
     const initialShowPast = showPastCookie === 'true';
 
-    const events = await getActivities(email);
-    const serverTime = new Date().toISOString();
+    const events = await getActivities(email, {
+        includePast: initialShowPast,
+        forPublicList: true,
+    });
+    const now = new Date();
+    const serverTime = now.toISOString();
+
+    const nextUpcoming = [...events]
+        .filter((event) => getActivityStartTimestamp(event) >= now.getTime())
+        .sort((a, b) => getActivityStartTimestamp(a) - getActivityStartTimestamp(b))
+        .at(0);
+
+    const nextEvent = nextUpcoming
+        ? {
+            name: nextUpcoming.name,
+            event_date: nextUpcoming.event_date,
+            event_time: nextUpcoming.event_time,
+            custom_url: nextUpcoming.custom_url,
+        }
+        : null;
 
     return (
         <Box mih="100vh">
@@ -37,7 +56,7 @@ export default async function ActivitiesPage() {
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Center>
-                        <ActivitiesBannerIsland events={events} serverTime={serverTime} />
+                        <ActivitiesBannerIsland nextEvent={nextEvent} serverTime={serverTime} />
                     </Center>
 
                     <Box>

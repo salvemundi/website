@@ -1,11 +1,18 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
-import { ChevronLeft, History } from 'lucide-react';
-import { Box, Button, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { History } from 'lucide-react';
+import { Box, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import BoardHistoryTimeline from '@/components/ui/commissies/BoardHistoryTimeline';
 import { getBoardHistory } from '@/server/actions/beheer/beheer-board.actions';
+
+const getCachedBoardHistory = unstable_cache(
+    async () => getBoardHistory(),
+    ['public:board-history'],
+    { revalidate: 300 }
+);
 
 export const metadata: Metadata = {
     title: 'Bestuursgeschiedenis | Salve Mundi',
@@ -15,22 +22,14 @@ export const metadata: Metadata = {
 export default async function BoardHistoryPage() {
     await connection();
 
-    const boards = await getBoardHistory();
+    const boards = await getCachedBoardHistory();
 
     return (
         <PublicPageShell>
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/commissies/bestuur"
-                            title="Terug naar Huidig Bestuur"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Huidig Bestuur
-                        </Button>
+                        <BackButton href="/commissies/bestuur" title="Terug naar Huidig Bestuur" label="Huidig Bestuur" />
                     </Group>
 
                     <Box>

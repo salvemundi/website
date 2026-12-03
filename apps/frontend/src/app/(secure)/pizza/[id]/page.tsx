@@ -1,7 +1,6 @@
-import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { notFound, redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack } from '@mantine/core';
+import { Container, Group, Stack } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getPizzaRound, getPizzaFavorites } from '@/server/actions/public/pizza.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
@@ -33,14 +32,7 @@ export default async function PizzaRoundPage({ params }: { params: Promise<{ id:
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/pizza"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/pizza" />
                     </Group>
                     <PizzaRoundIsland detail={detail} favorites={favorites} />
                 </Stack>

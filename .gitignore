@@ -49,6 +49,7 @@ tmp/
 PROJECT_STATUS.md
 DESIGN_STANDARDS.md
 .vscode
+tests/logging-e2e/
 
 # Lokale database-init (packages/db/dev/init-local-db.mjs)
 packages/db/dev/.tmp/
@@ -61,6 +62,10 @@ apps/frontend/public/sw.js
 apps/frontend/public/sw.js.map
 .pnpm-store
 playwright-report/
+test-results/
+apps/frontend/playwright/
+apps/frontend/playwright.config.ts
+apps/frontend/e2e/
 scripts/
 .antigravity/
 .agents/

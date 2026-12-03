@@ -10,20 +10,23 @@ import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { z } from 'zod';
 import { limitMobileUser } from './limits';
 import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
+import { mobilePublicOrigin } from './policy';
 
-function origin(): string { return 'https://acc.salvemundi.nl'; }
+const origin = mobilePublicOrigin;
 function eventISO(date?: string | null, time?: string | null): string | null {
     if (!date) return null;
     if (time) return amsterdamToUTC(`${date.slice(0, 10)}T${time.slice(0, 8)}`);
     return amsterdamToUTC(date.includes('T') ? date : `${date.slice(0,10)}T00:00:00`);
 }
+// Public, activity-scoped image URL: /api/assets/* proxies any Directus file and stays behind the VPN.
+export function mobileActivityImageURL(eventID: string | number): string { return `${origin()}/api/mobile/v1/activities/event:${eventID}/image`; }
 function activityDTO(activity: Activiteit) {
     const image = typeof activity.image === 'string' ? activity.image : activity.image?.id;
     return {
         id: `event:${activity.id}`, title: activity.name,
         description: activity.description || activity.short_description || null,
         startsAt: eventISO(activity.event_date, activity.event_time), endsAt: eventISO(activity.event_date_end, activity.event_time_end),
-        location: activity.location || null, imageURL: image ? `${origin()}/api/assets/${image}` : null,
+        location: activity.location || null, imageURL: image ? mobileActivityImageURL(activity.id) : null,
         memberPriceCents: Math.round(Number(activity.price_members || 0) * 100), guestPriceCents: Math.round(Number(activity.price_non_members || 0) * 100),
         membersOnly: Boolean(activity.only_members), registrationDeadline: activity.registration_deadline ? amsterdamToUTC(activity.registration_deadline) : null,
         capacity: activity.max_sign_ups ?? null, signupCount: activity.signup_count ?? null,
@@ -46,6 +49,20 @@ export async function publishedActivity(id: string) {
     return activity;
 }
 export async function mobileActivity(id: string) { return mobileResponse(activityDTO(await publishedActivity(id))); }
+// Serves only the image attached to a published activity, never an arbitrary asset ID.
+export async function mobileActivityImage(id: string) {
+    const activity = await publishedActivity(id);
+    const image = typeof activity.image === 'string' ? activity.image : activity.image?.id;
+    const directusURL = process.env.INTERNAL_DIRECTUS_URL || process.env.DIRECTUS_SERVICE_URL;
+    const token = process.env.DIRECTUS_STATIC_TOKEN;
+    if (!image || !/^[0-9a-f-]{36}$/i.test(image) || !directusURL || !token) throw new MobileError('not_found', 'Afbeelding niet gevonden.', 404);
+    const upstream = await fetch(`${directusURL}/assets/${image}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+    const contentType = upstream.headers.get('content-type') || '';
+    if (!upstream.ok || !contentType.startsWith('image/')) throw new MobileError('not_found', 'Afbeelding niet gevonden.', 404);
+    return new Response(await upstream.arrayBuffer(), {
+        status: 200, headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }
+    });
+}
 export async function registerMobileActivity(request: Request, id: string) {
     const user = await requireMobileUser(request);
     await limitMobileUser(user.id, 'registration');

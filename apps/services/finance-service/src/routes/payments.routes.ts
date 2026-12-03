@@ -4,6 +4,7 @@ import { getMollieClient } from '../services/mollie.service.js';
 import { PaymentService } from '../services/payment.service.js';
 import crypto from 'node:crypto';
 import { verifyInternalToken } from '../middleware/auth.js';
+import { getFinanceLogger } from '../utils/logger.js';
 import { schema, eq } from '@salvemundi/db';
 
 const PRODUCT_TYPE_MAP = new Map<string, string>([
@@ -178,6 +179,16 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
         } catch (error: unknown) {
             const err = error as { message?: string; code?: string; detail?: string };
             fastify.log.error({ error, message: err.message, code: err.code, detail: err.detail }, '[payments.routes.ts][paymentRoutes] Error creating payment');
+            await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
+                resourceType: registrationType,
+                resourceId: String(registrationId),
+                resourceLabel: productName || description,
+                metadata: {
+                    stage: 'create_payment',
+                    amount,
+                    registration_type: registrationType
+                }
+            });
             return reply.status(500).send({ error: 'Failed to create payment', message: err.message || 'Unknown error' });
         }
     });
@@ -228,13 +239,19 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
                 timestamp: new Date().toISOString()
             };
 
-            await fastify.redis.xadd('v7:events', '*', 'payload', JSON.stringify(eventData));
+            await fastify.redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(eventData));
             fastify.log.info(`[payments.routes.ts][paymentRoutes] Manually approved and published success event for ${mollieId}`);
 
             return { success: true };
         } catch (error: unknown) {
             const err = error as Error;
             fastify.log.error(error as Error, `[payments.routes.ts][paymentRoutes] Approval failed for ${mollieId}`);
+            await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
+                resourceType: 'transaction',
+                resourceId: mollieId,
+                resourceLabel: mollieId,
+                metadata: { stage: 'manual_approve' }
+            });
             
             if (err.message && err.message.includes('wrong mode is used')) {
                 return reply.status(400).send({ 

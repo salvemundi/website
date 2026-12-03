@@ -3,7 +3,7 @@
 import { Card, SimpleGrid, Stack, Text } from '@mantine/core';
 import { stripHtml } from '@/shared/lib/text';
 import ActiviteitCard from './ActiviteitCard';
-import { isEventPast } from '@/shared/lib/utils/date';
+import { isActivityPast } from '@/shared/lib/utils/date';
 import { useAuth } from '@/features/auth/providers/auth-provider';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 
@@ -44,12 +44,7 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                             location={event.location ?? undefined}
                             price={user?.membership_status === 'active' ? event.price_members : event.price_non_members}
                             image={event.afbeelding_id ?? undefined}
-                            isPast={isEventPast(
-                                event.event_date_end || event.event_date,
-                                event.event_time_end || event.event_time,
-                                !!event.event_time_end,
-                                serverTime ? new Date(serverTime) : undefined
-                            )}
+                            isPast={isActivityPast(event, serverTime ? new Date(serverTime) : undefined)}
                             serverTime={serverTime}
                             isSignedUp={event.is_signed_up}
                             isFull={isFull}
@@ -85,12 +80,7 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                         location={event.location ?? undefined}
                         price={user?.membership_status === 'active' ? event.price_members : event.price_non_members}
                         image={event.afbeelding_id ?? undefined}
-                        isPast={isEventPast(
-                            event.event_date_end || event.event_date,
-                            event.event_time_end || event.event_time,
-                            !!event.event_time_end,
-                            serverTime ? new Date(serverTime) : undefined
-                        )}
+                        isPast={isActivityPast(event, serverTime ? new Date(serverTime) : undefined)}
                         serverTime={serverTime}
                         isSignedUp={event.is_signed_up}
                         isFull={isFull}

@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, useOptimistic, useActionState, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Save, Trash, X } from 'lucide-react';
+import { Save, Trash, X } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Box,
     Button,
     Container,
@@ -170,14 +169,7 @@ export default function ActiviteitBewerkenIsland({
         <Container size="xl" py="xl" pb={80}>
             <Stack gap="xl">
                 <Group gap="md" align="center">
-                    <ActionIcon
-                        component={Link}
-                        href="/beheer/activiteiten"
-                        size="lg"
-                        aria-label="Terug"
-                    >
-                        <ChevronLeft size={18} />
-                    </ActionIcon>
+                    <BackButton href="/beheer/activiteiten" />
                     <Stack gap={2}>
                         <Title order={1} size="h2" c="brand">
                             Activiteit bewerken

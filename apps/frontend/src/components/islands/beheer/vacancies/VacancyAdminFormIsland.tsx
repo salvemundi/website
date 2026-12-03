@@ -1,20 +1,11 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useRef, useState, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-    Briefcase,
-    Mail,
-    Building2,
-    MapPin,
-    Image as ImageIcon,
-    FileText,
-    X,
-    ChevronLeft,
-} from 'lucide-react';
+import { Briefcase, Mail, Building2, MapPin, Image as ImageIcon, FileText, X } from 'lucide-react';
 import {
     ActionIcon,
     Box,
@@ -137,14 +128,7 @@ export default function VacancyAdminFormIsland({ vacancyId, initialData }: Vacan
             <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group gap="md">
-                        <Button
-                            component={Link}
-                            href="/beheer/bijbanenbank"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/bijbanenbank" />
                         <Title order={1} size="h3" c="brand">
                             {isEditing ? 'Vacature Bewerken' : 'Nieuwe Vacature'}
                         </Title>
@@ -303,7 +287,6 @@ export default function VacancyAdminFormIsland({ vacancyId, initialData }: Vacan
                                                         alt="Voorbeeld"
                                                         fill
                                                         objectFit="cover"
-                                                        unoptimized={!!imagePreview}
                                                     />
                                                 </Box>
                                             )}

@@ -1,9 +1,8 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, SimpleGrid, Stack } from '@mantine/core';
+import { Container, Group, SimpleGrid, Stack } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import WebshopGalleryIsland from '@/components/islands/webshop/WebshopGalleryIsland';
 import WebshopProductDetailIsland from '@/components/islands/webshop/WebshopProductDetailIsland';
@@ -48,15 +47,7 @@ export default async function WebshopProductPage({ params }: PageProps) {
             <Container size="lg" py="xl">
                 <Stack gap="lg">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/merch"
-                            title="Terug naar merch"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/merch" title="Terug naar merch" />
                     </Group>
 
                     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl">

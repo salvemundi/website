@@ -13,8 +13,8 @@ interface JoinSectionIslandProps {
 export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
     serverUser = null
 }) => {
-    const { user: clientUser } = useAuth();
-    const user = clientUser ?? serverUser;
+    const { user: clientUser, isPending } = useAuth();
+    const user = isPending ? serverUser : clientUser;
 
     if (user?.membership_status === 'active') return null;
 
@@ -28,15 +28,15 @@ export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
 
     return (
         <Container component="section" size="md">
-            <Card padding="xl">
+            <Card p={{ base: 'md', sm: 'xl' }}>
                 <Stack align="center" gap="lg">
                     <Title order={2} ta="center" fz={{ base: '1.75rem', md: '2.5rem' }}>
                         {title}
                     </Title>
-                    <Text size="lg" c="dimmed" ta="center" maw={600}>
+                    <Text fz={{ base: 'md', sm: 'lg' }} c="dimmed" ta="center" maw={600}>
                         {description}
                     </Text>
-                    <Group justify="center" gap="md">
+                    <Group justify="center" gap="md" wrap="wrap">
                         <Button component={Link} href="/lidmaatschap" size="lg">
                             {buttonText}
                         </Button>

@@ -4,16 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx --conditions=development watch src/server.ts",
-    "build": "tsc",
-    "type-check": "node ../../../node_modules/typescript-native/bin/tsc --noEmit",
-    "lint": "eslint src"
+    "dev": "bun --watch src/server.ts",
+    "build": "bun build src/server.ts --target=bun --outdir dist",
+    "type-check": "bun check",
+    "lint": "eslint src test",
+    "test": "bun test"
   },
   "dependencies": {
     "@azure/identity": "catalog:",
     "@directus/sdk": "catalog:",
     "@microsoft/microsoft-graph-client": "catalog:",
     "@salvemundi/db": "workspace:*",
+    "@salvemundi/logging": "workspace:*",
     "@salvemundi/validations": "workspace:*",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
@@ -22,8 +24,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/bun": "1.4.5",
     "@types/node": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   }
 }

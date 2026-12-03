@@ -26,13 +26,13 @@ import { getPublicNavRoutes, ROUTES } from '@/lib/config/routes';
 import type { Committee } from '@salvemundi/validations/schema/committees.zod';
 import type { Document } from '@salvemundi/validations/schema/website.zod';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
-import { type ExtendedSession } from '@/types/auth';
+import { FooterWhatsAppLink } from './FooterWhatsAppLink';
 
 interface FooterIslandProps {
     documents: Document[];
     disabledRoutes?: string[];
     committees: Committee[];
-    initialSession?: ExtendedSession | null;
+    initialIsAuthenticated?: boolean;
 }
 
 function cleanCommitteeName(name: string): string {
@@ -77,9 +77,8 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
     documents,
     disabledRoutes = [],
     committees,
-    initialSession,
+    initialIsAuthenticated = false,
 }) => {
-    const isAuthenticated = !!initialSession?.user;
     const assetUrl = '/api/assets';
 
     const pageLinks = getPublicNavRoutes(disabledRoutes);
@@ -130,6 +129,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                     <Box key={link.href} ta="center" role="listitem">
                                         <ActiveLink
                                             href={link.href}
+                                            prefetch={false}
                                             data-footer-link=""
                                         >
                                             {link.name}
@@ -161,6 +161,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                         <Box key={committee.id} ta="center" role="listitem">
                                             <ActiveLink
                                                 href={`${ROUTES.COMMITTEES}/${slug}`}
+                                                prefetch={false}
                                                 data-footer-link=""
                                             >
                                                 {cleaned}
@@ -200,21 +201,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                         </Anchor>
                                     </Box>
 
-                                    {isAuthenticated && (
-                                        <Box>
-                                            <Anchor
-                                                href="https://wa.me/31624827777"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                size="sm"
-                                                c="dimmed"
-                                                underline="never"
-                                                mod={{ 'footer-link': true }}
-                                            >
-                                                WhatsApp
-                                            </Anchor>
-                                        </Box>
-                                    )}
+                                    <FooterWhatsAppLink initialIsAuthenticated={initialIsAuthenticated} />
                                 </Stack>
                             </FooterSection>
 

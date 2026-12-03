@@ -1,9 +1,9 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useState, useEffect, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Info, ChevronLeft } from 'lucide-react';
+import { Plus, Info } from 'lucide-react';
 import {
     Button,
     Center,
@@ -124,14 +124,7 @@ export default function ReisSettingsIsland({
                 <Container size="xl" py={0}>
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md">
-                            <Button
-                                component={Link}
-                                href="/beheer/reis"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer/reis" />
                             <Title order={1} size="h3" c="brand">
                                 Reis Instellingen
                             </Title>

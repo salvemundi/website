@@ -35,7 +35,7 @@ export const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
     const displayDate = date || formatDateRange(activity?.event_date, activity?.event_date_end);
 
     return (
-        <Anchor component={Link} href={href} underline="never" h="100%">
+        <Anchor component={Link} href={href} prefetch={false} underline="never" h="100%">
             <Card h="100%">
                 <Stack justify="space-between" h="100%" gap="md">
                     <Stack gap="xs">
