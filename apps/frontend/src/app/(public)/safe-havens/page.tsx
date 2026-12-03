@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
 import {
     Shield,
@@ -19,12 +18,6 @@ import { getSafeHavens } from '@/server/actions/public/safe-haven.actions';
 import SafeHavenCard from '@/components/ui/social/SafeHavenCard';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
-
-const getCachedSafeHavens = unstable_cache(
-    async () => getSafeHavens(),
-    ['public:safe-havens'],
-    { revalidate: 300 }
-);
 
 export const metadata: Metadata = {
     title: 'Safe Havens',
@@ -51,7 +44,7 @@ async function SafeHavensContent() {
     ];
 
     // NUCLEAR SSR: Fetch all data at the page level for zero-drift hydration
-    const safeHavens = await getCachedSafeHavens();
+    const safeHavens = await getSafeHavens();
 
     return (
         <Container size="xl" py="xl">
