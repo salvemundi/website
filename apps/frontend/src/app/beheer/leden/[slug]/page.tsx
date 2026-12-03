@@ -39,7 +39,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
         if (isUuid) {
             const result = await db.query.directus_users.findFirst({
                 where: (users, { eq }) => eq(users.id, decodedSlug),
-                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, status: true, phone_number: true, avatar: true, entra_id: true }
+                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, status: true, phone_number: true, avatar: true, entra_id: true, minecraft_username: true }
             });
             if (result) memberData = result as unknown as DirectusUser;
         } else {
@@ -51,7 +51,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
                     ilike(users.email, `${escapedSlug}@%`),
                     ilike(users.email, `${escapedNormalizedSlug}@%`)
                 ),
-                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, status: true, phone_number: true, avatar: true, entra_id: true },
+                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, status: true, phone_number: true, avatar: true, entra_id: true, minecraft_username: true },
                 limit: 100
             });
 

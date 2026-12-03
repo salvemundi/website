@@ -12,6 +12,7 @@ import {
     Award,
     User as UserIcon,
     Layers,
+    Gamepad2,
 } from 'lucide-react';
 import {
     ActionIcon,
@@ -49,6 +50,7 @@ interface Member {
     membership_expiry?: string | null;
     phone_number?: string | null;
     entra_id?: string | null;
+    minecraft_username?: string | null;
 }
 
 interface CommitteeMembership {
@@ -227,6 +229,11 @@ export default function MemberProfileTab({
                                     icon={Phone}
                                     label="Telefoonnummer"
                                     value={member.phone_number || 'Geen'}
+                                />
+                                <InfoRow
+                                    icon={Gamepad2}
+                                    label="Minecraft username"
+                                    value={member.minecraft_username || 'Geen'}
                                 />
                                 <InfoRow
                                     icon={Clock}
