@@ -157,7 +157,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <body className={`${poppins.variable} flex min-h-screen flex-col font-sans antialiased`}>
                 <MantineAppProvider>
                     <ImpersonationWrapper />
-                    <HeaderWrapper nonce={nonce} />
+                    <HeaderWrapper />
                     <Box
                         component="main"
                         style={{
@@ -181,7 +181,7 @@ async function ImpersonationWrapper() {
     return <ImpersonationStatusClient initialImpersonation={impersonation} />;
 }
 
-async function HeaderWrapper({ nonce }: { nonce?: string }) {
+async function HeaderWrapper() {
     let disabledRoutes: string[] = [];
     const authState = await getLayoutAuthState();
     try {
@@ -195,7 +195,6 @@ async function HeaderWrapper({ nonce }: { nonce?: string }) {
             disabledRoutes={disabledRoutes}
             initialSession={authState.session}
             canAccessBeheer={authState.canAccessBeheer}
-            nonce={nonce}
         />
     );
 }
