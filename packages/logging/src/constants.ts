@@ -16,6 +16,7 @@ export const LOG_DOMAINS = [
   'leden',
   'commissies',
   'activiteiten',
+  'camera',
   'reis',
   'webshop',
   'finance',

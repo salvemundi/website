@@ -55,8 +55,8 @@ const M1_BACKFILL_ACTIONS = [
 ] as const;
 
 describe('EVENT_REGISTRY', () => {
-  it('contains all 89 expected actions including all 39 M1 backfill actions with valid metadata', () => {
-    expect(EVENT_ACTIONS).toHaveLength(89);
+  it('contains all 97 expected actions including all 39 M1 backfill actions with valid metadata', () => {
+    expect(EVENT_ACTIONS).toHaveLength(97);
 
     for (const action of M1_BACKFILL_ACTIONS) {
       expect(getEventDefinition(action)).toBeDefined();
@@ -104,7 +104,7 @@ describe('EVENT_REGISTRY', () => {
     );
 
     const parsed = JSON.parse(stdout.trim()) as { len: number; redact: string; log: string; cleanup: string };
-    expect(parsed.len).toBe(89);
+    expect(parsed.len).toBe(97);
     expect(parsed.redact).toBe('function');
     expect(parsed.log).toBe('function');
     expect(parsed.cleanup).toBe('function');

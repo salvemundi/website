@@ -13,6 +13,7 @@ import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from "@salvemundi/db";
 import { eq, or, desc } from "drizzle-orm";
 import { type MemberTransaction } from '@/components/islands/beheer/leden/MemberTransactionsTab';
+import { COMMITTEES } from '@/shared/lib/permissions-config';
 
 interface AzureUserGroupsResponse {
     success: boolean;
@@ -129,7 +130,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
             { name: "BHV", id: "314044d2-bafe-43c7-99f3-c8824dbcbef0" },
             { name: "CoBo", id: "f550025a-3dc3-4325-bc1b-256466066df9" },
             { name: "Foto's Introductie | Salve Mundi", id: "7f502f26-b0d6-4dc9-9fbe-4ce600a81863" },
-            { name: "Fotografie Events | Salve Mundi", id: "ffe78b01-b471-41c3-8151-12f013ac0273" },
+            { name: "Fotografie Events | Salve Mundi", id: COMMITTEES.CAMERA },
             { name: "Gala", id: "7337fdd6-08c7-48a8-b3b5-2921909098cd" },
             { name: "Informatie | Salve Mundi", id: "15862ad9-89fc-4f2b-809c-7a00981d38eb" },
             { name: "Jaarclub team", id: "5bc84f40-eba9-4d2b-bdc6-801fcdbc9a7a" },
@@ -149,7 +150,14 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
                     const data = (await mgmtRes.json()) as AzureUserGroupsResponse;
                     if (data.success && Array.isArray(data.groups)) {
                         const userAzureGroupIds = data.groups.map((g) => g.id.toLowerCase());
-                        const matchedGroups = HARDCODED_AZURE_GROUPS.filter(hg => userAzureGroupIds.includes(hg.id.toLowerCase()));
+                        const existingAzureIds = new Set(
+                            (userCommitteesResult.status === 'fulfilled' ? userCommitteesResult.value : [])
+                                .map((uc) => uc.committee_id.azure_group_id?.toLowerCase())
+                                .filter((azureId): azureId is string => Boolean(azureId))
+                        );
+                        const matchedGroups = HARDCODED_AZURE_GROUPS.filter(
+                            (hg) => userAzureGroupIds.includes(hg.id.toLowerCase()) && !existingAzureIds.has(hg.id.toLowerCase())
+                        );
 
                         const fakeMemberships = matchedGroups.map(match => ({
                             id: `azure-mock-${match.id}`,

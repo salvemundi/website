@@ -22,6 +22,13 @@
       "when": 1795800776438,
       "tag": "0004_system_logs_environment",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796514000000,
+      "tag": "0005_camera_team_azure_group",
+      "breakpoints": true
     }
   ]
 }

@@ -2487,6 +2487,8 @@ export const camera_requests = pgTable("camera_requests", {
 	end_time: time(),
 	proposed_photographer_id: uuid(),
 	assigned_photographer_id: uuid(),
+	proposed_photographer_user_id: uuid(),
+	assigned_photographer_user_id: uuid(),
 	note: varchar({ length: 500 }),
 	note_admin: varchar({ length: 500 }),
 	status: varchar({ length: 12 }).default('requested').notNull(),
@@ -2515,6 +2517,16 @@ export const camera_requests = pgTable("camera_requests", {
 			columns: [table.assigned_photographer_id],
 			foreignColumns: [camera_photographers.id],
 			name: "camera_requests_assigned_photographer_fk"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.proposed_photographer_user_id],
+			foreignColumns: [directus_users.id],
+			name: "camera_requests_proposed_photographer_user_fk"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.assigned_photographer_user_id],
+			foreignColumns: [directus_users.id],
+			name: "camera_requests_assigned_photographer_user_fk"
 		}).onDelete("set null"),
 	check("camera_requests_status_check", sql`${table.status} IN ('requested', 'approved', 'rejected', 'cancelled')`),
 	check("camera_requests_period_check", sql`${table.end_date} >= ${table.start_date}`),

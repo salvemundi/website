@@ -1,28 +1,27 @@
 'use server';
 
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { db, schema } from '@salvemundi/db';
 import { and, eq, ilike, isNull, lte, gte, ne, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
-    addCameraPhotographerSchema,
     handoutCameraSchema,
     returnCameraSchema,
-    updateCameraPhotographerSchema,
     saveCameraRequestSchema,
     type CameraMemberOption,
 } from '@salvemundi/validations';
 import { periodsOverlap } from '@/shared/lib/camera-period';
 import { formatMailPeriod, getUserMailInfo, sendCameraMail } from '@/server/utils/camera-mail';
+import { getCameraTeamMemberByUserIdDb } from '@/server/queries/camera/beheer-camera.queries';
 import { safeConsoleError } from '@/server/utils/logger';
 
 type Result = { success: true } | { success: false; error: string };
 
 const GENERIC_ERROR = 'Er ging iets mis. Probeer het later opnieuw.';
-const uuidSchema = z.string().uuid();
 
-function revalidate() {
+function revalidate(): void {
     revalidatePath('/beheer/camera');
     revalidatePath('/camera');
 }
@@ -32,23 +31,12 @@ const DECISION_LABEL = { approved: 'goedgekeurd', rejected: 'afgewezen', cancell
 async function notifyDecision(
     request: typeof schema.camera_requests.$inferSelect,
     status: 'approved' | 'rejected' | 'cancelled',
-    photographerId: string | null,
+    photographerName: string | null,
     note: string | null,
-) {
+): Promise<void> {
     try {
         const requester = await getUserMailInfo(request.requester_id);
         if (!requester?.email) return;
-
-        let photographer: string | null = null;
-        if (photographerId) {
-            const rows = await db
-                .select({ first_name: schema.directus_users.first_name, last_name: schema.directus_users.last_name })
-                .from(schema.camera_photographers)
-                .leftJoin(schema.directus_users, eq(schema.camera_photographers.user_id, schema.directus_users.id))
-                .where(eq(schema.camera_photographers.id, photographerId))
-                .limit(1);
-            if (rows.length > 0) photographer = `${rows[0].first_name ?? ''} ${rows[0].last_name ?? ''}`.trim() || null;
-        }
 
         await sendCameraMail(requester.email, 'camera-request-decision', {
             name: requester.name,
@@ -56,7 +44,7 @@ async function notifyDecision(
             statusLabel: DECISION_LABEL[status],
             eventName: request.event_name,
             period: formatMailPeriod(request),
-            photographer,
+            photographer: photographerName,
             note,
         });
     } catch (error) {
@@ -64,15 +52,17 @@ async function notifyDecision(
     }
 }
 
-/** Beslissing, toegewezen fotograaf en opmerking van het beheer opslaan. */
-export async function saveCameraRequestAction(input: unknown): Promise<Result> {
-    await requireBeheerFeature('camera');
-
-    const parsed = saveCameraRequestSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
-    const data = parsed.data;
-
-    try {
+const executeSaveCameraRequest = withBeheerAction({
+    actionName: 'beheer-camera.saveCameraRequest',
+    feature: 'camera',
+    schema: saveCameraRequestSchema,
+    validationErrorMessage: 'Ongeldige invoer',
+    fallbackErrorMessage: GENERIC_ERROR,
+    audit: {
+        action: 'camera.request.updated',
+        failureAction: 'camera.request.update_failed',
+    },
+    handler: async (data, ctx): Promise<Result> => {
         const found = await db
             .select()
             .from(schema.camera_requests)
@@ -81,13 +71,11 @@ export async function saveCameraRequestAction(input: unknown): Promise<Result> {
         if (found.length === 0) return { success: false, error: 'Aanvraag niet gevonden.' };
         const request = found[0];
 
-        if (data.assigned_photographer_id) {
-            const p = await db
-                .select({ id: schema.camera_photographers.id })
-                .from(schema.camera_photographers)
-                .where(eq(schema.camera_photographers.id, data.assigned_photographer_id))
-                .limit(1);
-            if (p.length === 0) return { success: false, error: 'Deze fotograaf is niet toegelaten.' };
+        let assignedPhotographerName: string | null = null;
+        if (data.assigned_photographer_user_id) {
+            const member = await getCameraTeamMemberByUserIdDb(data.assigned_photographer_user_id);
+            if (!member) return { success: false, error: 'Deze fotograaf is geen lid van het Camera-team.' };
+            assignedPhotographerName = member.name;
         }
 
         // De camera kan niet aan twee aanvragen tegelijk worden goedgekeurd.
@@ -112,12 +100,28 @@ export async function saveCameraRequestAction(input: unknown): Promise<Result> {
             }
         }
 
+        ctx.setAudit({
+            resource: { type: 'camera_request', id: request.id, label: request.event_name },
+            before: {
+                status: request.status,
+                photo_status: request.photo_status,
+                assigned_photographer_user_id: request.assigned_photographer_user_id,
+                note_admin: request.note_admin,
+            },
+            after: {
+                status: data.status,
+                photo_status: data.photo_status,
+                assigned_photographer_user_id: data.assigned_photographer_user_id,
+                note_admin: data.note_admin,
+            },
+        });
+
         await db
             .update(schema.camera_requests)
             .set({
                 status: data.status,
                 photo_status: data.photo_status,
-                assigned_photographer_id: data.assigned_photographer_id,
+                assigned_photographer_user_id: data.assigned_photographer_user_id,
                 note_admin: data.note_admin,
                 updated_at: new Date().toISOString(),
             })
@@ -127,60 +131,18 @@ export async function saveCameraRequestAction(input: unknown): Promise<Result> {
 
         // Aanvrager mailen als de beslissing is veranderd (niet bij alleen een foto-status of opmerking).
         if (data.status !== 'requested' && data.status !== request.status) {
-            await notifyDecision(request, data.status, data.assigned_photographer_id, data.note_admin);
+            await notifyDecision(request, data.status, assignedPhotographerName, data.note_admin);
         }
         return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-camera.actions.ts][saveCameraRequestAction] Error:', error);
-        return { success: false, error: GENERIC_ERROR };
-    }
+    },
+});
+
+/** Beslissing, toegewezen fotograaf en opmerking van het beheer opslaan. */
+export async function saveCameraRequestAction(input: unknown): Promise<Result> {
+    return executeSaveCameraRequest(input);
 }
 
-export async function addCameraPhotographerAction(input: unknown): Promise<Result> {
-    await requireBeheerFeature('camera');
-
-    const parsed = addCameraPhotographerSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
-    const data = parsed.data;
-
-    try {
-        const existing = await db
-            .select({ id: schema.camera_photographers.id })
-            .from(schema.camera_photographers)
-            .where(eq(schema.camera_photographers.user_id, data.user_id))
-            .limit(1);
-        if (existing.length > 0) return { success: false, error: 'Dit lid is al toegelaten als fotograaf.' };
-
-        await db.insert(schema.camera_photographers).values({
-            user_id: data.user_id,
-            route: data.route,
-            experienced: data.experienced,
-            note: data.note,
-        });
-
-        revalidate();
-        return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-camera.actions.ts][addCameraPhotographerAction] Error:', error);
-        return { success: false, error: GENERIC_ERROR };
-    }
-}
-
-export async function removeCameraPhotographerAction(id: string): Promise<Result> {
-    await requireBeheerFeature('camera');
-    if (!uuidSchema.safeParse(id).success) return { success: false, error: 'Ongeldige fotograaf.' };
-
-    try {
-        await db.delete(schema.camera_photographers).where(eq(schema.camera_photographers.id, id));
-        revalidate();
-        return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-camera.actions.ts][removeCameraPhotographerAction] Error:', error);
-        return { success: false, error: GENERIC_ERROR };
-    }
-}
-
-/** Actieve leden zoeken om als fotograaf toe te voegen. */
+/** Actieve leden zoeken om als aanvrager van een aanvraag te koppelen. */
 export async function searchCameraMembersAction(query: string): Promise<CameraMemberOption[]> {
     await requireBeheerFeature('camera');
 
@@ -213,17 +175,22 @@ export async function searchCameraMembersAction(query: string): Promise<CameraMe
     }
 }
 
-/** Camera meegeven aan de aanvrager van een goedgekeurde aanvraag. */
-export async function handoutCameraAction(input: unknown): Promise<Result> {
-    await requireBeheerFeature('camera');
-
-    const parsed = handoutCameraSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
-    const data = parsed.data;
-
-    try {
+const executeHandoutCamera = withBeheerAction({
+    actionName: 'beheer-camera.handoutCamera',
+    feature: 'camera',
+    schema: handoutCameraSchema,
+    validationErrorMessage: 'Ongeldige invoer',
+    fallbackErrorMessage: GENERIC_ERROR,
+    audit: {
+        action: 'camera.loan.created',
+        failureAction: 'camera.loan.create_failed',
+    },
+    handler: async (data, ctx): Promise<Result> => {
         const found = await db
-            .select({ status: schema.camera_requests.status })
+            .select({
+                status: schema.camera_requests.status,
+                event_name: schema.camera_requests.event_name,
+            })
             .from(schema.camera_requests)
             .where(eq(schema.camera_requests.id, data.request_id))
             .limit(1);
@@ -253,29 +220,61 @@ export async function handoutCameraAction(input: unknown): Promise<Result> {
             .limit(1);
         if (existing.length > 0) return { success: false, error: 'Deze aanvraag is al meegegeven.' };
 
-        await db.insert(schema.camera_loans).values({
-            request_id: data.request_id,
-            checklist: data.checklist,
-            handout_note: data.note,
+        const [created] = await db
+            .insert(schema.camera_loans)
+            .values({
+                request_id: data.request_id,
+                checklist: data.checklist,
+                handout_note: data.note,
+            })
+            .returning({ id: schema.camera_loans.id });
+
+        ctx.setAudit({
+            resource: { type: 'camera_loan', id: created.id, label: found[0].event_name },
+            after: {
+                request_id: data.request_id,
+                checklist: data.checklist,
+                handout_note: data.note,
+            },
         });
 
         revalidate();
         return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-camera.actions.ts][handoutCameraAction] Error:', error);
-        return { success: false, error: GENERIC_ERROR };
-    }
+    },
+});
+
+/** Camera meegeven aan de aanvrager van een goedgekeurde aanvraag. */
+export async function handoutCameraAction(input: unknown): Promise<Result> {
+    return executeHandoutCamera(input);
 }
 
-/** Terugbrengen van de camera registreren. */
-export async function returnCameraAction(input: unknown): Promise<Result> {
-    await requireBeheerFeature('camera');
+const executeReturnCamera = withBeheerAction({
+    actionName: 'beheer-camera.returnCamera',
+    feature: 'camera',
+    schema: returnCameraSchema,
+    validationErrorMessage: 'Ongeldige invoer',
+    fallbackErrorMessage: GENERIC_ERROR,
+    audit: {
+        action: 'camera.loan.returned',
+        failureAction: 'camera.loan.return_failed',
+    },
+    handler: async (data, ctx): Promise<Result> => {
+        const existing = await db
+            .select({
+                id: schema.camera_loans.id,
+                returned_on: schema.camera_loans.returned_on,
+                condition_on_return: schema.camera_loans.condition_on_return,
+                event_name: schema.camera_requests.event_name,
+            })
+            .from(schema.camera_loans)
+            .innerJoin(schema.camera_requests, eq(schema.camera_loans.request_id, schema.camera_requests.id))
+            .where(eq(schema.camera_loans.id, data.id))
+            .limit(1);
 
-    const parsed = returnCameraSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
-    const data = parsed.data;
+        if (existing.length === 0 || existing[0].returned_on !== null) {
+            return { success: false, error: 'Deze uitleen is al afgerond of bestaat niet.' };
+        }
 
-    try {
         const updated = await db
             .update(schema.camera_loans)
             .set({ returned_on: data.returned_on, condition_on_return: data.condition })
@@ -283,63 +282,75 @@ export async function returnCameraAction(input: unknown): Promise<Result> {
             .returning({ id: schema.camera_loans.id });
         if (updated.length === 0) return { success: false, error: 'Deze uitleen is al afgerond of bestaat niet.' };
 
-        revalidate();
-        return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-camera.actions.ts][returnCameraAction] Error:', error);
-        return { success: false, error: GENERIC_ERROR };
-    }
-}
-
-export async function updateCameraPhotographerAction(input: unknown): Promise<Result> {
-    await requireBeheerFeature('camera');
-
-    const parsed = updateCameraPhotographerSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
-    const data = parsed.data;
-
-    try {
-        const updated = await db
-            .update(schema.camera_photographers)
-            .set({ admitted_on: data.admitted_on, route: data.route, experienced: data.experienced, note: data.note })
-            .where(eq(schema.camera_photographers.id, data.id))
-            .returning({ id: schema.camera_photographers.id });
-        if (updated.length === 0) return { success: false, error: 'Fotograaf niet gevonden.' };
+        ctx.setAudit({
+            resource: { type: 'camera_loan', id: data.id, label: existing[0].event_name },
+            before: { returned_on: null, condition_on_return: existing[0].condition_on_return },
+            after: { returned_on: data.returned_on, condition_on_return: data.condition },
+        });
 
         revalidate();
         return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-camera.actions.ts][updateCameraPhotographerAction] Error:', error);
-        return { success: false, error: GENERIC_ERROR };
-    }
+    },
+});
+
+/** Terugbrengen van de camera registreren. */
+export async function returnCameraAction(input: unknown): Promise<Result> {
+    return executeReturnCamera(input);
 }
+
+const updateCameraRequesterSchema = z.object({
+    requestId: z.string().uuid(),
+    userId: z.string().uuid(),
+});
+
+const executeUpdateCameraRequester = withBeheerAction({
+    actionName: 'beheer-camera.updateCameraRequester',
+    feature: 'camera',
+    schema: updateCameraRequesterSchema,
+    validationErrorMessage: 'Ongeldige invoer.',
+    fallbackErrorMessage: GENERIC_ERROR,
+    audit: {
+        action: 'camera.request.requester_updated',
+        failureAction: 'camera.request.requester_update_failed',
+    },
+    handler: async ({ requestId, userId }, ctx): Promise<Result> => {
+        const [user, requestRows] = await Promise.all([
+            db
+                .select({ id: schema.directus_users.id })
+                .from(schema.directus_users)
+                .where(eq(schema.directus_users.id, userId))
+                .limit(1),
+            db
+                .select({
+                    id: schema.camera_requests.id,
+                    event_name: schema.camera_requests.event_name,
+                    requester_id: schema.camera_requests.requester_id,
+                })
+                .from(schema.camera_requests)
+                .where(eq(schema.camera_requests.id, requestId))
+                .limit(1),
+        ]);
+
+        if (user.length === 0) return { success: false, error: 'Lid niet gevonden.' };
+        if (requestRows.length === 0) return { success: false, error: 'Aanvraag niet gevonden.' };
+
+        ctx.setAudit({
+            resource: { type: 'camera_request', id: requestId, label: requestRows[0].event_name },
+            before: { requester_id: requestRows[0].requester_id },
+            after: { requester_id: userId },
+        });
+
+        await db
+            .update(schema.camera_requests)
+            .set({ requester_id: userId, updated_at: new Date().toISOString() })
+            .where(eq(schema.camera_requests.id, requestId));
+
+        revalidate();
+        return { success: true };
+    },
+});
 
 /** De aanvrager van een aanvraag wijzigen (bijvoorbeeld na een import of een handmatig toegevoegde aanvraag). */
 export async function updateCameraRequesterAction(requestId: string, userId: string): Promise<Result> {
-    await requireBeheerFeature('camera');
-    if (!uuidSchema.safeParse(requestId).success || !uuidSchema.safeParse(userId).success) {
-        return { success: false, error: 'Ongeldige invoer.' };
-    }
-
-    try {
-        const user = await db
-            .select({ id: schema.directus_users.id })
-            .from(schema.directus_users)
-            .where(eq(schema.directus_users.id, userId))
-            .limit(1);
-        if (user.length === 0) return { success: false, error: 'Lid niet gevonden.' };
-
-        const updated = await db
-            .update(schema.camera_requests)
-            .set({ requester_id: userId, updated_at: new Date().toISOString() })
-            .where(eq(schema.camera_requests.id, requestId))
-            .returning({ id: schema.camera_requests.id });
-        if (updated.length === 0) return { success: false, error: 'Aanvraag niet gevonden.' };
-
-        revalidate();
-        return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-camera.actions.ts][updateCameraRequesterAction] Error:', error);
-        return { success: false, error: GENERIC_ERROR };
-    }
+    return executeUpdateCameraRequester({ requestId, userId });
 }

@@ -40,7 +40,7 @@ export const createCameraRequestSchema = z
         start_time: optionalTime,
         end_date: dateString,
         end_time: optionalTime,
-        proposed_photographer_id: z
+        proposed_photographer_user_id: z
             .string()
             .uuid()
             .nullish()
@@ -102,7 +102,7 @@ export const saveCameraRequestSchema = z.object({
     id: z.string().uuid(),
     status: z.enum(CAMERA_REQUEST_STATUSES),
     photo_status: z.enum(CAMERA_PHOTO_STATUSES).default('not_started'),
-    assigned_photographer_id: z
+    assigned_photographer_user_id: z
         .string()
         .uuid()
         .nullish()
@@ -112,44 +112,17 @@ export const saveCameraRequestSchema = z.object({
 });
 export type SaveCameraRequestInput = z.output<typeof saveCameraRequestSchema>;
 
-export const addCameraPhotographerSchema = z.object({
-    user_id: z.string().uuid('Kies een lid'),
-    route: optionalText(100),
-    experienced: z.boolean().default(false),
-    note: optionalText(300),
-});
-export const updateCameraPhotographerSchema = z.object({
-    id: z.string().uuid(),
-    admitted_on: dateString,
-    route: optionalText(100),
-    experienced: z.boolean(),
-    note: optionalText(300),
-});
-export type UpdateCameraPhotographerInput = z.output<typeof updateCameraPhotographerSchema>;
-
-export type AddCameraPhotographerInput = z.output<typeof addCameraPhotographerSchema>;
-
 export interface CameraBeheerRequest extends CameraRequestSummary {
     requester_name: string;
     requester_email: string | null;
     note: string | null;
-    proposed_photographer_id: string | null;
-    assigned_photographer_id: string | null;
+    proposed_photographer_user_id: string | null;
+    assigned_photographer_user_id: string | null;
     /** Overlapt met een andere actieve (aangevraagd/goedgekeurd) aanvraag. */
     overlap: boolean;
     /** Omschrijving van de aanvragen waarmee deze overlapt (voor de tooltip). */
     overlaps_with: string[];
     created_at: string | null;
-}
-
-export interface CameraBeheerPhotographer {
-    id: string;
-    user_id: string;
-    name: string;
-    admitted_on: string;
-    route: string | null;
-    experienced: boolean;
-    note: string | null;
 }
 
 export interface CameraMemberOption {
