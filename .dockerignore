@@ -1,17 +1,57 @@
-node_modules
-.git
-.github
-*.log
-dist
-.next
+# Dependencies & build outputs
+**/node_modules
+**/.next
+**/dist
+out
+build
 .turbo
 .vercel
+.unlighthouse
 *.tsbuildinfo
-infrastructure
-Docs
-README.md
-LICENSE
+
+# Environment files (inclusief .env.example)
+**/.env
+**/.env.*
+
+# Version control, CI & IDE
+.git
+.github
+.gitignore
+.dockerignore
+.vscode
+.DS_Store
+
+# Docs & tekstbestanden
+**/*.md
 *.txt
-.env
-.env.*
-!.env.example
+LICENSE
+Docs
+
+# Tests & test-artifacts
+tests
+**/test
+**/__tests__
+**/*.test.*
+**/*.spec.*
+playwright-report
+test-results
+apps/frontend/playwright
+apps/frontend/playwright.config.*
+apps/frontend/e2e
+
+# Niet-container mappen & lokale dev/tooling
+infrastructure
+apps/mobile
+docker-compose*.yml
+tmp
+scratch
+scripts
+packages/db/dev
+packages/db/scripts
+eslint*.mjs
+**/eslint.config.*
+knip.config.*
+*.log
+.eslintcache
+.stylelintcache
+.prettiercache
