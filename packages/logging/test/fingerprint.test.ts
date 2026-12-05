@@ -81,4 +81,26 @@ describe('buildFingerprint', () => {
     expect(fp2).toMatch(/^[0-9a-f]{64}$/);
     expect(elapsedMs).toBeLessThan(100);
   });
+
+  it('normalizes Next.js static chunk hashes so chunk load errors on the same route share one fingerprint', () => {
+    const fpChunkA = buildFingerprint({
+      action: 'frontend.client_error.chunk_load',
+      domain: 'frontend',
+      resourceType: 'route',
+      resourceId: '/activiteiten/bierproeverij',
+      message: 'Failed to load chunk /_next/static/chunks/0k372y4iizcge.js from module 42',
+    });
+    const fpChunkB = buildFingerprint({
+      action: 'frontend.client_error.chunk_load',
+      domain: 'frontend',
+      resourceType: 'route',
+      resourceId: '/activiteiten/bierproeverij',
+      message: 'Failed to load chunk /_next/static/chunks/0rte2q45prb73.js from module 99',
+    });
+
+    expect(fpChunkA).toBe(fpChunkB);
+    expect(
+      normalizeFingerprintMessage('Failed to load chunk /_next/static/chunks/turbopack-077hmtqrhcoji.js')
+    ).toBe('failed to load chunk /_next/static/chunks/<chunk>');
+  });
 });
