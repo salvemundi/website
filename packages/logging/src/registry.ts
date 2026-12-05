@@ -668,6 +668,161 @@ export const EVENT_REGISTRY = {
     'admin_feature_flag_toggled',
     'Feature flag gewijzigd'
   ),
+
+  // 70-86: Committee admin actions, member failure alerts, and user-facing frontend/server errors
+  'commissies.committee.updated': defineEvent(
+    'commissies.committee.updated',
+    'audit',
+    'commissies',
+    'info',
+    'success',
+    'admin_committee_updated',
+    'Commissiegegevens bijgewerkt'
+  ),
+  'commissies.committee.update_failed': defineEvent(
+    'commissies.committee.update_failed',
+    'alert',
+    'commissies',
+    'error',
+    'failure',
+    'admin_committee_update_failed',
+    'Bijwerken van commissiegegevens mislukt'
+  ),
+  'commissies.member.added': defineEvent(
+    'commissies.member.added',
+    'audit',
+    'commissies',
+    'info',
+    'success',
+    'admin_committee_member_added',
+    'Lid toegevoegd aan commissie'
+  ),
+  'commissies.member.add_failed': defineEvent(
+    'commissies.member.add_failed',
+    'alert',
+    'commissies',
+    'error',
+    'failure',
+    'admin_committee_member_add_failed',
+    'Toevoegen van commissielid mislukt'
+  ),
+  'commissies.member.removed': defineEvent(
+    'commissies.member.removed',
+    'audit',
+    'commissies',
+    'warning',
+    'success',
+    'admin_committee_member_removed',
+    'Lid verwijderd uit commissie'
+  ),
+  'commissies.member.remove_failed': defineEvent(
+    'commissies.member.remove_failed',
+    'alert',
+    'commissies',
+    'error',
+    'failure',
+    'admin_committee_member_remove_failed',
+    'Verwijderen van commissielid mislukt'
+  ),
+  'commissies.leader.updated': defineEvent(
+    'commissies.leader.updated',
+    'audit',
+    'commissies',
+    'info',
+    'success',
+    'admin_committee_leader_updated',
+    'Commissieleider-status gewijzigd'
+  ),
+  'commissies.leader.update_failed': defineEvent(
+    'commissies.leader.update_failed',
+    'alert',
+    'commissies',
+    'error',
+    'failure',
+    'admin_committee_leader_update_failed',
+    'Wijzigen van commissieleider-status mislukt'
+  ),
+  'leden.membership.renew_failed': defineEvent(
+    'leden.membership.renew_failed',
+    'alert',
+    'leden',
+    'error',
+    'failure',
+    'admin_membership_renew_failed',
+    'Handmatig verlengen van lidmaatschap mislukt'
+  ),
+  'leden.azure_membership.provision_failed': defineEvent(
+    'leden.azure_membership.provision_failed',
+    'alert',
+    'leden',
+    'error',
+    'failure',
+    'admin_azure_provisioning_failed',
+    'Aanmaken van Azure-lidmaatschap mislukt'
+  ),
+  'leden.profile.update_failed': defineEvent(
+    'leden.profile.update_failed',
+    'alert',
+    'leden',
+    'error',
+    'failure',
+    'admin_member_profile_update_failed',
+    'Bijwerken van lidprofiel mislukt'
+  ),
+  'frontend.client_error.runtime': defineEvent(
+    'frontend.client_error.runtime',
+    'alert',
+    'frontend',
+    'error',
+    'failure',
+    'client_runtime_error',
+    'Client runtime-fout opgetreden'
+  ),
+  'frontend.client_error.boundary': defineEvent(
+    'frontend.client_error.boundary',
+    'alert',
+    'frontend',
+    'error',
+    'failure',
+    'client_error_boundary',
+    'Client error-boundary geactiveerd'
+  ),
+  'frontend.client_error.unhandled_rejection': defineEvent(
+    'frontend.client_error.unhandled_rejection',
+    'alert',
+    'frontend',
+    'error',
+    'failure',
+    'client_unhandled_rejection',
+    'Onafgevangen Promise-fout op client'
+  ),
+  'frontend.client_error.chunk_load': defineEvent(
+    'frontend.client_error.chunk_load',
+    'alert',
+    'frontend',
+    'error',
+    'failure',
+    'client_chunk_load_error',
+    'Client-chunk kon niet geladen worden'
+  ),
+  'systeem.server.error': defineEvent(
+    'systeem.server.error',
+    'alert',
+    'systeem',
+    'error',
+    'failure',
+    'system_server_error',
+    'Onafgevangen serverfout bij verzoek'
+  ),
+  'systeem.action.error': defineEvent(
+    'systeem.action.error',
+    'alert',
+    'systeem',
+    'error',
+    'failure',
+    'system_action_error',
+    'Onverwachte fout in server-actie'
+  ),
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventAction = keyof typeof EVENT_REGISTRY;

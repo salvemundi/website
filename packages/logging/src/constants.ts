@@ -3,6 +3,7 @@ export const LOG_STREAMS = ['alert', 'audit', 'health', 'telemetry'] as const;
 export const LOG_DOMAINS = [
   'auth',
   'leden',
+  'commissies',
   'activiteiten',
   'reis',
   'webshop',
@@ -10,6 +11,7 @@ export const LOG_DOMAINS = [
   'mail',
   'sync',
   'vacatures',
+  'frontend',
   'systeem',
 ] as const;
 

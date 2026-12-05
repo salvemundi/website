@@ -17,7 +17,7 @@ import { db } from '@/lib/database/db';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
-type AuditMap = { [key: string]: unknown };
+export type AuditMap = { [key: string]: unknown };
 
 export interface FrontendLogDiff {
     before: AuditMap;
