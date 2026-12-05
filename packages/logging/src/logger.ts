@@ -1,5 +1,5 @@
 import { system_logs } from '@salvemundi/db/schema';
-import { DEFAULT_MAX_PAYLOAD_BYTES } from './constants';
+import { DEFAULT_MAX_PAYLOAD_BYTES, normalizeLogEnvironment } from './constants';
 import { computeDiff } from './diff';
 import { buildFingerprint } from './fingerprint';
 import { getEventDefinition, normalizeLegacyStatus } from './registry';
@@ -127,7 +127,7 @@ function sanitizeDiff(diff: LogDiff | null | undefined): LogDiff | null {
   };
 }
 
-export async function logEvent(input: LogEventInput, db?: DatabaseClient): Promise<void> {
+export async function logEvent(input: LogEventInput, db?: DatabaseClient): Promise<boolean> {
   try {
     const def = getEventDefinition(input.action);
 
@@ -205,7 +205,7 @@ export async function logEvent(input: LogEventInput, db?: DatabaseClient): Promi
         128
       );
 
-    const environment = truncateField(process.env.ENV_NAME, 32);
+    const environment = normalizeLogEnvironment(process.env.ENV_NAME);
     const legacyPayloadRaw: Record<string, unknown> = {
       ...(metadata ?? {}),
       ...(input.payload ?? {}),
@@ -242,8 +242,10 @@ export async function logEvent(input: LogEventInput, db?: DatabaseClient): Promi
       diff,
       metadata,
     });
+    return true;
   } catch (err: unknown) {
     writeStderr(`logEvent(${input.action}) failed`, err);
+    return false;
   }
 }
 

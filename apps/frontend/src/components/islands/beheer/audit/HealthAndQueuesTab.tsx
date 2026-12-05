@@ -30,8 +30,8 @@ interface HealthAndQueuesTabProps {
     stats?: LoggingStats | null;
     initialSignups: PendingSignup[];
     manualApproval: boolean;
-    initialHealthLogs: SystemLog[];
-    initialHealthTotal: number;
+    initialHealthLogs?: SystemLog[];
+    initialHealthTotal?: number;
     availableDomains?: string[];
     onSelectLog: (log: SystemLog) => void;
     onPendingChanged: (count: number) => void;

@@ -1,7 +1,8 @@
 export type ClientErrorSource =
     | 'error-boundary'
     | 'window-error'
-    | 'unhandled-rejection';
+    | 'unhandled-rejection'
+    | 'console-error';
 
 export interface ReportClientErrorInput {
     source: ClientErrorSource;
@@ -17,6 +18,13 @@ export interface ReportClientErrorInput {
     autoReloaded?: boolean;
 }
 
+export interface ReportableConsoleError {
+    error?: unknown;
+    name?: string;
+    message: string;
+    stack?: string | null;
+}
+
 interface ExtractedErrorDetails {
     name: string;
     message: string;
@@ -25,10 +33,11 @@ interface ExtractedErrorDetails {
 }
 
 const CHUNK_RELOAD_STORAGE_KEY = 'sm_chunk_reload_guard';
+const SESSION_REPORTED_KEYS_STORAGE_KEY = 'sm_client_error_keys_v1';
 const CHUNK_RELOAD_COOLDOWN_MS = 60_000;
 const CHUNK_RELOAD_DELAY_MS = 650;
 const DEDUPE_WINDOW_MS = 30_000;
-const MAX_REPORTS_PER_PAGE = 25;
+const MAX_UNIQUE_REPORTS_PER_SESSION = 10;
 
 const EXTENSION_PREFIXES = [
     'chrome-extension://',
@@ -38,9 +47,12 @@ const EXTENSION_PREFIXES = [
     'edge-extension://',
 ] as const;
 
+const EXTERNAL_HTTP_URL_REGEX = /https?:\/\/[^\s)'"`]+/gi;
+
 const recentReportTimestamps = new Map<string, number>();
-let totalReportsSent = 0;
+const sessionReportedKeys = new Set<string>();
 let reloadScheduled = false;
+let isReportingClientError = false;
 
 function truncateText(value: string | null | undefined, maxLength: number): string | null {
     if (!value) {
@@ -164,6 +176,67 @@ function extractQueryParamNames(rawHref: string | null | undefined): string[] {
     }
 }
 
+function normalizeOrigin(rawOrigin: string | null | undefined): string | null {
+    if (!rawOrigin) {
+        return null;
+    }
+    try {
+        return new URL(rawOrigin).origin.toLowerCase();
+    } catch {
+        return null;
+    }
+}
+
+function hasOwnAppFrame(stack: string | null | undefined, appOrigin: string | null): boolean {
+    if (!stack) {
+        return false;
+    }
+    const lowerStack = stack.toLowerCase();
+    if (lowerStack.includes('/_next/')) {
+        return true;
+    }
+    if (appOrigin && lowerStack.includes(appOrigin)) {
+        return true;
+    }
+    return false;
+}
+
+function isThirdPartyOriginError(
+    filename: string | null | undefined,
+    stack: string | null | undefined,
+    appOrigin: string | null
+): boolean {
+    if (!appOrigin) {
+        return false;
+    }
+
+    if (filename) {
+        const trimmed = filename.trim();
+        if (/^https?:\/\//i.test(trimmed)) {
+            const fileOrigin = normalizeOrigin(trimmed);
+            if (fileOrigin && fileOrigin !== appOrigin && !hasOwnAppFrame(stack, appOrigin)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (stack && !hasOwnAppFrame(stack, appOrigin)) {
+        const matches = stack.match(EXTERNAL_HTTP_URL_REGEX);
+        if (matches && matches.length > 0) {
+            const hasOnlyExternalOrigins = matches.every((rawUrl) => {
+                const urlOrigin = normalizeOrigin(rawUrl);
+                return urlOrigin !== null && urlOrigin !== appOrigin;
+            });
+            if (hasOnlyExternalOrigins) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 export function isChunkLoadError(errorOrMessage: unknown, filename?: string | null): boolean {
     const details = extractErrorDetails(errorOrMessage);
     const lowerName = details.name.toLowerCase();
@@ -202,7 +275,14 @@ export function isIgnorableClientError(input: {
     digest?: string | null;
     filename?: string | null;
     stack?: string | null;
+    source?: ClientErrorSource;
+    isOffline?: boolean;
+    appOrigin?: string | null;
 }): boolean {
+    if (input.isOffline) {
+        return true;
+    }
+
     const lowerMessage = input.message.trim().toLowerCase();
     const lowerName = (input.name ?? '').trim().toLowerCase();
     const digest = (input.digest ?? '').trim();
@@ -210,6 +290,14 @@ export function isIgnorableClientError(input: {
     const lowerStack = (input.stack ?? '').trim().toLowerCase();
 
     if (!lowerMessage) {
+        return true;
+    }
+
+    if (lowerMessage.includes('/api/client-errors')) {
+        return true;
+    }
+
+    if (input.source === 'console-error' && lowerMessage.startsWith('warning:')) {
         return true;
     }
 
@@ -255,7 +343,118 @@ export function isIgnorableClientError(input: {
         return true;
     }
 
+    const resolvedOrigin = normalizeOrigin(
+        input.appOrigin ?? (typeof window !== 'undefined' ? window.location.origin : null)
+    );
+    if (isThirdPartyOriginError(input.filename, input.stack, resolvedOrigin)) {
+        return true;
+    }
+
     return false;
+}
+
+export function extractReportableConsoleError(
+    args: unknown[],
+    appOrigin?: string | null
+): ReportableConsoleError | null {
+    if (args.length === 0) {
+        return null;
+    }
+
+    const firstArg = args[0];
+    if (typeof firstArg === 'string') {
+        const trimmed = firstArg.trim();
+        if (
+            trimmed.startsWith('Warning:') ||
+            trimmed.startsWith('React will try to recreate') ||
+            trimmed.includes('/api/client-errors')
+        ) {
+            return null;
+        }
+    }
+
+    const errorArg = args.find((arg): arg is Error => arg instanceof Error);
+    if (errorArg) {
+        const prefix = typeof firstArg === 'string' && firstArg.trim().length > 0 ? firstArg.trim() : null;
+        const message = prefix && !errorArg.message.includes(prefix)
+            ? `${prefix}: ${errorArg.message || errorArg.name}`
+            : errorArg.message || errorArg.name || 'Client console error';
+        return {
+            error: errorArg,
+            name: errorArg.name || 'Error',
+            message,
+            stack: typeof errorArg.stack === 'string' ? errorArg.stack : null,
+        };
+    }
+
+    const normalizedOrigin = normalizeOrigin(
+        appOrigin ?? (typeof window !== 'undefined' ? window.location.origin : null)
+    );
+
+    for (const arg of args) {
+        if (typeof arg === 'object' && arg !== null) {
+            const candidate = arg as ErrorCandidate;
+            if (typeof candidate.stack === 'string' && hasOwnAppFrame(candidate.stack, normalizedOrigin)) {
+                const msg =
+                    typeof candidate.message === 'string' && candidate.message.trim().length > 0
+                        ? candidate.message.trim()
+                        : typeof firstArg === 'string' && firstArg.trim().length > 0
+                          ? firstArg.trim()
+                          : 'Client console error';
+                return {
+                    name: typeof candidate.name === 'string' && candidate.name.trim().length > 0 ? candidate.name : 'Error',
+                    message: msg,
+                    stack: candidate.stack,
+                };
+            }
+        }
+    }
+
+    return null;
+}
+
+function registerSessionErrorKey(dedupeKey: string): boolean {
+    if (sessionReportedKeys.has(dedupeKey)) {
+        return true;
+    }
+
+    let persistedKeys: string[] = Array.from(sessionReportedKeys);
+    try {
+        const raw = window.sessionStorage.getItem(SESSION_REPORTED_KEYS_STORAGE_KEY);
+        if (raw) {
+            const parsed: unknown = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+                persistedKeys = parsed.filter((item): item is string => typeof item === 'string');
+                for (const item of persistedKeys) {
+                    sessionReportedKeys.add(item);
+                }
+            }
+        }
+    } catch {
+        // Fall back to in-memory set if sessionStorage is unavailable
+    }
+
+    if (sessionReportedKeys.has(dedupeKey)) {
+        return true;
+    }
+
+    if (sessionReportedKeys.size >= MAX_UNIQUE_REPORTS_PER_SESSION) {
+        return false;
+    }
+
+    sessionReportedKeys.add(dedupeKey);
+    persistedKeys.push(dedupeKey);
+
+    try {
+        window.sessionStorage.setItem(
+            SESSION_REPORTED_KEYS_STORAGE_KEY,
+            JSON.stringify(persistedKeys.slice(-MAX_UNIQUE_REPORTS_PER_SESSION))
+        );
+    } catch {
+        // Ignore storage quota/privacy errors
+    }
+
+    return true;
 }
 
 export function attemptChunkErrorRecovery(pathnameOverride?: string): boolean {
@@ -307,11 +506,13 @@ export function attemptChunkErrorRecovery(pathnameOverride?: string): boolean {
 }
 
 export function reportClientError(input: ReportClientErrorInput): void {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || isReportingClientError) {
         return;
     }
 
-    if (totalReportsSent >= MAX_REPORTS_PER_PAGE) {
+    const isOffline =
+        typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' && !navigator.onLine;
+    if (isOffline) {
         return;
     }
 
@@ -326,7 +527,18 @@ export function reportClientError(input: ReportClientErrorInput): void {
         return;
     }
 
-    if (isIgnorableClientError({ message, name, digest, filename, stack })) {
+    if (
+        isIgnorableClientError({
+            message,
+            name,
+            digest,
+            filename,
+            stack,
+            source: input.source,
+            isOffline,
+            appOrigin: window.location.origin,
+        })
+    ) {
         return;
     }
 
@@ -341,8 +553,11 @@ export function reportClientError(input: ReportClientErrorInput): void {
         return;
     }
 
+    if (!registerSessionErrorKey(dedupeKey)) {
+        return;
+    }
+
     recentReportTimestamps.set(dedupeKey, now);
-    totalReportsSent += 1;
 
     const queryKeys = extractQueryParamNames(window.location.href);
 
@@ -361,6 +576,7 @@ export function reportClientError(input: ReportClientErrorInput): void {
         autoReloaded: Boolean(input.autoReloaded),
     };
 
+    isReportingClientError = true;
     try {
         void fetch('/api/client-errors', {
             method: 'POST',
@@ -373,5 +589,7 @@ export function reportClientError(input: ReportClientErrorInput): void {
         }).catch(() => undefined);
     } catch {
         // Never allow telemetry failure to disrupt error UI
+    } finally {
+        isReportingClientError = false;
     }
 }

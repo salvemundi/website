@@ -823,6 +823,33 @@ export const EVENT_REGISTRY = {
     'system_action_error',
     'Onverwachte fout in server-actie'
   ),
+  'systeem.server.console_error': defineEvent(
+    'systeem.server.console_error',
+    'telemetry',
+    'systeem',
+    'error',
+    'failure',
+    'system_console_error',
+    'Serverfout gelogd'
+  ),
+  'frontend.client_error.console_error': defineEvent(
+    'frontend.client_error.console_error',
+    'telemetry',
+    'frontend',
+    'error',
+    'failure',
+    'client_console_error',
+    'Client console-fout opgetreden'
+  ),
+  'infra.redis.circuit_opened': defineEvent(
+    'infra.redis.circuit_opened',
+    'alert',
+    'infra',
+    'critical',
+    'failure',
+    'infra_redis_circuit_opened',
+    'Redis circuit breaker geopend'
+  ),
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventAction = keyof typeof EVENT_REGISTRY;

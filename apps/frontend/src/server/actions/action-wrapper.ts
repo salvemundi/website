@@ -2,12 +2,13 @@ import 'server-only';
 
 import { headers } from 'next/headers';
 import { z } from 'zod';
-import type { EventAction, LogResource } from '@salvemundi/logging';
+import type { EventAction, LogActor, LogImpersonator, LogResource } from '@salvemundi/logging';
 import type { BeheerFeature } from '@/shared/lib/permissions-config';
 import { requireBeheerFeature, type BeheerUser } from '@/server/auth/auth-utils';
 import { sessionService, type ActiveSession } from '@/server/security/SessionService';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import { logFrontendAction, type AuditMap } from '@/server/utils/audit-logger';
+import { dispatchServerTelemetryEvent } from '@/server/utils/error-telemetry';
 import { safeConsoleError } from '@/server/utils/logger';
 
 function isNextControlFlowError(error: unknown): boolean {
@@ -24,21 +25,32 @@ function isNextControlFlowError(error: unknown): boolean {
 async function logActionException(
     actionName: string,
     scope: 'public' | 'member' | 'beheer' | 'public_query' | 'beheer_query',
-    error: unknown
+    error: unknown,
+    actor?: LogActor,
+    impersonatedBy?: LogImpersonator | null
 ): Promise<void> {
     if (isNextControlFlowError(error)) {
         return;
     }
-    await logFrontendAction({
-        action: 'systeem.action.error',
-        resource: {
-            type: 'server_action',
-            id: actionName,
-            label: actionName,
+    await dispatchServerTelemetryEvent(
+        {
+            action: 'systeem.action.error',
+            stream: 'alert',
+            domain: 'systeem',
+            severity: 'error',
+            outcome: 'failure',
+            actor: actor ?? { type: 'system', id: null, label: 'Next.js Server' },
+            impersonatedBy: impersonatedBy ?? null,
+            resource: {
+                type: 'server_action',
+                id: actionName,
+                label: actionName,
+            },
+            error,
+            metadata: { action_scope: scope },
         },
-        error,
-        metadata: { action_scope: scope },
-    });
+        { skipDedupe: true }
+    );
 }
 
 export interface ActionRateLimitOptions {
@@ -121,7 +133,7 @@ export interface MemberActionOptions<TRaw, TParsed, TResult> extends BaseActionO
 
 export interface BeheerActionOptions<TRaw, TParsed, TResult> extends BaseActionOptions<TRaw, TParsed> {
     feature: BeheerFeature;
-    audit?: BeheerActionAuditConfig;
+    audit: BeheerActionAuditConfig | false;
     handler: (input: TParsed, ctx: BeheerActionContext) => Promise<TResult>;
 }
 
@@ -331,8 +343,13 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
         label: options.actionName,
     };
 
+    const auditConfig = options.audit === false ? null : options.audit;
+
     return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> => {
         const auditState: BeheerActionAuditData = {};
+        let resolvedActor: LogActor | undefined;
+        let resolvedImpersonator: LogImpersonator | null = null;
+
         const setAudit = (data: BeheerActionAuditData): void => {
             if (data.resource !== undefined) auditState.resource = data.resource;
             if (data.before !== undefined) auditState.before = data.before;
@@ -344,7 +361,7 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
             }
         };
 
-        const failureAction: EventAction = options.audit?.failureAction ?? 'systeem.action.error';
+        const failureAction: EventAction = auditConfig?.failureAction ?? 'systeem.action.error';
         const logAuditFailure = async (
             errorOrMessage: unknown,
             extraMetadata?: AuditMap
@@ -354,8 +371,28 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
                 auditState.metadata || extraMetadata
                     ? { ...(auditState.metadata ?? {}), ...(extraMetadata ?? {}) }
                     : undefined;
+            if (failureAction === 'systeem.action.error') {
+                await dispatchServerTelemetryEvent(
+                    {
+                        action: failureAction,
+                        stream: 'alert',
+                        domain: 'systeem',
+                        severity: 'error',
+                        outcome: 'failure',
+                        actor: resolvedActor ?? { type: 'system', id: null, label: 'Next.js Server' },
+                        impersonatedBy: resolvedImpersonator,
+                        resource: auditState.resource ?? defaultResource,
+                        ...(isStringError ? { errorMessage: errorOrMessage } : { error: errorOrMessage }),
+                        ...(mergedMetadata ? { metadata: mergedMetadata } : {}),
+                    },
+                    { skipDedupe: true }
+                );
+                return;
+            }
             await logFrontendAction({
                 action: failureAction,
+                actor: resolvedActor,
+                impersonatedBy: resolvedImpersonator,
                 resource: auditState.resource ?? defaultResource,
                 ...(isStringError ? { errorMessage: errorOrMessage } : { error: errorOrMessage }),
                 ...(mergedMetadata ? { metadata: mergedMetadata } : {}),
@@ -371,6 +408,17 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
                 return { success: false, error: message };
             }
 
+            const userLabel =
+                `${beheerAccess.user.first_name || ''} ${beheerAccess.user.last_name || ''}`.trim() ||
+                beheerAccess.user.name ||
+                beheerAccess.user.email;
+            resolvedActor = {
+                type: 'user',
+                id: beheerAccess.user.id,
+                label: userLabel,
+            };
+            resolvedImpersonator = beheerAccess.impersonatedBy;
+
             if (options.rateLimit) {
                 const rateResult = await checkRateLimit(
                     options.rateLimit.key,
@@ -385,7 +433,7 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
 
             const validated = validateInput(rawInput, options.schema, options.mapInput, validationError);
             if (!validated.ok) {
-                if (options.audit && options.audit.logValidationFailure !== false) {
+                if (auditConfig && auditConfig.logValidationFailure !== false) {
                     await logAuditFailure(validated.failure.error, {
                         stage: 'validation',
                         validation_issues: validated.issues,
@@ -403,12 +451,14 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
                 reportFailure: logAuditFailure,
             });
 
-            if (options.audit) {
+            if (auditConfig) {
                 if (isActionFailure(result)) {
                     await logAuditFailure(result.error);
                 } else {
                     await logFrontendAction({
-                        action: options.audit.action,
+                        action: auditConfig.action,
+                        actor: resolvedActor,
+                        impersonatedBy: resolvedImpersonator,
                         resource: auditState.resource ?? defaultResource,
                         before: auditState.before,
                         after: auditState.after,

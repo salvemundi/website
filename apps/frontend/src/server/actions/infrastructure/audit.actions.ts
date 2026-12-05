@@ -7,6 +7,7 @@ import { db, schema } from '@salvemundi/db';
 import {
     AuditSettingsSchema,
     LogDomainSchema,
+    LogEnvironmentFilterSchema,
     LogFilterSchema,
     LogSeveritySchema,
     ResolveAlertSchema,
@@ -14,6 +15,7 @@ import {
     type AlertGroup,
     type AuditSettings,
     type LogDomain,
+    type LogEnvironmentFilter,
     type LogFilterInput,
     type LoggingStats,
     type LogSeverity,
@@ -74,14 +76,18 @@ function actorLabelOf(session: NonNullable<Awaited<ReturnType<typeof checkAuditA
 }
 
 export async function getLoggingOverviewAction(
-    range: OverviewRange = '7d'
+    range: OverviewRange = '7d',
+    environment: LogEnvironmentFilter = 'prod'
 ): Promise<ActionResponse<LoggingStats>> {
     noStore();
     const actor = await checkAuditAccess();
     if (!actor) return { success: false, error: 'Unauthorized' };
 
+    const parsedEnv = LogEnvironmentFilterSchema.safeParse(environment);
+    if (!parsedEnv.success) return { success: false, error: 'Ongeldige omgevingsfilter.' };
+
     try {
-        const stats = await getLoggingOverviewInternal(range);
+        const stats = await getLoggingOverviewInternal(range, parsedEnv.data);
         return { success: true, data: stats };
     } catch (error: unknown) {
         safeConsoleError('[audit.actions.ts][getLoggingOverviewAction] Failed to fetch overview:', error);
@@ -90,10 +96,11 @@ export async function getLoggingOverviewAction(
 }
 
 export async function getLoggingStatsAction(): Promise<ActionResponse<LoggingStats>> {
-    return getLoggingOverviewAction('14d');
+    return getLoggingOverviewAction('14d', 'prod');
 }
 
 const GroupedAlertFilterSchema = z.object({
+    environment: LogEnvironmentFilterSchema.optional(),
     includeResolved: z.boolean().optional(),
     domain: LogDomainSchema.optional(),
     severity: LogSeveritySchema.optional(),
@@ -102,6 +109,7 @@ const GroupedAlertFilterSchema = z.object({
 });
 
 export async function getGroupedAlertsAction(options: {
+    environment?: LogEnvironmentFilter;
     includeResolved?: boolean;
     domain?: LogDomain;
     severity?: LogSeverity;
@@ -125,6 +133,7 @@ export async function getGroupedAlertsAction(options: {
 }
 
 export async function getAlertGroupsAction(options: {
+    environment?: LogEnvironmentFilter;
     includeResolved?: boolean;
     domain?: LogDomain;
     severity?: LogSeverity;

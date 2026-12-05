@@ -15,6 +15,23 @@ function stripPathQueryAndHash(rawPath: string): string {
     return withSlash.slice(0, 255) || '/';
 }
 
+export async function register(): Promise<void> {
+    if (process.env.NEXT_RUNTIME !== 'nodejs') {
+        return;
+    }
+
+    try {
+        const [{ registerServerConsoleErrorSink }, { reportServerConsoleError }] = await Promise.all([
+            import('@/server/utils/logger'),
+            import('@/server/utils/error-telemetry'),
+        ]);
+        registerServerConsoleErrorSink(reportServerConsoleError);
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        process.stderr.write(`[instrumentation] Failed to register server error sink: ${message}\n`);
+    }
+}
+
 export const onRequestError: Instrumentation.onRequestError = async (err, request, context) => {
     if (process.env.NEXT_RUNTIME !== 'nodejs') {
         return;
@@ -25,37 +42,44 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
         return;
     }
 
-    const [{ logEvent }, { db }] = await Promise.all([
-        import('@salvemundi/logging'),
-        import('@/lib/database/db'),
-    ]);
+    try {
+        const { dispatchServerTelemetryEvent, isErrorTelemetryEnabled } = await import(
+            '@/server/utils/error-telemetry'
+        );
+        if (!isErrorTelemetryEnabled()) {
+            return;
+        }
 
-    const cleanPath = stripPathQueryAndHash(request.path);
-    const resourceId = context.routePath || cleanPath;
+        const cleanPath = stripPathQueryAndHash(request.path);
+        const resourceId = context.routePath || cleanPath;
 
-    await logEvent(
-        {
-            action: 'systeem.server.error',
-            stream: 'alert',
-            domain: 'systeem',
-            severity: 'error',
-            outcome: 'failure',
-            actorType: 'system',
-            actorLabel: 'Next.js Server',
-            resourceType: context.routeType,
-            resourceId,
-            resourceLabel: cleanPath,
-            error: err,
-            metadata: {
-                method: request.method,
-                pathname: cleanPath,
-                route_path: context.routePath,
-                route_type: context.routeType,
-                router_kind: context.routerKind,
-                render_source: context.renderSource,
-                ...(digest ? { digest } : {}),
+        await dispatchServerTelemetryEvent(
+            {
+                action: 'systeem.server.error',
+                stream: 'alert',
+                domain: 'systeem',
+                severity: 'error',
+                outcome: 'failure',
+                actorType: 'system',
+                actorLabel: 'Next.js Server',
+                resourceType: context.routeType,
+                resourceId,
+                resourceLabel: cleanPath,
+                error: err,
+                metadata: {
+                    method: request.method,
+                    pathname: cleanPath,
+                    route_path: context.routePath,
+                    route_type: context.routeType,
+                    router_kind: context.routerKind,
+                    render_source: context.renderSource,
+                    ...(digest ? { digest } : {}),
+                },
             },
-        },
-        db
-    );
+            { skipDedupe: true }
+        );
+    } catch (telemetryErr: unknown) {
+        const message = telemetryErr instanceof Error ? telemetryErr.message : String(telemetryErr);
+        process.stderr.write(`[instrumentation] onRequestError telemetry failed: ${message}\n`);
+    }
 };

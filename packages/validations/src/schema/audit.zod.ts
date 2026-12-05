@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
     LOG_ACTOR_TYPES,
     LOG_DOMAINS,
+    LOG_ENVIRONMENTS,
     LOG_OUTCOMES,
     LOG_SEVERITIES,
     LOG_STREAMS,
@@ -141,7 +142,11 @@ const IsoDateStringSchema = z
     .trim()
     .pipe(z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })]));
 
+export const LogEnvironmentFilterSchema = z.enum([...LOG_ENVIRONMENTS, 'all']);
+export type LogEnvironmentFilter = z.infer<typeof LogEnvironmentFilterSchema>;
+
 export const LogFilterSchema = z.object({
+    environment: LogEnvironmentFilterSchema.optional(),
     stream: LogStreamSchema.optional(),
     domain: LogDomainSchema.optional(),
     severity: LogSeveritySchema.optional(),

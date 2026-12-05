@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { buildFingerprint, logEvent, type LogImpersonator, type LogSeverity } from '@salvemundi/logging';
-import { db } from '@/lib/database/db';
+import { buildFingerprint, type LogImpersonator, type LogSeverity, type LogStream } from '@salvemundi/logging';
 import { isChunkLoadError, isIgnorableClientError } from '@/lib/utils/client-error-reporting';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { dispatchServerTelemetryEvent, isErrorTelemetryEnabled } from '@/server/utils/error-telemetry';
+import { logInternalError } from '@/server/utils/logger';
 import { rateLimit } from '@/server/utils/ratelimit';
 
 const MAX_BODY_BYTES = 32_768;
 const RATE_LIMIT_MAX_REQUESTS = 20;
+const GLOBAL_RATE_LIMIT_MAX_REQUESTS = 120;
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 const FALLBACK_WINDOW_MS = 60_000;
 const FALLBACK_MAX_BUCKETS = 1000;
@@ -17,7 +18,7 @@ const UUID_SEGMENT_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 const NUMERIC_SEGMENT_REGEX = /^\d+$/;
 
 const ClientErrorPayloadSchema = z.object({
-    source: z.enum(['error-boundary', 'window-error', 'unhandled-rejection']),
+    source: z.enum(['error-boundary', 'window-error', 'unhandled-rejection', 'console-error']),
     name: z.string().trim().min(1).max(120).optional(),
     message: z.string().trim().min(1).max(1000),
     stack: z.string().max(4000).nullable().optional(),
@@ -37,6 +38,7 @@ interface FallbackBucket {
 }
 
 const memoryFallbackBuckets = new Map<string, FallbackBucket>();
+let globalMemoryBucket: FallbackBucket | null = null;
 
 function extractFallbackIp(request: NextRequest): string {
     const trusted = request.headers.get('x-trusted-ip');
@@ -88,7 +90,26 @@ function checkMemoryRateLimit(ip: string): { success: boolean; reset: number } {
     };
 }
 
+function checkGlobalMemoryRateLimit(): { success: boolean; reset: number } {
+    const now = Date.now();
+    if (!globalMemoryBucket || globalMemoryBucket.resetAt <= now) {
+        globalMemoryBucket = { count: 1, resetAt: now + FALLBACK_WINDOW_MS };
+        return { success: true, reset: RATE_LIMIT_WINDOW_SECONDS };
+    }
+    globalMemoryBucket.count += 1;
+    const remainingSec = Math.max(1, Math.ceil((globalMemoryBucket.resetAt - now) / 1000));
+    return {
+        success: globalMemoryBucket.count <= GLOBAL_RATE_LIMIT_MAX_REQUESTS,
+        reset: remainingSec,
+    };
+}
+
 async function checkClientErrorRateLimit(request: NextRequest): Promise<{ success: boolean; reset: number }> {
+    const globalResult = checkGlobalMemoryRateLimit();
+    if (!globalResult.success) {
+        return globalResult;
+    }
+
     try {
         const result = await rateLimit('client-errors', RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_SECONDS);
         return { success: result.success, reset: Math.max(1, result.reset) };
@@ -174,8 +195,44 @@ function summarizeUserAgent(rawUa: string | null): string | null {
     return `${browser} (${os})`;
 }
 
+function resolveRequestOrigin(request: NextRequest): string {
+    const publicUrl = process.env.PUBLIC_URL?.trim();
+    if (publicUrl) {
+        try {
+            return new URL(publicUrl).origin;
+        } catch {
+            // Fall through to forwarded headers
+        }
+    }
+
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    if (forwardedHost) {
+        const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
+        try {
+            return new URL(`${proto}://${forwardedHost}`).origin;
+        } catch {
+            // Fall through to host header
+        }
+    }
+
+    const host = request.headers.get('host')?.split(',')[0]?.trim();
+    if (host && !host.startsWith('0.0.0.0')) {
+        const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+        const proto =
+            request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+            (isLocal ? 'http' : 'https');
+        try {
+            return new URL(`${proto}://${host}`).origin;
+        } catch {
+            // Fall through to nextUrl.origin
+        }
+    }
+
+    return request.nextUrl.origin;
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
-    const origin = request.nextUrl.origin;
+    const origin = resolveRequestOrigin(request);
 
     const secFetchSite = request.headers.get('sec-fetch-site');
     if (secFetchSite === 'cross-site') {
@@ -185,6 +242,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const requestOrigin = request.headers.get('origin');
     if (requestOrigin && requestOrigin !== origin) {
         return NextResponse.json({ ok: false, error: 'Ongeldige herkomst.' }, { status: 403 });
+    }
+
+    if (!requestOrigin) {
+        const refererHeader = request.headers.get('referer');
+        if (refererHeader) {
+            try {
+                if (new URL(refererHeader).origin !== origin) {
+                    return NextResponse.json({ ok: false, error: 'Ongeldige herkomst.' }, { status: 403 });
+                }
+            } catch {
+                return NextResponse.json({ ok: false, error: 'Ongeldige herkomst.' }, { status: 403 });
+            }
+        }
     }
 
     const declaredLength = Number(request.headers.get('content-length') ?? '0');
@@ -239,8 +309,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             digest: data.digest,
             filename: data.filename,
             stack: data.stack,
+            source: data.source,
+            appOrigin: origin,
         })
     ) {
+        return new NextResponse(null, { status: 204 });
+    }
+
+    if (!isErrorTelemetryEnabled()) {
         return new NextResponse(null, { status: 204 });
     }
 
@@ -255,7 +331,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
               ? 'frontend.client_error.boundary'
               : data.source === 'unhandled-rejection'
                 ? 'frontend.client_error.unhandled_rejection'
-                : 'frontend.client_error.runtime';
+                : data.source === 'console-error'
+                  ? 'frontend.client_error.console_error'
+                  : 'frontend.client_error.runtime';
 
         const legacyType = chunkFailure
             ? 'client_chunk_load_error'
@@ -263,8 +341,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
               ? 'client_error_boundary'
               : data.source === 'unhandled-rejection'
                 ? 'client_unhandled_rejection'
-                : 'client_runtime_error';
+                : data.source === 'console-error'
+                  ? 'client_console_error'
+                  : 'client_runtime_error';
 
+        const stream: LogStream = data.source === 'console-error' && !chunkFailure ? 'telemetry' : 'alert';
         const severity: LogSeverity = chunkFailure && data.autoReloaded ? 'warning' : 'error';
 
         const shortMessage = data.message.length > 140 ? `${data.message.slice(0, 140)}…` : data.message;
@@ -322,11 +403,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             ...(data.stack ? { stack: data.stack.slice(0, 3000) } : {}),
         };
 
-        await logEvent(
+        await dispatchServerTelemetryEvent(
             {
                 action,
                 legacyType,
-                stream: 'alert',
+                stream,
                 domain: 'frontend',
                 severity,
                 outcome: 'failure',
@@ -342,12 +423,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 fingerprint,
                 metadata,
             },
-            db
+            { skipDedupe: true }
         );
 
         return new NextResponse(null, { status: 204 });
     } catch (error: unknown) {
-        safeConsoleError('[api/client-errors][POST] Failed to record client error:', error);
+        logInternalError('[api/client-errors][POST] Failed to record client error', error);
         return NextResponse.json({ ok: false, error: 'Verwerken mislukt.' }, { status: 500 });
     }
 }

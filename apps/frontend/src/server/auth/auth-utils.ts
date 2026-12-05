@@ -12,6 +12,7 @@ import {
     hasAnyBeheerAccess,
 } from "@/shared/lib/permissions";
 import { type BeheerFeature } from "@/shared/lib/permissions-config";
+import { type LogImpersonator } from "@salvemundi/logging";
 import { type EnrichedUser, type ExtendedSession, type ImpersonationInfo } from "@/types/auth";
 import { fetchUserCommitteesDb, fetchUserMetadataDb } from "@/server/internal/leden/leden-db.utils";
 import { safeConsoleError } from '../utils/logger';
@@ -35,6 +36,7 @@ export interface BeheerFeatureAccess {
     user: BeheerUser;
     isLeader: boolean;
     canToggleVisibility: boolean;
+    impersonatedBy: LogImpersonator | null;
 }
 
 const getCachedUserEnrichment = (userId: string) => unstable_cache(
@@ -159,7 +161,7 @@ export async function resolveBeheerAccess(): Promise<BeheerAccessResult> {
 }
 
 export async function requireBeheerFeature(feature: BeheerFeature): Promise<BeheerFeatureAccess> {
-    const { user } = await resolveBeheerAccess();
+    const { user, impersonation } = await resolveBeheerAccess();
     if (!user) {
         throw new Error('Helaas, je bent niet ingelogd en mag deze pagina niet bezoeken.');
     }
@@ -170,8 +172,14 @@ export async function requireBeheerFeature(feature: BeheerFeature): Promise<Behe
     }
 
     const canToggleVisibility = canToggleBeheerVisibility(user.committees, feature);
+    const impersonatedBy: LogImpersonator | null = impersonation
+        ? {
+              id: impersonation.id || null,
+              label: impersonation.name,
+          }
+        : null;
 
-    return { user, isLeader, canToggleVisibility };
+    return { user, isLeader, canToggleVisibility, impersonatedBy };
 }
 
 async function fetchEnrichedSession(requestHeaders?: Headers): Promise<ExtendedSession | null> {
