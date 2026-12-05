@@ -21,10 +21,10 @@ import {
 } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
 import type { Trip } from '@salvemundi/validations';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
-import ReisCard from '@/components/admin/reis/ReisCard';
-import ReisForm from '@/components/admin/reis/ReisForm';
+import ReisCard from '@/components/beheer/reis/ReisCard';
+import ReisForm from '@/components/beheer/reis/ReisForm';
 
 interface ReisSettingsIslandProps {
     initialTrips: Trip[];
@@ -37,7 +37,7 @@ export default function ReisSettingsIsland({
 }: ReisSettingsIslandProps) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [trips, setTrips] = useState<Trip[]>(initialTrips);
     const [settings, setSettings] = useState(initialSettings);
     const [editingTrip, setEditingTrip] = useState<Trip | null>(null);

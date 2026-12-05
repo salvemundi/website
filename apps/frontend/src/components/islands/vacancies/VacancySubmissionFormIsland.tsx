@@ -27,7 +27,7 @@ import {
 import { TagInput } from '@/shared/ui/TagInput';
 import { MarkdownEditor } from '@/shared/ui/MarkdownEditor';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { submitVacancy } from '@/server/actions/vacancies/vacancies-submission.actions';
 import {
     vacancySubmissionSchema,
@@ -62,7 +62,7 @@ function ProcessExplanation() {
 }
 
 export default function VacancySubmissionFormIsland() {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const [submitted, setSubmitted] = useState(false);
     const [imageFile, setImageFile] = useState<File | null>(null);

@@ -29,7 +29,7 @@ export async function uploadNdaTemplate(
     committeeId: number,
     formData: FormData
 ): Promise<{ success: true } | { success: false; error: string }> {
-    const user = await requireBeheerFeature('nda');
+    const { user } = await requireBeheerFeature('nda');
 
     const file = formData.get('document') as File | null;
     const uploadResult = await uploadDocumentToDirectus(file);
@@ -117,7 +117,7 @@ export async function saveNdaSignatureLayout(
 export async function confirmNdaTemplateReady(
     templateId: number
 ): Promise<{ success: true } | { success: false; error: string }> {
-    const user = await requireBeheerFeature('nda');
+    const { user } = await requireBeheerFeature('nda');
 
     const templateRows = await db.select().from(schema.nda_templates).where(eq(schema.nda_templates.id, templateId)).limit(1);
     if (templateRows.length === 0) {

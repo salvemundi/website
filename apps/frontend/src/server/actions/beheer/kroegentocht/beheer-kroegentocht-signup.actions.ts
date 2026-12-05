@@ -9,13 +9,13 @@ import { db, schema } from '@salvemundi/db';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { fetchPubCrawlSignupsDb, fetchPubCrawlSignupByIdDb, updatePubCrawlSignupDb, deletePubCrawlSignupDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';;
-import { requireKroegAdmin } from './beheer-kroegentocht-event.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { scheduleKroegSheetSync, syncKroegSheetNow, getKroegSheetUrl, getKroegGroupRowsForCsv } from '@/server/internal/kroegentocht/kroegentocht-google-sheet.utils';
 
 export async function getPubCrawlSignups(eventId: number): Promise<Awaited<ReturnType<typeof fetchPubCrawlSignupsDb>>> {
     noStore();
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         const sqlSignups = await fetchPubCrawlSignupsDb(eventId);
         // Nieuwe betaalde aanmeldingen komen binnen via de finance-service; bij openen
@@ -30,7 +30,7 @@ export async function getPubCrawlSignups(eventId: number): Promise<Awaited<Retur
 }
 
 export async function getPubCrawlSignup(id: number): Promise<Awaited<ReturnType<typeof fetchPubCrawlSignupByIdDb>>> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         return await fetchPubCrawlSignupByIdDb(id);
     } catch (error: unknown) {
@@ -41,7 +41,7 @@ export async function getPubCrawlSignup(id: number): Promise<Awaited<ReturnType<
 }
 
 export async function deletePubCrawlSignup(id: number, eventId: number): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         await deletePubCrawlSignupDb(id);
         revalidateTag(`signups-${eventId}`, 'max');
@@ -56,7 +56,7 @@ export async function deletePubCrawlSignup(id: number, eventId: number): Promise
 }
 
 export async function updatePubCrawlSignup(id: number, eventId: number, data: Partial<PubCrawlSignup>): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
 
     const allowedFields = ['payment_status', 'association', 'name', 'email', 'group_name'];
     const filteredData = Object.fromEntries(
@@ -81,7 +81,7 @@ export async function updatePubCrawlSignup(id: number, eventId: number, data: Pa
 }
 
 export async function togglePubCrawlTicketCheckIn(ticketId: number, currentStatus: boolean, eventId: number): Promise<{ success: boolean; newStatus: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     const newStatus = !currentStatus;
     const now = newStatus ? new Date().toISOString() : null;
 
@@ -102,7 +102,7 @@ export async function togglePubCrawlTicketCheckIn(ticketId: number, currentStatu
 }
 
 export async function updatePubCrawlTickets(signupId: number, eventId: number, tickets: { id: number, name: string, initial: string }[]): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         const { updatePubCrawlTicketDb } = await import('@/server/internal/kroegentocht/kroegentocht-ticket-db.utils');
         const { updatePubCrawlSignupDb } = await import('@/server/internal/kroegentocht/kroegentocht-signup-db.utils');
@@ -125,7 +125,7 @@ export async function updatePubCrawlTickets(signupId: number, eventId: number, t
 }
 
 export async function deletePubCrawlTicket(ticketId: number, signupId: number, eventId: number): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         await db.delete(schema.pub_crawl_tickets).where(eq(schema.pub_crawl_tickets.id, BigInt(ticketId)));
 
@@ -154,7 +154,7 @@ export async function deletePubCrawlTicket(ticketId: number, signupId: number, e
 }
 
 export async function distributePubCrawlSignups(eventId: number): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         const { getPubCrawlEvent } = await import('./beheer-kroegentocht-event.actions');
         const event = await getPubCrawlEvent(eventId);
@@ -210,7 +210,7 @@ export async function distributePubCrawlSignups(eventId: number): Promise<{ succ
 }
 
 export async function savePubCrawlGroupsAssignment(eventId: number, assignments: { signupId: number, groupName: string | null }[]): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         const { updatePubCrawlSignupDb } = await import('@/server/internal/kroegentocht/kroegentocht-signup-db.utils');
         for (const item of assignments) {
@@ -236,7 +236,7 @@ export async function createManualPubCrawlSignup(
         group_name?: string | null;
     }
 ): Promise<{ success: boolean; signupId: number }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
 
     const trimmedName = data.name.trim();
     const trimmedEmail = (data.email || '').trim();
@@ -285,7 +285,7 @@ export async function createManualPubCrawlSignup(
 }
 
 export async function syncPubCrawlGoogleSheet(eventId: number): Promise<{ success: boolean; url: string | null; error?: string }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     const url = await getKroegSheetUrl(eventId).catch(() => null);
     try {
         const res = await syncKroegSheetNow(eventId);
@@ -311,11 +311,11 @@ export async function syncPubCrawlGoogleSheet(eventId: number): Promise<{ succes
 }
 
 export async function getPubCrawlGroupsCsvRows(eventId: number): Promise<(string | number)[][]> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     return getKroegGroupRowsForCsv(eventId);
 }
 
-export interface AdminPubCrawlTicket {
+export interface BeheerPubCrawlTicket {
     id: number;
     name: string;
     initial: string;
@@ -323,8 +323,8 @@ export interface AdminPubCrawlTicket {
 }
 
 /** Alle tickets van een event, gegroepeerd per inschrijving (voor de tabelweergave). */
-export async function getPubCrawlTicketsByEvent(eventId: number): Promise<Record<number, AdminPubCrawlTicket[]>> {
-    await requireKroegAdmin();
+export async function getPubCrawlTicketsByEvent(eventId: number): Promise<Record<number, BeheerPubCrawlTicket[]>> {
+    await requireBeheerFeature('kroegentocht');
     const rows = await db.select({
         id: schema.pub_crawl_tickets.id,
         signupId: schema.pub_crawl_tickets.signup_id,
@@ -337,7 +337,7 @@ export async function getPubCrawlTicketsByEvent(eventId: number): Promise<Record
         .where(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId))
         .orderBy(asc(schema.pub_crawl_tickets.id));
 
-    const bySignup: Record<number, AdminPubCrawlTicket[]> = {};
+    const bySignup: Record<number, BeheerPubCrawlTicket[]> = {};
     for (const r of rows) {
         if (r.signupId === null) continue;
         (bySignup[r.signupId] ??= []).push({
@@ -351,7 +351,7 @@ export async function getPubCrawlTicketsByEvent(eventId: number): Promise<Record
 }
 
 export async function resendPubCrawlTicketEmail(signupId: number): Promise<{ success: boolean; error?: string }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     if (!Number.isSafeInteger(signupId) || signupId <= 0) {
         return { success: false, error: 'Ongeldige aanmelding' };
     }

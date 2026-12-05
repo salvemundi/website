@@ -2,9 +2,9 @@
 
 import { db, schema } from "@salvemundi/db";
 import { eq } from "drizzle-orm";
-import { enforceFeatureAccess } from "@/server/actions/beheer/beheer-utils.actions";
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { verifyActivityBOLA } from "@/server/actions/events/activiteiten/activiteiten-write.actions";
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 import { deleteEventSignupDb, updateEventSignupDb, fetchEventSignupByIdDb, fetchEventSignupByTokenDb } from "@/server/internal/activiteiten/activiteiten-db.utils";
 import { safeConsoleError } from '@/server/utils/logger';
 import { createManualSignupSchema, deleteSignupSchema, toggleCheckInSchema, type UserBasic } from "@salvemundi/validations";
@@ -14,7 +14,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 
 async function checkBeheerAccess() {
     try {
-        const { user } = await enforceFeatureAccess('activiteiten');
+        const { user } = await requireBeheerFeature('activiteiten');
         return { user };
     } catch {
         return null;
@@ -70,7 +70,7 @@ export async function deleteSignupAction(signupId: number, eventId: string | num
         try {
             await db.delete(schema.event_signups).where(eq(schema.event_signups.id, signupId));
         } catch (error) {
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'activiteiten.signup.delete_failed',
                 resource: { type: 'event_signup', id: String(signupId), label: signupLabel },
                 error,
@@ -101,7 +101,7 @@ export async function deleteSignupAction(signupId: number, eventId: string | num
             await sendCancellationEmail(participantEmail, eventName, organizerEmail);
         }
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.signup.deleted',
             resource: { type: 'event_signup', id: String(signupId), label: signupLabel },
             before: existing
@@ -124,7 +124,7 @@ export async function deleteSignupAction(signupId: number, eventId: string | num
         revalidatePath('/beheer/activiteiten');
         return { success: true };
     } catch (error) {
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.signup.delete_failed',
             resource: { type: 'event_signup', id: String(signupId), label: `Aanmelding #${signupId}` },
             error,
@@ -204,7 +204,7 @@ export async function createManualSignupAction(
             }
             const newItem = inserted[0];
 
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'activiteiten.signup.manual_created',
                 resource: {
                     type: 'event_signup',
@@ -222,7 +222,7 @@ export async function createManualSignupAction(
         } catch (error) {
             const typedError = error instanceof Error ? error : new Error(String(error));
             safeConsoleError('[aanmeldingen.actions.ts][createManualSignupAction] ', `Drizzle insert failed: ${typedError.message}`);
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'activiteiten.signup.create_failed',
                 resource: { type: 'event', id: String(eventId), label: eventName },
                 error: typedError,
@@ -267,7 +267,7 @@ export async function toggleCheckInAction(signupId: number, eventId: number, che
             await db.update(schema.event_signups).set(payload).where(eq(schema.event_signups.id, signupId));
         } catch (error) {
             await updateEventSignupDb(signupId, { checked_in: !checkedIn, checked_in_at: !checkedIn ? new Date().toISOString() : null });
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'activiteiten.signup.checkin_rollback',
                 resource: { type: 'event_signup', id: String(signupId), label: signupLabel },
                 error,
@@ -276,7 +276,7 @@ export async function toggleCheckInAction(signupId: number, eventId: number, che
             return { success: false, error: "CMS Synchronisatie mislukt. Check-in status niet bijgewerkt." };
         }
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: checkedIn ? 'activiteiten.signup.checked_in' : 'activiteiten.signup.checked_out',
             resource: { type: 'event_signup', id: String(signupId), label: signupLabel },
             before: { checked_in: !checkedIn },
@@ -287,7 +287,7 @@ export async function toggleCheckInAction(signupId: number, eventId: number, che
         revalidateTag(`event_signups_${eventId}`, 'max');
         return { success: true };
     } catch (error) {
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.signup.checkin_rollback',
             resource: { type: 'event_signup', id: String(signupId), label: `Aanmelding #${signupId}` },
             error,

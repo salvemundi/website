@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import { DateInput, DateTimePicker, TimeInput } from '@mantine/dates';
 import { toLocalISOString } from '@/lib/utils/date-utils';
-import { ActivityAdmin } from '@salvemundi/validations';
+import { ActivityBeheer } from '@salvemundi/validations';
 
 function cleanCommitteeName(name: string): string {
     return name.replace(/\s*(\|\||[-–—])\s*SALVE MUNDI\s*$/gi, '').trim();
@@ -90,7 +90,7 @@ export function GeneralInfoSection({
     initialData,
     formErrors
 }: {
-    initialData?: Partial<ActivityAdmin>,
+    initialData?: Partial<ActivityBeheer>,
     formErrors?: FormErrorsMap
 }) {
     return (

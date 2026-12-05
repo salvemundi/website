@@ -4,12 +4,12 @@ import { and, eq, gt, inArray } from 'drizzle-orm';
 import { db, schema } from '@salvemundi/db';
 import { BOARD_GROUP_IDS } from '@/shared/lib/permissions-config';
 import {
-    toAdminVacancyDetailDTO,
-    toAdminVacancyListItemDTO,
+    toBeheerVacancyDetailDTO,
+    toBeheerVacancyListItemDTO,
     toVacancyDTO,
     toVacancySubmissionDTO,
-    type AdminVacancyDetailDTO,
-    type AdminVacancyListItemDTO,
+    type BeheerVacancyDetailDTO,
+    type BeheerVacancyListItemDTO,
     type VacancyDTO,
     type VacancySubmissionDTO,
 } from '@/server/dto/vacancy.dto';
@@ -127,7 +127,7 @@ export class VacancyRepository {
         return row ? toVacancyDTO(row) : null;
     }
 
-    async findAllAdminVacancies(): Promise<AdminVacancyListItemDTO[]> {
+    async findAllBeheerVacancies(): Promise<BeheerVacancyListItemDTO[]> {
         const rows = await db.query.vacancies.findMany({
             columns: {
                 id: true,
@@ -140,10 +140,10 @@ export class VacancyRepository {
             orderBy: (v, { desc }) => [desc(v.published_at)],
         });
 
-        return rows.map(toAdminVacancyListItemDTO);
+        return rows.map(toBeheerVacancyListItemDTO);
     }
 
-    async findAdminVacancyById(id: number): Promise<AdminVacancyDetailDTO | null> {
+    async findBeheerVacancyById(id: number): Promise<BeheerVacancyDetailDTO | null> {
         const row = await db.query.vacancies.findFirst({
             where: eq(schema.vacancies.id, id),
             with: {
@@ -153,7 +153,7 @@ export class VacancyRepository {
             },
         });
 
-        return row ? toAdminVacancyDetailDTO(row) : null;
+        return row ? toBeheerVacancyDetailDTO(row) : null;
     }
 
     async findAllSubmissions(): Promise<VacancySubmissionDTO[]> {

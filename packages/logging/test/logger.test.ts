@@ -3,7 +3,7 @@ import {
   createServiceLogger,
   formatDomainLabel,
   inferDomainFromAction,
-  logAdminAction,
+  logAction,
   logEvent,
   sanitizePayload,
   type DatabaseClient,
@@ -35,7 +35,7 @@ function createMockInsertDb(shouldReject = false): {
   return { db: mockDb as unknown as DatabaseClient, calls };
 }
 
-describe('logEvent, logAdminAction & createServiceLogger', () => {
+describe('logEvent, logAction & createServiceLogger', () => {
   afterEach(() => {
     mock.restore();
   });
@@ -95,16 +95,16 @@ describe('logEvent, logAdminAction & createServiceLogger', () => {
     expect(written).not.toContain('secret');
   });
 
-  it('logAdminAction sets audit stream, actorType user, impersonation chain, and diff', async () => {
+  it('logAction sets audit stream, actorType user, impersonation chain, and diff', async () => {
     const { db, calls } = createMockInsertDb();
 
-    await logAdminAction(
+    await logAction(
       {
         action: 'activiteiten.activity.updated',
-        actorId: 'admin-1',
-        actorLabel: 'Admin User',
+        actorId: 'beheer-1',
+        actorLabel: 'Beheerder',
         impersonatedById: 'impersonator-9',
-        impersonatedByLabel: 'Super Admin',
+        impersonatedByLabel: 'ICT Lid',
         resourceType: 'event',
         resourceId: '101',
         resourceLabel: 'Borrel',
@@ -119,7 +119,7 @@ describe('logEvent, logAdminAction & createServiceLogger', () => {
     expect(inserted.stream).toBe('audit');
     expect(inserted.actor_type).toBe('user');
     expect(inserted.impersonated_by_id).toBe('impersonator-9');
-    expect(inserted.impersonated_by_label).toBe('Super Admin');
+    expect(inserted.impersonated_by_label).toBe('ICT Lid');
     expect(inserted.diff).toEqual({
       before: { title: 'Oude Borrel' },
       after: { title: 'Nieuwe Borrel' },
@@ -156,15 +156,15 @@ describe('logEvent, logAdminAction & createServiceLogger', () => {
     expect(String(stderrSpy.mock.calls[0][0])).toContain('[REDACTED_BEARER]');
   });
 
-  it('routes failed logAdminAction to alert stream and handles unknown actions gracefully', async () => {
+  it('routes failed logAction to alert stream and handles unknown actions gracefully', async () => {
     const { db, calls } = createMockInsertDb();
 
-    await logAdminAction(
+    await logAction(
       {
         action: 'activiteiten.activity.updated',
         outcome: 'failure',
         severity: 'error',
-        actorId: 'admin-1',
+        actorId: 'beheer-1',
         errorMessage: 'Opslaan mislukt',
       },
       db

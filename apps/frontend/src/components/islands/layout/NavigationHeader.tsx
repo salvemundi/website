@@ -52,14 +52,14 @@ const SYNC_LAYOUT_SCRIPT = `
 interface NavigationHeaderProps {
     disabledRoutes?: string[];
     initialSession?: ExtendedSession | null;
-    canAccessAdmin?: boolean;
+    canAccessBeheer?: boolean;
     nonce?: string;
 }
 
 const NavigationHeader = ({
     disabledRoutes = [],
     initialSession,
-    canAccessAdmin: initialCanAccessAdmin = false,
+    canAccessBeheer: initialCanAccessBeheer = false,
     nonce
 }: NavigationHeaderProps) => {
     const pathname = usePathname() || '/';
@@ -67,9 +67,9 @@ const NavigationHeader = ({
     const user = isPending ? (initialSession?.user ?? null) : (clientUser ?? null);
     const isAuthenticated = !!user;
 
-    const canAccessAdmin = Boolean(
+    const canAccessBeheer = Boolean(
         user && (
-            initialCanAccessAdmin ||
+            initialCanAccessBeheer ||
             user.permissions?.includes('ict') ||
             (user.committees && user.committees.length > 0)
         )
@@ -336,7 +336,7 @@ const NavigationHeader = ({
                     <NavUserSection
                         initialSession={initialSession}
                         user={user}
-                        canAccessAdmin={canAccessAdmin}
+                        canAccessBeheer={canAccessBeheer}
                     />
 
                     <ThemeToggle />
@@ -346,7 +346,7 @@ const NavigationHeader = ({
                             user={user}
                             isAuthenticated={isAuthenticated}
                             navItems={navItems}
-                            canAccessAdmin={canAccessAdmin}
+                            canAccessBeheer={canAccessBeheer}
                         />
                     </Box>
                 </Group>

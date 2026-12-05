@@ -32,7 +32,7 @@ import {
     getMemberAttendanceLog
 } from '@/server/actions/public/intro-attendance.actions';
 import { formatDate } from '@/shared/lib/utils/date';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface Props {
     groups: IntroGroupWithDetails[];
@@ -172,7 +172,7 @@ function updateSummaryOnStatusChange(
 const STATUS_ORDER: IntroGroupAttendanceStatus[] = ['not_reported', 'present', 'went_home', 'home', 'staying_out'];
 
 export default function IntroAttendanceIsland({ groups, isCrew, initialGroupId }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const initialValid = initialGroupId !== null && initialGroupId !== undefined && groups.some(g => g.id === initialGroupId);
     const [selectedGroupId, setSelectedGroupId] = useState<number | null>(initialValid ? initialGroupId : (groups[0]?.id ?? null));
     const [selectedDate, setSelectedDate] = useState(todayIso());

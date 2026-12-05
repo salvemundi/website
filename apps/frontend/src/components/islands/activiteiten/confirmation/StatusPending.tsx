@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { RefreshCw, CreditCard } from 'lucide-react';
 import { Button, Group, Loader, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { type SignupData } from '../ConfirmationIsland';
 
 interface StatusPendingProps {
@@ -14,7 +14,7 @@ interface StatusPendingProps {
 
 export default function StatusPending({ signupData, initialId, isLoggedIn }: StatusPendingProps) {
     const isTimeout = signupData?.errorType === 'timeout';
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const handleRetry = async () => {
         try {

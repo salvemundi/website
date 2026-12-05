@@ -4,10 +4,10 @@ import { headers } from 'next/headers';
 import { z } from 'zod';
 import type { EventAction, LogResource } from '@salvemundi/logging';
 import type { BeheerFeature } from '@/shared/lib/permissions-config';
-import type { StronglyTypedAdminUser } from '@/server/actions/beheer/beheer-utils.actions';
+import { requireBeheerFeature, type BeheerUser } from '@/server/auth/auth-utils';
 import { sessionService, type ActiveSession } from '@/server/security/SessionService';
 import { checkRateLimit } from '@/server/utils/ratelimit';
-import { logFrontendAdminAction, type AuditMap } from '@/server/utils/audit-logger';
+import { logFrontendAction, type AuditMap } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 
 function isNextControlFlowError(error: unknown): boolean {
@@ -23,13 +23,13 @@ function isNextControlFlowError(error: unknown): boolean {
 
 async function logActionException(
     actionName: string,
-    scope: 'public' | 'member' | 'admin' | 'public_query' | 'admin_query',
+    scope: 'public' | 'member' | 'beheer' | 'public_query' | 'beheer_query',
     error: unknown
 ): Promise<void> {
     if (isNextControlFlowError(error)) {
         return;
     }
-    await logFrontendAdminAction({
+    await logFrontendAction({
         action: 'systeem.action.error',
         resource: {
             type: 'server_action',
@@ -71,28 +71,28 @@ export interface MemberActionContext {
     getBaseUrl: () => Promise<string>;
 }
 
-interface AdminActionAuditData {
+interface BeheerActionAuditData {
     resource?: LogResource;
     before?: AuditMap | null;
     after?: AuditMap | null;
     metadata?: AuditMap | null;
 }
 
-interface AdminActionAuditConfig {
+interface BeheerActionAuditConfig {
     action: EventAction;
     failureAction?: EventAction;
     logValidationFailure?: boolean;
 }
 
-interface AdminQueryContext {
-    user: StronglyTypedAdminUser;
+interface BeheerQueryContext {
+    user: BeheerUser;
     userId: string;
     isLeader: boolean;
     canToggleVisibility: boolean;
 }
 
-export interface AdminActionContext extends AdminQueryContext {
-    setAudit: (data: AdminActionAuditData) => void;
+export interface BeheerActionContext extends BeheerQueryContext {
+    setAudit: (data: BeheerActionAuditData) => void;
     reportFailure: (error: unknown, metadata?: AuditMap) => Promise<void>;
 }
 
@@ -119,19 +119,19 @@ export interface MemberActionOptions<TRaw, TParsed, TResult> extends BaseActionO
     handler: (input: TParsed, ctx: MemberActionContext) => Promise<TResult>;
 }
 
-export interface AdminActionOptions<TRaw, TParsed, TResult> extends BaseActionOptions<TRaw, TParsed> {
+export interface BeheerActionOptions<TRaw, TParsed, TResult> extends BaseActionOptions<TRaw, TParsed> {
     feature: BeheerFeature;
-    audit?: AdminActionAuditConfig;
-    handler: (input: TParsed, ctx: AdminActionContext) => Promise<TResult>;
+    audit?: BeheerActionAuditConfig;
+    handler: (input: TParsed, ctx: BeheerActionContext) => Promise<TResult>;
 }
 
-export interface AdminQueryOptions<TRaw, TParsed, TResult> {
+export interface BeheerQueryOptions<TRaw, TParsed, TResult> {
     actionName: string;
     feature: BeheerFeature;
     schema?: z.ZodType<TParsed>;
     mapInput?: (raw: TRaw) => unknown;
     fallbackValue: TResult;
-    handler: (input: TParsed, ctx: AdminQueryContext) => Promise<TResult>;
+    handler: (input: TParsed, ctx: BeheerQueryContext) => Promise<TResult>;
 }
 
 export interface PublicQueryOptions<TRaw, TParsed, TResult> {
@@ -320,8 +320,8 @@ export function withMemberAction<TRaw, TParsed, TResult>(
     };
 }
 
-export function withAdminAction<TRaw, TParsed, TResult>(
-    options: AdminActionOptions<TRaw, TParsed, TResult>
+export function withBeheerAction<TRaw, TParsed, TResult>(
+    options: BeheerActionOptions<TRaw, TParsed, TResult>
 ): (rawInput: TRaw) => Promise<TResult | ActionFailureResult> {
     const fallbackError = options.fallbackErrorMessage ?? 'Er is een onverwachte fout opgetreden.';
     const validationError = options.validationErrorMessage ?? 'Ongeldige invoer.';
@@ -332,8 +332,8 @@ export function withAdminAction<TRaw, TParsed, TResult>(
     };
 
     return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> => {
-        const auditState: AdminActionAuditData = {};
-        const setAudit = (data: AdminActionAuditData): void => {
+        const auditState: BeheerActionAuditData = {};
+        const setAudit = (data: BeheerActionAuditData): void => {
             if (data.resource !== undefined) auditState.resource = data.resource;
             if (data.before !== undefined) auditState.before = data.before;
             if (data.after !== undefined) auditState.after = data.after;
@@ -354,7 +354,7 @@ export function withAdminAction<TRaw, TParsed, TResult>(
                 auditState.metadata || extraMetadata
                     ? { ...(auditState.metadata ?? {}), ...(extraMetadata ?? {}) }
                     : undefined;
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: failureAction,
                 resource: auditState.resource ?? defaultResource,
                 ...(isStringError ? { errorMessage: errorOrMessage } : { error: errorOrMessage }),
@@ -363,9 +363,12 @@ export function withAdminAction<TRaw, TParsed, TResult>(
         };
 
         try {
-            const adminAccess = await sessionService.verifyAdminFeature(options.feature);
-            if (!adminAccess.ok) {
-                return { success: false, error: adminAccess.error };
+            let beheerAccess: Awaited<ReturnType<typeof requireBeheerFeature>>;
+            try {
+                beheerAccess = await requireBeheerFeature(options.feature);
+            } catch (authError: unknown) {
+                const message = authError instanceof Error ? authError.message : 'Je hebt geen rechten voor deze actie.';
+                return { success: false, error: message };
             }
 
             if (options.rateLimit) {
@@ -392,10 +395,10 @@ export function withAdminAction<TRaw, TParsed, TResult>(
             }
 
             const result = await options.handler(validated.data, {
-                user: adminAccess.user,
-                userId: adminAccess.user.id,
-                isLeader: adminAccess.isLeader,
-                canToggleVisibility: adminAccess.canToggleVisibility,
+                user: beheerAccess.user,
+                userId: beheerAccess.user.id,
+                isLeader: beheerAccess.isLeader,
+                canToggleVisibility: beheerAccess.canToggleVisibility,
                 setAudit,
                 reportFailure: logAuditFailure,
             });
@@ -404,7 +407,7 @@ export function withAdminAction<TRaw, TParsed, TResult>(
                 if (isActionFailure(result)) {
                     await logAuditFailure(result.error);
                 } else {
-                    await logFrontendAdminAction({
+                    await logFrontendAction({
                         action: options.audit.action,
                         resource: auditState.resource ?? defaultResource,
                         before: auditState.before,
@@ -418,7 +421,7 @@ export function withAdminAction<TRaw, TParsed, TResult>(
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);
             if (!isNextControlFlowError(error)) {
-                await logAuditFailure(error, { action_scope: 'admin' });
+                await logAuditFailure(error, { action_scope: 'beheer' });
             }
             return { success: false, error: fallbackError };
         }
@@ -451,11 +454,11 @@ export function withQueryAction<TRaw, TParsed, TResult>(
     };
 }
 
-export function withAdminQueryAction<TRaw, TParsed, TResult>(
-    options: AdminQueryOptions<TRaw, TParsed, TResult>
+export function withBeheerQueryAction<TRaw, TParsed, TResult>(
+    options: BeheerQueryOptions<TRaw, TParsed, TResult>
 ): (rawInput: TRaw) => Promise<TResult> {
     return async (rawInput: TRaw): Promise<TResult> => {
-        const access = await sessionService.requireAdminFeature(options.feature);
+        const access = await requireBeheerFeature(options.feature);
 
         try {
             const candidate = options.mapInput ? options.mapInput(rawInput) : rawInput;
@@ -478,7 +481,7 @@ export function withAdminQueryAction<TRaw, TParsed, TResult>(
             });
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);
-            await logActionException(options.actionName, 'admin_query', error);
+            await logActionException(options.actionName, 'beheer_query', error);
             return options.fallbackValue;
         }
     };

@@ -31,7 +31,7 @@ import {
     type PizzaFavorites,
 } from '@salvemundi/validations';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
     placePizzaOrder,
@@ -80,7 +80,7 @@ export function PizzaRoundIsland({ detail, favorites = EMPTY_FAVORITES }: { deta
     const { round, orders, isCreator } = detail;
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [now, setNow] = useState<number | null>(null);
     const [editing, setEditing] = useState<PizzaOrderView | null>(null);
 

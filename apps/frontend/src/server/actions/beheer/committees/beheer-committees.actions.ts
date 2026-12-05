@@ -11,8 +11,9 @@ import {
     toggleCommitteeLeaderSchema,
     removeCommitteeMemberSchema,
 } from '@salvemundi/validations';
-import { enforceFeatureAccess, revalidateUserCache } from '@/server/actions/beheer/beheer-utils.actions';
-import { withAdminAction } from '@/server/actions/action-wrapper';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { revalidateUserCache } from '@/server/actions/beheer/beheer-utils.actions';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface AzureErrorResponse {
@@ -54,11 +55,11 @@ function triggerUserSync(entraId: string, context: string): void {
 }
 
 export async function getCommitteeMembers(committeeId: string): Promise<CommitteeMember[]> {
-    await enforceFeatureAccess('commissies');
+    await requireBeheerFeature('commissies');
     return getCommitteeMembersQuery(committeeId);
 }
 
-const executeUpdateCommitteeDetails = withAdminAction({
+const executeUpdateCommitteeDetails = withBeheerAction({
     actionName: 'beheer-committees.updateCommitteeDetails',
     feature: 'commissies',
     schema: updateCommitteeDetailsSchema,
@@ -99,7 +100,7 @@ export async function updateCommitteeDetails(
     return executeUpdateCommitteeDetails({ committeeId, payload });
 }
 
-const executeAddCommitteeMember = withAdminAction({
+const executeAddCommitteeMember = withBeheerAction({
     actionName: 'beheer-committees.addCommitteeMember',
     feature: 'commissies',
     schema: addCommitteeMemberSchema,
@@ -181,7 +182,7 @@ export async function addCommitteeMember(
     return executeAddCommitteeMember({ azureGroupId, committeeId, userEmail });
 }
 
-const executeRemoveCommitteeMember = withAdminAction({
+const executeRemoveCommitteeMember = withBeheerAction({
     actionName: 'beheer-committees.removeCommitteeMember',
     feature: 'commissies',
     schema: removeCommitteeMemberSchema,
@@ -277,7 +278,7 @@ export async function removeCommitteeMember(
     return executeRemoveCommitteeMember({ azureGroupId, entraId, isLeader });
 }
 
-const executeToggleCommitteeLeader = withAdminAction({
+const executeToggleCommitteeLeader = withBeheerAction({
     actionName: 'beheer-committees.toggleCommitteeLeader',
     feature: 'commissies',
     schema: toggleCommitteeLeaderSchema,

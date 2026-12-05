@@ -37,7 +37,7 @@ import {
     EmptyState,
     cleanName,
 } from './LedenSharedComponents';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 
@@ -91,7 +91,7 @@ export default function MemberProfileTab({
     hasAccess,
     onUpdateProfile,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isEditing, setIsEditing] = useState(false);
     const [editData, setEditData] = useState<Partial<Member>>({
         first_name: member.first_name || '',

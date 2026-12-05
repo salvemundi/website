@@ -35,7 +35,7 @@ async function harness(options = {}) {
         'zod': { z },
         '@/server/internal/kroegentocht/kroegentocht-signup-db.utils': { fetchPubCrawlSignupsDb() {}, fetchPubCrawlSignupByIdDb() {}, updatePubCrawlSignupDb() {}, deletePubCrawlSignupDb() {} },
         '@/server/internal/kroegentocht/kroegentocht-google-sheet.utils': { scheduleKroegSheetSync() {}, syncKroegSheetNow() {}, getKroegSheetUrl() {}, getKroegGroupRowsForCsv() {} },
-        './beheer-kroegentocht-event.actions': { async requireKroegAdmin() { if (options.denied) throw new Error('Forbidden'); state.authorized = true; } },
+        '@/server/auth/auth-utils': { async requireBeheerFeature() { if (options.denied) throw new Error('Forbidden'); state.authorized = true; } },
         '@/server/utils/logger': { safeConsoleError() {} }
     };
     const source = readFileSync(new URL('../apps/frontend/src/server/actions/beheer/kroegentocht/beheer-kroegentocht-signup.actions.ts', import.meta.url), 'utf8');

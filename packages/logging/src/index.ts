@@ -11,7 +11,7 @@ export {
 } from './constants';
 export { computeDiff } from './diff';
 export { buildFingerprint, normalizeFingerprintMessage } from './fingerprint';
-export { createServiceLogger, inferDomainFromAction, logAdminAction, logEvent } from './logger';
+export { createServiceLogger, inferDomainFromAction, logAction, logEvent } from './logger';
 export {
   EVENT_ACTIONS,
   EVENT_REGISTRY,
@@ -29,9 +29,9 @@ export type {
   EventSummaryContext,
   FingerprintInput,
   LegacyLogStatus,
+  LogActionInput,
   LogActor,
   LogActorType,
-  LogAdminActionInput,
   LogDiff,
   LogDomain,
   LogEventInput,

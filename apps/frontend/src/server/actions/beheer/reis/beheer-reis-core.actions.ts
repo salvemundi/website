@@ -10,7 +10,7 @@ import { FLAGS_CACHE_KEY, isAccEnvironment } from '@/lib/config/feature-flags';
 import { createTripDb, updateTripDb, deleteTripDb, fetchFullTripsDb, fetchTripByIdDb } from '@/server/internal/reis/reis-trip-db.utils';
 import { tripSchema, type Trip } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 
@@ -87,7 +87,7 @@ export async function createTrip(prevState: unknown, formData: FormData) {
         });
         if (!newId) throw new Error('Database insert failed');
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.trip.created',
             resource: { type: 'trip', id: String(newId), label: validated.data.name },
             after: validated.data,
@@ -170,7 +170,7 @@ export async function updateTrip(prevState: unknown, formData: FormData) {
         });
         if (!success) throw new Error('Database update failed');
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.trip.updated',
             resource: {
                 type: 'trip',
@@ -222,7 +222,7 @@ export async function deleteTrip(id: number) {
         const existing = await fetchTripByIdDb(id);
         await deleteTripDb(id);
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.trip.deleted',
             resource: {
                 type: 'trip',
@@ -283,7 +283,7 @@ export async function toggleReisVisibility(): Promise<{ success: boolean; show?:
             });
         }
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.trip.visibility_toggled',
             resource: {
                 type: 'feature_flag',

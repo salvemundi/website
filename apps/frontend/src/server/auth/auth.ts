@@ -89,8 +89,7 @@ export const auth = betterAuth({
             date_of_birth: { type: "string", input: false },
             avatar: { type: "string", input: false },
             minecraft_username: { type: "string", input: false },
-            entra_id: { type: "string", input: false },
-            role: { type: "string", input: false }
+            entra_id: { type: "string", input: false }
         }
     },
     session: {

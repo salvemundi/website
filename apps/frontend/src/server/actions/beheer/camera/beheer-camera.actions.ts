@@ -1,6 +1,6 @@
 'use server';
 
-import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
 import { and, eq, ilike, isNull, lte, gte, ne, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
@@ -66,7 +66,7 @@ async function notifyDecision(
 
 /** Beslissing, toegewezen fotograaf en opmerking van het beheer opslaan. */
 export async function saveCameraRequestAction(input: unknown): Promise<Result> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
 
     const parsed = saveCameraRequestSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
@@ -137,7 +137,7 @@ export async function saveCameraRequestAction(input: unknown): Promise<Result> {
 }
 
 export async function addCameraPhotographerAction(input: unknown): Promise<Result> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
 
     const parsed = addCameraPhotographerSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
@@ -167,7 +167,7 @@ export async function addCameraPhotographerAction(input: unknown): Promise<Resul
 }
 
 export async function removeCameraPhotographerAction(id: string): Promise<Result> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
     if (!uuidSchema.safeParse(id).success) return { success: false, error: 'Ongeldige fotograaf.' };
 
     try {
@@ -182,7 +182,7 @@ export async function removeCameraPhotographerAction(id: string): Promise<Result
 
 /** Actieve leden zoeken om als fotograaf toe te voegen. */
 export async function searchCameraMembersAction(query: string): Promise<CameraMemberOption[]> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
 
     const q = query.trim();
     if (q.length < 2 || q.length > 50) return [];
@@ -215,7 +215,7 @@ export async function searchCameraMembersAction(query: string): Promise<CameraMe
 
 /** Camera meegeven aan de aanvrager van een goedgekeurde aanvraag. */
 export async function handoutCameraAction(input: unknown): Promise<Result> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
 
     const parsed = handoutCameraSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
@@ -269,7 +269,7 @@ export async function handoutCameraAction(input: unknown): Promise<Result> {
 
 /** Terugbrengen van de camera registreren. */
 export async function returnCameraAction(input: unknown): Promise<Result> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
 
     const parsed = returnCameraSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
@@ -292,7 +292,7 @@ export async function returnCameraAction(input: unknown): Promise<Result> {
 }
 
 export async function updateCameraPhotographerAction(input: unknown): Promise<Result> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
 
     const parsed = updateCameraPhotographerSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer' };
@@ -316,7 +316,7 @@ export async function updateCameraPhotographerAction(input: unknown): Promise<Re
 
 /** De aanvrager van een aanvraag wijzigen (bijvoorbeeld na een import of een handmatig toegevoegde aanvraag). */
 export async function updateCameraRequesterAction(requestId: string, userId: string): Promise<Result> {
-    await enforceFeatureAccess('camera');
+    await requireBeheerFeature('camera');
     if (!uuidSchema.safeParse(requestId).success || !uuidSchema.safeParse(userId).success) {
         return { success: false, error: 'Ongeldige invoer.' };
     }

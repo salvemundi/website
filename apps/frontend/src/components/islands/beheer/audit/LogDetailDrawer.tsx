@@ -19,7 +19,7 @@ import {
     Title,
 } from '@mantine/core';
 import type { SystemLog } from '@salvemundi/validations';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
     envBadgeColor,
@@ -61,7 +61,7 @@ export default function LogDetailDrawer({
     loadingCorrelations,
     onLoadCorrelations,
 }: LogDetailDrawerProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [related, setRelated] = useState<SystemLog[]>([]);
     const [loadingRelated, setLoadingRelated] = useState(false);
     const [showRaw, setShowRaw] = useState(false);

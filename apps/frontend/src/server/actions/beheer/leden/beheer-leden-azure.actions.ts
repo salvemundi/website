@@ -4,7 +4,7 @@ import { revalidateTag, revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { withAdminAction } from '@/server/actions/action-wrapper';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const AZURE_MGMT_URL = process.env.AZURE_MANAGEMENT_SERVICE_URL;
@@ -22,7 +22,7 @@ const provisionAzureAccountSchema = z.object({
     directusUserId: z.string().min(1),
 });
 
-const executeManageAzureMembership = withAdminAction({
+const executeManageAzureMembership = withBeheerAction({
     actionName: 'beheer-leden-azure.manageAzureMembershipAction',
     feature: 'leden',
     schema: manageAzureMembershipSchema,
@@ -91,7 +91,7 @@ export async function manageAzureMembershipAction(
     return executeManageAzureMembership({ userId, azureGroupId, action, directusUserId });
 }
 
-const executeProvisionAzureAccount = withAdminAction({
+const executeProvisionAzureAccount = withBeheerAction({
     actionName: 'beheer-leden-azure.provisionAzureAccountAction',
     feature: 'leden',
     schema: provisionAzureAccountSchema,

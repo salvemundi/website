@@ -677,7 +677,7 @@ export async function getLoggingOverviewInternal(
         );
         const domainMap = new Map<string, DomainBreakdownPoint>();
 
-        let adminActions24h = 0;
+        let beheerActions24h = 0;
         let errors24h = 0;
 
         for (const row of windowRows) {
@@ -694,7 +694,7 @@ export async function getLoggingOverviewInternal(
             const isAlert = row.stream === 'alert';
 
             if (Number.isFinite(createdMs) && createdMs >= since24hMs) {
-                if (isAudit) adminActions24h += 1;
+                if (isAudit) beheerActions24h += 1;
                 if (isFailure || isAlert) errors24h += 1;
             }
 
@@ -738,7 +738,7 @@ export async function getLoggingOverviewInternal(
         return {
             openAlertsCount,
             criticalAlertsCount,
-            adminActions24h,
+            beheerActions24h,
             errors24h,
             pendingSignupsCount,
             lastSyncStatus,

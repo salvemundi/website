@@ -1,7 +1,7 @@
 import BeheerGuard from '@/components/ui/beheer/BeheerGuard';
 import type { ReactNode } from 'react';
 
-export default function BijbanenbankAdminLayout({ children }: { children: ReactNode }) {
+export default function BijbanenbankBeheerLayout({ children }: { children: ReactNode }) {
     return (
         <BeheerGuard
             feature="vacatures"

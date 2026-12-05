@@ -9,7 +9,7 @@ import {
     updatePubCrawlTickets,
     deletePubCrawlSignup,
 } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import SignupHeader from './signup/SignupHeader';
 import SignupPersonalDetails from './signup/SignupPersonalDetails';
 import SignupTicketList from './signup/SignupTicketList';
@@ -24,7 +24,7 @@ interface SignupFormProps {
 
 export default function SignupForm({ signup, eventGroups = [] }: SignupFormProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const [togglingId, setTogglingId] = useState<number | null>(null);
     const [formData, setFormData] = useState({

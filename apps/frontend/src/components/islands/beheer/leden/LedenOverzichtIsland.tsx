@@ -5,7 +5,7 @@ import { Stack } from '@mantine/core';
 import { downloadCSV } from '@/lib/utils/export';
 import { sendMembershipReminderAction } from '@/server/actions/beheer/leden/beheer-leden-membership.actions';
 import LedenFilters from './LedenFilters';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import LedenTable from './LedenTable';
 import { isActiveMember, type BeheerMember } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -35,7 +35,7 @@ const formatDate = (dateString: string | null | undefined) => {
 export default function LedenOverzichtIsland({
     initialMembers = [],
 }: LedenOverzichtIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending] = useTransition();
     const [searchQuery, setSearchQuery] = useState('');
     const [isSendingReminder, setIsSendingReminder] = useState(false);

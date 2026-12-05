@@ -53,7 +53,7 @@ export const attendanceSchema = z.object({
     status: z.boolean(),
 });
 
-export const activityAdminSchema = insertEventsSchema.extend({
+export const activityBeheerSchema = insertEventsSchema.extend({
     name: z.string().min(1, 'Naam is verplicht'),
     description: z.string()
         .min(1, 'Beschrijving is verplicht')
@@ -120,7 +120,7 @@ export const activityAdminSchema = insertEventsSchema.extend({
     path: ["registration_deadline"]
 });
 
-export type ActivityAdmin = z.infer<typeof activityAdminSchema>;
+export type ActivityBeheer = z.infer<typeof activityBeheerSchema>;
 
 export const deleteSignupSchema = z.object({
     signupId: z.number(),

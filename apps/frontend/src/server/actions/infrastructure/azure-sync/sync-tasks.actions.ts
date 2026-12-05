@@ -15,8 +15,8 @@ interface SyncServiceErrorResponse {
 const entraIdSchema = z.string().trim().uuid();
 
 export async function triggerFullSyncAction(options?: AzureSyncRunOptions): Promise<SyncActionResult> {
-    const admin = await checkSyncAccess();
-    if (!admin) return { success: false, error: 'Geen toegang.' };
+    const actor = await checkSyncAccess();
+    if (!actor) return { success: false, error: 'Geen toegang.' };
 
     if (!INTERNAL_TOKEN) {
         return { success: false, error: 'Systeemfout: Ontbrekende service token.' };
@@ -85,8 +85,8 @@ export async function triggerUserSyncAction(entraId: string, options?: AzureSync
     }
 
     const cleanEntraId = parsedId.data;
-    const admin = await checkSyncAccess(cleanEntraId);
-    if (!admin) return { success: false, error: 'Geen toegang.' };
+    const actor = await checkSyncAccess(cleanEntraId);
+    if (!actor) return { success: false, error: 'Geen toegang.' };
 
     if (!INTERNAL_TOKEN) {
         return { success: false, error: 'Systeemfout: Ontbrekende service token.' };
@@ -156,7 +156,7 @@ export async function triggerUserSyncAction(entraId: string, options?: AzureSync
         revalidateTag(`user_${cleanEntraId}`, 'max');
         revalidatePath('/beheer/commissies');
 
-        const isSelf = admin.entra_id === cleanEntraId || (targetUser !== undefined && admin.id === targetUser.id);
+        const isSelf = actor.entra_id === cleanEntraId || (targetUser !== undefined && actor.id === targetUser.id);
         if (isSelf) {
             const { clearSessionCache } = await import('@/server/auth/session-utils');
             await clearSessionCache();

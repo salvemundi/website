@@ -9,7 +9,7 @@ import { createTripSignup } from '@/server/actions/events/reis/reis-public.actio
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/schema/trip.zod';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatPhoneNumber } from '@/lib/utils/phone-utils';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { AlertCircle, ArrowRight, Calendar } from 'lucide-react';
@@ -47,7 +47,7 @@ export function ReisRegistrationForm({
 }: ReisRegistrationFormProps) {
     const [isSuccess, setIsSuccess] = useState(false);
     const [loading, setLoading] = useState(false);
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [showNameConfirm, setShowNameConfirm] = useState(false);
     const [pendingData, setPendingData] = useState<ReisSignupForm | null>(null);
 

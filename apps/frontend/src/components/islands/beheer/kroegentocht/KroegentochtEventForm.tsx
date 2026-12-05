@@ -44,7 +44,7 @@ import {
     upsertPubCrawlEvent,
     uploadPubCrawlImage,
 } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { type PubCrawlEvent } from '@salvemundi/validations/schema/pub-crawl.zod';
@@ -77,7 +77,7 @@ function parseDutchDate(input: string): string | null {
 
 export default function KroegentochtEventForm({ event }: KroegentochtEventFormProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const normalizedEventGroups = ((event?.groups || []) as unknown[]).map(
         (g: unknown): GroupConfig => {

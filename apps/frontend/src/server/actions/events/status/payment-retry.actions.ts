@@ -40,10 +40,10 @@ export async function retryActivityPayment(signupId: number) {
         }
 
         const signup = rows[0];
-        const isCommitteeAdmin = canAccess(currentUser.committees, 'commissies');
+        const canManageCommittees = canAccess(currentUser.committees, 'commissies');
         const isParticipant = currentUser.email === signup.participant_email;
 
-        if (!isCommitteeAdmin && !isParticipant) {
+        if (!canManageCommittees && !isParticipant) {
             return { success: false, error: "Unauthorized" };
         }
 

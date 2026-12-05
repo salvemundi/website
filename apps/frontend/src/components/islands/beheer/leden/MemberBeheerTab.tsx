@@ -27,7 +27,7 @@ import {
 } from '@mantine/core';
 import { cleanName } from './LedenSharedComponents';
 import { isBoardGroupId } from '@/shared/lib/permissions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface Member {
     id: string;
@@ -63,7 +63,7 @@ interface Props {
     isActionInProgress: string | null;
 }
 
-export default function MemberAdminTab({
+export default function MemberBeheerTab({
     member,
     optimisticMemberships,
     availableCommittees,
@@ -73,7 +73,7 @@ export default function MemberAdminTab({
     onSync,
     isActionInProgress,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [provisioningLoading, setProvisioningLoading] = useState(false);
     const [renewMonths, setRenewMonths] = useState(12);
     const [renewLoading, setRenewLoading] = useState(false);

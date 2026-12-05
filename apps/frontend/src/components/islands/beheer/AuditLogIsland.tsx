@@ -10,7 +10,7 @@ import {
     getLoggingOverviewAction,
     getStructuredLogsAction,
 } from '@/server/actions/infrastructure/audit.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import AlertsTab from './audit/AlertsTab';
 import HealthAndQueuesTab from './audit/HealthAndQueuesTab';
 import LogDetailDrawer from './audit/LogDetailDrawer';
@@ -58,7 +58,7 @@ function normalizeLogsSlice(
 }
 
 export default function AuditLogIsland({ initialData }: AuditLogIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const initialStats = initialData.stats ?? initialData.overview ?? null;
     const initialAlertGroups = useMemo(
         (): AlertGroup[] => initialData.alerts?.groups ?? initialData.alertGroups ?? [],
@@ -189,7 +189,7 @@ export default function AuditLogIsland({ initialData }: AuditLogIslandProps) {
 
                 <Tabs.Panel value="audit">
                     <LogsTab
-                        title="Admin-acties"
+                        title="Beheeracties"
                         stream="audit"
                         initialLogs={initialAudit.logs}
                         initialTotal={initialAudit.total}

@@ -23,7 +23,7 @@ import {
 import { DateTimePicker } from '@mantine/dates';
 import { createPizzaRoundSchema, type CreatePizzaRoundInput, type PizzaRoundSummary } from '@salvemundi/validations';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import { createPizzaRound } from '@/server/actions/public/pizza.actions';
 import { formatEuro, STATUS_LABEL } from './pizza-utils';
@@ -105,7 +105,7 @@ function RoundList({ rounds, empty }: { rounds: PizzaRoundSummary[]; empty: stri
 export function PizzaOverviewIsland({ open, mine }: Props) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const {
         register,
         control,

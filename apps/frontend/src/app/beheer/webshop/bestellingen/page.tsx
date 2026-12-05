@@ -6,7 +6,7 @@ export const metadata: Metadata = {
     title: 'Webshop Bestellingen | SV Salve Mundi'
 };
 
-export default async function AdminWebshopPreordersPage() {
+export default async function BeheerWebshopPreordersPage() {
     const preorders = await getBeheerPreorders();
 
     return <BeheerWebshopPreordersIsland initialPreorders={preorders} />;

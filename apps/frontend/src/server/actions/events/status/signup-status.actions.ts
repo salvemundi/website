@@ -135,12 +135,12 @@ export async function getSignupStatus(
             const signupId = parseInt(id);
             const session = await getEnrichedSession();
             const user = session?.user;
-            const isCommitteeAdmin = canAccess(user?.committees, 'commissies');
+            const canManageCommittees = canAccess(user?.committees, 'commissies');
 
             const signup = await fetchEventSignupByIdDb(signupId);
             if (signup) {
                 const isOwner = user?.id && signup.directus_relations === user.id;
-                if (isCommitteeAdmin || isOwner) {
+                if (canManageCommittees || isOwner) {
                     return { status: (signup.payment_status as PaymentStatus), signup };
                 }
                 return { status: 'unauthorized' };
@@ -149,7 +149,7 @@ export async function getSignupStatus(
             const krotoSignup = await fetchPubCrawlSignupByIdDb(signupId);
             if (krotoSignup) {
                 const isOwner = user?.id && krotoSignup.directus_relations === user.id;
-                if (isCommitteeAdmin || isOwner) {
+                if (canManageCommittees || isOwner) {
                     return { status: (krotoSignup.payment_status as PaymentStatus), signup: krotoSignup as unknown as PubCrawlSignup };
                 }
                 return { status: 'unauthorized' };
@@ -158,7 +158,7 @@ export async function getSignupStatus(
             const tripSignup = await fetchTripSignupByIdDb(signupId);
             if (tripSignup) {
                 const isOwner = user?.id && tripSignup.directus_relations === user.id;
-                if (isCommitteeAdmin || isOwner) {
+                if (canManageCommittees || isOwner) {
                     const status = (tripSignup.deposit_paid || tripSignup.full_payment_paid) ? 'paid' : paymentStatus;
                     return { status: status as PaymentStatus, signup: tripSignup, isTrip: true };
                 }

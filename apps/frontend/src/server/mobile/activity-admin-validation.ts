@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { activityAdminSchema } from '@salvemundi/validations';
+import { activityBeheerSchema } from '@salvemundi/validations';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 import { MobileError } from './http';
 
@@ -32,7 +32,7 @@ export function validateAdminActivityForm(input: unknown): AdminActivityForm {
     if (!start || (end && Date.parse(end) < Date.parse(start))) throw new MobileError('invalid_request', 'De eindtijd moet na de begintijd liggen.');
     if (form.registrationDeadline && Date.parse(form.registrationDeadline) > Date.parse(start)) throw new MobileError('invalid_request', 'De inschrijfdeadline mag niet na de begintijd liggen.');
     if (form.status === 'scheduled' && (!form.publishAt || Date.parse(form.publishAt) <= Date.now())) throw new MobileError('invalid_request', 'Kies een publicatiemoment in de toekomst.');
-    const shared = activityAdminSchema.safeParse({
+    const shared = activityBeheerSchema.safeParse({
         name: form.title, description: form.description, short_description: form.shortDescription || null,
         description_logged_in: form.memberDescription || null, event_date: form.startsOn, event_time: form.startTime || null,
         event_date_end: form.endsOn || null, event_time_end: form.endTime || null, location: form.location || null,

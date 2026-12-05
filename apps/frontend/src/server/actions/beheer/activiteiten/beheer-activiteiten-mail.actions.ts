@@ -3,7 +3,7 @@
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const INTERNAL_SERVICE_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
@@ -76,7 +76,7 @@ export async function sendBulkEventEmail(data: {
         if (!response.ok) {
             const errorData = (await response.json().catch(() => ({}))) as unknown;
             safeConsoleError('[beheer-activiteiten-mail.actions.ts][sendBulkEventEmail] ', errorData);
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'activiteiten.mail.failed',
                 resource: { type: 'event', id: String(data.eventId), label: data.eventName },
                 errorMessage: JSON.stringify(errorData),
@@ -85,7 +85,7 @@ export async function sendBulkEventEmail(data: {
             return { success: false, error: 'Bulk e-mail verzenden mislukt' };
         }
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.mail.bulk_sent',
             resource: { type: 'event', id: String(data.eventId), label: data.eventName },
             metadata: { event_id: data.eventId, recipient_count: data.recipients.length },
@@ -94,7 +94,7 @@ export async function sendBulkEventEmail(data: {
         return { success: true };
     } catch (error) {
         safeConsoleError('[beheer-activiteiten-mail.actions.ts][sendBulkEventEmail] ', error);
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.mail.failed',
             resource: { type: 'event', id: String(data.eventId), label: data.eventName },
             error,

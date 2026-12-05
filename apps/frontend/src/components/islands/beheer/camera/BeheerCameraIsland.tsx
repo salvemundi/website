@@ -27,16 +27,16 @@ import {
     CAMERA_PHOTO_STATUSES,
     CAMERA_PHOTO_STATUS_LABEL,
     type CameraPhotoStatus,
-    type CameraAdminLoan,
-    type CameraAdminPhotographer,
-    type CameraAdminRequest,
+    type CameraBeheerLoan,
+    type CameraBeheerPhotographer,
+    type CameraBeheerRequest,
     type CameraChecklist,
     type CameraMemberOption,
     type CameraRequestStatus,
 } from '@salvemundi/validations';
 import CameraCalendar from './CameraCalendar';
 import CameraLoansPanel from './CameraLoansPanel';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
     addCameraPhotographerAction,
@@ -50,15 +50,15 @@ import {
 import { STATUS_LABEL } from '@/components/islands/camera/camera-utils';
 
 interface Props {
-    requests: CameraAdminRequest[];
-    photographers: CameraAdminPhotographer[];
-    loans: CameraAdminLoan[];
+    requests: CameraBeheerRequest[];
+    photographers: CameraBeheerPhotographer[];
+    loans: CameraBeheerLoan[];
 }
 
 type Tab = 'pending' | 'upcoming' | 'calendar' | 'loans' | 'archive' | 'photographers';
-type Toast = ReturnType<typeof useAdminToast>['showToast'];
+type Toast = ReturnType<typeof useBeheerToast>['showToast'];
 
-function formatPeriod(r: CameraAdminRequest) {
+function formatPeriod(r: CameraBeheerRequest) {
     const from = `${formatDate(r.start_date, 'd MMM yyyy')}${r.start_time ? ` ${r.start_time}` : ''}`;
     const to = `${formatDate(r.end_date, 'd MMM yyyy')}${r.end_time ? ` ${r.end_time}` : ''}`;
     return r.start_date === r.end_date && !r.start_time && !r.end_time ? from : `${from} – ${to}`;
@@ -80,7 +80,7 @@ function getStatusBadgeProps(status: CameraRequestStatus): { color?: string; var
 const PHOTO_STATUS_LABEL_MAP = new Map<string, string>(Object.entries(CAMERA_PHOTO_STATUS_LABEL));
 const EMPTY_CHECKLIST: CameraChecklist = { camera: false, lens: false, flash: false, battery: false, card: false };
 
-function HandoutForm({ request, showToast }: { request: CameraAdminRequest; showToast: Toast }) {
+function HandoutForm({ request, showToast }: { request: CameraBeheerRequest; showToast: Toast }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [open, setOpen] = useState(false);
@@ -161,7 +161,7 @@ function HandoutForm({ request, showToast }: { request: CameraAdminRequest; show
     );
 }
 
-function RequesterEditor({ request, showToast }: { request: CameraAdminRequest; showToast: Toast }) {
+function RequesterEditor({ request, showToast }: { request: CameraBeheerRequest; showToast: Toast }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [editing, setEditing] = useState(false);
@@ -257,9 +257,9 @@ function RequestCard({
     loan,
     showToast,
 }: {
-    request: CameraAdminRequest;
-    photographers: CameraAdminPhotographer[];
-    loan: CameraAdminLoan | undefined;
+    request: CameraBeheerRequest;
+    photographers: CameraBeheerPhotographer[];
+    loan: CameraBeheerLoan | undefined;
     showToast: Toast;
 }) {
     const router = useRouter();
@@ -267,7 +267,7 @@ function RequestCard({
     const [photographerId, setPhotographerId] = useState(
         request.assigned_photographer_id ?? request.proposed_photographer_id ?? '',
     );
-    const [noteAdmin, setNoteAdmin] = useState(request.note_admin ?? '');
+    const [noteBeheer, setNoteBeheer] = useState(request.note_admin ?? '');
     const [photoStatus, setPhotoStatus] = useState<CameraPhotoStatus>(request.photo_status);
 
     const save = (status: CameraRequestStatus, message: string) => {
@@ -277,7 +277,7 @@ function RequestCard({
                 status,
                 photo_status: photoStatus,
                 assigned_photographer_id: photographerId || null,
-                note_admin: noteAdmin,
+                note_admin: noteBeheer,
             });
             if (result.success) {
                 showToast(message, 'success');
@@ -346,9 +346,9 @@ function RequestCard({
                     />
                     <TextInput
                         label="Opmerking beheer"
-                        value={noteAdmin}
+                        value={noteBeheer}
                         maxLength={500}
-                        onChange={(e) => setNoteAdmin(e.currentTarget.value)}
+                        onChange={(e) => setNoteBeheer(e.currentTarget.value)}
                         disabled={isPending}
                     />
                 </SimpleGrid>
@@ -441,9 +441,9 @@ function PhotographerRow({
     onRemove,
     disabled,
 }: {
-    photographer: CameraAdminPhotographer;
+    photographer: CameraBeheerPhotographer;
     showToast: Toast;
-    onRemove: (p: CameraAdminPhotographer) => void;
+    onRemove: (p: CameraBeheerPhotographer) => void;
     disabled: boolean;
 }) {
     const router = useRouter();
@@ -585,7 +585,7 @@ function PhotographersPanel({
     photographers,
     showToast,
 }: {
-    photographers: CameraAdminPhotographer[];
+    photographers: CameraBeheerPhotographer[];
     showToast: Toast;
 }) {
     const router = useRouter();
@@ -629,7 +629,7 @@ function PhotographersPanel({
         });
     };
 
-    const remove = (p: CameraAdminPhotographer) => {
+    const remove = (p: CameraBeheerPhotographer) => {
         startTransition(async () => {
             const result = await removeCameraPhotographerAction(p.id);
             if (result.success) {
@@ -715,7 +715,7 @@ function PhotographersPanel({
 }
 
 export default function BeheerCameraIsland({ requests, photographers, loans }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [tab, setTab] = useState<Tab>('pending');
 
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });

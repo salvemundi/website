@@ -11,7 +11,7 @@ import {
     type WebshopProductVariantBeheer,
 } from '@salvemundi/validations/schema/beheer-webshop.zod';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 import { uploadToDirectus } from '@/server/utils/media';
 
 function revalidateWebshop() {
@@ -67,7 +67,7 @@ export async function saveDropWindow(formData: FormData) {
             const existing = await fetchDropWindowByIdDb(id);
             const ok = await updateDropWindowDb(id, data);
             if (!ok) throw new Error('Update failed');
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'webshop.drop_window.updated',
                 resource: { type: 'webshop_drop_window', id: String(id), label: data.name },
                 before: existing
@@ -78,7 +78,7 @@ export async function saveDropWindow(formData: FormData) {
         } else {
             const id = await createDropWindowDb(data);
             if (!id) throw new Error('Insert failed');
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'webshop.drop_window.created',
                 resource: { type: 'webshop_drop_window', id: String(id), label: data.name },
                 after: { name: data.name, status: data.status, opens_at: data.opens_at, closes_at: data.closes_at },
@@ -98,7 +98,7 @@ export async function deleteDropWindow(id: number) {
     try {
         const existing = await fetchDropWindowByIdDb(id);
         await deleteDropWindowDb(id);
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'webshop.drop_window.deleted',
             resource: {
                 type: 'webshop_drop_window',
@@ -158,7 +158,7 @@ export async function saveProduct(formData: FormData) {
         description: formData.get('description') || null,
         price: formData.get('price'),
         // No deposit concept anymore — the DB column is still notNull, so it's kept equal to
-        // the price rather than exposed as a separate admin field.
+        // the price rather than exposed as a separate beheer field.
         deposit_amount: formData.get('price'),
         max_orders: formData.get('max_orders') || null,
         stock_quantity: formData.get('stock_quantity') || null,
@@ -215,7 +215,7 @@ export async function saveProduct(formData: FormData) {
             max_orders: hasSizes ? null : data.max_orders,
             price: data.price.toFixed(2),
             // No deposit concept anymore — the DB column is still notNull, so it's kept equal
-            // to the price rather than exposed as a separate admin field.
+            // to the price rather than exposed as a separate beheer field.
             deposit_amount: data.price.toFixed(2)
         };
 
@@ -229,7 +229,7 @@ export async function saveProduct(formData: FormData) {
             const existingMedia = await fetchProductMediaDb(productId);
             await Promise.all(existingMedia.map(m => deleteProductMediaDb(m.id)));
 
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'webshop.product.updated',
                 resource: { type: 'webshop_product', id: String(productId), label: dbData.name },
                 before: existing
@@ -259,7 +259,7 @@ export async function saveProduct(formData: FormData) {
             const newId = await createProductDb(dbData);
             if (!newId) throw new Error('Insert failed');
             productId = newId;
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'webshop.product.created',
                 resource: { type: 'webshop_product', id: String(productId), label: dbData.name },
                 after: {
@@ -307,7 +307,7 @@ export async function deleteProduct(id: number) {
     try {
         const existing = await fetchProductByIdDb(id);
         await deleteProductDb(id);
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'webshop.product.deleted',
             resource: {
                 type: 'webshop_product',
@@ -338,7 +338,7 @@ export async function toggleProductActive(id: number, currentActive: boolean) {
         const existing = await fetchProductByIdDb(id);
         const nextActive = !currentActive;
         await updateProductDb(id, { is_active: nextActive });
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'webshop.product.toggled',
             resource: {
                 type: 'webshop_product',

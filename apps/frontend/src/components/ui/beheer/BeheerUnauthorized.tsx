@@ -5,7 +5,7 @@ import Link from '@/components/ui/Link';
 import BackButton from '@/components/ui/BackButton';
 import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
-interface AdminUnauthorizedProps {
+interface BeheerUnauthorizedProps {
     title?: string;
     description?: string;
     backHref?: string;
@@ -15,7 +15,7 @@ export default function BeheerUnauthorized({
     title = 'Geen toegang',
     description = 'Je hebt geen rechten om deze sectie te bekijken. Neem contact op met de ICT-commissie als je denkt dat dit een fout is.',
     backHref,
-}: AdminUnauthorizedProps) {
+}: BeheerUnauthorizedProps) {
     return (
         <Container size="sm" py="xl">
             <Center mih="70vh">

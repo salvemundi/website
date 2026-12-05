@@ -20,7 +20,7 @@ import {
     createTripActivity,
     updateTripActivity,
 } from '@/server/actions/beheer/reis/beheer-reis-activities.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import ReisActivityCard from './ReisActivityCard';
 import ReisActivityForm from './ReisActivityForm';
 import ReisActivitySignupsModal, { type Signup } from './ReisActivitySignupsModal';
@@ -49,7 +49,7 @@ export default function ReisActivitiesIsland({
     tripName = 'Onbekende reis',
 }: Props) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [selectedTripId, setSelectedTripId] = useState<number>(initialSelectedTripId);
     const [activities, setActivities] = useState<TripActivity[]>(initialActivities);
     const [signupsByActivity] = useState<Map<number, Signup[]>>(

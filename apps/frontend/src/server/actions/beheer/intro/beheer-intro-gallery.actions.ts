@@ -11,7 +11,7 @@ import {
     type IntroGalleryItem,
 } from '@salvemundi/validations/schema/intro.zod';
 import { getIntroGalleryInternal } from '@/server/queries/intro/beheer-intro.queries';
-import { checkIntroAdminAccess } from './beheer-intro-signup.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { uploadFormDataFile } from '@/server/utils/media';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -24,14 +24,14 @@ function revalidateIntroGallery(): void {
 }
 
 export async function getIntroGallery(): Promise<IntroGalleryItem[]> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroGalleryInternal();
 }
 
 export async function uploadIntroGalleryImage(
     formData: FormData
 ): Promise<{ success: true; data: IntroGalleryItem } | { success: false; error: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
 
     const rawAlt = formData.get('alt');
     const normalizedAlt = typeof rawAlt === 'string' && rawAlt.trim().length > 0 ? rawAlt.trim() : null;
@@ -77,7 +77,7 @@ export async function updateIntroGalleryItem(
     id: number,
     data: { alt?: string | null; sort_order?: number }
 ): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
 
     const idParsed = z.coerce.number().int().positive().safeParse(id);
     if (!idParsed.success) {
@@ -118,7 +118,7 @@ export async function updateIntroGalleryItem(
 export async function reorderIntroGalleryItems(
     orderedIds: number[]
 ): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
 
     const parsed = introGalleryReorderSchema.safeParse({ orderedIds });
     if (!parsed.success) {
@@ -146,7 +146,7 @@ export async function reorderIntroGalleryItems(
 export async function deleteIntroGalleryItem(
     id: number
 ): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
 
     const idParsed = z.coerce.number().int().positive().safeParse(id);
     if (!idParsed.success) {

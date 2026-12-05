@@ -4,12 +4,12 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Select } from '@mantine/core';
 import type { Trip } from '@salvemundi/validations';
 
-interface AdminReisSwitcherProps {
+interface BeheerReisSwitcherProps {
     trips: Trip[];
     activeTripId: number;
 }
 
-export default function AdminReisSwitcher({ trips, activeTripId }: AdminReisSwitcherProps) {
+export default function BeheerReisSwitcher({ trips, activeTripId }: BeheerReisSwitcherProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();

@@ -28,10 +28,10 @@ import {
 import { formatDate } from '@/shared/lib/utils/date';
 import { type StickerPublic } from '@salvemundi/validations';
 
-type AdminSticker = Omit<StickerPublic, 'user_updated' | 'date_updated'>;
+type BeheerSticker = Omit<StickerPublic, 'user_updated' | 'date_updated'>;
 
 interface StickersTableProps {
-    stickers: AdminSticker[];
+    stickers: BeheerSticker[];
     onDelete: (id: number) => void;
     onApprove: (id: number) => void;
 }

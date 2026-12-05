@@ -211,7 +211,7 @@ export type DomainBreakdownPoint = z.infer<typeof DomainBreakdownPointSchema>;
 export const LoggingStatsSchema = z.object({
     openAlertsCount: z.number().int().nonnegative(),
     criticalAlertsCount: z.number().int().nonnegative(),
-    adminActions24h: z.number().int().nonnegative(),
+    beheerActions24h: z.number().int().nonnegative(),
     errors24h: z.number().int().nonnegative(),
     pendingSignupsCount: z.number().int().nonnegative(),
     lastSyncStatus: z.enum(['success', 'warning', 'failed', 'unknown']).default('unknown'),

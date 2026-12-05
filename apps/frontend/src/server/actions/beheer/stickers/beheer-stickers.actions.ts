@@ -1,15 +1,15 @@
 'use server';
 
 import { revalidateTag, revalidatePath } from "next/cache";
-import { logFrontendAdminAction } from "@/server/utils/audit-logger";
+import { logFrontendAction } from "@/server/utils/audit-logger";
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 
-import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 
 async function requireStickerBeheer() {
-    const { user } = await enforceFeatureAccess('stickers');
+    const { user } = await requireBeheerFeature('stickers');
     return user;
 }
 
@@ -70,7 +70,7 @@ export async function deleteSticker(id: number) {
         revalidatePath('/stickers');
         revalidateTag('stickers', 'max');
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'systeem.sticker.deleted',
             resource: {
                 type: 'sticker',
@@ -108,7 +108,7 @@ export async function updateSticker(id: number, data: Partial<{ [key: string]: u
         revalidatePath('/stickers');
         revalidateTag('stickers', 'max');
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'systeem.sticker.updated',
             resource: {
                 type: 'sticker',

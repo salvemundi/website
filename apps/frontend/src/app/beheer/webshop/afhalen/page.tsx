@@ -6,7 +6,7 @@ export const metadata: Metadata = {
     title: 'Webshop Afhaallijst | SV Salve Mundi'
 };
 
-export default async function AdminWebshopAfhalenPage() {
+export default async function BeheerWebshopAfhalenPage() {
     const preorders = await getBeheerPickupList();
 
     return <BeheerWebshopPickupIsland initialPreorders={preorders} />;

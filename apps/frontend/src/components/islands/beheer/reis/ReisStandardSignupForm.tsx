@@ -30,7 +30,7 @@ interface StandardSignupFormProps {
     initialData?: Partial<TripSignup>;
     isBusTrip?: boolean;
     minimal?: boolean;
-    section?: 'all' | 'personal' | 'admin' | 'personal_basic' | 'personal_extended';
+    section?: 'all' | 'personal' | 'beheer' | 'personal_basic' | 'personal_extended';
     compact?: boolean;
 }
 
@@ -226,7 +226,7 @@ export default function StandardSignupForm({
 
             {!minimal && section === 'all' && <Divider />}
 
-            {(section === 'all' || section === 'admin') && (
+            {(section === 'all' || section === 'beheer') && (
                 <Box p={minimal ? 0 : 'xl'}>
                     {minimal && section === 'all' && <Divider mb={compact ? 'md' : 'lg'} />}
                     <Group gap="md" mb={compact ? 'md' : 'xl'}>

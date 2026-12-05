@@ -4,16 +4,16 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { type DirectusUser } from '@salvemundi/validations/schema/members.zod';
 import { getRedis } from "@/server/auth/redis-client";
-import { getEnrichedSession } from "@/server/auth/auth-utils";
+import { getEnrichedSession, requireBeheerFeature } from "@/server/auth/auth-utils";
 import { clearSessionCache } from "@/server/auth/session-utils";
-import { checkBeheerAccess, enforceFeatureAccess } from "@/server/actions/beheer/beheer-utils.actions";
-import { logFrontendAdminAction } from "@/server/utils/audit-logger";
+import { checkBeheerAccess } from "@/server/actions/beheer/beheer-utils.actions";
+import { logFrontendAction } from "@/server/utils/audit-logger";
 import { safeConsoleError } from '@/server/utils/logger';
 
 const IMPERSONATION_TOKEN_COOKIE = 'directus_impersonation_token';
 
 export async function setImpersonateToken(token: string) {
-    const { user } = await enforceFeatureAccess('impersonate');
+    const { user } = await requireBeheerFeature('impersonate');
 
     try {
         const directusUrl = process.env.INTERNAL_DIRECTUS_URL;
@@ -48,9 +48,9 @@ export async function setImpersonateToken(token: string) {
             httpOnly: true
         });
 
-        const adminName = `${user.first_name || ''} ${user.last_name || ''}`.trim();
-        if (!adminName) {
-            throw new Error("Jouw eigen admin profiel mist een voor- of achternaam. Dit is verplicht.");
+        const impersonatorName = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+        if (!impersonatorName) {
+            throw new Error("Jouw eigen profiel mist een voor- of achternaam. Dit is verplicht.");
         }
 
         let finalTargetName = "";
@@ -69,7 +69,7 @@ export async function setImpersonateToken(token: string) {
         }
         
         cookieStore.set('impersonation_info', JSON.stringify({
-            adminName,
+            impersonatorName,
             targetName: finalTargetName,
             targetCommittees
         }), {
@@ -87,11 +87,11 @@ export async function setImpersonateToken(token: string) {
         revalidatePath('/beheer/impersonate');
         revalidatePath('/', 'layout');
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'auth.impersonation.started',
-            actor: { type: 'user', id: user.id, label: adminName },
+            actor: { type: 'user', id: user.id, label: impersonatorName },
             resource: { type: 'user', id: targetUser.id, label: finalTargetName },
-            metadata: { started_by: adminName, target_committees: targetCommittees },
+            metadata: { started_by: impersonatorName, target_committees: targetCommittees },
         });
 
         return {
@@ -114,7 +114,7 @@ export async function clearImpersonateToken() {
     }
 
     const { impersonation } = await checkBeheerAccess();
-    if (!impersonation || !impersonation.isNormallyAdmin) {
+    if (!impersonation || !impersonation.canImpersonate) {
         return { success: false, error: "Je bent niet in test modus of hebt onvoldoende rechten." };
     }
 
@@ -139,7 +139,7 @@ export async function clearImpersonateToken() {
         await redis.del(`impersonation:${testToken}`);
     }
 
-    await logFrontendAdminAction({
+    await logFrontendAction({
         action: 'auth.impersonation.ended',
         actor: {
             type: 'user',

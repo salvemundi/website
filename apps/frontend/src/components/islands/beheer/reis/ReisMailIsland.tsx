@@ -8,9 +8,9 @@ import {
     sendBulkPaymentEmails,
 } from '@/server/actions/beheer/reis/beheer-reis-mail.actions';
 import type { Trip, TripSignup } from '@salvemundi/validations';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
-import MailFilters from '@/components/admin/reis/MailFilters';
-import MailEditor from '@/components/admin/reis/MailEditor';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
+import MailFilters from '@/components/beheer/reis/MailFilters';
+import MailEditor from '@/components/beheer/reis/MailEditor';
 
 interface ReisMailIslandProps {
     trips: Trip[];
@@ -24,7 +24,7 @@ export default function ReisMailIsland({
     initialSelectedTripId,
 }: ReisMailIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [selectedTripId, setSelectedTripId] = useState<number>(initialSelectedTripId);
     const [signups, setSignups] = useState<TripSignup[]>(initialSignups);
     const [sending, setSending] = useState(false);

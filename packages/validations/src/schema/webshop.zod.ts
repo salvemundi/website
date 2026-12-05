@@ -19,7 +19,7 @@ export type WebshopDropWindowStatus = z.infer<typeof webshopDropWindowStatusSche
 export const webshopPreorderStatusSchema = z.enum(['awaiting_deposit', 'completed', 'cancelled']);
 export type WebshopPreorderStatus = z.infer<typeof webshopPreorderStatusSchema>;
 
-// Admin-defined extra input a customer fills in per order (e.g. "Naam op shirt", max 20 chars).
+// Beheer-defined extra input a customer fills in per order (e.g. "Naam op shirt", max 20 chars).
 export const webshopCustomFieldDefSchema = z.object({
     label: z.string().trim().min(1, 'Elk veld heeft een naam nodig').max(100),
     max_length: z.coerce.number().int().min(1, 'Max tekens moet minimaal 1 zijn').max(500, 'Max tekens is 500'),

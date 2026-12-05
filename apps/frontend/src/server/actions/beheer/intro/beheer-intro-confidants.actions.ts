@@ -11,22 +11,22 @@ import {
 import { getIntroConfidantsInternal } from '@/server/queries/intro/beheer-intro.queries';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { checkIntroAdminAccess } from './beheer-intro-signup.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { uploadFormDataFile } from '@/server/utils/media';
 
 export async function getIntroConfidants(): Promise<IntroConfidant[]> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroConfidantsInternal();
 }
 
 export async function uploadIntroConfidantImage(formData: FormData): Promise<{ success: true; data: string } | { success: false; error: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return uploadFormDataFile(formData, 'image', 'image');
 }
 
 export async function upsertIntroConfidant(item: Partial<IntroConfidant>): Promise<{ success: boolean; data?: IntroConfidant; error?: string; fieldErrors?: Record<string, string[] | undefined> }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
 
     const sanitized = Object.fromEntries(
         Object.entries(item).map(([key, value]) => [key, (value as unknown) === '' ? undefined : value])
@@ -77,7 +77,7 @@ export async function upsertIntroConfidant(item: Partial<IntroConfidant>): Promi
 }
 
 export async function deleteIntroConfidant(id: number): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         await db.delete(schema.intro_confidants).where(eq(schema.intro_confidants.id, id));
         revalidatePath('/beheer/intro');

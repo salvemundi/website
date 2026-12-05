@@ -15,21 +15,21 @@ import {
 } from '@/server/queries/intro/beheer-intro.queries';
 import { db, schema } from '@salvemundi/db';
 import { and, eq } from 'drizzle-orm';
-import { checkIntroAdminAccess } from './beheer-intro-signup.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export async function getIntroGroupsForBeheer(): Promise<IntroGroupWithDetails[]> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroGroupsForBeheerInternal();
 }
 
 export async function getApprovedOudersForPicker(): Promise<{ user_id: string; first_name: string; last_name: string; email: string }[]> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getApprovedOudersInternal();
 }
 
 export async function createGroup(data: Partial<IntroGroup>): Promise<{ success: boolean; data?: IntroGroup; error?: string; fieldErrors?: Record<string, string[] | undefined> }> {
-    const user = await checkIntroAdminAccess();
+    const { user } = await requireBeheerFeature('intro');
 
     const validated = introGroupFormSchema.safeParse(data);
     if (!validated.success) {
@@ -69,7 +69,7 @@ export async function createGroup(data: Partial<IntroGroup>): Promise<{ success:
 }
 
 export async function updateGroup(id: number, data: Partial<IntroGroup>): Promise<{ success: boolean; error?: string; fieldErrors?: Record<string, string[] | undefined> }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
 
     const validated = introGroupFormSchema.partial().safeParse(data);
     if (!validated.success) {
@@ -95,7 +95,7 @@ export async function updateGroup(id: number, data: Partial<IntroGroup>): Promis
 }
 
 export async function deleteGroup(id: number): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         await db.delete(schema.intro_groups).where(eq(schema.intro_groups.id, id));
         revalidatePath('/beheer/intro');
@@ -107,7 +107,7 @@ export async function deleteGroup(id: number): Promise<{ success: boolean; error
 }
 
 export async function addGroupLeader(groupId: number, userId: string): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         // An ouder leads at most one groepje, so check for an existing assignment
         // elsewhere first and return a clear error instead of relying only on the
@@ -135,7 +135,7 @@ export async function addGroupLeader(groupId: number, userId: string): Promise<{
 }
 
 export async function removeGroupLeader(groupId: number, userId: string): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         await db.delete(schema.intro_group_leaders)
             .where(and(
