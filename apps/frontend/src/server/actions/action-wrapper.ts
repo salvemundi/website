@@ -2,11 +2,44 @@ import 'server-only';
 
 import { headers } from 'next/headers';
 import { z } from 'zod';
+import type { EventAction, LogResource } from '@salvemundi/logging';
 import type { BeheerFeature } from '@/shared/lib/permissions-config';
 import type { StronglyTypedAdminUser } from '@/server/actions/beheer/beheer-utils.actions';
 import { sessionService, type ActiveSession } from '@/server/security/SessionService';
 import { checkRateLimit } from '@/server/utils/ratelimit';
+import { logFrontendAdminAction, type AuditMap } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
+
+function isNextControlFlowError(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null || !('digest' in error)) {
+        return false;
+    }
+    const digest = (error as { digest?: unknown }).digest;
+    return (
+        typeof digest === 'string' &&
+        (digest.startsWith('NEXT_REDIRECT') || digest.startsWith('NEXT_NOT_FOUND'))
+    );
+}
+
+async function logActionException(
+    actionName: string,
+    scope: 'public' | 'member' | 'admin' | 'public_query' | 'admin_query',
+    error: unknown
+): Promise<void> {
+    if (isNextControlFlowError(error)) {
+        return;
+    }
+    await logFrontendAdminAction({
+        action: 'systeem.action.error',
+        resource: {
+            type: 'server_action',
+            id: actionName,
+            label: actionName,
+        },
+        error,
+        metadata: { action_scope: scope },
+    });
+}
 
 export interface ActionRateLimitOptions {
     key: string;
@@ -38,11 +71,29 @@ export interface MemberActionContext {
     getBaseUrl: () => Promise<string>;
 }
 
-export interface AdminActionContext {
+interface AdminActionAuditData {
+    resource?: LogResource;
+    before?: AuditMap | null;
+    after?: AuditMap | null;
+    metadata?: AuditMap | null;
+}
+
+interface AdminActionAuditConfig {
+    action: EventAction;
+    failureAction?: EventAction;
+    logValidationFailure?: boolean;
+}
+
+interface AdminQueryContext {
     user: StronglyTypedAdminUser;
     userId: string;
     isLeader: boolean;
     canToggleVisibility: boolean;
+}
+
+export interface AdminActionContext extends AdminQueryContext {
+    setAudit: (data: AdminActionAuditData) => void;
+    reportFailure: (error: unknown, metadata?: AuditMap) => Promise<void>;
 }
 
 export interface BaseActionOptions<TRaw, TParsed> {
@@ -70,6 +121,7 @@ export interface MemberActionOptions<TRaw, TParsed, TResult> extends BaseActionO
 
 export interface AdminActionOptions<TRaw, TParsed, TResult> extends BaseActionOptions<TRaw, TParsed> {
     feature: BeheerFeature;
+    audit?: AdminActionAuditConfig;
     handler: (input: TParsed, ctx: AdminActionContext) => Promise<TResult>;
 }
 
@@ -79,7 +131,7 @@ export interface AdminQueryOptions<TRaw, TParsed, TResult> {
     schema?: z.ZodType<TParsed>;
     mapInput?: (raw: TRaw) => unknown;
     fallbackValue: TResult;
-    handler: (input: TParsed, ctx: AdminActionContext) => Promise<TResult>;
+    handler: (input: TParsed, ctx: AdminQueryContext) => Promise<TResult>;
 }
 
 export interface PublicQueryOptions<TRaw, TParsed, TResult> {
@@ -134,6 +186,11 @@ export function isActionFailure(value: unknown): value is ActionFailureResult {
     );
 }
 
+interface ValidationIssueSummary {
+    path: string;
+    code: string;
+}
+
 function validateInput<TRaw, TParsed>(
     rawInput: TRaw,
     schema: z.ZodType<TParsed> | undefined,
@@ -141,7 +198,7 @@ function validateInput<TRaw, TParsed>(
     validationErrorMessage: string
 ):
     | { ok: true; data: TParsed }
-    | { ok: false; failure: ActionFailureResult } {
+    | { ok: false; failure: ActionFailureResult; issues: ValidationIssueSummary[] } {
     const candidate = mapInput ? mapInput(rawInput) : rawInput;
     if (!schema) {
         return { ok: true, data: candidate as TParsed };
@@ -150,6 +207,10 @@ function validateInput<TRaw, TParsed>(
     const parsed = schema.safeParse(candidate);
     if (!parsed.success) {
         const flattened = z.flattenError(parsed.error);
+        const issues: ValidationIssueSummary[] = parsed.error.issues.map((issue) => ({
+            path: issue.path.map(String).join('.') || '_root',
+            code: issue.code,
+        }));
         return {
             ok: false,
             failure: {
@@ -157,6 +218,7 @@ function validateInput<TRaw, TParsed>(
                 error: validationErrorMessage,
                 fieldErrors: flattened.fieldErrors as ActionFieldErrors,
             },
+            issues,
         };
     }
 
@@ -199,6 +261,7 @@ export function withAction<TRaw, TParsed, TResult>(
             });
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);
+            await logActionException(options.actionName, 'public', error);
             return { success: false, error: fallbackError };
         }
     };
@@ -251,6 +314,7 @@ export function withMemberAction<TRaw, TParsed, TResult>(
             });
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);
+            await logActionException(options.actionName, 'member', error);
             return { success: false, error: fallbackError };
         }
     };
@@ -261,8 +325,43 @@ export function withAdminAction<TRaw, TParsed, TResult>(
 ): (rawInput: TRaw) => Promise<TResult | ActionFailureResult> {
     const fallbackError = options.fallbackErrorMessage ?? 'Er is een onverwachte fout opgetreden.';
     const validationError = options.validationErrorMessage ?? 'Ongeldige invoer.';
+    const defaultResource: LogResource = {
+        type: 'server_action',
+        id: options.actionName,
+        label: options.actionName,
+    };
 
     return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> => {
+        const auditState: AdminActionAuditData = {};
+        const setAudit = (data: AdminActionAuditData): void => {
+            if (data.resource !== undefined) auditState.resource = data.resource;
+            if (data.before !== undefined) auditState.before = data.before;
+            if (data.after !== undefined) auditState.after = data.after;
+            if (data.metadata !== undefined) {
+                auditState.metadata = data.metadata
+                    ? { ...(auditState.metadata ?? {}), ...data.metadata }
+                    : null;
+            }
+        };
+
+        const failureAction: EventAction = options.audit?.failureAction ?? 'systeem.action.error';
+        const logAuditFailure = async (
+            errorOrMessage: unknown,
+            extraMetadata?: AuditMap
+        ): Promise<void> => {
+            const isStringError = typeof errorOrMessage === 'string';
+            const mergedMetadata =
+                auditState.metadata || extraMetadata
+                    ? { ...(auditState.metadata ?? {}), ...(extraMetadata ?? {}) }
+                    : undefined;
+            await logFrontendAdminAction({
+                action: failureAction,
+                resource: auditState.resource ?? defaultResource,
+                ...(isStringError ? { errorMessage: errorOrMessage } : { error: errorOrMessage }),
+                ...(mergedMetadata ? { metadata: mergedMetadata } : {}),
+            });
+        };
+
         try {
             const adminAccess = await sessionService.verifyAdminFeature(options.feature);
             if (!adminAccess.ok) {
@@ -283,17 +382,44 @@ export function withAdminAction<TRaw, TParsed, TResult>(
 
             const validated = validateInput(rawInput, options.schema, options.mapInput, validationError);
             if (!validated.ok) {
+                if (options.audit && options.audit.logValidationFailure !== false) {
+                    await logAuditFailure(validated.failure.error, {
+                        stage: 'validation',
+                        validation_issues: validated.issues,
+                    });
+                }
                 return validated.failure;
             }
 
-            return await options.handler(validated.data, {
+            const result = await options.handler(validated.data, {
                 user: adminAccess.user,
                 userId: adminAccess.user.id,
                 isLeader: adminAccess.isLeader,
                 canToggleVisibility: adminAccess.canToggleVisibility,
+                setAudit,
+                reportFailure: logAuditFailure,
             });
+
+            if (options.audit) {
+                if (isActionFailure(result)) {
+                    await logAuditFailure(result.error);
+                } else {
+                    await logFrontendAdminAction({
+                        action: options.audit.action,
+                        resource: auditState.resource ?? defaultResource,
+                        before: auditState.before,
+                        after: auditState.after,
+                        metadata: auditState.metadata,
+                    });
+                }
+            }
+
+            return result;
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);
+            if (!isNextControlFlowError(error)) {
+                await logAuditFailure(error, { action_scope: 'admin' });
+            }
             return { success: false, error: fallbackError };
         }
     };
@@ -319,6 +445,7 @@ export function withQueryAction<TRaw, TParsed, TResult>(
             return await options.handler(parsedInput);
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);
+            await logActionException(options.actionName, 'public_query', error);
             return options.fallbackValue;
         }
     };
@@ -351,6 +478,7 @@ export function withAdminQueryAction<TRaw, TParsed, TResult>(
             });
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);
+            await logActionException(options.actionName, 'admin_query', error);
             return options.fallbackValue;
         }
     };
