@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { getRedis } from "@/server/auth/redis-client";
+import { getReadyRedis, markRedisUnavailable } from "@/server/auth/redis-client";
 import { getPermissions, type Committee } from "@/shared/lib/permissions";
 import { type ExtendedUser } from "./types";
 import { safeConsoleError } from '@/server/utils/logger';
@@ -7,13 +7,20 @@ import { toLocalISOString } from "@/lib/utils/date-utils";
 
 export async function getImpersonatedUser(testToken: string, _pool?: Pool | null): Promise<ExtendedUser | null> {
     try {
-        const redis = await getRedis();
+        const redis = getReadyRedis();
         const directusUrl = process.env.INTERNAL_DIRECTUS_URL;
         const cacheKey = `impersonation:${testToken}`;
 
-        const cachedImp = await redis.get(cacheKey);
-        if (cachedImp) {
-            return JSON.parse(cachedImp) as ExtendedUser;
+        if (redis) {
+            try {
+                const cachedImp = await redis.get(cacheKey);
+                if (cachedImp) {
+                    return JSON.parse(cachedImp) as ExtendedUser;
+                }
+            } catch (cacheError: unknown) {
+                const typedError = cacheError instanceof Error ? cacheError : new Error(String(cacheError));
+                markRedisUnavailable(typedError.message, '[impersonation.ts][getImpersonatedUser]');
+            }
         }
 
         if (!directusUrl) return null;
@@ -88,7 +95,15 @@ export async function getImpersonatedUser(testToken: string, _pool?: Pool | null
             permissions: perms
         };
 
-        await redis.set(cacheKey, JSON.stringify(targetUser), 'EX', 300);
+        const writableRedis = getReadyRedis();
+        if (writableRedis) {
+            try {
+                await writableRedis.set(cacheKey, JSON.stringify(targetUser), 'EX', 300);
+            } catch (cacheError: unknown) {
+                const typedError = cacheError instanceof Error ? cacheError : new Error(String(cacheError));
+                markRedisUnavailable(typedError.message, '[impersonation.ts][getImpersonatedUser]');
+            }
+        }
         return targetUser;
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));

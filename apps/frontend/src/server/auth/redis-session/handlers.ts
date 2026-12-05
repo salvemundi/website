@@ -1,10 +1,10 @@
 import { Pool } from "pg";
-import { getRedis } from "@/server/auth/redis-client";
+import { getReadyRedis, markRedisUnavailable } from "@/server/auth/redis-client";
 import { getPermissions, type Committee } from "@/shared/lib/permissions";
 import { type AuthContext, type ExtendedSession } from "./types";
 import { extractHeadersSafely, extractSessionTokenFromHeaders } from "./utils";
 import { getImpersonatedUser } from "./impersonation";
-import { safeConsoleError } from '@/server/utils/logger';
+import { logWarn, safeConsoleError } from '@/server/utils/logger';
 
 type ReturnedSessionLike = {
     response?: unknown;
@@ -32,7 +32,9 @@ export async function beforeHandler(ctx: AuthContext) {
 
         if (!token || (cookieHeader && cookieHeader.includes("directus_impersonation_token="))) return;
 
-        const redis = await getRedis();
+        const redis = getReadyRedis();
+        if (!redis) return;
+
         const cached = await redis.get(`session:${token}`);
         if (cached) {
             let parsed: unknown;
@@ -40,7 +42,7 @@ export async function beforeHandler(ctx: AuthContext) {
                 parsed = JSON.parse(cached);
             } catch (error: unknown) {
                 const typedError = error instanceof Error ? error : new Error(String(error));
-                safeConsoleError('[handlers.ts][beforeHandler] ', `JSON Parse Error: ${typedError.message}`);
+                logWarn(`[handlers.ts][beforeHandler] JSON Parse Error: ${typedError.message}`);
                 return;
             }
 
@@ -54,7 +56,7 @@ export async function beforeHandler(ctx: AuthContext) {
         }
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
-        safeConsoleError('[handlers.ts][beforeHandler] ', `Critical Error: ${typedError.message}`);
+        markRedisUnavailable(typedError.message, '[handlers.ts][beforeHandler]');
         return;
     }
 }
@@ -152,12 +154,14 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
             const token = extractSessionTokenFromHeaders(requestHeaders);
 
             if (token && !sessionWithUser.impersonatedBy) {
-                try {
-                    const redis = await getRedis();
-                    await redis.set(`session:${token}`, JSON.stringify(sessionWithUser), 'EX', 300);
-                } catch (error: unknown) {
-                    const typedError = error instanceof Error ? error : new Error(String(error));
-                    safeConsoleError('[handlers.ts][afterHandler] ', `Redis Cache Error: ${typedError.message}`);
+                const redis = getReadyRedis();
+                if (redis) {
+                    try {
+                        await redis.set(`session:${token}`, JSON.stringify(sessionWithUser), 'EX', 300);
+                    } catch (error: unknown) {
+                        const typedError = error instanceof Error ? error : new Error(String(error));
+                        markRedisUnavailable(typedError.message, '[handlers.ts][afterHandler]');
+                    }
                 }
             }
         }

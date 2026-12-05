@@ -1,62 +1,187 @@
 import { Redis } from "ioredis";
-import { safeConsoleError } from '@/server/utils/logger';
+import { logInfo, logWarn } from '@/server/utils/logger';
 
-const host = process.env.INTERNAL_REDIS_HOST || process.env.REDIS_HOST;
-const port = process.env.INTERNAL_REDIS_PORT || process.env.REDIS_PORT || '6379';
-const password = process.env.REDIS_PASSWORD;
+const REDIS_CONNECT_TIMEOUT_MS = 5000;
+const REDIS_CIRCUIT_COOLDOWN_MS = 15_000;
+const REDIS_LOG_THROTTLE_MS = 30_000;
 
-let redisUrl = process.env.REDIS_URL;
-if (!redisUrl && host) {
-    redisUrl = password 
-        ? `redis://default:${encodeURIComponent(password)}@${host}:${port}` 
+function resolveRedisUrl(): string | undefined {
+    const directUrl = process.env.REDIS_URL;
+    if (directUrl) return directUrl;
+
+    const host = process.env.INTERNAL_REDIS_HOST || process.env.REDIS_HOST;
+    if (!host) return undefined;
+
+    const port = process.env.INTERNAL_REDIS_PORT || process.env.REDIS_PORT || '6379';
+    const password = process.env.REDIS_PASSWORD;
+
+    return password
+        ? `redis://default:${encodeURIComponent(password)}@${host}:${port}`
         : `redis://${host}:${port}`;
 }
 
 let redisClient: Redis | null = null;
-let isConnecting = false;
+let connectPromise: Promise<void> | null = null;
+let unavailableUntil = 0;
+let wasUnavailable = false;
+let lastWarnAt = 0;
 
-const state = {
-    get client() {
-        return redisClient;
+function logThrottledRedisWarn(context: string, reason: string): void {
+    const now = Date.now();
+    if (now - lastWarnAt < REDIS_LOG_THROTTLE_MS) {
+        return;
     }
-};
+    lastWarnAt = now;
+    logWarn(`${context} ${reason}`);
+}
 
-export async function getRedis() {
+export function markRedisUnavailable(reason: string, context = '[redis-client.ts]'): void {
+    unavailableUntil = Date.now() + REDIS_CIRCUIT_COOLDOWN_MS;
+    wasUnavailable = true;
+    logThrottledRedisWarn(context, `Redis unavailable (fast-fail for ${REDIS_CIRCUIT_COOLDOWN_MS / 1000}s): ${reason}`);
+}
+
+function isCircuitOpen(): boolean {
+    return Date.now() < unavailableUntil;
+}
+
+function ensureRedisClient(): Redis | null {
     if (redisClient) return redisClient;
 
-    if (isConnecting) {
-        await new Promise(resolve => setTimeout(resolve, 500));
-        if (state.client) return state.client;
+    const redisUrl = resolveRedisUrl();
+    if (!redisUrl) {
+        return null;
     }
 
-    try {
-        isConnecting = true;
-        if (!redisUrl) {
-            throw new Error("Redis URL is missing and no REDIS_HOST / REDIS_PASSWORD provided.");
+    const client = new Redis(redisUrl, {
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+        connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+        lazyConnect: true,
+        retryStrategy: (times) => Math.min(times * 500, 5000),
+    });
+
+    client.on('ready', () => {
+        if (wasUnavailable) {
+            logInfo('[redis-client.ts] Redis connection ready (circuit closed)');
         }
+        unavailableUntil = 0;
+        wasUnavailable = false;
+        lastWarnAt = 0;
+    });
 
-        redisClient = new Redis(redisUrl, {
-            maxRetriesPerRequest: null,
-            connectTimeout: 5000,
-            lazyConnect: true,
-            retryStrategy: (times) => {
-                return Math.min(times * 500, 5000);
-            }
-        });
+    client.on('error', (error: Error) => {
+        markRedisUnavailable(error.message, '[redis-client.ts][error]');
+    });
 
-        redisClient.on('error', (error: Error) => {
-            safeConsoleError('[redis-client.ts][getRedis] Error event:', error.message);
-        });
-        
-        redisClient.on('connect', () => {
-            // Redis connected successfully
-        });
+    client.on('close', () => {
+        wasUnavailable = true;
+    });
 
-        isConnecting = false;
-        return redisClient;
-    } catch (error: unknown) {
-        isConnecting = false;
-        safeConsoleError('[redis-client.ts][getRedis] Connection failed:', error);
-        throw error;
+    client.on('end', () => {
+        wasUnavailable = true;
+    });
+
+    redisClient = client;
+    return client;
+}
+
+function waitForReady(client: Redis, timeoutMs: number): Promise<void> {
+    if (client.status === 'ready') {
+        return Promise.resolve();
     }
+
+    return new Promise<void>((resolve, reject) => {
+        const cleanup = () => {
+            clearTimeout(timerId);
+            client.off('ready', onReady);
+            client.off('error', onError);
+            client.off('end', onEnd);
+        };
+
+        const onReady = () => {
+            cleanup();
+            resolve();
+        };
+
+        const onError = (error: Error) => {
+            cleanup();
+            reject(error);
+        };
+
+        const onEnd = () => {
+            cleanup();
+            reject(new Error('Redis connection ended before becoming ready'));
+        };
+
+        const timerId = setTimeout(() => {
+            cleanup();
+            reject(new Error(`Redis connection timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+
+        client.once('ready', onReady);
+        client.once('error', onError);
+        client.once('end', onEnd);
+    });
+}
+
+function startConnect(client: Redis): Promise<void> {
+    if (client.status === 'ready') {
+        return Promise.resolve();
+    }
+
+    if (connectPromise) {
+        return connectPromise;
+    }
+
+    const attempt = client.status === 'wait'
+        ? client.connect().then(() => waitForReady(client, REDIS_CONNECT_TIMEOUT_MS))
+        : waitForReady(client, REDIS_CONNECT_TIMEOUT_MS);
+
+    connectPromise = attempt
+        .catch((error: unknown) => {
+            const message = error instanceof Error ? error.message : String(error);
+            markRedisUnavailable(message, '[redis-client.ts][connect]');
+            throw error;
+        })
+        .finally(() => {
+            connectPromise = null;
+        });
+
+    return connectPromise;
+}
+
+export function getReadyRedis(): Redis | null {
+    if (isCircuitOpen()) {
+        return null;
+    }
+
+    const client = ensureRedisClient();
+    if (!client) {
+        return null;
+    }
+
+    if (client.status === 'ready') {
+        return client;
+    }
+
+    if (client.status === 'wait') {
+        void startConnect(client).catch(() => undefined);
+    }
+
+    return null;
+}
+
+export async function getRedis(): Promise<Redis> {
+    const client = ensureRedisClient();
+    if (!client) {
+        throw new Error('Redis URL is missing and no REDIS_HOST / REDIS_PASSWORD provided.');
+    }
+
+    if (client.status === 'ready') {
+        return client;
+    }
+
+    await startConnect(client);
+    return client;
 }

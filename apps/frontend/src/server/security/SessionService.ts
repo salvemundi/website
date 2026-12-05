@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import type { Session } from 'better-auth';
 import type { EnrichedUser } from '@/types/auth';
 import { isActiveMember } from '@salvemundi/validations';
-import { getRedis } from '@/server/auth/redis-client';
+import { getReadyRedis, markRedisUnavailable } from '@/server/auth/redis-client';
 import { normalizeSessionToken } from '@/server/auth/redis-session/utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -117,12 +117,14 @@ export class SessionService {
     }
 
     private async checkRedisSession(sessionToken: string, timeoutMs: number): Promise<boolean> {
+        const redis = getReadyRedis();
+        if (!redis) {
+            return false;
+        }
+
         try {
             const cached = await withTimeout(
-                (async (): Promise<string | null> => {
-                    const redis = await getRedis();
-                    return redis.get(`session:${sessionToken}`);
-                })(),
+                redis.get(`session:${sessionToken}`),
                 timeoutMs,
                 'Redis session cache lookup'
             );
@@ -133,9 +135,9 @@ export class SessionService {
             return Boolean(sessionData.user || sessionData.response?.user);
         } catch (redisError: unknown) {
             const typedRedisError = redisError instanceof Error ? redisError : new Error(String(redisError));
-            safeConsoleError(
-                '[SessionService.ts][checkRedisSession] ',
-                `Redis session cache check failed (falling back to database): ${typedRedisError.message}`
+            markRedisUnavailable(
+                `Session cache fallback to database: ${typedRedisError.message}`,
+                '[SessionService.ts][checkRedisSession]'
             );
             return false;
         }
