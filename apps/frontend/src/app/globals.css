@@ -260,6 +260,18 @@
   color: var(--mantine-color-brand-text);
 }
 
+@media (max-width: 95.99375em) {
+  [data-nav-visible-from="xxl"] {
+    display: none !important;
+  }
+}
+
+@media (min-width: 96em) {
+  [data-nav-hidden-from="xxl"] {
+    display: none !important;
+  }
+}
+
 @keyframes slideDownIn {
   0% { transform: translateY(-100%); opacity: 0; }
   100% { transform: translateY(0%); opacity: 1; }

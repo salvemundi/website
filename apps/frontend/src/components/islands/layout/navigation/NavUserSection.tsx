@@ -5,26 +5,18 @@ import Link from '@/components/ui/Link';
 import { User, Shield } from 'lucide-react';
 import { Avatar, Button, Group, Text } from '@mantine/core';
 import { authClient } from '@/lib/auth';
-import { useAuth } from '@/features/auth/providers/auth-provider';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { ROUTES } from '@/lib/config/routes';
 import { getLoginCallbackURL } from '@/lib/utils/login-redirect';
-import { type EnrichedUser, type ExtendedSession } from '@/types/auth';
+import { type EnrichedUser } from '@/types/auth';
 
 interface NavUserSectionProps {
-    initialSession: ExtendedSession | null | undefined;
-    user?: EnrichedUser | null;
+    user: EnrichedUser | null;
     canAccessBeheer: boolean;
 }
 
-export function NavUserSection({ initialSession, user: propUser, canAccessBeheer }: NavUserSectionProps) {
-    const { user: clientUser, isPending } = useAuth();
-
-    const user = propUser !== undefined
-        ? propUser
-        : (isPending ? (initialSession?.user ?? null) : (clientUser ?? null));
+export function NavUserSection({ user, canAccessBeheer }: NavUserSectionProps) {
     const isAuthenticated = !!user;
-
     const showBeheer = isAuthenticated && canAccessBeheer;
 
     return (
