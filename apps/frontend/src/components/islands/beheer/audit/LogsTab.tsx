@@ -20,7 +20,7 @@ import {
 } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import type { LogDomain, LogFilterInput, LogSeverity, LogStream, SystemLog } from '@salvemundi/validations';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
     buildDomainOptions,
@@ -119,7 +119,7 @@ export default function LogsTab({
     actions,
     showStreamBadge = false,
 }: LogsTabProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const isControlledLogs = controlledLogs !== undefined;
     const needsInitialLoad = !isControlledLogs && initialLogs === undefined && onLoadLogs !== undefined;
 

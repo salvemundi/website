@@ -113,14 +113,14 @@ export default function LoggingStatsHeader({
 
                 <Paper withBorder p="md">
                     <Stack gap={4}>
-                        <Text size="xs" fw={600} c="dimmed" tt="uppercase">Admin Acties (24u)</Text>
+                        <Text size="xs" fw={600} c="dimmed" tt="uppercase">Beheeracties (24u)</Text>
                         <Text
                             size="xl"
                             fw={700}
                             lh={1}
                             style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                            {stats.adminActions24h}
+                            {stats.beheerActions24h}
                         </Text>
                         <Text size="xs" c="dimmed">{stats.errors24h} fouten in 24 uur</Text>
                     </Stack>

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { withAdminAction } from '@/server/actions/action-wrapper';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const AZURE_MGMT_URL = process.env.AZURE_MANAGEMENT_SERVICE_URL;
@@ -21,7 +21,7 @@ const updateMemberProfileSchema = z.object({
     }),
 });
 
-const executeUpdateMemberProfile = withAdminAction({
+const executeUpdateMemberProfile = withBeheerAction({
     actionName: 'beheer-leden-profile.updateMemberProfileAction',
     feature: 'leden',
     schema: updateMemberProfileSchema,

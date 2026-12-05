@@ -21,7 +21,7 @@ import {
     Title,
 } from '@mantine/core';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -54,7 +54,7 @@ export default function KroegentochtManagementIsland({
     initialSignups = []
 }: KroegentochtManagementIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const events = initialEvents;
     const [selectedEvent, setSelectedEvent] = useState<PubCrawlEvent | null>(
         selectPubCrawlEvent(initialEvents)

@@ -4,7 +4,7 @@ import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { unstable_noStore as noStore, revalidateTag } from 'next/cache';
-import { requireKroegAdmin } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-event.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 
 const key = (eventId: number) => `kroegentocht-scanner:event:${eventId}`;
 
@@ -26,12 +26,12 @@ export async function getPubCrawlScanner(eventId: number) {
 }
 
 export async function getPubCrawlScannerEnabled(eventId: number) {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     return !!(await getPubCrawlScanner(eventId));
 }
 
 export async function setPubCrawlScannerEnabled(eventId: number, enabled: boolean) {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     if (!Number.isSafeInteger(eventId) || eventId < 1 || typeof enabled !== 'boolean') throw new Error('Ongeldige instelling');
     // Serialize creation as route_match has no unique constraint.
     await db.transaction(async tx => {

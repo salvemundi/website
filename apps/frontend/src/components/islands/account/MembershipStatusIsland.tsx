@@ -6,7 +6,7 @@ import { Alert, Badge, Button, Card, Group, Paper, Stack, Text } from '@mantine/
 import DeletionTimer from '@/components/ui/account/DeletionTimer';
 import { initiateMembershipPaymentAction } from '@/server/actions/profile/membership.actions';
 import type { SignupFormData } from '@salvemundi/validations/schema/membership.zod';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import { isActiveMember } from '@salvemundi/validations';
 import type { EnrichedUser } from '@/types/auth';
@@ -17,7 +17,7 @@ interface MembershipStatusIslandProps {
 }
 
 export default function MembershipStatusIsland({ user, baseAmount }: MembershipStatusIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const isExpired = !isActiveMember(user);
 

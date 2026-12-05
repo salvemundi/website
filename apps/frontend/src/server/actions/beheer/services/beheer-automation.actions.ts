@@ -2,7 +2,7 @@
 
 import { db, schema } from '@salvemundi/db';
 import { eq, inArray, not } from 'drizzle-orm';
-import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -16,7 +16,7 @@ export type AutomationSetting = {
 const AUTOMATION_FLAGS = ['mail_expiry_check', 'mail_event_reminders', 'auto_sync_nightly', 'auto_upn_conversion', 'mc_whitelist_sync'];
 
 export async function getSystemAutomationSettings(): Promise<{ success: boolean; settings?: AutomationSetting[]; error?: string }> {
-    await enforceFeatureAccess('sync');
+    await requireBeheerFeature('sync');
 
     try {
         const rows = await db.select({
@@ -86,7 +86,7 @@ export async function getSystemAutomationSettings(): Promise<{ success: boolean;
 }
 
 export async function toggleAutomationSetting(key: string) {
-    await enforceFeatureAccess('sync');
+    await requireBeheerFeature('sync');
 
     try {
         await db.update(schema.feature_flags)

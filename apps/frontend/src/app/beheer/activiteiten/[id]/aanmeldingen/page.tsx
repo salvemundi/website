@@ -5,7 +5,7 @@ import { getEnrichedSession } from '@/server/auth/auth-utils';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { notFound } from 'next/navigation';
 import Link from '@/components/ui/Link';
-import ActiviteitAanmeldingenIsland, { type Signup, type AdminEvent } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
+import ActiviteitAanmeldingenIsland, { type Signup, type BeheerEvent } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
 import {
     getActivityByIdInternal,
     getActivitySignupsInternal
@@ -38,7 +38,7 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
         );
     }
 
-    const event: AdminEvent = {
+    const event: BeheerEvent = {
         id: eventData.id,
         name: eventData.name,
         price_members: Number(eventData.price_members),

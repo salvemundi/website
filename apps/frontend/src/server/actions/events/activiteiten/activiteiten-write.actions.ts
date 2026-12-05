@@ -4,12 +4,12 @@ import { z } from 'zod';
 import { revalidateTag, revalidatePath } from "next/cache";
 import { db, schema } from "@salvemundi/db";
 import { eq, sql, and, ne } from "drizzle-orm";
-import { activityAdminSchema } from "@salvemundi/validations";
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { activityBeheerSchema } from "@salvemundi/validations";
+import { logFrontendAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { deleteEventDb } from "@/server/internal/activiteiten/activiteiten-db.utils";
-import { enforceFeatureAccess } from "@/server/actions/beheer/beheer-utils.actions";
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { canAccess } from "@/shared/lib/permissions";
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 
@@ -22,7 +22,7 @@ async function uploadActivityImage(imageFile: File | null): Promise<{ success: t
 }
 
 export async function verifyActivityBOLA(eventId: number) {
-    const { user } = await enforceFeatureAccess('activiteiten');
+    const { user } = await requireBeheerFeature('activiteiten');
 
     if (canAccess(user.committees, 'commissies')) return user;
 
@@ -61,7 +61,7 @@ export async function deleteActivity(eventId: number) {
         const success = await deleteEventDb(eventId);
         if (!success) throw new Error("Deletion from database failed");
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.activity.deleted',
             resource: {
                 type: 'event',
@@ -93,7 +93,7 @@ export type CreateActivityResult =
     | { success: false; error: string; fieldErrors?: Record<string, string[]>; initialData?: { [key: string]: unknown } };
 
 export async function createActivityAction(prevState: unknown, formData: FormData): Promise<CreateActivityResult> {
-    const { isLeader } = await enforceFeatureAccess('activiteiten');
+    const { isLeader } = await requireBeheerFeature('activiteiten');
     if (!isLeader) {
         throw new Error("Helaas, alleen commissieleiders en het beheer mogen activiteiten aanpassen.");
     }
@@ -111,7 +111,7 @@ export async function createActivityAction(prevState: unknown, formData: FormDat
         if (key !== 'imageFile') rawData[key] = value;
     });
 
-    const validated = activityAdminSchema.safeParse(rawData);
+    const validated = activityBeheerSchema.safeParse(rawData);
     if (!validated.success) {
         return {
             error: "Sommige velden zijn niet correct ingevuld. Controleer het formulier.",
@@ -162,7 +162,7 @@ export async function createActivityAction(prevState: unknown, formData: FormDat
         const createdItems = await db.insert(schema.events).values(insertPayload).returning();
         const newItem = createdItems[0];
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.activity.created',
             resource: {
                 type: 'event',
@@ -181,7 +181,7 @@ export async function createActivityAction(prevState: unknown, formData: FormDat
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
         safeConsoleError('[activities-write.actions.ts][createActivityAction] ', `Drizzle createItem failed: ${typedError.message}`);
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'activiteiten.activity.create_failed',
             resource: {
                 type: 'event',
@@ -230,7 +230,7 @@ export async function updateActivityAction(eventId: number, prevState: unknown, 
             if (key !== 'imageFile' && key !== 'removeImage') rawData[key] = value;
         });
 
-        const validated = activityAdminSchema.safeParse(rawData);
+        const validated = activityBeheerSchema.safeParse(rawData);
         if (!validated.success) {
             return {
                 error: "Sommige velden zijn niet correct ingevuld. Controleer het formulier.",
@@ -285,7 +285,7 @@ export async function updateActivityAction(eventId: number, prevState: unknown, 
         try {
             await db.update(schema.events).set(updatePayload).where(eq(schema.events.id, eventId));
 
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'activiteiten.activity.updated',
                 resource: {
                     type: 'event',
@@ -327,7 +327,7 @@ export async function updateActivityAction(eventId: number, prevState: unknown, 
         } catch (error) {
             const typedError = error instanceof Error ? error : new Error(String(error));
             safeConsoleError('[activities-write.actions.ts][updateActivityAction] ', `Drizzle updateItem failed: ${typedError.message}`);
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'activiteiten.activity.update_failed',
                 resource: {
                     type: 'event',

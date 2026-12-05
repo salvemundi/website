@@ -22,7 +22,7 @@ import ReisSignupForm from './ReisSignupForm';
 import ReisSignupActivities from './ReisSignupActivities';
 import ReisSignupView from './ReisSignupView';
 
-interface AdminReisSignupModalIslandProps {
+interface BeheerReisSignupModalIslandProps {
     isOpen: boolean;
     isEditing: boolean;
     isPending: boolean;
@@ -56,7 +56,7 @@ export default function BeheerReisSignupModalIsland({
     onSave,
     onToggleActivity,
     onResendEmail,
-}: AdminReisSignupModalIslandProps) {
+}: BeheerReisSignupModalIslandProps) {
     if (!selectedSignup) return null;
 
     return (
@@ -139,7 +139,7 @@ export default function BeheerReisSignupModalIsland({
                                                 signup={selectedSignup}
                                                 isBusTrip={!!trip.is_bus_trip}
                                                 minimal
-                                                section="admin"
+                                                section="beheer"
                                                 cockpit
                                             />
 

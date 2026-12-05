@@ -129,7 +129,7 @@ export type UpdateCameraPhotographerInput = z.output<typeof updateCameraPhotogra
 
 export type AddCameraPhotographerInput = z.output<typeof addCameraPhotographerSchema>;
 
-export interface CameraAdminRequest extends CameraRequestSummary {
+export interface CameraBeheerRequest extends CameraRequestSummary {
     requester_name: string;
     requester_email: string | null;
     note: string | null;
@@ -142,7 +142,7 @@ export interface CameraAdminRequest extends CameraRequestSummary {
     created_at: string | null;
 }
 
-export interface CameraAdminPhotographer {
+export interface CameraBeheerPhotographer {
     id: string;
     user_id: string;
     name: string;
@@ -192,7 +192,7 @@ export const returnCameraSchema = z.object({
 });
 export type ReturnCameraInput = z.output<typeof returnCameraSchema>;
 
-export interface CameraAdminLoan {
+export interface CameraBeheerLoan {
     id: string;
     request_id: string;
     borrower_name: string;

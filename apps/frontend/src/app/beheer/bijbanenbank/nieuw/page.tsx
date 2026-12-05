@@ -1,5 +1,5 @@
-import VacancyAdminFormIsland from '@/components/islands/beheer/vacancies/VacancyAdminFormIsland';
+import VacancyBeheerFormIsland from '@/components/islands/beheer/vacancies/VacancyBeheerFormIsland';
 
 export default function NewVacancyPage() {
-    return <VacancyAdminFormIsland />;
+    return <VacancyBeheerFormIsland />;
 }

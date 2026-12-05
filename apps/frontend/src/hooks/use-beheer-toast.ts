@@ -26,7 +26,7 @@ function getToastColor(type: ToastType): string {
     }
 }
 
-export function useAdminToast() {
+export function useBeheerToast() {
     const [toast, setToast] = useState<Toast | null>(null);
 
     const showToast = useCallback((message: string, type: ToastType = 'info', duration: number = 5000) => {

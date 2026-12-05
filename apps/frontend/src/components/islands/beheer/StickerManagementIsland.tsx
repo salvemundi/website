@@ -3,22 +3,22 @@
 import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Container, Paper, Stack, Text, Title } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { deleteSticker, updateSticker } from '@/server/actions/beheer/stickers/beheer-stickers.actions';
-import StickersTable from '@/components/admin/stickers/StickersTable';
+import StickersTable from '@/components/beheer/stickers/StickersTable';
 import { type StickerPublic } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
-type AdminSticker = Omit<StickerPublic, 'user_updated' | 'date_updated'>;
+type BeheerSticker = Omit<StickerPublic, 'user_updated' | 'date_updated'>;
 
 interface StickerManagementIslandProps {
-    initialStickers: AdminSticker[];
+    initialStickers: BeheerSticker[];
 }
 
 export default function StickerManagementIsland({
     initialStickers
 }: StickerManagementIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [stickers, setStickers] = useState(initialStickers);
 
     const handleDelete = async (id: number) => {

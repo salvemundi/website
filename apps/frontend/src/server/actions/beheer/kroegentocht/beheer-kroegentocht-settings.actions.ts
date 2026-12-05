@@ -6,11 +6,11 @@ import { getRedis } from '@/server/auth/redis-client';
 import { FLAGS_CACHE_KEY, isAccEnvironment } from '@/lib/config/feature-flags';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { requireKroegAdmin } from './beheer-kroegentocht-event.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export async function toggleKroegentochtVisibility(): Promise<{ success: boolean; show?: boolean; error?: string }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     if (isAccEnvironment()) {
         return { success: false, error: 'Op de acceptatie-omgeving staan alle modules altijd aan.' };
     }
@@ -65,7 +65,7 @@ export async function toggleKroegentochtVisibility(): Promise<{ success: boolean
 
 export async function getKroegentochtSettings() {
     noStore();
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     if (isAccEnvironment()) {
         return { show: true };
     }

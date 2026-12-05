@@ -101,7 +101,7 @@ export interface LogEventInput {
   error?: unknown;
 }
 
-export type LogAdminActionInput = LogEventInput;
+export type LogActionInput = LogEventInput;
 
 export type ServiceLoggerDefaults = Omit<Partial<LogEventInput>, 'action'>;
 

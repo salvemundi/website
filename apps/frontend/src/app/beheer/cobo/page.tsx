@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title, description: 'Beheer de Constitutieborrel (CoBo) instellingen, voorkeuren en gasten.' };
 }
 
-export default async function AdminCoboPage() {
+export default async function BeheerCoboPage() {
     await connection();
 
     const [events, settings, cookieStore] = await Promise.all([
@@ -34,14 +34,14 @@ export default async function AdminCoboPage() {
         cookies()
     ]);
 
-    const cookieSelectedId = cookieStore.get('cobo_admin_selected_id')?.value;
+    const cookieSelectedId = cookieStore.get('cobo_beheer_selected_id')?.value;
     const selectedId = cookieSelectedId ? Number(cookieSelectedId) : undefined;
     const activeEvent = (selectedId ? events.find(e => e.id === selectedId) : events[0]) as CoboEvent | undefined;
 
-    const cookieTab = cookieStore.get('cobo_admin_tab')?.value;
+    const cookieTab = cookieStore.get('cobo_beheer_tab')?.value;
     const initialTab = cookieTab === 'preferences' ? 'preferences' : 'queue';
 
-    const cookieQueueSubtab = cookieStore.get('cobo_admin_queue_subtab')?.value;
+    const cookieQueueSubtab = cookieStore.get('cobo_beheer_queue_subtab')?.value;
     const initialQueueSubtab = (cookieQueueSubtab === 'completed' || cookieQueueSubtab === 'late') ? cookieQueueSubtab : 'queue';
 
     const boardPreferences = activeEvent ? await getActiveBoardMembersDb(activeEvent.id) : [];

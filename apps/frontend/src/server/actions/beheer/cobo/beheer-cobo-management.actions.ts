@@ -1,6 +1,6 @@
 'use server';
 
-import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
 import { eq, and, sql, inArray, type SQL } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
@@ -19,7 +19,7 @@ export async function createCoboEventAction(data: {
     location?: string;
     description?: string;
 }) {
-    await enforceFeatureAccess('cobo');
+    await requireBeheerFeature('cobo');
 
     try {
         const now = new Date().toISOString();
@@ -51,7 +51,7 @@ export async function updateCoboEventAction(id: number, data: {
     location?: string;
     description?: string;
 }) {
-    await enforceFeatureAccess('cobo');
+    await requireBeheerFeature('cobo');
 
     try {
         const now = new Date().toISOString();
@@ -86,7 +86,7 @@ export async function updateBoardPreferenceAction(input: {
     dietary_requirements?: string;
     notes?: string;
 }) {
-    await enforceFeatureAccess('cobo');
+    await requireBeheerFeature('cobo');
 
     try {
         const parsed = updateCoboBoardPreferenceFormSchema.parse(input);
@@ -141,7 +141,7 @@ export async function addGuestBoardAction(input: {
     activity_type: string;
     activity_custom?: string;
 }) {
-    await enforceFeatureAccess('cobo');
+    await requireBeheerFeature('cobo');
 
     try {
         const parsed = createCoboGuestBoardFormSchema.parse(input);
@@ -177,7 +177,7 @@ export async function addGuestBoardAction(input: {
 }
 
 export async function updateGuestBoardStatusAction(id: number, status: string) {
-    await enforceFeatureAccess('cobo');
+    await requireBeheerFeature('cobo');
 
     try {
         const now = new Date().toISOString();
@@ -196,7 +196,7 @@ export async function updateGuestBoardStatusAction(id: number, status: string) {
 }
 
 export async function reorderGuestBoardsAction(coboId: number, orderedIds: number[]) {
-    await enforceFeatureAccess('cobo');
+    await requireBeheerFeature('cobo');
 
     if (orderedIds.length === 0) {
         return { success: true as const };
@@ -230,7 +230,7 @@ export async function reorderGuestBoardsAction(coboId: number, orderedIds: numbe
 }
 
 export async function deleteGuestBoardAction(id: number) {
-    await enforceFeatureAccess('cobo');
+    await requireBeheerFeature('cobo');
 
     try {
         await db.delete(schema.cobo_guest_boards)

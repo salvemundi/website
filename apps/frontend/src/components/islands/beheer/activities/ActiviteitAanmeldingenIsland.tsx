@@ -18,10 +18,10 @@ import { deleteSignupAction, toggleCheckInAction } from '@/server/actions/beheer
 import ManualSignupModal from './ManualSignupModal';
 import EventMailModal from './EventMailModal';
 import { useRouter } from 'next/navigation';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { getSignupName, getSignupEmail, getSignupPhone } from '@/lib/activities/activity-signup.utils';
 import { exportSignupsToCSV } from '@/lib/activities/activity-export';
-import ActivitySignupTable from '@/components/admin/activities/ActivitySignupTable';
+import ActivitySignupTable from '@/components/beheer/activities/ActivitySignupTable';
 
 export interface Signup {
     id: number;
@@ -43,7 +43,7 @@ export interface Signup {
     } | null;
 }
 
-export interface AdminEvent {
+export interface BeheerEvent {
     id: number | string;
     name: string;
     price_members?: number | null;
@@ -68,12 +68,12 @@ export default function ActiviteitAanmeldingenIsland({
     initialSignups = [],
     canAccessEdit = false
 }: {
-    event: AdminEvent;
+    event: BeheerEvent;
     initialSignups: Signup[];
     canAccessEdit?: boolean;
 }) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [, startTransition] = useTransition();
     const [searchQuery, setSearchQuery] = useState('');
     const [paymentFilter, setPaymentFilter] = useState<'all' | 'paid' | 'open'>('all');

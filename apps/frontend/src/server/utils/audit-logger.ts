@@ -24,7 +24,7 @@ export interface FrontendLogDiff {
     after: AuditMap;
 }
 
-export interface FrontendLogInput {
+export interface LogFrontendActionInput {
     action: string;
     stream?: LogStream;
     domain?: LogDomain;
@@ -55,7 +55,7 @@ export interface FrontendLogInput {
     error?: unknown;
 }
 
-export async function logFrontendAdminAction(input: FrontendLogInput): Promise<void> {
+export async function logFrontendAction(input: LogFrontendActionInput): Promise<void> {
     try {
         const def = getEventDefinition(input.action);
         const effectiveStream = input.stream ?? def?.stream;
@@ -121,6 +121,6 @@ export async function logFrontendAdminAction(input: FrontendLogInput): Promise<v
 
         await logEvent(eventInput, db);
     } catch (error: unknown) {
-        safeConsoleError(`[audit-logger.ts][logFrontendAdminAction] Failed to log ${input.action}:`, error);
+        safeConsoleError(`[audit-logger.ts][logFrontendAction] Failed to log ${input.action}:`, error);
     }
 }

@@ -31,10 +31,10 @@ const couponFormSchema = z.object({
     path: ['discount_value']
 });
 
-import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 
 async function checkAccess() {
-    return enforceFeatureAccess('coupons');
+    return requireBeheerFeature('coupons');
 }
 
 export async function createCoupon(formData: FormData): Promise<{ success: boolean; data?: Coupon; error?: string; fieldErrors?: Record<string, string[]> }> {

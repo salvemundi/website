@@ -9,7 +9,7 @@ import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { validateCouponAction, initiateMembershipPaymentAction } from '@/server/actions/profile/membership.actions';
 import { signupSchema, type SignupFormData } from '@salvemundi/validations/schema/membership.zod';
 import { calculateDiscountedPrice } from '@/shared/lib/price-utils';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface MembershipFormIslandProps {
     baseAmount: number;
@@ -26,7 +26,7 @@ const parseNlDate = (input: string): string | null => {
 };
 
 export default function MembershipFormIsland({ baseAmount }: MembershipFormIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const [couponStatus, setCouponStatus] = useState<{ valid: boolean; message: string; discount?: number; type?: string } | null>(null);
 

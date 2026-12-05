@@ -1,6 +1,6 @@
 import type { Trip, TripSignup, TripSignupActivity } from '@salvemundi/validations';
 import { parseSelectedOptions } from '@/lib/reis';
-import { getPaymentStatus, getStatusBadge } from './trip-admin.utils';
+import { getPaymentStatus, getStatusBadge } from './trip-beheer.utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const formatCSVDate = (dateInput: string | Date | null | undefined, includeTime: boolean = false) => {

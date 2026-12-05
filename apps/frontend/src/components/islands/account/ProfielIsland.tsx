@@ -4,9 +4,9 @@ import React, { useState, useMemo } from 'react';
 import { Grid, GridCol, Stack } from '@mantine/core';
 import { type ProfileEventSignup } from '@salvemundi/validations/schema/profiel.zod';
 import { type EnrichedPubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
-import { filterProfileSignups } from '@/lib/profile/profile-admin.utils';
+import { filterProfileSignups } from '@/lib/profile/profile-beheer.utils';
 import { type ProfileViewDTO } from '@/server/actions/profile/profiel.actions';
 import { useProfileState } from '@/hooks/use-profile-state';
 import AvatarPreviewModal from './profile/AvatarPreviewModal';
@@ -30,7 +30,7 @@ export const ProfielIsland: React.FC<ProfielIslandProps> = ({
     borrelBarClaimStatus,
     profile
 }) => {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const {
         optimisticProfile,

@@ -25,7 +25,7 @@ const FooterIsland = dynamic(() => import('@/components/islands/layout/FooterIsl
 
 interface LayoutAuthState {
     session: ExtendedSession | null;
-    canAccessAdmin: boolean;
+    canAccessBeheer: boolean;
     impersonation: ImpersonationInfo | null;
 }
 
@@ -33,18 +33,18 @@ const getLayoutAuthState = cache(async (): Promise<LayoutAuthState> => {
     try {
         const session = await getEnrichedSession();
         if (!session?.user) {
-            return { session: null, canAccessAdmin: false, impersonation: null };
+            return { session: null, canAccessBeheer: false, impersonation: null };
         }
 
         const access = await checkBeheerAccess().catch(() => null);
         return {
             session,
-            canAccessAdmin: Boolean(access?.isAuthorized),
+            canAccessBeheer: Boolean(access?.isAuthorized),
             impersonation: access?.impersonation ?? null,
         };
     } catch (error) {
         safeConsoleError('[layout.tsx][getLayoutAuthState] ', error);
-        return { session: null, canAccessAdmin: false, impersonation: null };
+        return { session: null, canAccessBeheer: false, impersonation: null };
     }
 });
 
@@ -194,7 +194,7 @@ async function HeaderWrapper({ nonce }: { nonce?: string }) {
         <NavigationHeader
             disabledRoutes={disabledRoutes}
             initialSession={authState.session}
-            canAccessAdmin={authState.canAccessAdmin}
+            canAccessBeheer={authState.canAccessBeheer}
             nonce={nonce}
         />
     );

@@ -7,11 +7,11 @@ import { clearImpersonateToken } from '@/server/actions/beheer/impersonation/beh
 
 interface Props {
     targetName: string;
-    adminName: string;
+    impersonatorName: string;
     committees: string[];
 }
 
-export default function ImpersonationBanner({ targetName, adminName, committees }: Props) {
+export default function ImpersonationBanner({ targetName, impersonatorName, committees }: Props) {
     const [isPending, startTransition] = useTransition();
 
     const handleStop = () => {
@@ -47,7 +47,7 @@ export default function ImpersonationBanner({ targetName, adminName, committees 
                                 {targetName}
                             </Badge>
                             <Text size="sm" fs="italic" visibleFrom="lg">
-                                (Geïmiteerd door {adminName})
+                                (Geïmiteerd door {impersonatorName})
                             </Text>
                             {committees.length > 0 && (
                                 <Text size="sm" truncate="end" visibleFrom="md">

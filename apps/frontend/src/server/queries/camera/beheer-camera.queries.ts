@@ -5,18 +5,18 @@ import { asc, desc, eq } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 import { hhmm, periodsOverlap } from '@/shared/lib/camera-period';
 import type {
-    CameraAdminLoan,
+    CameraBeheerLoan,
     CameraChecklist,
     CameraPhotoStatus,
-    CameraAdminPhotographer,
-    CameraAdminRequest,
+    CameraBeheerPhotographer,
+    CameraBeheerRequest,
     CameraRequestStatus,
 } from '@salvemundi/validations';
 
 const fullName = (first?: string | null, last?: string | null) =>
     `${first ?? ''} ${last ?? ''}`.trim() || 'Onbekend';
 
-export async function getCameraPhotographersDb(): Promise<CameraAdminPhotographer[]> {
+export async function getCameraPhotographersDb(): Promise<CameraBeheerPhotographer[]> {
     try {
         const rows = await db
             .select({
@@ -42,7 +42,7 @@ export async function getCameraPhotographersDb(): Promise<CameraAdminPhotographe
     }
 }
 
-export async function getCameraRequestsDb(): Promise<CameraAdminRequest[]> {
+export async function getCameraRequestsDb(): Promise<CameraBeheerRequest[]> {
     try {
         const [rows, photographers] = await Promise.all([
             db
@@ -110,7 +110,7 @@ function daysAfter(date: string, agreed: string): number {
     return Math.max(0, diff);
 }
 
-export async function getCameraLoansDb(): Promise<CameraAdminLoan[]> {
+export async function getCameraLoansDb(): Promise<CameraBeheerLoan[]> {
     try {
         const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
         const [rows, photographers] = await Promise.all([

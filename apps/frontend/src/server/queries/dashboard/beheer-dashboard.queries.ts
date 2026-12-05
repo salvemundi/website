@@ -1,7 +1,7 @@
 import 'server-only';
 import { DashboardStatsSchema, type DashboardStats, type RecentActivity, RecentActivitySchema } from '@salvemundi/validations/schema/beheer-dashboard.zod';
 import { z } from 'zod';
-import { EXCLUDED_EMAILS } from '@/shared/lib/constants/admin.constants';
+import { EXCLUDED_EMAILS } from '@/shared/lib/constants/beheer.constants';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export async function getDashboardStatsInternal(): Promise<DashboardStats> {

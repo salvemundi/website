@@ -1,7 +1,7 @@
 
 /**
  * Resource-based permission mapping using Directus Committee UUIDs.
- * This is the single source of truth for administrative access.
+ * This is the single source of truth for beheer access.
  */
 
 

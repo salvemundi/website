@@ -2,8 +2,6 @@ import type { NextRequest } from 'next/server';
 import type { Session } from 'better-auth';
 import type { EnrichedUser } from '@/types/auth';
 import { isActiveMember } from '@salvemundi/validations';
-import type { BeheerFeature } from '@/shared/lib/permissions-config';
-import type { StronglyTypedAdminUser } from '@/server/actions/beheer/beheer-utils.actions';
 import { getRedis } from '@/server/auth/redis-client';
 import { normalizeSessionToken } from '@/server/auth/redis-session/utils';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -44,10 +42,6 @@ export type ActiveSession = {
 export type MemberSessionVerification =
     | { ok: true; session: ActiveSession }
     | { ok: false; reason: 'unauthenticated' | 'not_member' };
-
-export type AdminSessionVerification =
-    | { ok: true; user: StronglyTypedAdminUser; isLeader: boolean; canToggleVisibility: boolean }
-    | { ok: false; error: string };
 
 async function withTimeout<T>(operation: Promise<T>, timeoutMs: number, label: string): Promise<T> {
     let timerId: ReturnType<typeof setTimeout> | undefined;
@@ -234,30 +228,6 @@ export class SessionService {
         }
 
         return { ok: true, session };
-    }
-
-    async requireAdminFeature(feature: BeheerFeature): Promise<{
-        user: StronglyTypedAdminUser;
-        isLeader: boolean;
-        canToggleVisibility: boolean;
-    }> {
-        const { enforceFeatureAccess } = await import('@/server/actions/beheer/beheer-utils.actions');
-        return enforceFeatureAccess(feature);
-    }
-
-    async verifyAdminFeature(feature: BeheerFeature): Promise<AdminSessionVerification> {
-        try {
-            const access = await this.requireAdminFeature(feature);
-            return {
-                ok: true,
-                user: access.user,
-                isLeader: access.isLeader,
-                canToggleVisibility: access.canToggleVisibility,
-            };
-        } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : 'Je hebt geen rechten voor deze actie.';
-            return { ok: false, error: message };
-        }
     }
 }
 

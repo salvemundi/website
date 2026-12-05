@@ -34,7 +34,7 @@ interface Props {
     permissions?: string[];
 }
 
-export default function AdminActivitiesIsland({
+export default function BeheerActivitiesIsland({
     initialEvents = [],
     committees = [],
     permissions

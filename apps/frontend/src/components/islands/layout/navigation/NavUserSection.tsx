@@ -14,10 +14,10 @@ import { type EnrichedUser, type ExtendedSession } from '@/types/auth';
 interface NavUserSectionProps {
     initialSession: ExtendedSession | null | undefined;
     user?: EnrichedUser | null;
-    canAccessAdmin: boolean;
+    canAccessBeheer: boolean;
 }
 
-export function NavUserSection({ initialSession, user: propUser, canAccessAdmin }: NavUserSectionProps) {
+export function NavUserSection({ initialSession, user: propUser, canAccessBeheer }: NavUserSectionProps) {
     const { user: clientUser, isPending } = useAuth();
 
     const user = propUser !== undefined
@@ -25,14 +25,14 @@ export function NavUserSection({ initialSession, user: propUser, canAccessAdmin 
         : (isPending ? (initialSession?.user ?? null) : (clientUser ?? null));
     const isAuthenticated = !!user;
 
-    const showAdmin = isAuthenticated && canAccessAdmin;
+    const showBeheer = isAuthenticated && canAccessBeheer;
 
     return (
         <Group gap="xs" wrap="nowrap" justify="flex-end" style={{ flexShrink: 0 }}>
-            {showAdmin && (
+            {showBeheer && (
                 <Button
                     component={Link}
-                    href={ROUTES.ADMIN}
+                    href={ROUTES.BEHEER}
                     size="sm"
                     px={{ base: 'xs', md: 'sm' }}
                     aria-label="Beheer"

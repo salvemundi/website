@@ -8,7 +8,7 @@ import type { BeheerFeature } from '@/shared/lib/permissions-config';
 import type { ReactNode } from 'react';
 import { GuardAccessClientProvider } from './BeheerGuardClient';
 
-interface AdminGuardProps {
+interface BeheerGuardProps {
     children: ReactNode;
     feature: BeheerFeature;
     title: string;
@@ -20,7 +20,7 @@ export default async function BeheerGuard({
     feature,
     title,
     description
-}: AdminGuardProps) {
+}: BeheerGuardProps) {
     const accessData = await checkBeheerAccess();
 
     if (!accessData.user) {

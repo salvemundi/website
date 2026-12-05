@@ -27,7 +27,7 @@ import {
 } from '@/server/actions/beheer/intro/beheer-intro-core.actions';
 import { type IntroSignup as IntroSignupRow, type IntroParentSignup as IntroParentRow } from '@salvemundi/validations/schema/intro.zod';
 import { Stack } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { downloadCSV } from '@/lib/utils/export';
 import IntroSignupsTab from './intro/IntroSignupsTab';
 import IntroParentsTab from './intro/IntroParentsTab';
@@ -61,7 +61,7 @@ interface Props {
 
 export default function IntroManagementIsland({ initialSignups, initialParents, initialPlanning, initialConfidants, initialGallery, initialGroups, initialApprovedOuders, initialPlanningImage, initialInfoBooklet, initialStudentSignupsOpen, initialParentSignupsOpen }: Props) {
 
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const [activeTab, setActiveTab] = useState<TabType>('signups');
 

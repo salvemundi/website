@@ -249,7 +249,7 @@ describe('Client Error Reporting & /api/client-errors', () => {
                     last_name: 'van Mook',
                 },
                 impersonatedBy: {
-                    id: 'admin-99',
+                    id: 'beheer-99',
                     name: 'Superbeheerder',
                 },
             },
@@ -283,7 +283,7 @@ describe('Client Error Reporting & /api/client-errors', () => {
         assert.equal(event.resourceLabel, '/beheer/leden/45708e38-ed0e-4d8f-afd8-1fb10dd740d3');
         assert.equal(event.actorId, '45708e38-ed0e-4d8f-afd8-1fb10dd740d3');
         assert.equal(event.actorLabel, 'Roan van Mook');
-        assert.equal(event.impersonatedBy?.id, 'admin-99');
+        assert.equal(event.impersonatedBy?.id, 'beheer-99');
         assert.deepEqual(event.metadata.query_keys, ['unlistedSecretParam', 'tab']);
         assert.equal(event.metadata.referrer, '/profiel');
     });

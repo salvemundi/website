@@ -15,11 +15,11 @@ import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
 import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
 import { safeConsoleError } from '@/server/utils/logger';
 
-interface AdminReisPageProps {
+interface BeheerReisPageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-export async function generateMetadata({ searchParams }: AdminReisPageProps): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: BeheerReisPageProps): Promise<Metadata> {
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
     let title = 'Beheer Reis | SV Salve Mundi';
@@ -32,7 +32,7 @@ export async function generateMetadata({ searchParams }: AdminReisPageProps): Pr
     return { title };
 }
 
-async function loadReisAdminData(tripIdParam: string | undefined) {
+async function loadReisBeheerData(tripIdParam: string | undefined) {
     const [tripsRes, settingsRes, flagConfig] = await Promise.all([
         getBeheerTrips(),
         getReisSiteSettings(),
@@ -83,17 +83,17 @@ async function loadReisAdminData(tripIdParam: string | undefined) {
     };
 }
 
-type AdminReisData = Awaited<ReturnType<typeof loadReisAdminData>>;
+type BeheerReisData = Awaited<ReturnType<typeof loadReisBeheerData>>;
 
-export default async function AdminReisPage({ searchParams }: AdminReisPageProps) {
+export default async function BeheerReisPage({ searchParams }: BeheerReisPageProps) {
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
 
-    let data: AdminReisData;
+    let data: BeheerReisData;
     try {
-        data = await loadReisAdminData(tripIdParam);
+        data = await loadReisBeheerData(tripIdParam);
     } catch (error: unknown) {
-        safeConsoleError('[beheer/reis/page.tsx][AdminReisPage] Error loading admin trip data:', error);
+        safeConsoleError('[beheer/reis/page.tsx][BeheerReisPage] Error loading beheer trip data:', error);
         const message = error instanceof Error ? error.message : '';
         if (message.toLowerCase().includes('toegang') || message.toLowerCase().includes('unauthorized')) {
             return <BeheerUnauthorized title="Geen Toegang" />;

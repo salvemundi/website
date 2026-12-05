@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, typ
 import { type AzureSyncField, type AzureSyncRunOptions } from '@salvemundi/validations';
 import { triggerFullSyncAction, triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import { getSyncStatusAction, stopSyncAction, resetSyncStatusAction } from '@/server/actions/infrastructure/azure-sync/sync-monitoring.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 import {
     DEFAULT_SYNC_FIELDS,
@@ -62,7 +62,7 @@ interface SyncProviderProps {
 }
 
 export function SyncProvider({ children, initialStatus, initialError }: SyncProviderProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const [status, setStatus] = useState<SyncStatus>(initialStatus ?? EMPTY_SYNC_STATUS);
     const [connectionError, setConnectionError] = useState<string | null>(initialError);

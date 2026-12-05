@@ -242,13 +242,13 @@ async function notifyNewRequest(
             await sendCameraMail(requester.email, 'camera-request-received', { name: requester.name, ...common });
         }
         const photographers = await getCameraPhotographerRecipients();
-        const adminUrl = `${await getSiteUrl()}/beheer/camera`;
+        const beheerUrl = `${await getSiteUrl()}/beheer/camera`;
         await Promise.all(
             photographers.map((p) =>
                 sendCameraMail(p.email, 'camera-photographer-new-request', {
                     name: p.name,
                     requesterName: requester?.name ?? 'Een lid',
-                    adminUrl,
+                    beheerUrl,
                     ...common,
                 }),
             ),

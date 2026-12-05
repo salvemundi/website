@@ -17,12 +17,9 @@ interface GroupConfig {
     leaders?: unknown[];
 }
 
-export async function requireKroegAdmin(): Promise<void> {
-    await requireBeheerFeature('kroegentocht');
-}
 
 export async function getPubCrawlEvents(): Promise<PubCrawlEvent[]> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         return await fetchPubCrawlEventsDb();
     } catch (error) {
@@ -32,7 +29,7 @@ export async function getPubCrawlEvents(): Promise<PubCrawlEvent[]> {
 }
 
 export async function getPubCrawlEvent(id: string | number): Promise<PubCrawlEvent> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         const { fetchPubCrawlEventByIdDb } = await import('@/server/internal/kroegentocht/kroegentocht-event-db.utils');
         const event = await fetchPubCrawlEventByIdDb(Number(id));
@@ -88,7 +85,7 @@ async function handleGroupCascadeUpdate(eventId: number, oldGroups: GroupConfig[
 }
 
 export async function upsertPubCrawlEvent(data: Partial<PubCrawlEvent>): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     const { id, name, description, date, email, image, whatsapp_community_url } = data;
     const rawSheet = data.google_sheet_id;
     const google_sheet_id = rawSheet === undefined ? undefined : extractGoogleSheetId(rawSheet);
@@ -162,7 +159,7 @@ export async function upsertPubCrawlEvent(data: Partial<PubCrawlEvent>): Promise
 }
 
 export async function uploadPubCrawlImage(formData: FormData): Promise<{ data: { id: string } }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     const file = formData.get('file') as File | null;
     if (!file) throw new Error('Geen bestand');
 
@@ -179,7 +176,7 @@ export async function uploadPubCrawlImage(formData: FormData): Promise<{ data: {
 }
 
 export async function updatePubCrawlEventGroups(eventId: number, groups: unknown[]): Promise<{ success: boolean }> {
-    await requireKroegAdmin();
+    await requireBeheerFeature('kroegentocht');
     try {
         await db.update(schema.pub_crawl_events).set({ groups: groups }).where(eq(schema.pub_crawl_events.id, eventId));
         scheduleKroegSheetSync(eventId);

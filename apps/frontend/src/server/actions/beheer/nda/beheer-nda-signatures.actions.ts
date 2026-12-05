@@ -45,7 +45,7 @@ async function notifySecretaryOfBatch(committeeName: string, recipients: { name:
         committeeName,
         recipientCount: recipients.length,
         recipients,
-        adminUrl: `${siteUrl}/beheer/nda/${committeeId}`,
+        beheerUrl: `${siteUrl}/beheer/nda/${committeeId}`,
     });
 }
 
@@ -291,7 +291,7 @@ export async function runNdaExpiryCheckInternal(): Promise<{ expiredCount: numbe
                     await sendNdaMail(secretaryRows[0].email, 'nda-secretary-missing-template', {
                         committeeName,
                         affectedCount: rows.length,
-                        adminUrl: `${siteUrl}/beheer/nda/${committeeId}`,
+                        beheerUrl: `${siteUrl}/beheer/nda/${committeeId}`,
                     });
                 }
             }

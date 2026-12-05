@@ -6,7 +6,7 @@ import QRDisplay from '@/shared/ui/QRDisplay';
 import { generateTicketQrSvgDataUri } from '@/lib/qr/qr-client';
 import { Download, CheckCircle2 } from 'lucide-react';
 import { Badge, Box, Button, Card, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { BRAND_COLORS } from '@/lib/config/theme';
 
 interface KroegentochtTicketsIslandProps {
@@ -15,7 +15,7 @@ interface KroegentochtTicketsIslandProps {
 }
 
 export default function KroegentochtTicketsIsland({ initialTickets = [], userEmail }: KroegentochtTicketsIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [tickets] = useState<PubCrawlTicket[]>(initialTickets);
 
     const downloadTicketAsImage = async (ticket: PubCrawlTicket, index: number) => {

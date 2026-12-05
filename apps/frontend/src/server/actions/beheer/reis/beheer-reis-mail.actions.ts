@@ -1,7 +1,7 @@
 'use server';
 
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const FINANCE_URL = process.env.FINANCE_SERVICE_URL;
@@ -45,7 +45,7 @@ export async function sendPaymentEmail(signupId: number, tripId: number, payment
             }
 
             safeConsoleError('[trip-mail.actions.ts][sendPaymentEmail] ', parsedError);
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'reis.mail.failed',
                 resource: { type: 'trip_signup', id: String(signupId), label: `Reis-aanmelding #${signupId}` },
                 errorMessage: parsedError,
@@ -57,7 +57,7 @@ export async function sendPaymentEmail(signupId: number, tripId: number, payment
         return { success: true };
     } catch (error) {
         safeConsoleError('[trip-mail.actions.ts][sendPaymentEmail] ', error);
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.mail.failed',
             resource: { type: 'trip_signup', id: String(signupId), label: `Reis-aanmelding #${signupId}` },
             error,
@@ -103,7 +103,7 @@ export async function sendBulkTripEmail(data: {
         if (!response.ok) {
             const errorData = (await response.json().catch(() => ({}))) as unknown;
             safeConsoleError('[trip-mail.actions.ts][sendBulkTripEmail] ', errorData);
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'reis.mail.failed',
                 resource: { type: 'trip', id: String(data.tripId), label: `Reis #${data.tripId}` },
                 errorMessage: JSON.stringify(errorData),
@@ -115,7 +115,7 @@ export async function sendBulkTripEmail(data: {
         return { success: true };
     } catch (error) {
         safeConsoleError('[trip-mail.actions.ts][sendBulkTripEmail] ', error);
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.mail.failed',
             resource: { type: 'trip', id: String(data.tripId), label: `Reis #${data.tripId}` },
             error,
@@ -147,7 +147,7 @@ export async function sendBulkPaymentEmails(tripId: number, signupIds: number[],
         } catch (error) {
             const errMsg = error instanceof Error ? error.message : String(error);
             safeConsoleError('[trip-mail.actions.ts][sendBulkPaymentEmails] ', error);
-            await logFrontendAdminAction({
+            await logFrontendAction({
                 action: 'reis.mail.failed',
                 resource: { type: 'trip_signup', id: String(signupId), label: `Reis-aanmelding #${signupId}` },
                 error,

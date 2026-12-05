@@ -32,7 +32,7 @@ export interface ImpersonationInfo {
     id: string;
     name: string;
     email: string;
-    isNormallyAdmin: boolean;
+    canImpersonate: boolean;
     targetName?: string;
     targetCommittees?: string[];
 }

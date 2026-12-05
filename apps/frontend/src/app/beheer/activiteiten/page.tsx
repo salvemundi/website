@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import BeheerActivitiesIsland from '@/components/islands/beheer/activities/BeheerActivitiesIsland';
-import { getAdminActivities } from '@/server/actions/events/activiteiten/activiteiten-read.actions';
+import { getBeheerActivities } from '@/server/actions/events/activiteiten/activiteiten-read.actions';
 import { getCommittees } from '@/server/actions/public/committees.actions';
 import { fetchUserCommitteesDb } from '@/server/internal/leden/leden-db.utils';
 import { getPermissions } from '@/shared/lib/permissions';
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     title: 'Beheer Activiteiten | SV Salve Mundi'
 };
 
-export default async function AdminActiviteitenPage() {
+export default async function BeheerActiviteitenPage() {
     const session = await getEnrichedSession();
     const user = session?.user;
 
@@ -21,13 +21,13 @@ export default async function AdminActiviteitenPage() {
     try {
         userCommittees = await fetchUserCommitteesDb(user?.id || '');
     } catch (error) {
-        safeConsoleError('[page.tsx][AdminActiviteitenPage] ', error);
+        safeConsoleError('[page.tsx][BeheerActiviteitenPage] ', error);
     }
 
     const permissions = getPermissions(userCommittees);
 
     const [initialEvents, committees] = await Promise.all([
-        getAdminActivities(undefined, 'all'),
+        getBeheerActivities(undefined, 'all'),
         getCommittees()
     ]);
 

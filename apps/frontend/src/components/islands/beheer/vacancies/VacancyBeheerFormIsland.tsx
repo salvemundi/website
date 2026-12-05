@@ -30,18 +30,18 @@ import {
 import { MarkdownEditor } from '@/shared/ui/MarkdownEditor';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import DocumentAsset from '@/components/ui/media/DocumentAsset';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
-import { createVacancyAction, updateVacancyAction } from '@/server/actions/vacancies/vacancies-admin.actions';
-import { vacancyAdminSchema, type VacancyAdminForm, ICT_DIRECTIONS } from '@salvemundi/validations';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
+import { createVacancyAction, updateVacancyAction } from '@/server/actions/vacancies/vacancies-beheer.actions';
+import { vacancyBeheerSchema, type VacancyBeheerForm, ICT_DIRECTIONS } from '@salvemundi/validations';
 
-interface VacancyAdminFormIslandProps {
+interface VacancyBeheerFormIslandProps {
     vacancyId?: number;
-    initialData?: Partial<VacancyAdminForm> & { image?: string | null; document?: string | null };
+    initialData?: Partial<VacancyBeheerForm> & { image?: string | null; document?: string | null };
 }
 
-export default function VacancyAdminFormIsland({ vacancyId, initialData }: VacancyAdminFormIslandProps) {
+export default function VacancyBeheerFormIsland({ vacancyId, initialData }: VacancyBeheerFormIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const isEditing = typeof vacancyId === 'number';
 
@@ -59,8 +59,8 @@ export default function VacancyAdminFormIsland({ vacancyId, initialData }: Vacan
         watch,
         handleSubmit,
         formState: { errors },
-    } = useForm<VacancyAdminForm>({
-        resolver: zodResolver(vacancyAdminSchema),
+    } = useForm<VacancyBeheerForm>({
+        resolver: zodResolver(vacancyBeheerSchema),
         defaultValues: {
             title: initialData?.title ?? '',
             company: initialData?.company ?? '',
@@ -87,7 +87,7 @@ export default function VacancyAdminFormIsland({ vacancyId, initialData }: Vacan
         if (file) setRemoveExistingImage(false);
     };
 
-    const onSubmit = async (data: VacancyAdminForm) => {
+    const onSubmit = async (data: VacancyBeheerForm) => {
         const formData = new FormData();
         formData.set('title', data.title);
         formData.set('company', data.company);

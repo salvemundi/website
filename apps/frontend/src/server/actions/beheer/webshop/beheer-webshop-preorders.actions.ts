@@ -5,7 +5,7 @@ import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { fetchPreorderByIdDb, fetchPreorderWithLinesDb, updatePreorderDb, restoreStockForLinesDb } from '@/server/internal/webshop/webshop-preorder-db.utils';
 import { webshopPreorderStatusUpdateSchema } from '@salvemundi/validations/schema/beheer-webshop.zod';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 
 export async function updatePreorderStatus(id: number, status: string) {
     await requireBeheerFeature('webshop');
@@ -28,7 +28,7 @@ export async function updatePreorderStatus(id: number, status: string) {
         }
 
         const preorderLabel = `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${id}`;
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'webshop.preorder.status_updated',
             resource: { type: 'webshop_preorder', id: String(id), label: preorderLabel },
             before: existing ? { status: existing.status } : undefined,
@@ -54,7 +54,7 @@ export async function toggleOrderPickedUp(id: number, pickedUp: boolean) {
         if (!ok) throw new Error('Update failed');
 
         const preorderLabel = `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${id}`;
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'webshop.order.picked_up_toggled',
             resource: { type: 'webshop_preorder', id: String(id), label: preorderLabel },
             before: { picked_up: existing?.picked_up ?? !pickedUp },

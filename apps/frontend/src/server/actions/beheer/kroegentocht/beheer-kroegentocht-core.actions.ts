@@ -90,6 +90,6 @@ export async function getPubCrawlGroupsCsvRows(eventId: number): Promise<(string
     return signups.getPubCrawlGroupsCsvRows(eventId);
 }
 
-export async function getPubCrawlTicketsByEvent(eventId: number): Promise<Record<number, signups.AdminPubCrawlTicket[]>> {
+export async function getPubCrawlTicketsByEvent(eventId: number): Promise<Record<number, signups.BeheerPubCrawlTicket[]>> {
     return signups.getPubCrawlTicketsByEvent(eventId);
 }

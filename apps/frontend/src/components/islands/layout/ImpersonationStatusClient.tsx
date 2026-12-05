@@ -59,7 +59,7 @@ export function ImpersonationStatusClient({ initialImpersonation = null }: Imper
     return (
         <ImpersonationBanner
             targetName={impersonation.targetName}
-            adminName={impersonation.name}
+            impersonatorName={impersonation.name}
             committees={impersonation.targetCommittees ?? []}
         />
     );

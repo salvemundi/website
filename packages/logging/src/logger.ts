@@ -6,7 +6,7 @@ import { getEventDefinition, normalizeLegacyStatus } from './registry';
 import { redactString, sanitizePayload } from './sanitizer';
 import type {
   DatabaseClient,
-  LogAdminActionInput,
+  LogActionInput,
   LogDiff,
   LogEventInput,
   LogOutcome,
@@ -247,8 +247,8 @@ export async function logEvent(input: LogEventInput, db?: DatabaseClient): Promi
   }
 }
 
-export async function logAdminAction(
-  input: LogAdminActionInput,
+export async function logAction(
+  input: LogActionInput,
   db?: DatabaseClient
 ): Promise<void> {
   const isFailure =

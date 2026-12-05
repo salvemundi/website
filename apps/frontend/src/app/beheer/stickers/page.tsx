@@ -8,7 +8,7 @@ export const metadata = {
     description: 'Beheer en modereer stickerlocaties.'
 };
 
-export default async function StickersAdminPage() {
+export default async function StickersBeheerPage() {
     const stickers = await getStickers();
 
     const publishedCount = stickers.filter(s => s.status === 'published').length;

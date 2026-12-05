@@ -19,7 +19,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 
 export async function getTripSignups(tripId: number): Promise<TripSignup[]> {
     await requireBeheerFeature('reis');
@@ -47,7 +47,7 @@ export async function updateSignupStatus(
         if (!success) throw new Error('Database update mislukt');
 
         const signupLabel = `${signup.first_name || ''} ${signup.last_name || ''}`.trim() || `Aanmelding #${signupId}`;
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.signup.status_updated',
             resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
             before: { status: oldStatus },
@@ -118,7 +118,7 @@ export async function deleteTripSignup(
         const signupLabel = existing
             ? `${existing.first_name || ''} ${existing.last_name || ''}`.trim() || `Aanmelding #${signupId}`
             : `Aanmelding #${signupId}`;
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.signup.deleted',
             resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
             before: existing
@@ -186,7 +186,7 @@ export async function updateTripSignup(
         const firstName = validated.data.first_name ?? existing?.first_name ?? '';
         const lastName = validated.data.last_name ?? existing?.last_name ?? '';
         const signupLabel = `${firstName} ${lastName}`.trim() || `Aanmelding #${id}`;
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.signup.updated',
             resource: { type: 'trip_signup', id: String(id), label: signupLabel },
             before: existing
@@ -256,7 +256,7 @@ export async function updateSignupActivities(
         const signupLabel = existingSignup
             ? `${existingSignup.first_name || ''} ${existingSignup.last_name || ''}`.trim() || `Aanmelding #${signupId}`
             : `Aanmelding #${signupId}`;
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'reis.signup.activities_updated',
             resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
             before: { activity_ids: currentActivityIds },

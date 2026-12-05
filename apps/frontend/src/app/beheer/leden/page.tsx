@@ -1,7 +1,7 @@
 import BackButton from '@/components/ui/BackButton';
 import { Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import LedenOverzichtIsland, { type Member } from '@/components/islands/beheer/leden/LedenOverzichtIsland';
-import { EXCLUDED_EMAILS } from '@/shared/lib/constants/admin.constants';
+import { EXCLUDED_EMAILS } from '@/shared/lib/constants/beheer.constants';
 import { db, schema } from '@salvemundi/db';
 import { isNotNull, notInArray, and, asc } from 'drizzle-orm';
 import { isActiveMember } from '@salvemundi/validations';

@@ -28,7 +28,7 @@ import { getComputedCouponStatus } from '@/lib/coupons';
 import { createCoupon, deleteCoupon, toggleCouponActive } from '@/server/actions/beheer/coupons/beheer-coupons.actions';
 import CouponRow from './CouponRow';
 import CouponForm from './CouponForm';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface Props {
     initialCoupons?: Coupon[];
@@ -37,7 +37,7 @@ interface Props {
 export default function CouponManagementIsland({
     initialCoupons = []
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [coupons, setCoupons] = useState<Coupon[]>(initialCoupons);
     const [isAdding, setIsAdding] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
@@ -129,7 +129,7 @@ export default function CouponManagementIsland({
         setTogglingId(null);
     };
 
-    const adminStats = [
+    const beheerStats = [
         { label: 'Totaal', value: coupons.length, icon: Ticket },
         { label: 'Nu Actief', value: coupons.filter(c => getComputedCouponStatus(c).type === 'active').length, icon: CheckCircle },
         { label: 'Verlopen', value: coupons.filter(c => getComputedCouponStatus(c).type === 'expired').length, icon: Clock },
@@ -172,7 +172,7 @@ export default function CouponManagementIsland({
                 </Modal>
 
                 <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
-                    {adminStats.map((stat) => (
+                    {beheerStats.map((stat) => (
                         <Paper key={stat.label} withBorder p="md">
                             <Group justify="space-between" align="center" wrap="nowrap">
                                 <Stack gap={2}>

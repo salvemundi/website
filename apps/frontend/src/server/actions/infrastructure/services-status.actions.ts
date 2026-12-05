@@ -10,7 +10,7 @@ const FINANCE_URL = process.env.FINANCE_SERVICE_URL;
 const MAIL_URL = process.env.MAIL_SERVICE_URL;
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
 
-async function checkSystemAdminAccess() {
+async function checkSystemBeheerAccess() {
     const access = await checkBeheerAccess();
     if (!access.isIct) return null;
     return access;
@@ -76,8 +76,8 @@ async function updateServiceHistory(
 }
 
 export async function getServicesStatusAction(): Promise<ServiceStatus[]> {
-    const admin = await checkSystemAdminAccess();
-    if (!admin) throw new Error("Unauthorized");
+    const actor = await checkSystemBeheerAccess();
+    if (!actor) throw new Error("Unauthorized");
 
     const timeout = 2000;
 

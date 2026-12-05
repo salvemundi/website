@@ -21,16 +21,16 @@ import {
     Textarea,
     Title,
 } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import {
     deleteVacancyAction,
     approveSubmissionAction,
     rejectSubmissionAction,
     deleteSubmissionAction,
-} from '@/server/actions/vacancies/vacancies-admin.actions';
+} from '@/server/actions/vacancies/vacancies-beheer.actions';
 import type { VacancySubmissionDTO } from '@salvemundi/validations';
 
-interface AdminVacancyRow {
+interface BeheerVacancyRow {
     id: number;
     title: string;
     company: string;
@@ -39,8 +39,8 @@ interface AdminVacancyRow {
     published_at: string;
 }
 
-interface AdminVacanciesIslandProps {
-    vacancies: AdminVacancyRow[];
+interface BeheerVacanciesIslandProps {
+    vacancies: BeheerVacancyRow[];
     submissions: VacancySubmissionDTO[];
 }
 
@@ -61,9 +61,9 @@ function getSubmissionStatusMeta(status: string): { label: string; color?: strin
     }
 }
 
-export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVacanciesIslandProps) {
+export default function BeheerVacanciesIsland({ vacancies, submissions }: BeheerVacanciesIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [tab, setTab] = useState<Tab>('vacatures');
     const [isPending, startTransition] = useTransition();
     const [rejectTarget, setRejectTarget] = useState<VacancySubmissionDTO | null>(null);

@@ -12,7 +12,7 @@ const source = resolve(dirname(fileURLToPath(import.meta.url)), '../../frontend/
 const require = createRequire(resolve(source, '../package.json'));
 const ts = require('typescript');
 const { z } = require('zod');
-const { activityAdminSchema } = await import(pathToFileURL(require.resolve('@salvemundi/validations/schema/activity.zod')));
+const { activityBeheerSchema } = await import(pathToFileURL(require.resolve('@salvemundi/validations/schema/activity.zod')));
 const userID='11111111-1111-4111-8111-111111111111';
 const memberID='22222222-2222-4222-8222-222222222222';
 const native=`smi_${'A'.repeat(43)}`;
@@ -52,13 +52,13 @@ async function harness() {
   const result=query.run(params);return {rows:[],rowCount:Number(result.changes)};
  },async connect(){return {...pool,release(){}};}};
  const synthetic=(id,exports)=>modules.set(id,new SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context,identifier:id}));
- synthetic('server-only',{});synthetic('node:crypto',crypto);synthetic('zod',{z});synthetic('@salvemundi/validations',{activityAdminSchema});
+ synthetic('server-only',{});synthetic('node:crypto',crypto);synthetic('zod',{z});synthetic('@salvemundi/validations',{activityBeheerSchema});
  synthetic('next/cache',{revalidateTag(){},revalidatePath(){}});
  synthetic(resolve(source,'lib/database/db.ts'),{pool});
  synthetic(resolve(source,'server/utils/logger.ts'),{safeConsoleError(){}});
  synthetic(resolve(source,'server/auth/redis-client.ts'),{getRedis:async()=>({eval:async()=>1})});
  synthetic(resolve(source,'server/queries/audit/audit.queries.ts'),{insertSystemLogInternal:async entry=>state.audit.push(entry)});
- synthetic(resolve(source,'server/utils/audit-logger.ts'),{logFrontendAdminAction:async entry=>state.audit.push(entry)});
+ synthetic(resolve(source,'server/utils/audit-logger.ts'),{logFrontendAction:async entry=>state.audit.push(entry)});
  synthetic(resolve(source,'server/utils/media.ts'),{uploadToDirectus:async file=>file.size>10*1024*1024?{success:false,error:'too large'}:{success:true,id:'fixture-image-id'}});
  synthetic(resolve(source,'server/internal/activiteiten/activiteiten.utils.ts'),{getInternalHeaders:()=>({'Content-Type':'application/json'}),fetchWithTimeout:async(url,options)=>{state.mail.push({url,body:JSON.parse(options.body)});return new Response('{}',{status:200});}});
  synthetic(resolve(source,'server/internal/leden/leden-db.utils.ts'),{fetchUserCommitteesDb:async()=>{state.reads++;return state.committees;}});

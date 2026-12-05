@@ -25,7 +25,7 @@ import {
 import { canAccess } from '@/shared/lib/permissions';
 import { isAccEnvironment } from '@/lib/config/feature-flags';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { logFrontendAction } from '@/server/utils/audit-logger';
 import { logWarn, safeConsoleError } from '@/server/utils/logger';
 import {
     acknowledgeAlertsInternal,
@@ -77,8 +77,8 @@ export async function getLoggingOverviewAction(
     range: OverviewRange = '7d'
 ): Promise<ActionResponse<LoggingStats>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     try {
         const stats = await getLoggingOverviewInternal(range);
@@ -109,8 +109,8 @@ export async function getGroupedAlertsAction(options: {
     limit?: number;
 } = {}): Promise<ActionResponse<AlertGroup[]>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     const parsed = GroupedAlertFilterSchema.safeParse(options);
     if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
@@ -132,8 +132,8 @@ export async function getAlertGroupsAction(options: {
     limit?: number;
 } = {}): Promise<ActionResponse<{ groups: AlertGroup[]; openCount: number }>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     const parsed = GroupedAlertFilterSchema.safeParse(options);
     if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
@@ -150,8 +150,8 @@ export async function getStructuredLogsAction(
     filters: LogFilterInput = {}
 ): Promise<ActionResponse<{ logs: SystemLog[]; totalCount: number; hasMore: boolean }>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     const parsed = LogFilterSchema.safeParse(filters);
     if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
@@ -175,8 +175,8 @@ export async function getLogCorrelationsAction(
     fingerprint?: string | null
 ): Promise<ActionResponse<SystemLog[]>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
     if (!id && !fingerprint) return { success: true, data: [] };
 
     try {
@@ -189,8 +189,8 @@ export async function getLogCorrelationsAction(
 
 export async function getCorrelatedLogsAction(fingerprint: string): Promise<ActionResponse<SystemLog[]>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
     if (!fingerprint) return { success: true, data: [] };
 
     try {
@@ -203,8 +203,8 @@ export async function getCorrelatedLogsAction(fingerprint: string): Promise<Acti
 
 export async function getLogByIdAction(logId: string): Promise<ActionResponse<SystemLog | null>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     try {
         return { success: true, data: await getSystemLogByIdInternal(logId) };
@@ -220,8 +220,8 @@ export async function acknowledgeAlertAction(input: {
     fingerprint?: string;
     fingerprints?: string[];
 }): Promise<ActionResponse<{ updated: number; updatedCount: number }>> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
     const hasTarget =
         Boolean(input.logId) ||
         Boolean(input.fingerprint) ||
@@ -243,8 +243,8 @@ export async function acknowledgeAlertAction(input: {
 export async function resolveAlertAction(
     input: ResolveAlertInput
 ): Promise<ActionResponse<{ updated: number; updatedCount: number }>> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     const parsed = ResolveAlertSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: 'Ongeldige invoer.' };
@@ -255,7 +255,7 @@ export async function resolveAlertAction(
             logIds: parsed.data.logIds,
             fingerprint: parsed.data.fingerprint,
             fingerprints: parsed.data.fingerprints,
-            resolvedBy: actorLabelOf(admin),
+            resolvedBy: actorLabelOf(actor),
             resolutionNote: parsed.data.resolution_note ?? null,
         });
         revalidatePath('/beheer/logging');
@@ -270,8 +270,8 @@ export async function resolveAlertAction(
 export async function resolveAllOpenAlertsAction(
     input: ResolveAllOpenAlertsInput = {}
 ): Promise<ActionResponse<{ updated: number; updatedCount: number }>> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     const parsed = ResolveAllOpenAlertsSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: 'Ongeldige invoer.' };
@@ -281,7 +281,7 @@ export async function resolveAllOpenAlertsAction(
             domain: parsed.data.domain,
             severity: parsed.data.severity,
             search: parsed.data.search,
-            resolvedBy: actorLabelOf(admin),
+            resolvedBy: actorLabelOf(actor),
             resolutionNote: parsed.data.resolution_note ?? null,
         });
         revalidatePath('/beheer/logging');
@@ -295,8 +295,8 @@ export async function resolveAllOpenAlertsAction(
 
 export async function getPendingSignupsAction(): Promise<ActionResponse<PendingSignup[]>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     try {
         const aggregated = await getPendingSignupsInternal();
@@ -311,8 +311,8 @@ export async function approveSignupAction(
     id: string,
     type: string
 ): Promise<{ success: boolean; error?: string }> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     try {
         const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
@@ -361,7 +361,7 @@ export async function approveSignupAction(
             .set({ approval_status: 'approved' })
             .where(eq(schema.transactions.mollie_id, id));
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'leden.signup.approved',
             resource: {
                 type: 'transaction',
@@ -390,15 +390,15 @@ export async function rejectSignupAction(
     id: string,
     type: string
 ): Promise<{ success: boolean; error?: string }> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     try {
         await db.update(schema.transactions)
             .set({ approval_status: 'rejected' })
             .where(eq(schema.transactions.mollie_id, id));
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'leden.signup.rejected',
             resource: { type: 'transaction', id, label: id },
             before: { approval_status: 'pending' },
@@ -415,8 +415,8 @@ export async function rejectSignupAction(
 }
 
 export async function getAuditSettingsAction(): Promise<ActionResponse<{ manual_approval: boolean }>> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     if (isAccEnvironment()) {
         return { success: true, data: { manual_approval: true } };
@@ -438,8 +438,8 @@ export async function getAuditSettingsAction(): Promise<ActionResponse<{ manual_
 export async function updateAuditSettingsAction(
     input: boolean | AuditSettings
 ): Promise<{ success: boolean; error?: string }> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     let manualApproval: boolean;
     if (typeof input === 'boolean') {
@@ -478,7 +478,7 @@ export async function updateAuditSettingsAction(
             });
         }
 
-        await logFrontendAdminAction({
+        await logFrontendAction({
             action: 'systeem.settings.updated',
             resource: {
                 type: 'feature_flag',
@@ -499,8 +499,8 @@ export async function updateAuditSettingsAction(
 
 export async function getQueueStatusAction(): Promise<ActionResponse<QueueStatusData>> {
     noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
 
     const mgmtUrl = process.env.AZURE_MANAGEMENT_SERVICE_URL;
     if (!mgmtUrl) {
@@ -552,55 +552,16 @@ async function bulkActionHelper(
 export async function bulkApproveSignupsAction(
     items: { id: string; type: string }[]
 ): Promise<{ success: boolean; error?: string }> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
     return bulkActionHelper(items, approveSignupAction);
 }
 
 export async function bulkRejectSignupsAction(
     items: { id: string; type: string }[]
 ): Promise<{ success: boolean; error?: string }> {
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
+    const actor = await checkAuditAccess();
+    if (!actor) return { success: false, error: 'Unauthorized' };
     return bulkActionHelper(items, rejectSignupAction);
 }
 
-/** @deprecated M4 compatibility shim; use getStructuredLogsAction instead. */
-export async function getSystemLogsAction(
-    limit: number = 50,
-    source: 'admin' | 'system' = 'admin',
-    search: string = ''
-): Promise<{ success: boolean; data?: SystemLog[]; totalCount?: number; resolvedNames?: { [key: string]: string }; error?: string }> {
-    noStore();
-    const admin = await checkAuditAccess();
-    if (!admin) return { success: false, error: 'Unauthorized' };
-
-    const parsed = LogFilterSchema.safeParse({
-        stream: source === 'admin' ? 'audit' : 'alert',
-        search: search.trim() || undefined,
-        limit: Math.min(Math.max(limit, 1), 200),
-        offset: 0,
-    });
-    if (!parsed.success) return { success: false, error: 'Ongeldige filter.' };
-
-    try {
-        const result = await getStructuredLogsInternal(parsed.data);
-        return {
-            success: true,
-            data: result.logs,
-            totalCount: result.totalCount,
-            resolvedNames: {},
-        };
-    } catch (error: unknown) {
-        safeConsoleError('[audit.actions.ts][getSystemLogsAction] Failed to fetch logs:', error);
-        return { success: false, error: 'Kon logs niet ophalen.' };
-    }
-}
-
-/** @deprecated M4 compatibility shim; use acknowledgeAlertAction instead. */
-export async function acknowledgeSystemLogAction(
-    logId: string
-): Promise<{ success: boolean; error?: string }> {
-    const res = await acknowledgeAlertAction({ logId });
-    return res.success ? { success: true } : { success: false, error: res.error };
-}

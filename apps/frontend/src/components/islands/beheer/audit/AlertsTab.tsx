@@ -28,7 +28,7 @@ import {
     resolveAlertAction,
     resolveAllOpenAlertsAction,
 } from '@/server/actions/infrastructure/audit.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import { buildDomainOptions, resolveDomainLabel, SEVERITY_OPTIONS, severityColor, severityLabel } from './log-ui';
 
@@ -65,7 +65,7 @@ function buildTargetPayload(targetGroups: AlertGroup[]): { fingerprints: string[
 }
 
 export default function AlertsTab({ initialGroups, initialOpenCount, availableDomains, onSelect, onChanged }: AlertsTabProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [groups, setGroups] = useState<AlertGroup[]>(initialGroups);
     const domainOptions = useMemo(
         () => buildDomainOptions([...(availableDomains ?? []), ...groups.map((g) => g.domain)]),

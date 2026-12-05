@@ -39,13 +39,13 @@ import { uploadWebshopMedia } from '@/server/actions/beheer/webshop/beheer-websh
 import { safeConsoleError } from '@/server/utils/logger';
 import {
     parseCustomFieldDefs,
-    type AdminDropWindow,
-    type AdminProduct,
-} from './webshop-admin-types';
+    type BeheerDropWindow,
+    type BeheerProduct,
+} from './webshop-beheer-types';
 
 interface Props {
-    product?: AdminProduct | null;
-    dropWindows: AdminDropWindow[];
+    product?: BeheerProduct | null;
+    dropWindows: BeheerDropWindow[];
     onSave: (formData: FormData) => void;
     onCancel: () => void;
     isPending: boolean;
@@ -183,7 +183,7 @@ export default function BeheerWebshopProductForm({
         fd.set('slug', slug);
 
         // Every size is available in every color — generate the full combo list instead of
-        // making the admin type each size/color pair by hand.
+        // making the editor type each size/color pair by hand.
         const variants =
             type === 'clothing'
                 ? colors.length > 0

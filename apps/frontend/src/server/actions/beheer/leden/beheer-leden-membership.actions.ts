@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { withAdminAction } from '@/server/actions/action-wrapper';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const sendReminderSchema = z.object({
@@ -20,7 +20,7 @@ const AZURE_MGMT_URL = process.env.AZURE_MANAGEMENT_SERVICE_URL;
 const AZURE_SYNC_URL = process.env.AZURE_SYNC_SERVICE_URL;
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
 
-const executeSendMembershipReminder = withAdminAction({
+const executeSendMembershipReminder = withBeheerAction({
     actionName: 'beheer-leden-membership.sendMembershipReminderAction',
     feature: 'leden',
     schema: sendReminderSchema,
@@ -73,7 +73,7 @@ export async function sendMembershipReminderAction(
     return executeSendMembershipReminder({ daysBeforeExpiry });
 }
 
-const executeRenewMembership = withAdminAction({
+const executeRenewMembership = withBeheerAction({
     actionName: 'beheer-leden-membership.renewMembershipAction',
     feature: 'leden',
     schema: renewMembershipSchema,

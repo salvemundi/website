@@ -15,7 +15,7 @@ export const ROUTES = {
     ACCOUNT: '/profiel',
     STICKERS: '/stickers',
     SAFE_HAVENS: '/safe-havens',
-    ADMIN: '/beheer',
+    BEHEER: '/beheer',
     BIJBANENBANK: '/bijbanenbank',
     COBO: '/cobo',
     PIZZA: '/pizza',

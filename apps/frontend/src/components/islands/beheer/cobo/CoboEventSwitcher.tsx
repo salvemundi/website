@@ -6,7 +6,7 @@ import { Button, Group, Select } from '@mantine/core';
 import { type CoboEvent } from '@salvemundi/validations';
 import { Plus, Settings2 } from 'lucide-react';
 import CoboEventModal from './CoboEventModal';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface Props {
     events: CoboEvent[];
@@ -20,10 +20,10 @@ export default function CoboEventSwitcher({
     const router = useRouter();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [eventToEdit, setEventToEdit] = useState<CoboEvent | null>(null);
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const handleSwitch = (newId: number) => {
-        document.cookie = `cobo_admin_selected_id=${newId}; path=/; max-age=31536000; SameSite=Lax`;
+        document.cookie = `cobo_beheer_selected_id=${newId}; path=/; max-age=31536000; SameSite=Lax`;
         router.refresh();
     };
 

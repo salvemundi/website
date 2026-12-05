@@ -17,7 +17,7 @@ import {
     Title,
 } from '@mantine/core';
 import { updateActivityAction, deleteActivity } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { type BeheerActivity, type Committee } from '@salvemundi/validations';
 import { useActivityForm, type ActivityStatus } from '@/hooks/use-activity-form';
 import {
@@ -26,7 +26,7 @@ import {
     CapacityCostsSection,
     BannerSection,
     StatusSection
-} from '@/components/admin/activities/ActivityFormSections';
+} from '@/components/beheer/activities/ActivityFormSections';
 
 interface ActionState {
     success: boolean;
@@ -45,7 +45,7 @@ export default function ActiviteitBewerkenIsland({
     committees = []
 }: ActiviteitBewerkenIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const {
         status, setStatus,

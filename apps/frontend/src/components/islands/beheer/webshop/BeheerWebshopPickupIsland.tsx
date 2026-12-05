@@ -22,18 +22,18 @@ import {
     Title,
     UnstyledButton,
 } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { toggleOrderPickedUp } from '@/server/actions/beheer/webshop/beheer-webshop-preorders.actions';
 import { formatDate } from '@/shared/lib/utils/date';
-import { formatCustomFieldValues, type AdminPickupOrder, type AdminPreorderLine } from './webshop-admin-types';
+import { formatCustomFieldValues, type BeheerPickupOrder, type BeheerPreorderLine } from './webshop-beheer-types';
 
 interface Props {
-    initialPreorders: AdminPickupOrder[];
+    initialPreorders: BeheerPickupOrder[];
 }
 
 interface PickupRow {
-    order: AdminPickupOrder;
-    line: AdminPreorderLine;
+    order: BeheerPickupOrder;
+    line: BeheerPreorderLine;
 }
 
 interface VariantTally {
@@ -53,14 +53,14 @@ interface ProductGroup {
 
 const NO_VARIANT = 'Geen maat';
 
-const lineKey = (line: AdminPreorderLine) =>
+const lineKey = (line: BeheerPreorderLine) =>
     line.product_id !== null && line.product_id !== undefined
         ? `id:${line.product_id}`
         : `name:${line.product_name_snapshot ?? ''}`;
 
 // Splits orders per item (an order with several lines shows up under each of its items), and
 // tallies units per size/variant so the board can see at a glance what still has to be handed out.
-function groupByProduct(preorders: AdminPickupOrder[]): ProductGroup[] {
+function groupByProduct(preorders: BeheerPickupOrder[]): ProductGroup[] {
     const groups = new Map<string, ProductGroup>();
 
     for (const order of preorders) {
@@ -109,8 +109,8 @@ function groupByProduct(preorders: AdminPickupOrder[]): ProductGroup[] {
     return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
-export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
-    const { showToast } = useAdminToast();
+export default function BeheerWebshopPickupIsland({ initialPreorders }: Props) {
+    const { showToast } = useBeheerToast();
     const [preorders, setPreorders] = useState(initialPreorders);
     const [isPending, startTransition] = useTransition();
     const [updatingId, setUpdatingId] = useState<number | null>(null);

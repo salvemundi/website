@@ -15,7 +15,7 @@ import {
 import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { calculateMembershipStatus } from '@/lib/profile/profile-admin.utils';
+import { calculateMembershipStatus } from '@/lib/profile/profile-beheer.utils';
 import { isCommitteeGroup } from '@/shared/lib/permissions';
 import { db, schema } from '@salvemundi/db';
 import { eq, or, desc } from 'drizzle-orm';

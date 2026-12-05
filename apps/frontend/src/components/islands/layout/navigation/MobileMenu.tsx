@@ -34,7 +34,7 @@ interface MobileMenuProps {
     user: EnrichedUser | null;
     isAuthenticated: boolean;
     navItems: { name: string; href: string; icon: IconName }[];
-    canAccessAdmin: boolean;
+    canAccessBeheer: boolean;
     onLogout: () => void;
     mounted: boolean;
 }
@@ -45,7 +45,7 @@ export default function MobileMenu({
     user,
     isAuthenticated,
     navItems,
-    canAccessAdmin,
+    canAccessBeheer,
     onLogout,
     mounted,
 }: MobileMenuProps) {
@@ -119,10 +119,10 @@ export default function MobileMenu({
                 </Group>
 
                 <Stack gap="xs">
-                    {canAccessAdmin && (
+                    {canAccessBeheer && (
                         <Button
                             component={Link}
-                            href={ROUTES.ADMIN}
+                            href={ROUTES.BEHEER}
                             onClick={onClose}
                             leftSection={<Shield size={18} />}
                             fullWidth

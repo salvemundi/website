@@ -26,8 +26,8 @@ function normalizeSyncStatus(raw: Partial<SyncStatus>): SyncStatus {
 }
 
 export async function getSyncStatusAction(): Promise<GetSyncStatusResult> {
-    const admin = await checkSyncAccess();
-    if (!admin) return { success: false, error: 'Geen toegang.' };
+    const actor = await checkSyncAccess();
+    if (!actor) return { success: false, error: 'Geen toegang.' };
 
     try {
         const redis = await getRedis();
@@ -44,8 +44,8 @@ export async function getSyncStatusAction(): Promise<GetSyncStatusResult> {
 }
 
 export async function stopSyncAction(): Promise<SyncActionResult> {
-    const admin = await checkSyncAccess();
-    if (!admin) return { success: false, error: 'Geen toegang.' };
+    const actor = await checkSyncAccess();
+    if (!actor) return { success: false, error: 'Geen toegang.' };
 
     try {
         const redis = await getRedis();
@@ -68,8 +68,8 @@ export async function stopSyncAction(): Promise<SyncActionResult> {
 }
 
 export async function resetSyncStatusAction(): Promise<SyncActionResult> {
-    const admin = await checkSyncAccess();
-    if (!admin) return { success: false, error: 'Geen toegang.' };
+    const actor = await checkSyncAccess();
+    if (!actor) return { success: false, error: 'Geen toegang.' };
 
     if (!INTERNAL_TOKEN) {
         return { success: false, error: 'Systeemfout: Ontbrekende service token.' };

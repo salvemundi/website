@@ -19,7 +19,7 @@ import {
 import CoboQueueManager from './CoboQueueManager';
 import CoboBoardPreferencesManager from './CoboBoardPreferencesManager';
 import CoboEventModal from './CoboEventModal';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { Users, Shield, Calendar, MapPin, Plus } from 'lucide-react';
 import { formatDate } from '@/shared/lib/utils/date';
 
@@ -39,7 +39,7 @@ export default function CoboManagementIsland({
     initialTab = 'queue',
     initialQueueSubtab = 'queue'
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [activeTab, setActiveTab] = useState<'queue' | 'preferences'>(initialTab);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [eventToEdit, setEventToEdit] = useState<CoboEvent | null>(null);
@@ -47,8 +47,8 @@ export default function CoboManagementIsland({
     const handleTabChange = (tab: 'queue' | 'preferences') => {
         setActiveTab(tab);
         try {
-            document.cookie = `cobo_admin_tab=${tab}; path=/; max-age=31536000; SameSite=Lax`;
-            localStorage.setItem('sm_admin_cobo_tab', tab);
+            document.cookie = `cobo_beheer_tab=${tab}; path=/; max-age=31536000; SameSite=Lax`;
+            localStorage.setItem('sm_beheer_cobo_tab', tab);
         } catch {
             // Ignore storage errors
         }

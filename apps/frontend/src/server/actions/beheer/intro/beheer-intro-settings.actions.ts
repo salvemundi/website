@@ -6,14 +6,14 @@ import { getRedis } from '@/server/auth/redis-client';
 import { FLAGS_CACHE_KEY, isAccEnvironment } from '@/lib/config/feature-flags';
 import { db, schema } from '@salvemundi/db';
 import { asc, eq } from 'drizzle-orm';
-import { checkIntroAdminAccess } from './beheer-intro-signup.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { uploadFormDataFile } from '@/server/utils/media';
 import { getIntroPlanningImageInternal, getIntroInfoBookletInternal, getIntroQrScanCountInternal, getIntroSignupSettingsInternal } from '@/server/queries/intro/beheer-intro.queries';
 
 
 export async function toggleIntroVisibility(): Promise<{ success: boolean; show?: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     if (isAccEnvironment()) {
         return { success: false, error: 'Op de acceptatie-omgeving staan alle modules altijd aan.' };
     }
@@ -68,7 +68,7 @@ export async function toggleIntroVisibility(): Promise<{ success: boolean; show?
 }
 
 export async function getIntroPlanningImage(): Promise<string | null> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroPlanningImageInternal();
 }
 
@@ -90,7 +90,7 @@ async function setIntroSettingsField(field: 'planning_image' | 'info_booklet', v
 }
 
 export async function toggleIntroAttendanceVisibility(): Promise<{ success: boolean; visible?: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         const rows = await db
             .select({ id: schema.intro_settings.id, attendance_visible: schema.intro_settings.attendance_visible })
@@ -117,7 +117,7 @@ export async function toggleIntroAttendanceVisibility(): Promise<{ success: bool
 }
 
 export async function uploadIntroPlanningImage(formData: FormData): Promise<{ success: true; data: string } | { success: false; error: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     const result = await uploadFormDataFile(formData, 'image', 'image');
     if (result.success) {
         await setIntroSettingsField('planning_image', result.data);
@@ -126,7 +126,7 @@ export async function uploadIntroPlanningImage(formData: FormData): Promise<{ su
 }
 
 export async function removeIntroPlanningImage(): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         await setIntroSettingsField('planning_image', null);
         return { success: true };
@@ -137,12 +137,12 @@ export async function removeIntroPlanningImage(): Promise<{ success: boolean; er
 }
 
 export async function getIntroInfoBooklet(): Promise<string | null> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroInfoBookletInternal();
 }
 
 export async function uploadIntroInfoBooklet(formData: FormData): Promise<{ success: true; data: string } | { success: false; error: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     const result = await uploadFormDataFile(formData, 'document', 'document');
     if (result.success) {
         await setIntroSettingsField('info_booklet', result.data);
@@ -151,7 +151,7 @@ export async function uploadIntroInfoBooklet(formData: FormData): Promise<{ succ
 }
 
 export async function removeIntroInfoBooklet(): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         await setIntroSettingsField('info_booklet', null);
         return { success: true };
@@ -162,17 +162,17 @@ export async function removeIntroInfoBooklet(): Promise<{ success: boolean; erro
 }
 
 export async function getIntroQrScanCount(): Promise<number> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroQrScanCountInternal();
 }
 
 export async function getIntroSignupSettings(): Promise<{ student_signups_open: boolean; parent_signups_open: boolean }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroSignupSettingsInternal();
 }
 
 export async function toggleIntroStudentSignups(): Promise<{ success: boolean; open?: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         const rows = await db
             .select({ id: schema.intro_settings.id, student_signups_open: schema.intro_settings.student_signups_open })
@@ -199,7 +199,7 @@ export async function toggleIntroStudentSignups(): Promise<{ success: boolean; o
 }
 
 export async function toggleIntroParentSignups(): Promise<{ success: boolean; open?: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         const rows = await db
             .select({ id: schema.intro_settings.id, parent_signups_open: schema.intro_settings.parent_signups_open })

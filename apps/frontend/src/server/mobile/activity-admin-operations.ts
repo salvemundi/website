@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { pool } from '@/lib/database/db';
 import { getRedis } from '@/server/auth/redis-client';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { logFrontendAdminAction, type FrontendLogInput } from '@/server/utils/audit-logger';
+import { logFrontendAction, type LogFrontendActionInput } from '@/server/utils/audit-logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { buildCommitteeEmail } from '@/shared/lib/activity-utils';
 import { getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
@@ -34,9 +34,9 @@ async function audit(
     actor: ActivityAdminActor,
     action: string,
     eventID: number,
-    options: Omit<FrontendLogInput, 'action' | 'actor'> = {}
+    options: Omit<LogFrontendActionInput, 'action' | 'actor'> = {}
 ) {
-    await logFrontendAdminAction({
+    await logFrontendAction({
         ...options,
         action,
         actor: { type: 'user', id: actor.user.id, label: actor.user.name },

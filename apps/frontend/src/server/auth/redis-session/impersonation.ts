@@ -47,8 +47,7 @@ export async function getImpersonatedUser(testToken: string, _pool?: Pool | null
             phone_number: schema.directus_users.phone_number,
             date_of_birth: schema.directus_users.date_of_birth,
             minecraft_username: schema.directus_users.minecraft_username,
-            entra_id: schema.directus_users.entra_id,
-            role: schema.directus_users.role
+            entra_id: schema.directus_users.entra_id
         }).from(schema.directus_users).where(eq(schema.directus_users.id, rawImpUser.id)).limit(1);
 
         if (dbUsers.length === 0) return null;
@@ -82,7 +81,6 @@ export async function getImpersonatedUser(testToken: string, _pool?: Pool | null
             date_of_birth: toLocalISOString(dbUser.date_of_birth) || undefined,
             minecraft_username: dbUser.minecraft_username || undefined,
             entra_id: dbUser.entra_id || undefined,
-            role: dbUser.role || undefined,
             committees: typedCommittees,
             emailVerified: true,
             createdAt: new Date(),

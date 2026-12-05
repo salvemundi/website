@@ -15,17 +15,17 @@ import {
     TextInput,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { CAMERA_CHECKLIST_ITEMS, type CameraAdminLoan } from '@salvemundi/validations';
+import { CAMERA_CHECKLIST_ITEMS, type CameraBeheerLoan } from '@salvemundi/validations';
 import { formatDate } from '@/shared/lib/utils/date';
 import { returnCameraAction } from '@/server/actions/beheer/camera/beheer-camera.actions';
 
 type Toast = (message: string, type: 'success' | 'error') => void;
 
-function missingItems(loan: CameraAdminLoan) {
+function missingItems(loan: CameraBeheerLoan) {
     return CAMERA_CHECKLIST_ITEMS.filter((i) => !loan.checklist[i.key]).map((i) => i.label);
 }
 
-function LoanCard({ loan, today, showToast }: { loan: CameraAdminLoan; today: string; showToast: Toast }) {
+function LoanCard({ loan, today, showToast }: { loan: CameraBeheerLoan; today: string; showToast: Toast }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [returnedOn, setReturnedOn] = useState(today);
@@ -121,7 +121,7 @@ export default function CameraLoansPanel({
     today,
     showToast,
 }: {
-    loans: CameraAdminLoan[];
+    loans: CameraBeheerLoan[];
     today: string;
     showToast: Toast;
 }) {

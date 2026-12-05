@@ -14,7 +14,7 @@ import {
 
 import CommitteeSidebar, { cleanCommitteeName, type GroupCategory } from './CommitteeSidebar';
 import CommitteeDetail from './CommitteeDetail';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { isCommitteeGroup, isTeamGroup } from '@/shared/lib/permissions';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
 import { type UserBasic } from '@salvemundi/validations';
@@ -44,7 +44,7 @@ export default function CommitteeManagementIsland({
     initialMembers = [],
     initialSelectedId = null,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [committees, setCommittees] = useState<Committee[]>(initialCommittees);
     const [category, setCategory] = useState<GroupCategory>(() =>
         initialCommittees.some(isCommitteeGroup) ? 'commissies' : 'teams'
@@ -87,7 +87,7 @@ export default function CommitteeManagementIsland({
         setAddError(null);
 
         try {
-            localStorage.setItem('sm_admin_comm_selected_id', c.id.toString());
+            localStorage.setItem('sm_beheer_comm_selected_id', c.id.toString());
         } catch {
             // Ignore storage/security errors
         }
@@ -127,7 +127,7 @@ export default function CommitteeManagementIsland({
         didRestoreRef.current = true;
 
         try {
-            const savedSelectedId = localStorage.getItem('sm_admin_comm_selected_id');
+            const savedSelectedId = localStorage.getItem('sm_beheer_comm_selected_id');
             if (savedSelectedId !== null) {
                 const idNum = Number(savedSelectedId);
                 const found = initialCommittees.find((c) => c.id === idNum);

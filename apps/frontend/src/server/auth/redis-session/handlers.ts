@@ -143,7 +143,7 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
                         id: sessionWithUser.user.id,
                         name: sessionWithUser.user.name || sessionWithUser.user.email,
                         email: sessionWithUser.user.email,
-                        isNormallyAdmin: canImpersonate
+                        canImpersonate
                     };
                     sessionWithUser.user = { ...targetUser, emailVerified: true, createdAt: new Date(), updatedAt: new Date() };
                 }

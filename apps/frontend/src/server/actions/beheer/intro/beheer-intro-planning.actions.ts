@@ -11,7 +11,7 @@ import {
 import { getIntroPlanningInternal } from '@/server/queries/intro/beheer-intro.queries';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { checkIntroAdminAccess } from './beheer-intro-signup.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface IntroPlanningDbResult {
@@ -25,12 +25,12 @@ interface IntroPlanningDbResult {
 }
 
 export async function getIntroPlanning(): Promise<IntroPlanningItem[]> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     return getIntroPlanningInternal();
 }
 
 export async function upsertIntroPlanning(item: Partial<IntroPlanningItem>): Promise<{ success: boolean; data?: IntroPlanningItem; error?: string; fieldErrors?: Record<string, string[] | undefined> }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
 
     // Note: null is a valid, intentional value here (e.g. clearing a field) and
     // must be preserved so Drizzle's .set() actually clears the column instead
@@ -92,7 +92,7 @@ export async function upsertIntroPlanning(item: Partial<IntroPlanningItem>): Pro
 }
 
 export async function deleteIntroPlanning(id: number): Promise<{ success: boolean; error?: string }> {
-    await checkIntroAdminAccess();
+    await requireBeheerFeature('intro');
     try {
         await db.delete(schema.intro_planning).where(eq(schema.intro_planning.id, id));
         revalidatePath('/beheer/intro');
