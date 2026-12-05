@@ -2,7 +2,7 @@ import 'server-only';
 
 import { and, eq, gt, inArray } from 'drizzle-orm';
 import { db, schema } from '@salvemundi/db';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { BOARD_GROUP_IDS } from '@/shared/lib/permissions-config';
 import {
     toAdminVacancyDetailDTO,
     toAdminVacancyListItemDTO,
@@ -512,7 +512,7 @@ export class VacancyRepository {
             .innerJoin(schema.committees, eq(schema.committee_members.committee_id, schema.committees.id))
             .where(
                 and(
-                    eq(schema.committees.azure_group_id, COMMITTEES.BESTUUR),
+                    inArray(schema.committees.azure_group_id, [...BOARD_GROUP_IDS]),
                     eq(schema.committee_members.is_visible, true)
                 )
             );

@@ -5,6 +5,7 @@ import { stripHtml } from '@/shared/lib/text';
 import ActiviteitCard from './ActiviteitCard';
 import { isActivityPast } from '@/shared/lib/utils/date';
 import { useAuth } from '@/features/auth/providers/auth-provider';
+import { isActiveMember } from '@salvemundi/validations';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 
 interface ActiviteitListProps {
@@ -16,6 +17,7 @@ interface ActiviteitListProps {
 
 export default function ActiviteitList({ events, onEventClick, variant = 'list', serverTime }: ActiviteitListProps) {
     const { user } = useAuth();
+    const isMember = isActiveMember(user);
 
     if (events.length === 0) {
         return (
@@ -42,7 +44,7 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                             startTime={event.event_time ?? undefined}
                             endTime={event.event_time_end ?? undefined}
                             location={event.location ?? undefined}
-                            price={user?.membership_status === 'active' ? event.price_members : event.price_non_members}
+                            price={isMember ? event.price_members : event.price_non_members}
                             image={event.afbeelding_id ?? undefined}
                             isPast={isActivityPast(event, serverTime ? new Date(serverTime) : undefined)}
                             serverTime={serverTime}
@@ -78,7 +80,7 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                         startTime={event.event_time ?? undefined}
                         endTime={event.event_time_end ?? undefined}
                         location={event.location ?? undefined}
-                        price={user?.membership_status === 'active' ? event.price_members : event.price_non_members}
+                        price={isMember ? event.price_members : event.price_non_members}
                         image={event.afbeelding_id ?? undefined}
                         isPast={isActivityPast(event, serverTime ? new Date(serverTime) : undefined)}
                         serverTime={serverTime}

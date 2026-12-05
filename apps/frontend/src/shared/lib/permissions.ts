@@ -1,4 +1,4 @@
-import { BeheerFeature, FEATURE_ACCESS, COMMITTEES, TEAM_GROUP_IDS } from './permissions-config';
+import { BOARD_GROUP_IDS, BeheerFeature, FEATURE_ACCESS, COMMITTEES, TEAM_GROUP_IDS } from './permissions-config';
 
 export interface Committee {
     id: number | string;
@@ -6,6 +6,20 @@ export interface Committee {
     azure_group_id?: string | null | undefined;
     is_leader?: boolean | null;
     is_visible?: boolean | null | undefined;
+}
+
+export function isBoardGroupId(azureGroupId: string | null | undefined): boolean {
+    return Boolean(azureGroupId && BOARD_GROUP_IDS.includes(azureGroupId));
+}
+
+export function isIctMember(committees: Pick<Committee, 'azure_group_id'>[] | undefined | null): boolean {
+    if (!Array.isArray(committees)) return false;
+    return committees.some(c => c.azure_group_id === COMMITTEES.ICT);
+}
+
+export function isBoardMember(committees: Pick<Committee, 'azure_group_id'>[] | undefined | null): boolean {
+    if (!Array.isArray(committees)) return false;
+    return committees.some(c => isBoardGroupId(c.azure_group_id));
 }
 
 export function isTeamGroup(committee: Pick<Committee, 'is_visible' | 'azure_group_id'>): boolean {
@@ -33,20 +47,26 @@ const featureAccessMap = new Map<string, readonly string[]>(Object.entries(FEATU
 
 export function canAccess(committees: Committee[] | undefined, feature: BeheerFeature): boolean {
     if (!committees) return false;
-    const isIct = committees.some(c => c.azure_group_id === COMMITTEES.ICT);
-    if (isIct) return true;
+    if (isIctMember(committees)) return true;
 
     const allowed = featureAccessMap.get(feature);
     if (!allowed) return false;
 
-    return committees.some(c => c.azure_group_id && allowed.includes(c.azure_group_id));
+    return committees.some(c => Boolean(c.azure_group_id && allowed.includes(c.azure_group_id)));
+}
+
+export function hasAnyBeheerAccess(committees: Committee[] | undefined | null): boolean {
+    if (!Array.isArray(committees) || committees.length === 0) return false;
+    if (isIctMember(committees)) return true;
+
+    const features = Object.keys(FEATURE_ACCESS) as BeheerFeature[];
+    return features.some(feature => canAccess(committees, feature));
 }
 
 export function checkFeatureAccess(committees: Committee[] | undefined, feature: BeheerFeature): { hasAccess: boolean; isLeader: boolean } {
     if (!committees) return { hasAccess: false, isLeader: false };
 
-    const isIct = committees.some(c => c.azure_group_id === COMMITTEES.ICT);
-    if (isIct) {
+    if (isIctMember(committees)) {
         return { hasAccess: true, isLeader: true };
     }
 
@@ -54,12 +74,18 @@ export function checkFeatureAccess(committees: Committee[] | undefined, feature:
     if (!hasAccess) return { hasAccess: false, isLeader: false };
 
     const allowed = featureAccessMap.get(feature) || [];
-    const isBestuur = committees.some(c => c.azure_group_id === COMMITTEES.BESTUUR && allowed.includes(COMMITTEES.BESTUUR));
-    const isLeaderOfAllowedCommittee = committees.some(c => c.is_leader && c.azure_group_id && allowed.includes(c.azure_group_id));
+    const isBoardWithAccess = committees.some(c => Boolean(c.azure_group_id && isBoardGroupId(c.azure_group_id) && allowed.includes(c.azure_group_id)));
+    const isLeaderOfAllowedCommittee = committees.some(c => Boolean(c.is_leader && c.azure_group_id && allowed.includes(c.azure_group_id)));
 
-    const isLeader = isBestuur || isLeaderOfAllowedCommittee;
+    const isLeader = isBoardWithAccess || isLeaderOfAllowedCommittee;
 
     return { hasAccess, isLeader };
+}
+
+export function canToggleBeheerVisibility(committees: Committee[] | undefined, feature: BeheerFeature): boolean {
+    const { hasAccess, isLeader } = checkFeatureAccess(committees, feature);
+    if (!hasAccess) return false;
+    return isLeader || isIctMember(committees) || isBoardMember(committees);
 }
 
 export function hasPermission(committees: Committee[] | undefined, feature: BeheerFeature): boolean {
@@ -68,8 +94,9 @@ export function hasPermission(committees: Committee[] | undefined, feature: Behe
 
 export function getPermissions(committees: Committee[] = []): string[] {
     const safeCommittees = committees;
-    const isICT = safeCommittees.some(c => c.azure_group_id === COMMITTEES.ICT);
-    const isLeader = isICT || safeCommittees.some(c => isCommitteeGroup(c) && Boolean(c.is_leader));
+    const isICT = isIctMember(safeCommittees);
+    const isBoard = isBoardMember(safeCommittees);
+    const isLeader = isICT || isBoard || safeCommittees.some(c => isCommitteeGroup(c) && Boolean(c.is_leader));
     const permissions: string[] = [];
     const features = Object.keys(FEATURE_ACCESS) as BeheerFeature[];
 

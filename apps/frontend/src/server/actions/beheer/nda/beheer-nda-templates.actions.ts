@@ -11,7 +11,6 @@ import { ndaSignatureLayoutSchema, type NdaSignatureLayout } from '@salvemundi/v
 import {
     getNdaOverviewInternal,
     getCommitteeNdaDetailInternal,
-    getNdaSettingsInternal,
     type NdaCommitteeOverview,
     type NdaCommitteeDetail,
 } from '@/server/queries/nda/beheer-nda.queries';
@@ -119,11 +118,6 @@ export async function confirmNdaTemplateReady(
     templateId: number
 ): Promise<{ success: true } | { success: false; error: string }> {
     const user = await requireBeheerFeature('nda');
-    const settings = await getNdaSettingsInternal();
-
-    if (!settings.secretaryUserId || settings.secretaryUserId !== user.id) {
-        return { success: false, error: 'Alleen de aangewezen secretaris kan bevestigen dat de NDA klaar is om te versturen.' };
-    }
 
     const templateRows = await db.select().from(schema.nda_templates).where(eq(schema.nda_templates.id, templateId)).limit(1);
     if (templateRows.length === 0) {

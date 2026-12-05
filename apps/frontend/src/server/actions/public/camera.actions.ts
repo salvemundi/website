@@ -8,6 +8,7 @@ import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import {
     createCameraRequestSchema,
+    isActiveMember,
     type CameraCommitteeOption,
     type CameraEventOption,
     type CameraPhotographerOption,
@@ -42,7 +43,7 @@ async function requireActiveMember() {
     if (!session?.user) {
         return { ok: false as const, error: 'Je moet ingelogd zijn om de camera aan te vragen.' };
     }
-    if (session.user.membership_status !== 'active') {
+    if (!isActiveMember(session.user)) {
         return { ok: false as const, error: 'De camera aanvragen is alleen voor actieve leden van Salve Mundi.' };
     }
     return { ok: true as const, userId: session.user.id };

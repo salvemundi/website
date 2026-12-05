@@ -4,6 +4,7 @@ import React from 'react';
 import { useAuth, useAuthActions } from '@/features/auth/providers/auth-provider';
 import { useAdminToast } from '@/hooks/use-beheer-toast';
 import { formatActivityDateTime } from '@/shared/lib/activity-utils';
+import { isActiveMember } from '@salvemundi/validations';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
 
 import ActiviteitGridCard from './card/ActiviteitGridCard';
@@ -74,7 +75,7 @@ const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
     const handleSignupClick = (e: React.MouseEvent) => {
         e.stopPropagation();
 
-        if (onlyMembers && user?.membership_status !== 'active') {
+        if (onlyMembers && !isActiveMember(user)) {
             if (!isAuthenticated) {
                 const returnTo = window.location.pathname + window.location.search;
                 localStorage.setItem('auth_return_to', returnTo);

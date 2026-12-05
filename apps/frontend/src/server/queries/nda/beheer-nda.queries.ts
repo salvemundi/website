@@ -3,7 +3,7 @@ import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { eq, asc, desc } from 'drizzle-orm';
 import { getCommittees, type Committee } from '@/server/queries/commissies/beheer-commissies.queries';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { isBoardGroupId } from '@/shared/lib/permissions';
 import { ndaSignatureLayoutSchema, type NdaSignatureLayout } from '@salvemundi/validations';
 
 export type DerivedNdaStatus = 'none' | 'pending' | 'signed' | 'expiring_soon' | 'expired';
@@ -223,7 +223,16 @@ export async function getCommitteeNdaDetailInternal(committeeId: number): Promis
 
 export async function getBestuurMembersInternal(): Promise<NdaCommitteeMember[]> {
     const committees = await getCommittees();
-    const bestuur = committees.find((c) => c.azure_group_id === COMMITTEES.BESTUUR);
-    if (!bestuur) return [];
-    return getCommitteeMembersWithUserId(bestuur.id);
+    const boardCommittees = committees.filter((c) => isBoardGroupId(c.azure_group_id));
+    if (boardCommittees.length === 0) return [];
+    const memberLists = await Promise.all(boardCommittees.map((c) => getCommitteeMembersWithUserId(c.id)));
+    const seen = new Set<string>();
+    const uniqueMembers: NdaCommitteeMember[] = [];
+    for (const member of memberLists.flat()) {
+        if (!seen.has(member.userId)) {
+            seen.add(member.userId);
+            uniqueMembers.push(member);
+        }
+    }
+    return uniqueMembers;
 }

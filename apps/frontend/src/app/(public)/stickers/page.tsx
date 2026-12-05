@@ -1,6 +1,7 @@
 import { Box, Flex } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { getPublicStickers } from '@/server/actions/public/stickers.actions';
+import { isActiveMember as checkActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import StickerMapBridge from '@/features/stickers/islands/StickerMapBridge';
 import Leaderboard from '@/features/stickers/components/Leaderboard';
@@ -19,7 +20,7 @@ export default async function StickersPage() {
     ]);
 
     const currentUser = session?.user ?? null;
-    const isActiveMember = currentUser?.membership_status === 'active';
+    const isActiveMember = checkActiveMember(currentUser);
     const activeUser = isActiveMember ? currentUser : null;
     const isLoggedIn = !!activeUser;
 

@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import { clearSessionCache } from '@/server/auth/session-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { isMembershipActive } from '@/lib/leden/leden-utils';
+import { isActiveMember } from '@salvemundi/validations';
 import { sendWhitelistWebhook } from '@/server/actions/infrastructure/mc-whitelist.actions';
 interface AzureErrorResponse { details?: string; error?: { code?: string; message?: string }; code?: string; message?: string }
 export async function updateUserProfileForUser(data: z.infer<typeof updateProfileSchema>, user: { id: string; entra_id?: string | null }) {
@@ -41,7 +41,7 @@ export async function updateUserProfileForUser(data: z.infer<typeof updateProfil
 
             // Clearing or keeping the current name is always allowed; setting a new one requires a valid membership
             const newUsername = parsed.data.minecraft_username || null;
-            if (newUsername && newUsername !== previousMinecraftUsername && !isMembershipActive(existing)) {
+            if (newUsername && newUsername !== previousMinecraftUsername && !isActiveMember(existing)) {
                 return { success: false, error: 'Je hebt een geldig lidmaatschap nodig om je Minecraft-naam in te stellen.' };
             }
         }

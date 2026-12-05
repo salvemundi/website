@@ -1,3 +1,4 @@
+import { isActiveMember } from '@salvemundi/validations';
 import { type ProfileEventSignup } from '@salvemundi/validations/schema/profiel.zod';
 import { type EnrichedPubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { isCommitteeGroup } from '@/shared/lib/permissions';
@@ -35,17 +36,20 @@ export function calculateMembershipStatus(user: EnrichedUser): {
     else if (isLeader) role = 'Commissie Leider';
     else if (isCommitteeMember) role = 'Actief Lid';
 
+    const active = isActiveMember(user);
+    const expired = !active && (status === 'expired' || Boolean(user.membership_expiry));
+
     let statusText = 'Geen status';
-    if (status === 'active') statusText = 'Actief';
-    else if (status === 'expired') statusText = 'Verlopen';
+    if (active) statusText = 'Actief';
+    else if (expired) statusText = 'Verlopen';
 
     let color: 'brand-light' | 'brand-filled' | 'error' = 'brand-light';
     let textColor: 'brand' | 'white' = 'brand';
 
-    if (status === 'active') {
+    if (active) {
         color = 'brand-filled';
         textColor = 'white';
-    } else if (status === 'expired') {
+    } else if (expired) {
         color = 'error';
         textColor = 'white';
     }
