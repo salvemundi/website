@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Button, Card, Container, Group, Stack, Text, Title } from '@mantine/core';
 import { useAuth } from '@/features/auth/providers/auth-provider';
+import { isActiveMember } from '@salvemundi/validations';
 import type { EnrichedUser } from '@/types/auth';
 
 interface JoinSectionIslandProps {
@@ -16,9 +17,9 @@ export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
     const { user: clientUser, isPending } = useAuth();
     const user = isPending ? serverUser : clientUser;
 
-    if (user?.membership_status === 'active') return null;
+    if (isActiveMember(user)) return null;
 
-    const isRenewal = !!user && !!user.membership_expiry && user.membership_status !== 'active';
+    const isRenewal = !!user && !!user.membership_expiry && !isActiveMember(user);
 
     const title = isRenewal ? 'Lidmaatschap verlopen?' : 'Klaar om lid te worden?';
     const buttonText = isRenewal ? 'Verlengen' : 'Word nu lid';

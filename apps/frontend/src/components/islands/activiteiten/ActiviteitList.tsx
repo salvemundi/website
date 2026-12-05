@@ -6,6 +6,7 @@ import { stripHtml } from '@/shared/lib/text';
 import ActiviteitCard from './ActiviteitCard';
 import { isActivityPast } from '@/shared/lib/utils/date';
 import { useAuth } from '@/features/auth/providers/auth-provider';
+import { isActiveMember } from '@salvemundi/validations';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 
 const PAST_ACTIVITIES_PAGE_SIZE = 12;
@@ -19,6 +20,7 @@ interface ActiviteitListProps {
 
 export default function ActiviteitList({ events, onEventClick, variant = 'list', serverTime }: ActiviteitListProps) {
     const { user } = useAuth();
+    const isMember = isActiveMember(user);
     const [visiblePastCount, setVisiblePastCount] = useState<number>(PAST_ACTIVITIES_PAGE_SIZE);
 
     const referenceDate = useMemo(
@@ -78,7 +80,7 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                                 startTime={event.event_time ?? undefined}
                                 endTime={event.event_time_end ?? undefined}
                                 location={event.location ?? undefined}
-                                price={user?.membership_status === 'active' ? event.price_members : event.price_non_members}
+                                price={isMember ? event.price_members : event.price_non_members}
                                 image={event.afbeelding_id ?? undefined}
                                 isPast={isActivityPast(event, referenceDate)}
                                 serverTime={serverTime}
@@ -116,7 +118,7 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                         startTime={event.event_time ?? undefined}
                         endTime={event.event_time_end ?? undefined}
                         location={event.location ?? undefined}
-                        price={user?.membership_status === 'active' ? event.price_members : event.price_non_members}
+                        price={isMember ? event.price_members : event.price_non_members}
                         image={event.afbeelding_id ?? undefined}
                         isPast={isActivityPast(event, referenceDate)}
                         serverTime={serverTime}

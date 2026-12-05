@@ -88,7 +88,7 @@ async function harness() {
 
 test('fresh website role matrix filters private activities and read-only versus edit capabilities',async()=>{
  const h=await harness();
- for(const [key,leader,expected,canCreate]of [['MEDIA',false,0,false],['FEEST',false,1,false],['FEEST',true,1,true],['BESTUUR',false,2,true],['KANDI',false,2,false],['ICT',false,2,true]]){
+ for(const [key,leader,expected,canCreate]of [['MEDIA',false,0,false],['FEEST',false,1,false],['FEEST',true,1,true],['BESTUUR',false,2,true],['KANDI',false,2,true],['ICT',false,2,true]]){
   h.state.committees=[h.committee(1,key,leader)];const response=await h.call('activityAdminList');assert.equal(response.status,expected?200:403,key);
   if(expected){const {data}=await response.json();assert.equal(data.activities.length,expected);assert.equal(data.canCreate,canCreate);assert.equal(data.activities[0].canEdit,canCreate);}
  }

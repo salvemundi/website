@@ -5,6 +5,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
 import { canAccess } from '@/shared/lib/permissions';
+import { isActiveMember } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
 import { countActiveEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
@@ -62,7 +63,7 @@ export async function retryActivityPayment(signupId: number) {
             .set({ created_at: new Date().toISOString() })
             .where(eq(schema.event_signups.id, signup.id));
 
-        const isMember = currentUser.membership_status === 'active';
+        const isMember = isActiveMember(currentUser);
         const price = Number(isMember ? signup.price_members : signup.price_non_members) || 0;
 
         if (price <= 0) {

@@ -4,8 +4,6 @@ import { Container, Group, Stack, Title } from '@mantine/core';
 import { notFound } from 'next/navigation';
 import NdaCommitteeDetailIsland from '@/components/islands/beheer/nda/NdaCommitteeDetailIsland';
 import { getCommitteeNdaDetail } from '@/server/actions/beheer/nda/beheer-nda-templates.actions';
-import { getNdaSettings } from '@/server/actions/beheer/nda/beheer-nda-settings.actions';
-import { getEnrichedSession } from '@/server/auth/auth-utils';
 
 export const metadata: Metadata = {
     title: 'NDA Commissie | SV Salve Mundi'
@@ -15,17 +13,11 @@ export default async function BeheerNdaCommitteePage({ params }: { params: Promi
     const { committeeId } = await params;
     const id = Number(committeeId);
 
-    const [detail, settings, session] = await Promise.all([
-        getCommitteeNdaDetail(id),
-        getNdaSettings(),
-        getEnrichedSession(),
-    ]);
+    const detail = await getCommitteeNdaDetail(id);
 
     if (!detail) {
         notFound();
     }
-
-    const isSecretary = !!settings.secretaryUserId && settings.secretaryUserId === session?.user.id;
 
     return (
         <Container size="xl" py="lg">
@@ -39,7 +31,7 @@ export default async function BeheerNdaCommitteePage({ params }: { params: Promi
                     </Group>
                 </Group>
 
-                <NdaCommitteeDetailIsland detail={detail} isSecretary={isSecretary} />
+                <NdaCommitteeDetailIsland detail={detail} />
             </Stack>
         </Container>
     );

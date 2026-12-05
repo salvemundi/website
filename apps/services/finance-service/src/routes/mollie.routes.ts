@@ -30,7 +30,8 @@ async function verifyMollieWebhook(request: FastifyRequest<{ Querystring: { toke
 
     const authHeader = request.headers.authorization;
     const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
-    const hasValidBearer = !!(internalToken && authHeader === `Bearer ${internalToken}`);
+    const providedBearer = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+    const hasValidBearer = Boolean(internalToken && providedBearer && timingSafeCompare(providedBearer, internalToken));
 
     const isAuthorized = hasValidBearer ||
         timingSafeCompare(headerSecret || '', webhookSecret) ||

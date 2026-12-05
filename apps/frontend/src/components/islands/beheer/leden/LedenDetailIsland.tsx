@@ -32,9 +32,9 @@ import {
     type BeheerMember,
     type CommitteeMembership,
     type BeheerSignup,
+    isActiveMember as checkIsMembershipActive,
 } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
-import { isMembershipActive as checkIsMembershipActive } from '@/lib/leden/leden-utils';
 
 export type Member = BeheerMember;
 export type Signup = BeheerSignup;

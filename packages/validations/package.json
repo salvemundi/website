@@ -13,7 +13,8 @@
     },
     "scripts": {
         "type-check": "bun check",
-        "lint": "eslint src"
+        "lint": "eslint src",
+        "test": "bun test"
     },
     "dependencies": {
         "@salvemundi/db": "workspace:*",

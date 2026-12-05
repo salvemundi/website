@@ -1,6 +1,7 @@
 import BackButton from '@/components/ui/BackButton';
 import { redirect } from 'next/navigation';
 import { Container, Group, Stack } from '@mantine/core';
+import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getCameraPageData } from '@/server/actions/public/camera.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
@@ -18,7 +19,7 @@ export default async function CameraPage() {
     if (!session) {
         redirect('/');
     }
-    if (session.user.membership_status !== 'active') {
+    if (!isActiveMember(session.user)) {
         redirect('/profiel');
     }
 

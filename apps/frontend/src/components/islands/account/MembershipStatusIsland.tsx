@@ -8,6 +8,7 @@ import { initiateMembershipPaymentAction } from '@/server/actions/profile/member
 import type { SignupFormData } from '@salvemundi/validations/schema/membership.zod';
 import { useAdminToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
+import { isActiveMember } from '@salvemundi/validations';
 import type { EnrichedUser } from '@/types/auth';
 
 interface MembershipStatusIslandProps {
@@ -18,7 +19,7 @@ interface MembershipStatusIslandProps {
 export default function MembershipStatusIsland({ user, baseAmount }: MembershipStatusIslandProps) {
     const { showToast } = useAdminToast();
     const [isPending, startTransition] = useTransition();
-    const isExpired = user.membership_status !== 'active';
+    const isExpired = !isActiveMember(user);
 
     const canRenew = !user.membership_expiry || (() => {
         const expiryDate = new Date(user.membership_expiry);

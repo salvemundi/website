@@ -26,7 +26,7 @@ import {
     Title,
 } from '@mantine/core';
 import { cleanName } from './LedenSharedComponents';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { isBoardGroupId } from '@/shared/lib/permissions';
 import { useAdminToast } from '@/hooks/use-beheer-toast';
 
 interface Member {
@@ -177,7 +177,7 @@ export default function MemberAdminTab({
                                         if (!groupId) return null;
                                         const isLeader =
                                             m.is_leader &&
-                                            m.committee_id.azure_group_id !== COMMITTEES.BESTUUR;
+                                            !isBoardGroupId(m.committee_id.azure_group_id);
                                         return (
                                             <Paper key={m.id} p="md" withBorder>
                                                 <Group justify="space-between" wrap="nowrap">

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import type { Session } from 'better-auth';
 import type { EnrichedUser } from '@/types/auth';
+import { isActiveMember } from '@salvemundi/validations';
 import type { BeheerFeature } from '@/shared/lib/permissions-config';
 import type { StronglyTypedAdminUser } from '@/server/actions/beheer/beheer-utils.actions';
 import { getRedis } from '@/server/auth/redis-client';
@@ -228,7 +229,7 @@ export class SessionService {
             return { ok: false, reason: 'unauthenticated' };
         }
 
-        if (session.user.membership_status !== 'active') {
+        if (!isActiveMember(session.user)) {
             return { ok: false, reason: 'not_member' };
         }
 

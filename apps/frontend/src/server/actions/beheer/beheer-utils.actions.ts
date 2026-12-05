@@ -2,8 +2,8 @@
 
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import type { EnrichedUser, ImpersonationInfo } from '@/types/auth';
-import { COMMITTEES, type BeheerFeature } from '@/shared/lib/permissions-config';
-import { checkFeatureAccess, getPermissions } from '@/shared/lib/permissions';
+import { type BeheerFeature } from '@/shared/lib/permissions-config';
+import { canToggleBeheerVisibility, checkFeatureAccess, getPermissions, hasAnyBeheerAccess } from '@/shared/lib/permissions';
 import { fetchUserMetadataDb, fetchUserCommitteesDb } from "@/server/internal/leden/leden-db.utils";
 import { headers, cookies } from 'next/headers';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -90,21 +90,10 @@ export async function checkBeheerAccess() {
         const currentCommittees = user.committees;
         const permissions = getPermissions(currentCommittees);
         const isIct = permissions.includes('ict');
-        let isBoard = false;
-        let isKandi = false;
-
-        for (const c of currentCommittees) {
-            if (c.azure_group_id === COMMITTEES.BESTUUR) {
-                isBoard = true;
-            }
-            if (c.azure_group_id === COMMITTEES.KANDI) {
-                isKandi = true;
-            }
-        }
 
         user.permissions = permissions;
 
-        const isAuthorized = isIct || isBoard || isKandi || currentCommittees.length > 0;
+        const isAuthorized = hasAnyBeheerAccess(currentCommittees);
 
         // Resolve impersonation info from session first (most reliable), fall back to cookie if needed.
         let impersonationInfo: ImpersonationInfo | null = null;
@@ -173,10 +162,7 @@ export async function enforceFeatureAccess(feature: BeheerFeature) {
         throw new Error("Helaas, je hebt geen rechten om deze pagina te bezoeken.");
     }
 
-    const isIctOrBestuur = user.committees.some(
-        c => c.azure_group_id === COMMITTEES.ICT || c.azure_group_id === COMMITTEES.BESTUUR
-    );
-    const canToggleVisibility = isLeader || isIctOrBestuur;
+    const canToggleVisibility = canToggleBeheerVisibility(user.committees, feature);
 
     return { user, isLeader, canToggleVisibility };
 }
@@ -193,11 +179,13 @@ export async function toggleFeatureFlag(
 
     const featureKey = TOGGLEABLE_FEATURES[routeMatch];
 
-    if (featureKey) {
-        const { canToggleVisibility } = await enforceFeatureAccess(featureKey);
-        if (!canToggleVisibility) {
-            throw new Error("Helaas, je kan de zichtbaarheid van deze pagina niet aanpassen.");
-        }
+    if (!featureKey) {
+        throw new Error('Helaas, de zichtbaarheid van deze route kan niet worden aangepast.');
+    }
+
+    const { canToggleVisibility } = await enforceFeatureAccess(featureKey);
+    if (!canToggleVisibility) {
+        throw new Error("Helaas, je kan de zichtbaarheid van deze pagina niet aanpassen.");
     }
 
     try {

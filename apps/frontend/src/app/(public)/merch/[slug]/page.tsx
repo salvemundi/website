@@ -7,6 +7,7 @@ import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import WebshopGalleryIsland from '@/components/islands/webshop/WebshopGalleryIsland';
 import WebshopProductDetailIsland from '@/components/islands/webshop/WebshopProductDetailIsland';
 import { getProductBySlug } from '@/server/actions/public/webshop.actions';
+import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 
 interface PageProps {
@@ -40,7 +41,7 @@ export default async function WebshopProductPage({ params }: PageProps) {
 
     const user = session?.user;
     const isLoggedIn = !!session?.user;
-    const isMember = user?.membership_status === 'active';
+    const isMember = isActiveMember(user);
 
     return (
         <PublicPageShell>

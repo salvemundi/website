@@ -2,6 +2,7 @@ import 'server-only';
 
 import { z } from 'zod';
 
+import { isActiveMember } from '@salvemundi/validations';
 import { type Activiteit, type EventSignup, eventSignupFormSchema, type EventSignupForm } from '@salvemundi/validations/schema/activity.zod';
 import { revalidateTag } from 'next/cache';
 
@@ -115,7 +116,7 @@ export async function checkUserSignupStatus(eventId: number, email: string, user
     }
 }
 
-export async function signupForActivityForUser(data: EventSignupForm, session: { user: { id: string; membership_status?: string | null } } | null, paymentReturnURL?: string) {
+export async function signupForActivityForUser(data: EventSignupForm, session: { user: { id: string; membership_status?: string | null; membership_expiry?: string | Date | null } } | null, paymentReturnURL?: string) {
     const { checkRateLimit } = await import('@/server/utils/ratelimit');
     const rateLimitResult = await checkRateLimit('event-signup', 10, 600, 'Te veel aanmeldingen vanaf dit IP-adres. Probeer het over een kwartier opnieuw.');
     if (!rateLimitResult.success) return rateLimitResult;
@@ -166,7 +167,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
         }
 
         const user = session?.user;
-        const isMember = user ? user.membership_status === 'active' : false;
+        const isMember = isActiveMember(user);
 
         if (activity.only_members && !isMember) {
             return { success: false, error: 'Deze activiteit is alleen voor actieve leden.' };

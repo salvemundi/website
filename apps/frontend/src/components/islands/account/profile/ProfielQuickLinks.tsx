@@ -3,16 +3,18 @@
 import { CreditCard, MessageCircle, Briefcase, FileSignature, Users, Pizza, Camera } from 'lucide-react';
 import { SimpleGrid } from '@mantine/core';
 import { Tile, QuickLink } from './ProfielUI';
+import { isActiveMember } from '@salvemundi/validations';
 import { ROUTES } from '@/lib/config/routes';
 
 interface ProfielQuickLinksProps {
     user?: {
         membership_status?: string | null;
+        membership_expiry?: string | Date | null;
     };
 }
 
 export default function ProfielQuickLinks({ user = {} }: ProfielQuickLinksProps) {
-    const isMember = user.membership_status === 'active';
+    const isMember = isActiveMember(user);
     return (
         <Tile title="Snelle links">
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
