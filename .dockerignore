@@ -12,3 +12,6 @@ Docs
 README.md
 LICENSE
 *.txt
+.env
+.env.*
+!.env.example

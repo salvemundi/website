@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 
 import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
+import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const getCachedHomeData = unstable_cache(
@@ -43,6 +44,7 @@ async function HomeContent() {
     let banners: Awaited<ReturnType<typeof getHeroBanners>> = [];
     let activities: Awaited<ReturnType<typeof getUpcomingActiviteiten>> = [];
     let sponsors: Awaited<ReturnType<typeof getSponsors>> = [];
+    const session = await getEnrichedSession().catch(() => null);
 
     try {
         [banners, activities, sponsors] = await getCachedHomeData();
@@ -61,10 +63,14 @@ async function HomeContent() {
 
     return (
         <>
-            <HeroIsland banners={banners} activiteiten={activities} />
+            <HeroIsland
+                banners={banners}
+                activiteiten={activities}
+                initialIsAuthenticated={Boolean(session?.user)}
+            />
             <ActiviteitenSection activities={activities} />
             <WhySalveMundiSection />
-            <JoinSectionIsland />
+            <JoinSectionIsland serverUser={session?.user ?? null} />
             <SponsorsSection sponsors={sponsors} />
             <PwaInstallIsland />
         </>

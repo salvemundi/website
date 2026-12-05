@@ -1,16 +1,21 @@
 import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { Box, Container, Group, Stack } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { CommitteeDetail } from '@/components/ui/commissies/CommitteeDetail';
 import { getCommitteeBySlug } from '@/server/actions/public/committees.actions';
 
-export const revalidate = 300;
+const getCachedCommitteeBySlug = (slug: string) => unstable_cache(
+    async () => getCommitteeBySlug(slug),
+    ['public:committee-by-slug', slug],
+    { revalidate: 300 }
+)();
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await params;
-    const committee = await getCommitteeBySlug(slug);
+    const committee = await getCachedCommitteeBySlug(slug);
 
     if (!committee) {
         return {
@@ -27,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function CommitteePage(props: { params: Promise<{ slug: string }> }) {
     const { slug } = await props.params;
 
-    const committee = await getCommitteeBySlug(slug);
+    const committee = await getCachedCommitteeBySlug(slug);
 
     if (!committee) {
         notFound();

@@ -13,8 +13,8 @@ interface JoinSectionIslandProps {
 export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
     serverUser = null
 }) => {
-    const { user: clientUser } = useAuth();
-    const user = clientUser ?? serverUser;
+    const { user: clientUser, isPending } = useAuth();
+    const user = isPending ? serverUser : clientUser;
 
     if (user?.membership_status === 'active') return null;
 

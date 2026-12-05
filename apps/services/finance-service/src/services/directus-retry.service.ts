@@ -16,7 +16,31 @@ type DirectusUpdateTask = z.infer<typeof DirectusUpdateTaskSchema>;
 
 export class DirectusRetryService {
     private static readonly QUEUE_KEY = 'directus_update_retry_queue';
+    private static readonly IDLE_POLL_MS = 15000;
     private static shouldStop = false;
+    private static wakeResolver: (() => void) | null = null;
+
+    private static wakeWorker() {
+        if (this.wakeResolver) {
+            const resolve = this.wakeResolver;
+            this.wakeResolver = null;
+            resolve();
+        }
+    }
+
+    private static waitForNextPoll(ms: number): Promise<void> {
+        return new Promise((resolve) => {
+            const finish = () => {
+                clearTimeout(timer);
+                if (this.wakeResolver === finish) {
+                    this.wakeResolver = null;
+                }
+                resolve();
+            };
+            const timer = setTimeout(finish, ms);
+            this.wakeResolver = finish;
+        });
+    }
 
     private static getDirectusClient() {
         const directusUrl = process.env.DIRECTUS_SERVICE_URL || process.env.DIRECTUS_URL;
@@ -41,6 +65,7 @@ export class DirectusRetryService {
         };
 
         await redis.zadd(this.QUEUE_KEY, Date.now(), JSON.stringify(task));
+        this.wakeWorker();
         financeLogger.logInfo(`[directus-retry.service.ts][queueUpdate] Queued update for ${collection}/${id}`);
     }
 
@@ -54,7 +79,7 @@ export class DirectusRetryService {
                 const taskStrings = await redis.zrangebyscore(this.QUEUE_KEY, 0, now);
 
                 if (taskStrings.length === 0) {
-                    await new Promise(resolve => setTimeout(resolve, 2000));
+                    await this.waitForNextPoll(this.IDLE_POLL_MS);
                     continue;
                 }
 
@@ -131,6 +156,7 @@ export class DirectusRetryService {
 
     static stopWorker() {
         this.shouldStop = true;
+        this.wakeWorker();
     }
 
     private static async processUpdate(task: DirectusUpdateTask) {

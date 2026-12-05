@@ -6,9 +6,17 @@ import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions'
 import ImpersonationBanner from '@/components/ui/beheer/ImpersonationBanner';
 import type { ImpersonationInfo } from '@/types/auth';
 
-export function ImpersonationStatusClient() {
-    const { isAuthenticated, user } = useAuth();
-    const [impersonation, setImpersonation] = useState<ImpersonationInfo | null>(null);
+interface ImpersonationStatusClientProps {
+    initialImpersonation?: ImpersonationInfo | null;
+}
+
+export function ImpersonationStatusClient({ initialImpersonation = null }: ImpersonationStatusClientProps) {
+    const { isAuthenticated, user, isPending } = useAuth();
+    const [impersonation, setImpersonation] = useState<ImpersonationInfo | null>(initialImpersonation);
+
+    useEffect(() => {
+        setImpersonation(initialImpersonation);
+    }, [initialImpersonation]);
 
     const userId = user?.id ?? null;
     const canPotentiallyImpersonate = Boolean(
@@ -17,8 +25,14 @@ export function ImpersonationStatusClient() {
     );
 
     useEffect(() => {
+        if (isPending) return;
+
         if (!isAuthenticated || !userId || !canPotentiallyImpersonate) {
             setImpersonation(null);
+            return;
+        }
+
+        if (initialImpersonation) {
             return;
         }
 
@@ -38,7 +52,7 @@ export function ImpersonationStatusClient() {
         return () => {
             cancelled = true;
         };
-    }, [isAuthenticated, userId, canPotentiallyImpersonate]);
+    }, [isPending, isAuthenticated, userId, canPotentiallyImpersonate, initialImpersonation]);
 
     if (!impersonation || !impersonation.targetName) return null;
 

@@ -18,8 +18,12 @@ export const surfaceComponents = {
             padding: 'lg',
             shadow: 'md',
             withBorder: false,
-            bg: 'var(--mantine-color-default)',
         },
+        vars: () => ({
+            root: {
+                '--paper-bg': 'var(--mantine-color-default)',
+            },
+        }),
     },
     ScrollArea: {
         defaultProps: {

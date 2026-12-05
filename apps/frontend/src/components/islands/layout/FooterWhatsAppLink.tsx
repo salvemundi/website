@@ -3,8 +3,13 @@
 import { Anchor, Box } from '@mantine/core';
 import { useAuth } from '@/features/auth/providers/auth-provider';
 
-export function FooterWhatsAppLink() {
-    const { isAuthenticated } = useAuth();
+interface FooterWhatsAppLinkProps {
+    initialIsAuthenticated?: boolean;
+}
+
+export function FooterWhatsAppLink({ initialIsAuthenticated = false }: FooterWhatsAppLinkProps) {
+    const { isAuthenticated: clientIsAuthenticated, isPending } = useAuth();
+    const isAuthenticated = isPending ? initialIsAuthenticated : clientIsAuthenticated;
 
     if (!isAuthenticated) return null;
 

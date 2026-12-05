@@ -117,6 +117,18 @@ const eslintConfig = [
                 {
                     "selector": "JSXOpeningElement[name.name=/^(Button|ActionIcon|CloseButton|UnstyledButton|Card|Paper|Container|Alert|Badge|Pill|ThemeIcon|Modal|Drawer|Switch|Checkbox|Radio|Progress|TextInput|Select|NativeSelect|Textarea|NumberInput|PasswordInput|FileInput|MultiSelect|DateInput|ColorInput|SegmentedControl|Tabs|ScrollArea)$/] > JSXAttribute[name.name='radius']",
                     "message": "Passing a manual radius prop to Mantine components is forbidden. Radius is managed centrally via the dynamic scale in theme/radius.ts."
+                },
+                {
+                    "selector": "JSXElement:has(> JSXOpeningElement[name.name='Text']:not(:has(> JSXAttribute[name.name='component'][value.value='div']))) JSXOpeningElement[name.name='SafeMarkdown']",
+                    "message": "Do not nest <SafeMarkdown> inside <Text> (renders <p> inside <p>, causing hydration errors). Use <Box> or <Text component=\"div\"> instead."
+                },
+                {
+                    "selector": "JSXOpeningElement[name.name='script']:not(:has(> JSXAttribute[name.name='nonce']))",
+                    "message": "Inline <script> elements must pass a CSP `nonce` prop to avoid being blocked on nonce-protected routes."
+                },
+                {
+                    "selector": "JSXOpeningElement[name.name='html'] > JSXAttribute[name.name='data-mantine-color-scheme']",
+                    "message": "Do not hardcode data-mantine-color-scheme on <html>; it fights Mantine's localStorage theme manager on refresh. Use <ColorSchemeScript> in <head> instead."
                 }
             ],
 

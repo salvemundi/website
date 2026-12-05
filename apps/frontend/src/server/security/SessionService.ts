@@ -4,6 +4,7 @@ import type { EnrichedUser } from '@/types/auth';
 import type { BeheerFeature } from '@/shared/lib/permissions-config';
 import type { StronglyTypedAdminUser } from '@/server/actions/beheer/beheer-utils.actions';
 import { getRedis } from '@/server/auth/redis-client';
+import { normalizeSessionToken } from '@/server/auth/redis-session/utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const REDIS_SESSION_TIMEOUT_MS = 500;
@@ -92,7 +93,7 @@ function extractProxyCookies(request: NextRequest): {
         extractCookieToken(rawCookie, 'directus_impersonation_token');
 
     const hasTestToken = Boolean(testTokenRaw);
-    const sessionToken = sessionTokenRaw ? sessionTokenRaw.split('.').at(0) : undefined;
+    const sessionToken = normalizeSessionToken(sessionTokenRaw);
     const hasSessionCookie = Boolean(sessionTokenRaw) || hasTestToken;
 
     return { rawCookie, sessionToken, hasTestToken, hasSessionCookie };
