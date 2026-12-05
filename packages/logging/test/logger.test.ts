@@ -87,12 +87,36 @@ describe('logEvent, logAction & createServiceLogger', () => {
     const stderrSpy = spyOn(process.stderr, 'write').mockImplementation(() => true);
 
     const result = await logEvent({ action: 'sync.job.completed' }, db);
-    expect(result).toBeUndefined();
+    expect(result).toBe(false);
 
     expect(stderrSpy).toHaveBeenCalledTimes(1);
     const written = String(stderrSpy.mock.calls[0][0]);
     expect(written).toContain('[REDACTED_CONNECTION_STRING]');
     expect(written).not.toContain('secret');
+  });
+
+  it('normalizes ENV_NAME strictly to canonical prod, acc, or null while allowing acc audit logs', async () => {
+    const prevEnvName = process.env.ENV_NAME;
+    try {
+      const { db, calls } = createMockInsertDb();
+
+      process.env.ENV_NAME = 'acc';
+      await logEvent({ action: 'commissies.leader.updated' }, db);
+
+      process.env.ENV_NAME = 'prod';
+      await logEvent({ action: 'commissies.leader.updated' }, db);
+
+      process.env.ENV_NAME = 'acceptance';
+      await logEvent({ action: 'commissies.leader.updated' }, db);
+
+      expect(calls).toHaveLength(3);
+      expect(calls[0]?.values.environment).toBe('acc');
+      expect(calls[1]?.values.environment).toBe('prod');
+      expect(calls[2]?.values.environment).toBeNull();
+    } finally {
+      if (prevEnvName === undefined) delete process.env.ENV_NAME;
+      else process.env.ENV_NAME = prevEnvName;
+    }
   });
 
   it('logAction sets audit stream, actorType user, impersonation chain, and diff', async () => {

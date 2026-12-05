@@ -8,7 +8,6 @@ import {
     withBeheerQueryAction,
     type ActionFieldErrors,
 } from '@/server/actions/action-wrapper';
-import { logFrontendAction } from '@/server/utils/audit-logger';
 import type { BeheerVacancyDetailDTO, BeheerVacancyListItemDTO } from '@/server/dto/vacancy.dto';
 import { extractBaseVacancyFormFields, extractVacancyAttachments } from './vacancy-form.utils';
 import { createVacancyService } from './vacancy-service.utils';
@@ -111,6 +110,7 @@ const executeCreateVacancy = withBeheerAction<
     },
     validationErrorMessage: 'Ongeldige invoer.',
     fallbackErrorMessage: 'Aanmaken van de vacature is mislukt.',
+    audit: { action: 'vacatures.vacancy.created' },
     handler: async (input, ctx) => {
         const outcome = await createVacancyService().createVacancy({
             data: input.fields,
@@ -123,8 +123,7 @@ const executeCreateVacancy = withBeheerAction<
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAction({
-            action: 'vacatures.vacancy.created',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy',
                 id: String(outcome.id),
@@ -174,7 +173,8 @@ const executeUpdateVacancy = withBeheerAction<
     },
     validationErrorMessage: 'Ongeldige invoer.',
     fallbackErrorMessage: 'Bijwerken van de vacature is mislukt.',
-    handler: async (input) => {
+    audit: { action: 'vacatures.vacancy.updated' },
+    handler: async (input, ctx) => {
         const service = createVacancyService();
         const existing = await service.getBeheerVacancyById(input.id).catch(() => null);
         const outcome = await service.updateVacancy({
@@ -190,8 +190,7 @@ const executeUpdateVacancy = withBeheerAction<
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAction({
-            action: 'vacatures.vacancy.updated',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy',
                 id: String(input.id),
@@ -235,7 +234,8 @@ const executeDeleteVacancy = withBeheerAction<number, number, DeleteVacancyResul
     schema: positiveIdSchema,
     validationErrorMessage: 'Ongeldig vacature-ID.',
     fallbackErrorMessage: 'Verwijderen van de vacature is mislukt.',
-    handler: async (id) => {
+    audit: { action: 'vacatures.vacancy.deleted' },
+    handler: async (id, ctx) => {
         const service = createVacancyService();
         const existing = await service.getBeheerVacancyById(id).catch(() => null);
         const outcome = await service.deleteVacancy(id);
@@ -243,8 +243,7 @@ const executeDeleteVacancy = withBeheerAction<number, number, DeleteVacancyResul
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAction({
-            action: 'vacatures.vacancy.deleted',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy',
                 id: String(id),
@@ -271,14 +270,14 @@ const executeApproveSubmission = withBeheerAction<number, number, ApproveSubmiss
     schema: positiveIdSchema,
     validationErrorMessage: 'Ongeldig aanmeldings-ID.',
     fallbackErrorMessage: 'Goedkeuren van de aanmelding is mislukt.',
+    audit: { action: 'vacatures.submission.approved' },
     handler: async (submissionId, ctx) => {
         const outcome = await createVacancyService().approveSubmission(submissionId, ctx.userId);
         if (!outcome.success) {
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAction({
-            action: 'vacatures.submission.approved',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy_submission',
                 id: String(submissionId),
@@ -303,6 +302,7 @@ const executeRejectSubmission = withBeheerAction<
     schema: rejectSubmissionInputSchema,
     validationErrorMessage: 'Geef een reden op voor afwijzing.',
     fallbackErrorMessage: 'Afwijzen van de aanmelding is mislukt.',
+    audit: { action: 'vacatures.submission.rejected' },
     handler: async (input, ctx) => {
         const outcome = await createVacancyService().rejectSubmission(
             input.submissionId,
@@ -313,8 +313,7 @@ const executeRejectSubmission = withBeheerAction<
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAction({
-            action: 'vacatures.submission.rejected',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy_submission',
                 id: String(input.submissionId),
@@ -335,14 +334,14 @@ const executeDeleteSubmission = withBeheerAction<number, number, DeleteSubmissio
     schema: positiveIdSchema,
     validationErrorMessage: 'Ongeldig aanmeldings-ID.',
     fallbackErrorMessage: 'Verwijderen van de aanmelding is mislukt.',
-    handler: async (submissionId) => {
+    audit: { action: 'vacatures.submission.deleted' },
+    handler: async (submissionId, ctx) => {
         const outcome = await createVacancyService().deleteSubmission(submissionId);
         if (!outcome.success) {
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAction({
-            action: 'vacatures.submission.deleted',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy_submission',
                 id: String(submissionId),

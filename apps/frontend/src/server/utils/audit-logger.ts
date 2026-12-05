@@ -15,7 +15,7 @@ import {
 } from '@salvemundi/logging';
 import { db } from '@/lib/database/db';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { logInternalError } from '@/server/utils/logger';
 
 export type AuditMap = { [key: string]: unknown };
 
@@ -74,6 +74,9 @@ export async function logFrontendAction(input: LogFrontendActionInput): Promise<
             const session = await getEnrichedSession().catch(() => null);
             if (!session) {
                 if (effectiveStream !== 'alert') {
+                    logInternalError(
+                        `[audit-logger.ts][logFrontendAction] Skipped non-alert action ${input.action}: no active session or explicit actor`
+                    );
                     return;
                 }
                 resolvedActorType = 'system';
@@ -121,6 +124,6 @@ export async function logFrontendAction(input: LogFrontendActionInput): Promise<
 
         await logEvent(eventInput, db);
     } catch (error: unknown) {
-        safeConsoleError(`[audit-logger.ts][logFrontendAction] Failed to log ${input.action}:`, error);
+        logInternalError(`[audit-logger.ts][logFrontendAction] Failed to log ${input.action}`, error);
     }
 }

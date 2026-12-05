@@ -1,5 +1,16 @@
 export const LOG_STREAMS = ['alert', 'audit', 'health', 'telemetry'] as const;
 
+export const LOG_ENVIRONMENTS = ['prod', 'acc'] as const;
+export type LogEnvironment = (typeof LOG_ENVIRONMENTS)[number];
+
+export function normalizeLogEnvironment(value: string | null | undefined): LogEnvironment | null {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === 'prod' || normalized === 'acc') {
+    return normalized;
+  }
+  return null;
+}
+
 export const LOG_DOMAINS = [
   'auth',
   'leden',
@@ -12,6 +23,7 @@ export const LOG_DOMAINS = [
   'sync',
   'vacatures',
   'frontend',
+  'infra',
   'systeem',
 ] as const;
 
@@ -37,6 +49,7 @@ const IRREGULAR_DOMAIN_LABELS = new Map<string, string>([
   ['finance', 'Financiën'],
   ['mail', 'E-mail'],
   ['sync', 'Synchronisatie'],
+  ['infra', 'Infrastructuur'],
 ]);
 
 /**

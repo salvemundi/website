@@ -83,6 +83,7 @@ async function createRouteHarness(options = {}) {
         String,
         Boolean,
         Error,
+        process: { env: { ...(options.env ?? {}) } },
     });
 
     const cryptoNode = require('node:crypto');
@@ -125,8 +126,20 @@ async function createRouteHarness(options = {}) {
                 return options.session ?? null;
             },
         },
+        '@/server/utils/error-telemetry': {
+            isErrorTelemetryEnabled() {
+                return options.telemetryEnabled ?? true;
+            },
+            async dispatchServerTelemetryEvent(input) {
+                if (options.throwOnLog) {
+                    throw new Error('DB insert failed');
+                }
+                insertedEvents.push(input);
+                return true;
+            },
+        },
         '@/server/utils/logger': {
-            safeConsoleError(ctx, err) {
+            logInternalError(ctx, err) {
                 loggedInternalErrors.push({ ctx, err });
             },
         },
@@ -163,6 +176,7 @@ async function createRouteHarness(options = {}) {
         body,
         rawText,
         origin = 'https://salvemundi.nl',
+        nextUrlOrigin = origin,
         headers = {},
     }) {
         const headerMap = new Map(
@@ -177,7 +191,7 @@ async function createRouteHarness(options = {}) {
         const serialized = rawText !== undefined ? rawText : JSON.stringify(body);
 
         return {
-            nextUrl: new URL(`${origin}/api/client-errors`),
+            nextUrl: new URL(`${nextUrlOrigin}/api/client-errors`),
             headers: {
                 get(name) {
                     return headerMap.get(name.toLowerCase()) ?? null;
@@ -470,5 +484,140 @@ describe('Client Error Reporting & /api/client-errors', () => {
         const parsedBody = JSON.parse(rawBody);
         assert.deepEqual(parsedBody.queryKeys, ['token', 'status']);
         assert.equal(parsedBody.referrer, '/activiteiten');
+    });
+
+    it('filters offline users, third-party script origins, React warnings, and caps unique errors at 10 per session', async () => {
+        const storage = new Map();
+        const fetchCalls = [];
+        const windowMock = {
+            location: {
+                origin: 'https://salvemundi.nl',
+                pathname: '/beheer/commissies',
+                href: 'https://salvemundi.nl/beheer/commissies',
+                reload() {},
+            },
+            document: { referrer: '' },
+            sessionStorage: {
+                getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+                setItem: (k, v) => {
+                    storage.set(k, v);
+                },
+            },
+            setTimeout: () => 1,
+            fetch: async (url, init) => {
+                fetchCalls.push({ url, init });
+                return { ok: true };
+            },
+        };
+
+        const mod = await loadClientReportingModule(windowMock);
+
+        assert.equal(
+            mod.isIgnorableClientError({
+                message: 'Failed to fetch',
+                isOffline: true,
+                appOrigin: 'https://salvemundi.nl',
+            }),
+            true
+        );
+
+        assert.equal(
+            mod.isIgnorableClientError({
+                message: 'Uncaught ReferenceError: widget is not defined',
+                filename: 'https://cdn.third-party.example/widget.js',
+                stack: 'ReferenceError: widget is not defined\n    at https://cdn.third-party.example/widget.js:1:42',
+                appOrigin: 'https://salvemundi.nl',
+            }),
+            true
+        );
+
+        assert.equal(
+            mod.extractReportableConsoleError(['Warning: Each child in a list should have a unique key'], 'https://salvemundi.nl'),
+            null
+        );
+
+        const realErr = new TypeError('Cannot read properties of undefined');
+        const extracted = mod.extractReportableConsoleError(['Committees failed', realErr], 'https://salvemundi.nl');
+        assert.ok(extracted);
+        assert.equal(extracted.name, 'TypeError');
+
+        for (let i = 1; i <= 14; i += 1) {
+            mod.reportClientError({
+                source: 'window-error',
+                message: `Unique failure #${i}`,
+                filename: 'https://salvemundi.nl/_next/static/chunks/app.js',
+            });
+        }
+        assert.equal(fetchCalls.length, 10);
+    });
+
+    it('routes console-error to telemetry stream, skips DB writes when telemetry is disabled, and rejects cross-origin referer', async () => {
+        const enabledHarness = await createRouteHarness({ telemetryEnabled: true });
+        const consoleRes = await enabledHarness.POST(
+            enabledHarness.makeRequest({
+                body: {
+                    source: 'console-error',
+                    name: 'TypeError',
+                    message: 'Unexpected state in island',
+                    pathname: '/beheer/commissies',
+                },
+            })
+        );
+        assert.equal(consoleRes.status, 204);
+        assert.equal(enabledHarness.insertedEvents.length, 1);
+        assert.equal(enabledHarness.insertedEvents[0].action, 'frontend.client_error.console_error');
+        assert.equal(enabledHarness.insertedEvents[0].stream, 'telemetry');
+
+        const disabledHarness = await createRouteHarness({ telemetryEnabled: false });
+        const skippedRes = await disabledHarness.POST(
+            disabledHarness.makeRequest({
+                body: {
+                    source: 'error-boundary',
+                    name: 'Error',
+                    message: 'Dev error should not write to shared DB',
+                    pathname: '/beheer/commissies',
+                },
+            })
+        );
+        assert.equal(skippedRes.status, 204);
+        assert.equal(disabledHarness.insertedEvents.length, 0);
+
+        const crossRefererRes = await enabledHarness.POST(
+            enabledHarness.makeRequest({
+                headers: {
+                    origin: '',
+                    referer: 'https://evil.example/phish',
+                },
+                body: {
+                    source: 'window-error',
+                    message: 'Should be blocked',
+                    pathname: '/',
+                },
+            })
+        );
+        assert.equal(crossRefererRes.status, 403);
+    });
+
+    it('resolves public origin via x-forwarded-host and x-forwarded-proto behind reverse proxy (0.0.0.0:3000)', async () => {
+        const proxyHarness = await createRouteHarness({ telemetryEnabled: true });
+        const proxyRes = await proxyHarness.POST(
+            proxyHarness.makeRequest({
+                origin: 'https://salvemundi.nl',
+                nextUrlOrigin: 'http://0.0.0.0:3000',
+                headers: {
+                    'x-forwarded-host': 'salvemundi.nl',
+                    'x-forwarded-proto': 'https',
+                    host: '0.0.0.0:3000',
+                },
+                body: {
+                    source: 'window-error',
+                    name: 'TypeError',
+                    message: 'Crash behind reverse proxy',
+                    pathname: '/activiteiten',
+                },
+            })
+        );
+        assert.equal(proxyRes.status, 204);
+        assert.equal(proxyHarness.insertedEvents.length, 1);
     });
 });

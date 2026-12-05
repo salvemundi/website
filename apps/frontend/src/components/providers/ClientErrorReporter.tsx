@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import {
     attemptChunkErrorRecovery,
+    extractReportableConsoleError,
     isChunkLoadError,
     reportClientError,
 } from '@/lib/utils/client-error-reporting';
@@ -63,9 +64,46 @@ export function ClientErrorReporter(): null {
         window.addEventListener('error', handleWindowError, true);
         window.addEventListener('unhandledrejection', handleUnhandledRejection);
 
+        let restoreConsoleError: (() => void) | null = null;
+        if (process.env.NODE_ENV === 'production') {
+            const originalConsoleError = console.error;
+            let inConsoleBridge = false;
+
+            console.error = (...args: unknown[]): void => {
+                originalConsoleError.apply(console, args);
+
+                if (inConsoleBridge) {
+                    return;
+                }
+
+                inConsoleBridge = true;
+                try {
+                    const reportable = extractReportableConsoleError(args, window.location.origin);
+                    if (reportable) {
+                        reportClientError({
+                            source: 'console-error',
+                            error: reportable.error,
+                            name: reportable.name,
+                            message: reportable.message,
+                            stack: reportable.stack,
+                        });
+                    }
+                } catch {
+                    // Never allow telemetry bridge to disrupt console.error
+                } finally {
+                    inConsoleBridge = false;
+                }
+            };
+
+            restoreConsoleError = () => {
+                console.error = originalConsoleError;
+            };
+        }
+
         return () => {
             window.removeEventListener('error', handleWindowError, true);
             window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+            restoreConsoleError?.();
         };
     }, []);
 
