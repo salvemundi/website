@@ -39,6 +39,7 @@ export const BeheerMemberSchema = selectDirectusUsersSchema.pick({
     phone_number: true,
     avatar: true,
     entra_id: true,
+    minecraft_username: true,
 }).extend({
     email: z.string().email(),
 });
