@@ -13,6 +13,7 @@ import {
     type AssignSignupToGroupInput,
     type AssignSignupToGroupResult,
 } from './reis-group-assignment';
+import type { MinimalOccupancySignup } from './reis-participant-groups';
 
 function mapTripGroupRow(raw: typeof schema.trip_groups.$inferSelect): TripGroup {
     return tripGroupSchema.parse({
@@ -95,6 +96,35 @@ export async function deleteTripGroupDb(groupId: number): Promise<boolean> {
         .where(eq(schema.trip_groups.id, groupId));
 
     return result.count > 0;
+}
+
+export async function fetchActiveTripGroupOccupancyDb(tripId: number): Promise<MinimalOccupancySignup[]> {
+    const rows = await db
+        .select({
+            id: schema.trip_signups.id,
+            first_name: schema.trip_signups.first_name,
+            last_name: schema.trip_signups.last_name,
+            status: schema.trip_signups.status,
+            room_id: schema.trip_signups.room_id,
+            bus_id: schema.trip_signups.bus_id,
+        })
+        .from(schema.trip_signups)
+        .where(
+            and(
+                eq(schema.trip_signups.trip_id, tripId),
+                notInArray(schema.trip_signups.status, ['cancelled', 'waitlist'])
+            )
+        )
+        .orderBy(asc(schema.trip_signups.first_name), asc(schema.trip_signups.last_name));
+
+    return rows.map((row) => ({
+        id: row.id,
+        first_name: row.first_name ?? '',
+        last_name: row.last_name ?? '',
+        status: row.status,
+        room_id: row.room_id,
+        bus_id: row.bus_id,
+    }));
 }
 
 export async function assignSignupToGroup(

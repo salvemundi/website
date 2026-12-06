@@ -2,18 +2,22 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { CheckCircle2, CreditCard, Utensils } from 'lucide-react';
+import { BedDouble, CheckCircle2, CreditCard, Utensils } from 'lucide-react';
 import { Alert, Button, Card, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
+import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
+import { AssignedGroupsSummary } from './shared/AssignedGroupsSummary';
 
 interface ReisSignupStatusProps {
     userSignup: TripSignup;
     nextTrip: Trip | null;
     error: string | null;
+    groupsData?: ParticipantTripGroupsData | null;
+    accessToken?: string;
 }
 
-export function ReisSignupStatus({ userSignup, nextTrip, error }: ReisSignupStatusProps) {
+export function ReisSignupStatus({ userSignup, nextTrip, error, groupsData = null, accessToken }: ReisSignupStatusProps) {
     const getSignupStatusDisplay = (signup: TripSignup) => {
         if (signup.status === 'waitlist') return 'Wachtrij';
         if (signup.status === 'cancelled') return 'Geannuleerd';
@@ -26,6 +30,23 @@ export function ReisSignupStatus({ userSignup, nextTrip, error }: ReisSignupStat
         if (!nextTrip?.allow_final_payments) return 'Aanbetaling voldaan';
         return 'Restbetaling verwacht';
     };
+
+    const isEligibleForGroups =
+        userSignup.deposit_paid === true &&
+        userSignup.status !== 'cancelled' &&
+        userSignup.status !== 'waitlist';
+
+    const canEditGroups = Boolean(
+        isEligibleForGroups &&
+        nextTrip?.allow_group_selection === true &&
+        groupsData?.hasSelectableGroups
+    );
+
+    const hasChosenGroup = Boolean(
+        groupsData?.currentRoom || (groupsData?.isBusTrip && groupsData.currentBus)
+    );
+
+    const groupSelectionHref = `/reis/betalen/restbetaling?id=${userSignup.id}&step=groups${accessToken ? `&t=${encodeURIComponent(accessToken)}` : ''}`;
 
     return (
         <Card
@@ -64,6 +85,34 @@ export function ReisSignupStatus({ userSignup, nextTrip, error }: ReisSignupStat
                         )}
                     </Stack>
                 </Paper>
+
+                {isEligibleForGroups && groupsData && (
+                    <>
+                        <Divider />
+                        <Stack gap="sm">
+                            <Title order={4} size="h5" c="brand">
+                                {groupsData.isBusTrip ? 'Kamer- & busindeling' : 'Kamerindeling'}
+                            </Title>
+                            <AssignedGroupsSummary groupsData={groupsData} />
+                            {canEditGroups && (
+                                <Group>
+                                    <Button
+                                        component={Link}
+                                        href={groupSelectionHref}
+                                        variant="light"
+                                        leftSection={<BedDouble size={18} />}
+                                    >
+                                        {hasChosenGroup
+                                            ? 'Indeling wijzigen'
+                                            : groupsData.isBusTrip
+                                                ? 'Kamer & bus kiezen'
+                                                : 'Kamer kiezen'}
+                                    </Button>
+                                </Group>
+                            )}
+                        </Stack>
+                    </>
+                )}
 
                 {userSignup.status === 'confirmed' && !userSignup.full_payment_paid && (
                     <>

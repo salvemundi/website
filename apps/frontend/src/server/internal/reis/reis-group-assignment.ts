@@ -79,6 +79,28 @@ export function applyStatusGroupRelease<T extends { status?: TripSignupStatus; r
     return data;
 }
 
+export function checkParticipantGroupEligibility(
+    signup: Pick<AssignableSignup, 'status' | 'deposit_paid'>
+): { eligible: true } | { eligible: false; code: 'SIGNUP_INELIGIBLE_STATUS' | 'DEPOSIT_REQUIRED'; error: string } {
+    if (shouldReleaseGroupsForStatus(signup.status)) {
+        return {
+            eligible: false,
+            code: 'SIGNUP_INELIGIBLE_STATUS',
+            error: 'Je kunt geen kamer of bus kiezen zolang je aanmelding geannuleerd is of op de wachtlijst staat.',
+        };
+    }
+
+    if (signup.deposit_paid !== true) {
+        return {
+            eligible: false,
+            code: 'DEPOSIT_REQUIRED',
+            error: 'Je kunt pas een kamer of bus kiezen nadat je aanbetaling is voldaan.',
+        };
+    }
+
+    return { eligible: true };
+}
+
 export async function assignSignupToGroupWithExecutor(
     executor: GroupAssignmentExecutor,
     input: AssignSignupToGroupInput
@@ -102,24 +124,28 @@ export async function assignSignupToGroupWithExecutor(
     const previousGroupId = type === 'room' ? signup.room_id : signup.bus_id;
 
     if (mode === 'participant') {
-        if (signup.status === 'cancelled' || signup.status === 'waitlist') {
+        const eligibility = checkParticipantGroupEligibility(signup);
+        if (!eligibility.eligible) {
             return {
                 success: false,
-                code: 'SIGNUP_INELIGIBLE_STATUS',
-                error: 'Je kunt geen kamer of bus kiezen zolang je aanmelding geannuleerd is of op de wachtlijst staat.',
-            };
-        }
-
-        if (signup.deposit_paid !== true) {
-            return {
-                success: false,
-                code: 'DEPOSIT_REQUIRED',
-                error: 'Je kunt pas een kamer of bus kiezen nadat je aanbetaling is voldaan.',
+                code: eligibility.code,
+                error: eligibility.error,
             };
         }
     }
 
     if (groupId === null) {
+        if (mode === 'participant' && previousGroupId !== null) {
+            const currentGroup = await executor.lockGroup(previousGroupId);
+            if (currentGroup?.is_locked) {
+                return {
+                    success: false,
+                    code: 'GROUP_LOCKED',
+                    error: `Je ${typeLabel}-indeling is vastgezet door de reiscommissie en kan niet worden gewijzigd.`,
+                };
+            }
+        }
+
         await executor.setSignupGroup(signupId, type, null);
         return {
             success: true,
@@ -131,7 +157,29 @@ export async function assignSignupToGroupWithExecutor(
         };
     }
 
-    const group = await executor.lockGroup(groupId);
+    let currentGroup: LockedTripGroup | null = null;
+    let group: LockedTripGroup | null = null;
+
+    if (mode === 'participant' && previousGroupId !== null && previousGroupId !== groupId) {
+        if (previousGroupId < groupId) {
+            currentGroup = await executor.lockGroup(previousGroupId);
+            group = await executor.lockGroup(groupId);
+        } else {
+            group = await executor.lockGroup(groupId);
+            currentGroup = await executor.lockGroup(previousGroupId);
+        }
+
+        if (currentGroup?.is_locked) {
+            return {
+                success: false,
+                code: 'GROUP_LOCKED',
+                error: `Je ${typeLabel}-indeling is vastgezet door de reiscommissie en kan niet worden gewijzigd.`,
+            };
+        }
+    } else {
+        group = await executor.lockGroup(groupId);
+    }
+
     if (!group) {
         return { success: false, code: 'GROUP_NOT_FOUND', error: `De gekozen ${typeLabel} bestaat niet meer.` };
     }

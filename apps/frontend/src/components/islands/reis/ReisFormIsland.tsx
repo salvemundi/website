@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
+import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
 import { authClient } from '@/lib/auth';
 import { ReisSignupStatus } from './ReisSignupStatus';
 import { ReisRegistrationForm } from './ReisRegistrationForm';
@@ -23,6 +24,7 @@ interface ReisFormIslandProps {
     participantsCount: number;
     initialUser?: EnrichedUser | null;
     termsFileUrl?: string | null;
+    groupsData?: ParticipantTripGroupsData | null;
 }
 
 export function ReisFormIsland({
@@ -31,7 +33,8 @@ export function ReisFormIsland({
     canSignUp,
     registrationStartText,
     initialUser,
-    termsFileUrl
+    termsFileUrl,
+    groupsData = null,
 }: ReisFormIslandProps) {
     const { data: session } = authClient.useSession();
     const router = useRouter();
@@ -77,6 +80,7 @@ export function ReisFormIsland({
                         userSignup={userSignup}
                         nextTrip={nextTrip}
                         error={null}
+                        groupsData={groupsData}
                     />
                 ) : (
                     <ReisRegistrationForm

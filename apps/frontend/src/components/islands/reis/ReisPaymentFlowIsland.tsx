@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, ChevronLeft, ChevronRight, CreditCard, Compass, User } from 'lucide-react';
+import { AlertCircle, BedDouble, ChevronLeft, ChevronRight, CreditCard, Compass, User } from 'lucide-react';
 import { Alert, Badge, Box, Button, Container, Divider, Group, Stack, Text, Title } from '@mantine/core';
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup, ReisPaymentEnrichment } from '@salvemundi/validations/schema/trip.zod';
 import { reisPaymentEnrichmentSchema } from '@salvemundi/validations/schema/trip.zod';
+import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
 import ActivitySelector from './ActivitySelector';
 import {
     updateSignupDetails,
@@ -19,9 +20,12 @@ import {
 import { calculateTripPricing, type ActivitySelection } from '@/lib/reis/pricing';
 import { NameConfirmModal } from './shared/NameConfirmModal';
 import { EnrichmentForm } from './payment/EnrichmentForm';
+import { GroupSelector } from './payment/GroupSelector';
 import { PaymentSummary } from './payment/PaymentSummary';
 import { PaymentSuccess } from './payment/PaymentSuccess';
 import { safeConsoleError } from '@/server/utils/logger';
+
+type FlowStep = 'details' | 'activities' | 'groups' | 'summary' | 'success';
 
 interface ExtendedTripSignup extends Omit<TripSignup, 'document_expiry_date' | 'extra_luggage'> {
     document_expiry_date?: string | null;
@@ -35,6 +39,8 @@ interface TripPaymentFlowProps {
     selectedActivities: TripActivity[];
     paymentType: 'deposit' | 'final';
     token?: string;
+    initialGroupsData?: ParticipantTripGroupsData | null;
+    initialStep?: 'groups';
 }
 
 const toISOStringWithoutTimezone = (dateInput: string | Date | null | undefined): string => {
@@ -59,9 +65,28 @@ export default function ReisPaymentFlowIsland({
     allActivities,
     selectedActivities,
     paymentType,
-    token
+    token,
+    initialGroupsData = null,
+    initialStep,
 }: TripPaymentFlowProps) {
-    const [step, setStep] = useState(1);
+    const [groupsData, setGroupsData] = useState<ParticipantTripGroupsData | null>(initialGroupsData);
+    const showGroupStep = Boolean(
+        signup.deposit_paid === true &&
+        trip.allow_group_selection === true &&
+        groupsData?.hasSelectableGroups
+    );
+    const skipPaymentSummary = paymentType === 'final' && !trip.allow_final_payments;
+
+    const interactiveSteps = useMemo<FlowStep[]>(() => {
+        const list: FlowStep[] = ['details', 'activities'];
+        if (showGroupStep) list.push('groups');
+        if (!skipPaymentSummary) list.push('summary');
+        return list;
+    }, [showGroupStep, skipPaymentSummary]);
+
+    const [step, setStep] = useState<FlowStep>(() =>
+        initialStep === 'groups' && showGroupStep ? 'groups' : 'details'
+    );
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -139,12 +164,24 @@ export default function ReisPaymentFlowIsland({
         );
     }, [trip, signup.role, activitySelections, allActivities, paymentType]);
 
+    const currentStepIndex = interactiveSteps.indexOf(step);
+    const isInteractiveStep = step !== 'success' && currentStepIndex !== -1;
+
+    const handlePrevious = () => {
+        setError(null);
+        if (currentStepIndex <= 0) {
+            router.push('/reis');
+            return;
+        }
+        setStep(interactiveSteps[currentStepIndex - 1]);
+    };
+
     const handleNext = async () => {
         setError(null);
         setLoading(true);
 
         try {
-            if (step === 1) {
+            if (step === 'details') {
                 const isValidForm = await trigger();
                 if (!isValidForm) {
                     setLoading(false);
@@ -157,19 +194,31 @@ export default function ReisPaymentFlowIsland({
                 setShowNameConfirm(true);
                 setLoading(false);
                 return;
-            } else if (step === 2) {
+            } else if (step === 'activities') {
                 const res = await syncSignupActivities(signup.id || 0, activitySelections, token);
                 if (!res.success) {
                     setError(res.error || 'Fout bij opslaan activiteiten.');
                     setLoading(false);
                     return;
                 }
-                if (paymentType === 'final' && !trip.allow_final_payments) {
-                    setStep(4);
-                    setLoading(false);
+                if (showGroupStep) {
+                    setStep('groups');
                     return;
                 }
-            } else if (step === 3) {
+                if (skipPaymentSummary) {
+                    setStep('success');
+                    return;
+                }
+                setStep('summary');
+                return;
+            } else if (step === 'groups') {
+                if (skipPaymentSummary) {
+                    setStep('success');
+                    return;
+                }
+                setStep('summary');
+                return;
+            } else if (step === 'summary') {
                 const res = (await initiateTripPaymentAction(signup.id || 0, paymentType, token)) as { success: boolean; checkoutUrl?: string; error?: string };
                 if (res.success && res.checkoutUrl) {
                     window.location.href = res.checkoutUrl;
@@ -180,7 +229,6 @@ export default function ReisPaymentFlowIsland({
                     return;
                 }
             }
-            setStep(step + 1);
         } catch (err) {
             safeConsoleError('[ReisPaymentFlowIsland.tsx][ReisPaymentFlowIsland] ', err);
             setError('Er is een onverwachte fout opgetreden.');
@@ -201,7 +249,7 @@ export default function ReisPaymentFlowIsland({
                 return;
             }
             setLocalSignup({ ...localSignup, ...formData });
-            setStep(2);
+            setStep('activities');
         } catch (err) {
             safeConsoleError('[ReisPaymentFlowIsland.tsx][ReisPaymentFlowIsland] ', err);
             setError('Fout bij opslaan gegevens.');
@@ -209,6 +257,8 @@ export default function ReisPaymentFlowIsland({
             setLoading(false);
         }
     };
+
+    const isLastNonPaymentStep = skipPaymentSummary && currentStepIndex === interactiveSteps.length - 1;
 
     return (
         <FormProvider {...methods}>
@@ -220,27 +270,32 @@ export default function ReisPaymentFlowIsland({
                                 <Stack gap={4}>
                                     <Group gap="sm">
                                         <Text span c="brand" lh={1}>
-                                            {step === 1 && <User size={26} />}
-                                            {step === 2 && <Compass size={26} />}
-                                            {step === 3 && <CreditCard size={26} />}
+                                            {step === 'details' && <User size={26} />}
+                                            {step === 'activities' && <Compass size={26} />}
+                                            {step === 'groups' && <BedDouble size={26} />}
+                                            {step === 'summary' && <CreditCard size={26} />}
                                         </Text>
                                         <Title order={2} size="h2">
-                                            {step === 1 && 'Reisgegevens'}
-                                            {step === 2 && 'Optionele Activiteiten'}
-                                            {step === 3 && 'Betalingssamenvatting'}
-                                            {step === 4 && 'Gelukt!'}
+                                            {step === 'details' && 'Reisgegevens'}
+                                            {step === 'activities' && 'Optionele Activiteiten'}
+                                            {step === 'groups' && (trip.is_bus_trip ? 'Kamer & Bus' : 'Kamerindeling')}
+                                            {step === 'summary' && 'Betalingssamenvatting'}
+                                            {step === 'success' && 'Gelukt!'}
                                         </Title>
                                     </Group>
                                     <Text size="sm" c="dimmed">
-                                        {step === 1 && `Vul je gegevens aan voor ${trip.name}`}
-                                        {step === 2 && 'Kies de extra activiteiten die je wilt doen'}
-                                        {step === 3 && 'Controleer je reissom en selecties'}
-                                        {step === 4 && 'Je keuzes zijn opgeslagen'}
+                                        {step === 'details' && `Vul je gegevens aan voor ${trip.name}`}
+                                        {step === 'activities' && 'Kies de extra activiteiten die je wilt doen'}
+                                        {step === 'groups' && (trip.is_bus_trip
+                                            ? 'Kies optioneel je kamer en bus — keuzes worden direct opgeslagen'
+                                            : 'Kies optioneel je kamer — keuzes worden direct opgeslagen')}
+                                        {step === 'summary' && 'Controleer je reissom en selecties'}
+                                        {step === 'success' && 'Je keuzes zijn opgeslagen'}
                                     </Text>
                                 </Stack>
-                                {step <= 3 && (
+                                {isInteractiveStep && (
                                     <Badge size="md">
-                                        Stap {step} van 3
+                                        Stap {currentStepIndex + 1} van {interactiveSteps.length}
                                     </Badge>
                                 )}
                             </Group>
@@ -248,10 +303,10 @@ export default function ReisPaymentFlowIsland({
                         </Box>
 
                         <Box py="xs">
-                            <Box display={step === 1 ? 'block' : 'none'}>
+                            <Box display={step === 'details' ? 'block' : 'none'}>
                                 <EnrichmentForm trip={trip} hideHeader={true} />
                             </Box>
-                            <Box display={step === 2 ? 'block' : 'none'}>
+                            <Box display={step === 'activities' ? 'block' : 'none'}>
                                 {paymentType === 'deposit' && (
                                     <Alert color="accent" mb="lg" icon={<AlertCircle size={16} />}>
                                         Let op: De getoonde prijzen voor de activiteiten zijn op dit moment een schatting en kunnen nog wijzigen.
@@ -264,26 +319,36 @@ export default function ReisPaymentFlowIsland({
                                     hideHeader={true}
                                 />
                             </Box>
-                            <Box display={step === 3 ? 'block' : 'none'}>
+                            {showGroupStep && groupsData && (
+                                <Box display={step === 'groups' ? 'block' : 'none'}>
+                                    <GroupSelector
+                                        signupId={signup.id}
+                                        token={token}
+                                        initialData={groupsData}
+                                        onDataChange={setGroupsData}
+                                    />
+                                </Box>
+                            )}
+                            <Box display={step === 'summary' ? 'block' : 'none'}>
                                 <PaymentSummary pricing={pricing} paymentType={paymentType} hideHeader={true} />
                             </Box>
-                            <Box display={step === 4 ? 'block' : 'none'}>
+                            <Box display={step === 'success' ? 'block' : 'none'}>
                                 <PaymentSuccess trip={trip} />
                             </Box>
                         </Box>
 
-                        {step <= 3 && (
+                        {isInteractiveStep && (
                             <>
                                 <Divider />
                                 <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
                                     <Button
                                         type="button"
                                         size="md"
-                                        onClick={step === 1 ? () => router.push('/reis') : () => setStep(step - 1)}
+                                        onClick={handlePrevious}
                                         leftSection={<ChevronLeft size={16} />}
                                         w={{ base: '100%', sm: 'auto' }}
                                     >
-                                        {step === 1 ? 'Annuleren' : 'Vorige'}
+                                        {currentStepIndex <= 0 ? 'Annuleren' : 'Vorige'}
                                     </Button>
 
                                     <Stack gap="sm" align="flex-end" w={{ base: '100%', sm: 'auto' }}>
@@ -299,16 +364,18 @@ export default function ReisPaymentFlowIsland({
                                             onClick={() => void handleNext()}
                                             loading={loading}
                                             w={{ base: '100%', sm: 'auto' }}
-                                            leftSection={step === 3 ? <CreditCard size={18} /> : undefined}
-                                            rightSection={step < 3 ? <ChevronRight size={16} /> : undefined}
+                                            leftSection={step === 'summary' ? <CreditCard size={18} /> : undefined}
+                                            rightSection={step !== 'summary' ? <ChevronRight size={16} /> : undefined}
                                         >
                                             {loading
                                                 ? 'Verwerken...'
-                                                : step < 3
-                                                    ? 'Volgende'
-                                                    : paymentType === 'deposit'
+                                                : step === 'summary'
+                                                    ? paymentType === 'deposit'
                                                         ? 'Aanbetaling voldoen'
-                                                        : 'Restbetaling voldoen'}
+                                                        : 'Restbetaling voldoen'
+                                                    : isLastNonPaymentStep
+                                                        ? 'Afronden'
+                                                        : 'Volgende'}
                                         </Button>
                                     </Stack>
                                 </Group>

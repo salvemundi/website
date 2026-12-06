@@ -18,10 +18,10 @@ import {
 } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { fetchTripSignupByIdDb, fetchSelectedSignupActivitiesDb } from '@/server/internal/reis/reis-signup-db.utils';
+import { fetchSelectedSignupActivitiesDb } from '@/server/internal/reis/reis-signup-db.utils';
+import { validateTripSignupAccess } from '@/server/internal/reis/reis-access';
 import { fetchTripByIdDb } from '@/server/internal/reis/reis-trip-db.utils';
 import { fetchTripActivitiesByTripIdDb } from '@/server/internal/reis/reis-activity-db.utils';
-import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getRedis } from '@/server/auth/redis-client';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -54,36 +54,9 @@ export type GetTripSignupByTokenResult =
           data?: undefined;
       };
 
-type ValidateAccessResult =
-    | { authorized: true; signup: TripSignup }
-    | { authorized: false; error: string; signup?: undefined };
-
-async function validateAccess(signupId: number, token?: string): Promise<ValidateAccessResult> {
-    try {
-        const session = await getEnrichedSession();
-
-        const signup = await fetchTripSignupByIdDb(signupId);
-        if (!signup) {
-            return { authorized: false, error: 'Aanmelding niet gevonden.' };
-        }
-
-        if (token && signup.access_token === token) {
-            return { authorized: true, signup };
-        }
-
-        if (session?.user.id && signup.directus_relations === session.user.id) {
-            return { authorized: true, signup };
-        }
-
-        return { authorized: false, error: 'Geen toegang. Log in of gebruik de link uit de e-mail.' };
-    } catch {
-        return { authorized: false, error: 'Interne fout bij autorisatie check.' };
-    }
-}
-
 export async function getTripSignupByToken(signupId: number, token?: string): Promise<GetTripSignupByTokenResult> {
     try {
-        const access = await validateAccess(signupId, token);
+        const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) return { success: false, error: access.error };
 
         const signup = access.signup;
@@ -124,7 +97,7 @@ export async function updateSignupDetails(
     token?: string
 ): Promise<{ success: true } | { success: false; error: string; fieldErrors?: Record<string, string[]> }> {
     try {
-        const access = await validateAccess(signupId, token);
+        const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) {
             return { success: false, error: access.error };
         }
@@ -155,7 +128,7 @@ export async function syncSignupActivities(
     token?: string
 ): Promise<{ success: true } | { success: false; error: string }> {
     try {
-        const access = await validateAccess(signupId, token);
+        const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) return { success: false, error: access.error };
 
         const redis = await getRedis();
@@ -221,7 +194,7 @@ export async function initiateTripPaymentAction(
     token?: string
 ): Promise<{ success: true; checkoutUrl: string } | { success: false; error: string }> {
     try {
-        const access = await validateAccess(signupId, token);
+        const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) return { success: false, error: access.error };
 
         const FINANCE_SERVICE_URL = process.env.FINANCE_SERVICE_URL;
