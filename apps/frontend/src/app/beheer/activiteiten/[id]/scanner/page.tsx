@@ -92,7 +92,7 @@ export default async function ScannerPage({ params }: { params: Promise<{ id: st
                     </Group>
                 </Group>
 
-                <AttendanceIsland eventId={String(id)} eventName={eventData.name} initialSignups={initialSignups} />
+                <AttendanceIsland eventId={String(eventData.id)} eventName={eventData.name} initialSignups={initialSignups} />
             </Stack>
         </Container>
     );

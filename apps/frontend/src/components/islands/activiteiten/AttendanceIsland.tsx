@@ -13,13 +13,13 @@ import {
     Center,
     Loader,
     Modal,
-    ScrollArea,
     SimpleGrid,
     Stack,
     Table,
     Text,
     TextInput,
 } from '@mantine/core';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface AttendanceSignup {
@@ -38,8 +38,10 @@ interface AttendanceIslandProps {
 }
 
 export default function AttendanceIsland({ eventId, initialSignups = [] }: AttendanceIslandProps) {
+    const { showToast } = useBeheerToast();
     const [signups, setSignups] = useState<AttendanceSignup[]>(initialSignups);
     const [loading, setLoading] = useState(initialSignups.length === 0);
+    const [pendingSignupId, setPendingSignupId] = useState<number | null>(null);
     const [search, setSearch] = useState('');
     const [scanning, setScanning] = useState(false);
     const [scanResult, setScanResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -72,18 +74,35 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
         }
     }, [fetchData, initialSignups.length]);
 
-    const handleToggleCheckIn = useCallback(async (signupId: number, currentStatus: boolean) => {
+    const handleToggleCheckIn = useCallback(async (
+        signupId: number,
+        currentStatus: boolean
+    ): Promise<{ success: boolean; error?: string }> => {
+        const nextStatus = !currentStatus;
+        setPendingSignupId(signupId);
         try {
-            const result = await toggleCheckInAction(signupId, Number(eventId), !currentStatus);
+            const result = await toggleCheckInAction(signupId, Number(eventId), nextStatus);
             if (result.success) {
                 setSignups(prev => prev.map(s =>
-                    s.id === signupId ? { ...s, checked_in: !currentStatus, checked_in_at: !currentStatus ? new Date().toISOString() : null } : s
+                    s.id === signupId
+                        ? { ...s, checked_in: result.checkedIn, checked_in_at: result.checkedInAt }
+                        : s
                 ));
+                showToast(nextStatus ? 'Deelnemer ingecheckt' : 'Check-in ongedaan gemaakt', 'success');
+                return { success: true };
             }
+            const errorMessage = result.error || 'Inchecken mislukt. Probeer het opnieuw.';
+            showToast(errorMessage, 'error');
+            return { success: false, error: errorMessage };
         } catch (error) {
             safeConsoleError('[AttendanceIsland.tsx][AttendanceIsland] ', error);
+            const errorMessage = 'Er ging iets mis bij het bijwerken van de aanwezigheid.';
+            showToast(errorMessage, 'error');
+            return { success: false, error: errorMessage };
+        } finally {
+            setPendingSignupId(prev => (prev === signupId ? null : prev));
         }
-    }, [eventId]);
+    }, [eventId, showToast]);
 
     const handleScan = useCallback(async (qrToken: string) => {
         const signup = signups.find(s => s.qr_token === qrToken);
@@ -91,8 +110,15 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
             if (signup.checked_in) {
                 setScanResult({ success: false, message: `${signup.participant_name} is al ingecheckt!` });
             } else {
-                await handleToggleCheckIn(signup.id, false);
-                setScanResult({ success: true, message: `${signup.participant_name} succesvol ingecheckt!` });
+                const res = await handleToggleCheckIn(signup.id, false);
+                if (res.success) {
+                    setScanResult({ success: true, message: `${signup.participant_name} succesvol ingecheckt!` });
+                } else {
+                    setScanResult({
+                        success: false,
+                        message: res.error || `Inchecken van ${signup.participant_name} mislukt.`,
+                    });
+                }
             }
         } else {
             setScanResult({ success: false, message: 'Ongeldige QR code / Deelnemer niet gevonden' });
@@ -236,7 +262,7 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
             )}
 
             <Card padding={0} withBorder shadow="lg" style={{ overflow: 'hidden' }}>
-                <ScrollArea>
+                <Table.ScrollContainer minWidth={560}>
                     <Table verticalSpacing="md" horizontalSpacing="lg" highlightOnHover>
                         <Table.Thead>
                             <Table.Tr>
@@ -285,23 +311,30 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
                                     <Table.Td visibleFrom="md">
                                         <Text size="sm" fw={500} c="dimmed">{s.participant_email}</Text>
                                     </Table.Td>
-                                    <Table.Td>
+                                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
                                         {s.checked_in ? (
-                                            <Badge color="success" leftSection={<UserCheck size={12} />}>
+                                            <Badge
+                                                color="success"
+                                                leftSection={<UserCheck size={12} />}
+                                                style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                                            >
                                                 Aanwezig
                                             </Badge>
                                         ) : (
-                                            <Badge>
+                                            <Badge style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                                                 Niet ingecheckt
                                             </Badge>
                                         )}
                                     </Table.Td>
-                                    <Table.Td ta="right">
+                                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
                                         <Button
                                             type="button"
                                             size="xs"
                                             color={s.checked_in ? 'error' : 'success'}
+                                            loading={pendingSignupId === s.id}
+                                            disabled={pendingSignupId !== null && pendingSignupId !== s.id}
                                             onClick={() => void handleToggleCheckIn(s.id, s.checked_in)}
+                                            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                                         >
                                             {s.checked_in ? 'Afmelden' : 'Inchecken'}
                                         </Button>
@@ -310,7 +343,7 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
                             ))}
                         </Table.Tbody>
                     </Table>
-                </ScrollArea>
+                </Table.ScrollContainer>
             </Card>
 
             <Center>
