@@ -1,22 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { CheckCircle2, Save, QrCode } from 'lucide-react';
-import { ActionIcon, Box, Button, Card, Container, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { CheckCircle2, QrCode } from 'lucide-react';
+import { Box, Button, Card, Container, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import BackButton from '@/components/ui/BackButton';
 import QRDisplay from '@/shared/ui/QRDisplay';
+import TicketQrDownloadButton from '@/shared/ui/TicketQrDownloadButton';
 import { type SignupData } from '../ConfirmationIsland';
 
 interface StatusPaidActivityProps {
     signupData: SignupData | null;
     isLoggedIn: boolean;
-    downloadTicket: (elementId: string, ticketName: string) => void;
 }
 
 export default function StatusPaidActivity({
     signupData,
-    isLoggedIn,
-    downloadTicket
+    isLoggedIn
 }: StatusPaidActivityProps) {
     const amount = signupData?.amount_tickets || (signupData?.tickets?.length) || 1;
     const eventName = signupData?.event_id?.name || 'Activiteit';
@@ -43,53 +42,52 @@ export default function StatusPaidActivity({
 
             <Container size="lg" w="100%" p={0}>
                 <SimpleGrid cols={{ base: 1, sm: Math.min(amount, 2), lg: Math.min(amount, 3) }} spacing="lg">
-                    {Array.from({ length: amount }).map((_, i) => (
-                        <Card
-                            key={i}
-                            id={`ticket-card-${i}`}
-                            pos="relative"
-                            padding="xl"
-                            withBorder
-                            shadow="lg"
-                        >
-                            <ActionIcon
-                                type="button"
-                                onClick={() => downloadTicket(`ticket-card-${i}`, eventName)}
-                                size="lg"
-                                pos="absolute"
-                                top={16}
-                                right={16}
-                                title="Download Ticket"
-                                aria-label="Download Ticket"
-                            >
-                                <Save size={18} />
-                            </ActionIcon>
+                    {Array.from({ length: amount }).map((_, i) => {
+                        const tickets = signupData?.tickets || [];
+                        const ticket = tickets.find((_, idx) => idx === i);
+                        const ticketQrToken = ticket?.qr_token || `${signupData?.qr_token || ''}${amount > 1 ? `#${i}` : ''}`;
 
-                            <Stack align="center" gap="md" ta="center">
-                                <Text size="md" fw={600} c="brand">
-                                    Ticket {i + 1} / {amount}
-                                </Text>
-                                <Box p="md" bg="var(--mantine-color-white)" style={{ borderRadius: 'var(--mantine-radius-lg)', boxShadow: 'var(--mantine-shadow-md)' }}>
-                                    <QRDisplay
-                                        qrToken={(() => {
-                                            const tickets = signupData?.tickets || [];
-                                            const ticket = tickets.find((_, idx) => idx === i);
-                                            return ticket?.qr_token || `${signupData?.qr_token || ''}${amount > 1 ? `#${i}` : ''}`;
-                                        })()}
-                                        size={180}
+                        return (
+                            <Card
+                                key={i}
+                                id={`ticket-card-${i}`}
+                                pos="relative"
+                                padding="xl"
+                                withBorder
+                                shadow="lg"
+                            >
+                                <Box pos="absolute" top={16} right={16}>
+                                    <TicketQrDownloadButton
+                                        qrToken={ticketQrToken}
+                                        title={eventName}
+                                        subtitle={amount > 1 ? `Ticket ${i + 1} / ${amount}` : undefined}
+                                        label="Download Ticket"
+                                        iconOnly
                                     />
                                 </Box>
-                                <Stack gap={2}>
-                                    <Title order={3} size="h4">
-                                        {eventName}
-                                    </Title>
-                                    <Text size="sm" fw={700} c="dimmed">
-                                        #{signupData?.id}{amount > 1 ? `-${i + 1}` : ''}
+
+                                <Stack align="center" gap="md" ta="center">
+                                    <Text size="md" fw={600} c="brand">
+                                        Ticket {i + 1} / {amount}
                                     </Text>
+                                    <Box p="md" bg="var(--mantine-color-white)" style={{ borderRadius: 'var(--mantine-radius-lg)', boxShadow: 'var(--mantine-shadow-md)' }}>
+                                        <QRDisplay
+                                            qrToken={ticketQrToken}
+                                            size={180}
+                                        />
+                                    </Box>
+                                    <Stack gap={2}>
+                                        <Title order={3} size="h4">
+                                            {eventName}
+                                        </Title>
+                                        <Text size="sm" fw={700} c="dimmed">
+                                            #{signupData?.id}{amount > 1 ? `-${i + 1}` : ''}
+                                        </Text>
+                                    </Stack>
                                 </Stack>
-                            </Stack>
-                        </Card>
-                    ))}
+                            </Card>
+                        );
+                    })}
                 </SimpleGrid>
             </Container>
 

@@ -6,7 +6,7 @@ const config = {
       entry: ["tests/*.test.{mjs,ts}", "apps/mobile/tests/*.test.mjs"]
     },
     "apps/frontend": {
-      entry: ["src/sw.ts"],
+      entry: ["src/sw.ts", "src/**/*.test.ts"],
       next: {
         entry: ["src/app/**/*.{ts,tsx}", "src/pages/**/*.{ts,tsx}", "next.config.ts"]
       },

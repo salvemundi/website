@@ -3,11 +3,9 @@
 import React, { useState } from 'react';
 import { type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import QRDisplay from '@/shared/ui/QRDisplay';
-import { generateTicketQrSvgDataUri } from '@/lib/qr/qr-client';
-import { Download, CheckCircle2 } from 'lucide-react';
-import { Badge, Box, Button, Card, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { BRAND_COLORS } from '@/lib/config/theme';
+import TicketQrDownloadButton from '@/shared/ui/TicketQrDownloadButton';
+import { CheckCircle2 } from 'lucide-react';
+import { Badge, Box, Card, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 
 interface KroegentochtTicketsIslandProps {
     initialTickets?: PubCrawlTicket[];
@@ -15,69 +13,7 @@ interface KroegentochtTicketsIslandProps {
 }
 
 export default function KroegentochtTicketsIsland({ initialTickets = [], userEmail }: KroegentochtTicketsIslandProps) {
-    const { showToast } = useBeheerToast();
     const [tickets] = useState<PubCrawlTicket[]>(initialTickets);
-
-    const downloadTicketAsImage = async (ticket: PubCrawlTicket, index: number) => {
-        try {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-
-            const width = 600;
-            const height = 800;
-            canvas.width = width;
-            canvas.height = height;
-
-            ctx.fillStyle = BRAND_COLORS.lightSurface;
-            ctx.fillRect(0, 0, width, height);
-
-            ctx.fillStyle = BRAND_COLORS.purple;
-            ctx.fillRect(0, 0, width, 120);
-
-            ctx.fillStyle = BRAND_COLORS.lightSurface;
-            ctx.font = 'bold 36px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText(`KROEGENTOCHT TICKET ${index + 1}`, width / 2, 75);
-
-            ctx.fillStyle = BRAND_COLORS.darkBase;
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText(`${ticket.name} ${ticket.initial}.`, width / 2, 220);
-
-            ctx.strokeStyle = BRAND_COLORS.lightPurple;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(100, 280);
-            ctx.lineTo(500, 280);
-            ctx.stroke();
-
-            const qrDataUrl = await generateTicketQrSvgDataUri(ticket.qr_token, 400);
-            const qrImg = new Image();
-            qrImg.crossOrigin = 'anonymous';
-
-            await new Promise((resolve, reject) => {
-                qrImg.onload = () => {
-                    const qrSize = 400;
-                    ctx.drawImage(qrImg, (width - qrSize) / 2, 320, qrSize, qrSize);
-                    resolve(true);
-                };
-                qrImg.onerror = reject;
-                qrImg.src = qrDataUrl;
-            });
-
-            ctx.fillStyle = BRAND_COLORS.darkSurface;
-            ctx.font = '20px Arial';
-            ctx.fillText('Laat deze code scannen bij de ingang', width / 2, 750);
-
-            const link = document.createElement('a');
-            link.download = `Kroegentocht-Ticket-${ticket.name.replace(/\s+/g, '-')}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-            showToast('Ticket succesvol gegenereerd', 'success');
-        } catch {
-            showToast('Er is een fout opgetreden bij het genereren van je ticket.', 'error');
-        }
-    };
 
     if (tickets.length === 0) return null;
 
@@ -129,16 +65,14 @@ export default function KroegentochtTicketsIsland({ initialTickets = [], userEma
                                     </Group>
                                 </Stack>
 
-                                <Button
-                                    type="button"
+                                <TicketQrDownloadButton
+                                    qrToken={ticket.qr_token}
+                                    title={`Kroegentocht Ticket ${i + 1}`}
+                                    subtitle={`${ticket.name} ${ticket.initial}.`}
+                                    fileName={`Kroegentocht-Ticket-${ticket.name}`}
+                                    label="Download Ticket"
                                     fullWidth
-                                    size="sm"
-                                    mt="xs"
-                                    leftSection={<Download size={16} />}
-                                    onClick={() => { void downloadTicketAsImage(ticket, i); }}
-                                >
-                                    Download Ticket
-                                </Button>
+                                />
                             </Stack>
                         </Paper>
                     ))}
