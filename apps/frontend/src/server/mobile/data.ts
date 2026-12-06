@@ -9,7 +9,7 @@ import { requireMobileUser, type MobileUser } from './session';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { z } from 'zod';
 import { limitMobileUser } from './limits';
-import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
+import { fetchFinancePaymentStatus } from '@/server/integrations/FinanceApiClient';
 import { mobilePublicOrigin } from './policy';
 
 const origin = mobilePublicOrigin;
@@ -79,8 +79,8 @@ export async function registerMobileActivity(request: Request, id: string) {
         let status = existing.paymentStatus;
         if (existing.paymentStatus === 'open' && !payment.rows.at(0)?.access_token) throw new MobileError('payment_pending', 'Je betaling wordt voorbereid. Wacht even en probeer opnieuw.', 503);
         if (existing.paymentStatus === 'open' && payment.rows[0]?.access_token) {
-            const response = await fetchWithTimeout(`${getFinanceServiceUrl()}/api/finance/status/${payment.rows[0].access_token}`, { headers: getInternalHeaders(), cache: 'no-store' });
-            if (!response.ok) throw new MobileError('payment_unavailable', 'Betaling is tijdelijk niet beschikbaar. Probeer opnieuw.', 503);
+            const response = await fetchFinancePaymentStatus(payment.rows[0].access_token);
+            if (!response || !response.ok) throw new MobileError('payment_unavailable', 'Betaling is tijdelijk niet beschikbaar. Probeer opnieuw.', 503);
             const current = await response.json() as { checkout_url?: string | null; payment_status?: string };
             checkoutURL = current.checkout_url || null; status = current.payment_status || status;
             if (status === 'open' && !checkoutURL) throw new MobileError('payment_pending', 'Je betaling wordt voorbereid. Wacht even en probeer opnieuw.', 503);

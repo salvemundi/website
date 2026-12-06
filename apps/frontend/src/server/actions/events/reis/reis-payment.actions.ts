@@ -1,5 +1,10 @@
 'use server';
 
+import {
+    fetchFinancePaymentStatus,
+    isValidFinanceStatusId,
+} from '@/server/integrations/FinanceApiClient';
+
 import { z } from 'zod';
 
 import {
@@ -257,17 +262,17 @@ export async function getPaymentStatusAction(
     mollieId: string
 ): Promise<{ success: true; payment_status: PaymentStatusResponse['payment_status'] } | { success: false; error: string }> {
     try {
-        const FINANCE_SERVICE_URL = process.env.FINANCE_SERVICE_URL;
-        if (!FINANCE_SERVICE_URL) return { success: false, error: 'Betaalservice niet geconfigureerd.' };
+        if (!isValidFinanceStatusId(mollieId)) {
+            return { success: false, error: 'Ongeldige betaalreferentie.' };
+        }
 
-        const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
-        const response = await fetch(`${FINANCE_SERVICE_URL}/api/finance/status/${mollieId}`, {
-            headers: {
-                'Authorization': `Bearer ${internalToken}`
-            }
-        });
+        if (!process.env.FINANCE_SERVICE_URL) {
+            return { success: false, error: 'Betaalservice niet geconfigureerd.' };
+        }
 
-        if (!response.ok) {
+        const response = await fetchFinancePaymentStatus(mollieId);
+
+        if (!response || !response.ok) {
             return { success: false, error: 'Status ophalen mislukt bij betaalservice.' };
         }
 
