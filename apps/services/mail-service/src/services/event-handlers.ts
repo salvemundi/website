@@ -60,7 +60,7 @@ export class EventHandlers {
 
         mailData.hasAccount = data.userId ? true : (data.email ? await this.checkUserHasAccount(url, token, data.email) : false);
 
-        const baseUrl = process.env.PUBLIC_URL || 'https://salvemundi.nl';
+        const baseUrl = this.getPublicUrl();
         if (data.registrationId && data.accessToken) {
             const path = data.registrationType === 'membership' || data.isContribution ? '/lidmaatschap/bevestiging' :
                 data.registrationType === 'trip_signup' ? '/reis/bevestiging' :
@@ -96,7 +96,7 @@ export class EventHandlers {
 
         let confirmationUrl = '';
         if (data.signupId && data.accessToken) {
-            const baseUrl = process.env.PUBLIC_URL || 'https://salvemundi.nl';
+            const baseUrl = this.getPublicUrl();
             confirmationUrl = `${baseUrl}/activiteiten/bevestiging?id=${data.signupId}&t=${data.accessToken}`;
         }
 
@@ -109,6 +109,14 @@ export class EventHandlers {
             hasAccount,
             confirmationUrl
         });
+    }
+
+    private static getPublicUrl(): string {
+        const publicUrl = process.env.PUBLIC_URL?.replace(/\/$/, '').trim();
+        if (!publicUrl) {
+            throw new Error('PUBLIC_URL is not configured');
+        }
+        return publicUrl;
     }
 
     private static async checkUserHasAccount(url: string, token: string, email: string): Promise<boolean> {
