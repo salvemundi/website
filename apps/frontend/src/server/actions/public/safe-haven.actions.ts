@@ -1,6 +1,7 @@
 'use server';
 
 import { unstable_cache } from 'next/cache';
+import { isActiveMember } from '@salvemundi/validations';
 import { safeHavensSchema, type SafeHaven } from '@salvemundi/validations/schema/safe-havens.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
@@ -51,6 +52,6 @@ const getCachedSafeHavensByAudience = (isAuthenticated: boolean): Promise<SafeHa
 
 export async function getSafeHavens(): Promise<SafeHaven[]> {
     const session = await getEnrichedSession();
-    const isAuthenticated = !!session?.user && session.user.membership_status === 'active';
+    const isAuthenticated = isActiveMember(session?.user);
     return getCachedSafeHavensByAudience(isAuthenticated);
 }

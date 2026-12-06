@@ -25,7 +25,7 @@ import {
     Text,
     Title,
 } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import BeheerWebshopDropWindowForm from './BeheerWebshopDropWindowForm';
 import BeheerWebshopProductForm from './BeheerWebshopProductForm';
 import {
@@ -36,11 +36,11 @@ import {
     toggleProductActive,
 } from '@/server/actions/beheer/webshop/beheer-webshop-products.actions';
 import { formatDate } from '@/shared/lib/utils/date';
-import { type AdminDropWindow, type AdminProduct } from './webshop-admin-types';
+import { type BeheerDropWindow, type BeheerProduct } from './webshop-beheer-types';
 
 interface Props {
-    initialDropWindows: AdminDropWindow[];
-    initialProducts: AdminProduct[];
+    initialDropWindows: BeheerDropWindow[];
+    initialProducts: BeheerProduct[];
 }
 
 function getDropStatusMeta(status: string | null): { label: string; color?: string } {
@@ -62,7 +62,7 @@ function variantLabel(v: { size: string | null; color: string | null }): string 
     return [v.size, v.color].filter(Boolean).join('/');
 }
 
-function StockBadge({ product }: { product: AdminProduct }) {
+function StockBadge({ product }: { product: BeheerProduct }) {
     const activeVariants = product.variants.filter((v) => v.is_active);
     const hasVariantStock = activeVariants.some((v) => v.stock_quantity !== null && v.stock_quantity !== undefined);
     const total = product.stock_quantity ?? null;
@@ -100,7 +100,7 @@ function StockBadge({ product }: { product: AdminProduct }) {
     );
 }
 
-function SalesCell({ product }: { product: AdminProduct }) {
+function SalesCell({ product }: { product: BeheerProduct }) {
     const sales = product.sales;
     if (!sales || (sales.paid === 0 && sales.pending === 0)) {
         return (
@@ -141,7 +141,7 @@ export default function BeheerWebshopProductsIsland({
     initialDropWindows,
     initialProducts,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [dropWindows, setDropWindows] = useState(initialDropWindows);
     const [products, setProducts] = useState(initialProducts);
     const [isPending, startTransition] = useTransition();
@@ -149,11 +149,11 @@ export default function BeheerWebshopProductsIsland({
 
     const [dropWindowModal, setDropWindowModal] = useState<{
         open: boolean;
-        editing: AdminDropWindow | null;
+        editing: BeheerDropWindow | null;
     }>({ open: false, editing: null });
     const [productModal, setProductModal] = useState<{
         open: boolean;
-        editing: AdminProduct | null;
+        editing: BeheerProduct | null;
     }>({ open: false, editing: null });
     const [togglingId, setTogglingId] = useState<number | null>(null);
     const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -218,7 +218,7 @@ export default function BeheerWebshopProductsIsland({
         });
     };
 
-    const handleToggleActive = (product: AdminProduct) => {
+    const handleToggleActive = (product: BeheerProduct) => {
         setTogglingId(product.id);
         startTransition(async () => {
             const res = await toggleProductActive(product.id, !!product.is_active);

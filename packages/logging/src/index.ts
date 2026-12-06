@@ -4,14 +4,17 @@ export {
   LEGACY_LOG_STATUSES,
   LOG_ACTOR_TYPES,
   LOG_DOMAINS,
+  LOG_ENVIRONMENTS,
   LOG_OUTCOMES,
   LOG_SEVERITIES,
   LOG_STREAMS,
+  normalizeLogEnvironment,
   RETENTION_DAYS,
 } from './constants';
+export type { LogEnvironment } from './constants';
 export { computeDiff } from './diff';
 export { buildFingerprint, normalizeFingerprintMessage } from './fingerprint';
-export { createServiceLogger, inferDomainFromAction, logAdminAction, logEvent } from './logger';
+export { createServiceLogger, inferDomainFromAction, logAction, logEvent } from './logger';
 export {
   EVENT_ACTIONS,
   EVENT_REGISTRY,
@@ -29,9 +32,9 @@ export type {
   EventSummaryContext,
   FingerprintInput,
   LegacyLogStatus,
+  LogActionInput,
   LogActor,
   LogActorType,
-  LogAdminActionInput,
   LogDiff,
   LogDomain,
   LogEventInput,

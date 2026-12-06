@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { toggleWebshopVisibility } from '@/server/actions/beheer/webshop/beheer-webshop-settings.actions';
 
 interface WebshopVisibilityIslandProps {
@@ -14,7 +14,7 @@ const WebshopVisibilityIsland: React.FC<WebshopVisibilityIslandProps> = ({ initi
     const router = useRouter();
     const [isVisible, setIsVisible] = useState(initialVisible);
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const handleToggle = () => {
         startTransition(async () => {

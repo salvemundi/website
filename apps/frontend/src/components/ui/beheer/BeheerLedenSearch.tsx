@@ -21,7 +21,7 @@ import { searchMembersAction } from '@/server/actions/beheer/activiteiten/beheer
 import { type UserBasic } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
-interface AdminLedenSearchProps {
+interface BeheerLedenSearchProps {
     onSelect: (user: UserBasic) => void;
     placeholder?: string;
     autoFocus?: boolean;
@@ -33,7 +33,7 @@ export default function BeheerLedenSearch({
     placeholder = 'Zoek lid op naam of email...',
     autoFocus = false,
     disabled = false
-}: AdminLedenSearchProps) {
+}: BeheerLedenSearchProps) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<UserBasic[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -52,7 +52,7 @@ export default function BeheerLedenSearch({
             try {
                 const res = await searchMembersAction(debouncedQuery);
                 if (res.success) {
-                    setResults(res.data);
+                    setResults(res.data ?? []);
                     setIsOpen(true);
                 } else {
                     setResults([]);

@@ -6,7 +6,7 @@ import { Filter, BarChart3 } from 'lucide-react';
 import { Box, Button, Group, Stack } from '@mantine/core';
 
 import { createStickerPublic, uploadFileAction } from '@/server/actions/public/stickers.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import StickerMap from '@/components/ui/maps/StickerMap';
 import { type EnrichedUser } from '@/types/auth';
 import { type StickerPublic } from '@salvemundi/validations';
@@ -47,7 +47,7 @@ export default function StickerMapIsland({
     initialStickers,
     user,
 }: StickerMapIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [stickers, setStickers] = useState<StickerPublic[]>(initialStickers);
     const [isPending, startTransition] = useTransition();
 

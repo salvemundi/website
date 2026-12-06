@@ -9,6 +9,7 @@ import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteit
 import ActivityDetailIsland from '@/components/islands/activiteiten/ActivityDetailIsland';
 import ActiviteitSignupIsland from '@/components/islands/activiteiten/ActiviteitSignupIsland';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { isActiveMember } from '@salvemundi/validations';
 import { isActivityPast, isDeadlinePassed } from '@/shared/lib/utils/date';
 
 interface PageProps {
@@ -64,7 +65,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
         : false;
 
     const user = session?.user;
-    const isMember = user?.membership_status === 'active';
+    const isMember = isActiveMember(user);
     const price = isMember ? activity.price_members : activity.price_non_members;
 
     let verifiedPaymentStatus: 'paid' | 'open' | 'failed' | 'canceled' | null = null;

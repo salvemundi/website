@@ -14,11 +14,11 @@ import {
     TextInput,
 } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
-import { type AdminDropWindow } from './webshop-admin-types';
+import { type BeheerDropWindow } from './webshop-beheer-types';
 import { toLocalInputValue } from '@/shared/lib/utils/date';
 
 interface Props {
-    dropWindow?: AdminDropWindow | null;
+    dropWindow?: BeheerDropWindow | null;
     onSave: (formData: FormData) => void;
     onCancel: () => void;
     isPending: boolean;

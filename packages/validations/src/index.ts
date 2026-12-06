@@ -26,5 +26,6 @@ export * from './schema/cobo.zod';
 export * from './schema/audit.zod';
 export * from './schema/vacancy.zod';
 export * from './utils/boolean-utils';
+export * from './utils/membership-utils';
 export * from './schema/pizza.zod';
 export * from './schema/camera.zod';

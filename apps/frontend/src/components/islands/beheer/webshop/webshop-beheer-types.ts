@@ -1,6 +1,6 @@
 import { webshopCustomFieldsSchema, webshopCustomFieldValuesSchema } from '@salvemundi/validations/schema/webshop.zod';
 
-export interface AdminDropWindow {
+export interface BeheerDropWindow {
     id: number;
     name: string | null;
     status: string | null;
@@ -8,7 +8,7 @@ export interface AdminDropWindow {
     closes_at: string | null;
 }
 
-export interface AdminVariant {
+export interface BeheerVariant {
     id: number;
     product_id: number;
     size: string | null;
@@ -18,13 +18,13 @@ export interface AdminVariant {
     stock_quantity?: number | null;
 }
 
-export interface AdminMedia {
+export interface BeheerMedia {
     id: number;
     product_id: number;
     asset: string;
 }
 
-export interface AdminProduct {
+export interface BeheerProduct {
     id: number;
     drop_window_id: number | null;
     type: string | null;
@@ -37,19 +37,19 @@ export interface AdminProduct {
     custom_fields?: unknown;
     is_active: boolean | null;
     display_order: number | null;
-    variants: AdminVariant[];
-    media: AdminMedia[];
-    sales?: AdminProductSales;
+    variants: BeheerVariant[];
+    media: BeheerMedia[];
+    sales?: BeheerProductSales;
 }
 
 // Units sold per product. `paid` = completed orders, `pending` = still awaiting payment.
-export interface AdminProductSales {
+export interface BeheerProductSales {
     paid: number;
     pending: number;
     byVariant: { label: string; paid: number; pending: number }[];
 }
 
-export interface AdminPreorderLine {
+export interface BeheerPreorderLine {
     id: number;
     product_id?: number | null;
     quantity: number;
@@ -59,7 +59,7 @@ export interface AdminPreorderLine {
     custom_field_values?: unknown;
 }
 
-export interface AdminPreorder {
+export interface BeheerPreorder {
     id: number;
     created_at: string | null;
     first_name: string | null;
@@ -72,19 +72,19 @@ export interface AdminPreorder {
     picked_up?: boolean | null;
     picked_up_at?: string | null;
     pickup_notes: string | null;
-    lines: AdminPreorderLine[];
+    lines: BeheerPreorderLine[];
 }
 
-// Board-only pickup checklist row — a subset of AdminPreorder, only what's needed to check
+// Board-only pickup checklist row — a subset of BeheerPreorder, only what's needed to check
 // off which member has collected their item.
-export interface AdminPickupOrder {
+export interface BeheerPickupOrder {
     id: number;
     first_name: string | null;
     last_name: string | null;
     email: string | null;
     picked_up?: boolean | null;
     picked_up_at?: string | null;
-    lines: AdminPreorderLine[];
+    lines: BeheerPreorderLine[];
 }
 
 // jsonb columns come back as `unknown`; parse them defensively before rendering.

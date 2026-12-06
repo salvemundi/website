@@ -51,7 +51,7 @@ interface CockpitSignupFormProps {
     signup: TripSignup;
     initialData?: Partial<TripSignup>;
     isBusTrip?: boolean;
-    section?: 'all' | 'personal' | 'admin' | 'personal_basic' | 'personal_extended';
+    section?: 'all' | 'personal' | 'beheer' | 'personal_basic' | 'personal_extended';
 }
 
 export default function CockpitSignupForm({
@@ -199,7 +199,7 @@ export default function CockpitSignupForm({
                 </Stack>
             )}
 
-            {(section === 'all' || section === 'admin') && (
+            {(section === 'all' || section === 'beheer') && (
                 <Stack gap="xs">
                     <Group gap="xs">
                         <Text span c="brand" lh={1}>

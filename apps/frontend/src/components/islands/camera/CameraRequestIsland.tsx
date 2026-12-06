@@ -32,7 +32,7 @@ import {
     type CreateCameraRequestInput,
 } from '@salvemundi/validations';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
     cancelCameraRequest,
@@ -86,7 +86,7 @@ function formatPeriod(r: { start_date: string; start_time: string | null; end_da
 export function CameraRequestIsland({ events, committees, myCommitteeIds, photographers, mine }: Props) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [selected, setSelected] = useState<string>(events.length > 0 ? '' : OTHER);
     // Standaard filteren op de commissies van het lid, tenzij daar geen activiteiten bij zijn.
     const hasMine = events.some((e) => e.committee_id !== null && myCommitteeIds.includes(e.committee_id));
@@ -117,7 +117,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
             start_time: '',
             end_date: '',
             end_time: '',
-            proposed_photographer_id: '',
+            proposed_photographer_user_id: '',
             note: '',
         },
     });
@@ -368,7 +368,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                         {photographers.length > 0 && (
                             <Box style={{ gridColumn: '1 / -1' }}>
                                 <Controller
-                                    name="proposed_photographer_id"
+                                    name="proposed_photographer_user_id"
                                     control={control}
                                     render={({ field }) => (
                                         <Select
@@ -376,7 +376,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                                             data={photographerOptions}
                                             value={field.value ?? ''}
                                             onChange={(val) => field.onChange(val ?? '')}
-                                            error={errors.proposed_photographer_id?.message}
+                                            error={errors.proposed_photographer_user_id?.message}
                                             allowDeselect={false}
                                         />
                                     )}

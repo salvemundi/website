@@ -14,7 +14,7 @@ import {
     Text,
     Title,
 } from '@mantine/core';
-import type { CameraAdminLoan, CameraAdminRequest } from '@salvemundi/validations';
+import type { CameraBeheerLoan, CameraBeheerRequest } from '@salvemundi/validations';
 import { formatDate } from '@/shared/lib/utils/date';
 
 type EntryKind = 'out' | 'reserved' | 'requested';
@@ -55,8 +55,8 @@ export default function CameraCalendar({
     loans,
     today,
 }: {
-    requests: CameraAdminRequest[];
-    loans: CameraAdminLoan[];
+    requests: CameraBeheerRequest[];
+    loans: CameraBeheerLoan[];
     today: string;
 }) {
     const [year, setYear] = useState(Number(today.slice(0, 4)));

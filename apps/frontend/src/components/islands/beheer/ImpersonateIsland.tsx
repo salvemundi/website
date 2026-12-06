@@ -19,7 +19,7 @@ import {
     Title,
 } from '@mantine/core';
 import { setImpersonateToken, clearImpersonateToken } from '@/server/actions/beheer/impersonation/beheer-impersonation.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface Props {
@@ -30,7 +30,7 @@ interface Props {
 
 export default function ImpersonateIsland({ activeToken, impersonatedName, impersonatedCommittees }: Props) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [token, setToken] = useState('');
     const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
     const [isPending, startTransition] = useTransition();

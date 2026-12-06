@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+    LOG_ACTOR_TYPES,
+    LOG_DOMAINS,
+    LOG_ENVIRONMENTS,
+    LOG_OUTCOMES,
+    LOG_SEVERITIES,
+    LOG_STREAMS,
+} from '@salvemundi/logging/constants';
 
 export const PendingSignupSchema = z.object({
     id: z.string(),
@@ -38,22 +46,11 @@ export const QueueInfoSchema = z.object({
 
 export type QueueInfo = z.infer<typeof QueueInfoSchema>;
 
-export const LOG_STREAMS = ['alert', 'audit', 'health', 'telemetry'] as const;
+export { LOG_STREAMS, LOG_DOMAINS, LOG_SEVERITIES, LOG_OUTCOMES, LOG_ACTOR_TYPES };
+
 export const LogStreamSchema = z.enum(LOG_STREAMS);
 export type LogStream = z.infer<typeof LogStreamSchema>;
 
-export const LOG_DOMAINS = [
-    'auth',
-    'leden',
-    'activiteiten',
-    'reis',
-    'webshop',
-    'finance',
-    'mail',
-    'sync',
-    'vacatures',
-    'systeem',
-] as const;
 export type KnownLogDomain = (typeof LOG_DOMAINS)[number];
 export type LogDomain = KnownLogDomain | (string & {});
 export const LogDomainSchema = z
@@ -63,15 +60,12 @@ export const LogDomainSchema = z
     .max(64)
     .transform((val): LogDomain => val);
 
-export const LOG_SEVERITIES = ['debug', 'info', 'warning', 'error', 'critical'] as const;
 export const LogSeveritySchema = z.enum(LOG_SEVERITIES);
 export type LogSeverity = z.infer<typeof LogSeveritySchema>;
 
-export const LOG_OUTCOMES = ['success', 'failure'] as const;
 export const LogOutcomeSchema = z.enum(LOG_OUTCOMES);
 export type LogOutcome = z.infer<typeof LogOutcomeSchema>;
 
-export const LOG_ACTOR_TYPES = ['user', 'system', 'service', 'webhook', 'cron'] as const;
 export const LogActorTypeSchema = z.enum(LOG_ACTOR_TYPES);
 export type LogActorType = z.infer<typeof LogActorTypeSchema>;
 
@@ -148,7 +142,11 @@ const IsoDateStringSchema = z
     .trim()
     .pipe(z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })]));
 
+export const LogEnvironmentFilterSchema = z.enum([...LOG_ENVIRONMENTS, 'all']);
+export type LogEnvironmentFilter = z.infer<typeof LogEnvironmentFilterSchema>;
+
 export const LogFilterSchema = z.object({
+    environment: LogEnvironmentFilterSchema.optional(),
     stream: LogStreamSchema.optional(),
     domain: LogDomainSchema.optional(),
     severity: LogSeveritySchema.optional(),
@@ -218,7 +216,7 @@ export type DomainBreakdownPoint = z.infer<typeof DomainBreakdownPointSchema>;
 export const LoggingStatsSchema = z.object({
     openAlertsCount: z.number().int().nonnegative(),
     criticalAlertsCount: z.number().int().nonnegative(),
-    adminActions24h: z.number().int().nonnegative(),
+    beheerActions24h: z.number().int().nonnegative(),
     errors24h: z.number().int().nonnegative(),
     pendingSignupsCount: z.number().int().nonnegative(),
     lastSyncStatus: z.enum(['success', 'warning', 'failed', 'unknown']).default('unknown'),

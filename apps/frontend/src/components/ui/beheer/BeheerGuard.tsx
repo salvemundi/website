@@ -3,13 +3,12 @@
 import { Container } from '@mantine/core';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
-import { checkFeatureAccess } from '@/shared/lib/permissions';
+import { canToggleBeheerVisibility, checkFeatureAccess } from '@/shared/lib/permissions';
 import type { BeheerFeature } from '@/shared/lib/permissions-config';
 import type { ReactNode } from 'react';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
 import { GuardAccessClientProvider } from './BeheerGuardClient';
 
-interface AdminGuardProps {
+interface BeheerGuardProps {
     children: ReactNode;
     feature: BeheerFeature;
     title: string;
@@ -21,7 +20,7 @@ export default async function BeheerGuard({
     feature,
     title,
     description
-}: AdminGuardProps) {
+}: BeheerGuardProps) {
     const accessData = await checkBeheerAccess();
 
     if (!accessData.user) {
@@ -33,7 +32,7 @@ export default async function BeheerGuard({
     }
 
     const committeesList = accessData.user.committees;
-    const { hasAccess, isLeader } = checkFeatureAccess(committeesList, feature);
+    const { hasAccess } = checkFeatureAccess(committeesList, feature);
 
     if (!hasAccess) {
         return (
@@ -43,11 +42,7 @@ export default async function BeheerGuard({
         );
     }
 
-    const isIctOrBestuur = committeesList.some(
-        c => c.azure_group_id === COMMITTEES.ICT || c.azure_group_id === COMMITTEES.BESTUUR
-    );
-
-    const canToggleVisibility = isLeader || isIctOrBestuur;
+    const canToggleVisibility = canToggleBeheerVisibility(committeesList, feature);
 
     return (
         <GuardAccessClientProvider canToggleVisibility={canToggleVisibility}>

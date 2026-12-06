@@ -7,6 +7,7 @@ const ISO_TS_TZ_REGEX = /<ts>(?:z|[+-]\d{2}:\d{2}|[+-]\d{4})\b/gi;
 const ISO_DATE_REGEX = /\b\d{4}-\d{2}-\d{2}\b/g;
 const UUID_REGEX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const EMAIL_REGEX = /(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+const NEXT_STATIC_CHUNK_REGEX = /\/_next\/static\/chunks\/[a-z0-9/_-]+\.(?:js|mjs|css)\b/g;
 const MOLLIE_PAYMENT_REGEX = /\btr_[a-z0-9]+\b/gi;
 const LONG_HEX_REGEX = /\b[0-9a-f]{24,}\b/gi;
 const DECIMAL_REGEX = /\b\d+\.\d+/g;
@@ -26,6 +27,7 @@ export function normalizeFingerprintMessage(message?: string | null): string {
     .replace(ISO_DATE_REGEX, '<ts>')
     .replace(UUID_REGEX, '<uuid>')
     .replace(EMAIL_REGEX, '<email>')
+    .replace(NEXT_STATIC_CHUNK_REGEX, '/_next/static/chunks/<chunk>')
     .replace(MOLLIE_PAYMENT_REGEX, '<payment_id>')
     .replace(LONG_HEX_REGEX, '<hex>')
     .replace(DECIMAL_REGEX, '<num>')

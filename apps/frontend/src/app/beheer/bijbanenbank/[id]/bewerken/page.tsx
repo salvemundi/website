@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import VacancyAdminFormIsland from '@/components/islands/beheer/vacancies/VacancyAdminFormIsland';
-import { getAdminVacancyById } from '@/server/actions/vacancies/vacancies-admin.actions';
+import VacancyBeheerFormIsland from '@/components/islands/beheer/vacancies/VacancyBeheerFormIsland';
+import { getBeheerVacancyById } from '@/server/actions/vacancies/vacancies-beheer.actions';
 
 interface EditVacancyPageProps {
     params: Promise<{ id: string }>;
@@ -11,8 +11,8 @@ export default async function EditVacancyPage({ params }: EditVacancyPageProps) 
     const vacancyId = Number(id);
     if (!Number.isInteger(vacancyId)) notFound();
 
-    const vacancy = await getAdminVacancyById(vacancyId);
+    const vacancy = await getBeheerVacancyById(vacancyId);
     if (!vacancy) notFound();
 
-    return <VacancyAdminFormIsland vacancyId={vacancyId} initialData={vacancy} />;
+    return <VacancyBeheerFormIsland vacancyId={vacancyId} initialData={vacancy} />;
 }

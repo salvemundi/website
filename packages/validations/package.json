@@ -13,10 +13,12 @@
     },
     "scripts": {
         "type-check": "bun check",
-        "lint": "eslint src"
+        "lint": "eslint src",
+        "test": "bun test"
     },
     "dependencies": {
         "@salvemundi/db": "workspace:*",
+        "@salvemundi/logging": "workspace:*",
         "drizzle-zod": "^0.8.3",
         "zod": "catalog:"
     },

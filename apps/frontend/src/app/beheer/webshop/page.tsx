@@ -15,13 +15,13 @@ import {
 import { getWebshopSettings } from '@/server/actions/public/webshop.actions';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
 import { canAccess } from '@/shared/lib/permissions';
-import { type AdminProductSales } from '@/components/islands/beheer/webshop/webshop-admin-types';
+import { type BeheerProductSales } from '@/components/islands/beheer/webshop/webshop-beheer-types';
 
 export const metadata: Metadata = {
     title: 'Webshop Beheer | SV Salve Mundi'
 };
 
-async function loadWebshopAdminData() {
+async function loadWebshopBeheerData() {
     const [dropWindows, products, settings, salesRows] = await Promise.all([
         getBeheerDropWindows(),
         getBeheerProducts(),
@@ -29,7 +29,7 @@ async function loadWebshopAdminData() {
         getBeheerProductSales()
     ]);
 
-    const salesByProduct = new Map<number, AdminProductSales>();
+    const salesByProduct = new Map<number, BeheerProductSales>();
     for (const row of salesRows) {
         if (row.product_id === null) continue;
         const sales = salesByProduct.get(row.product_id) ?? { paid: 0, pending: 0, byVariant: [] };
@@ -70,9 +70,9 @@ async function loadWebshopAdminData() {
     return { dropWindows, products: productsWithDetails, settings };
 }
 
-export default async function AdminWebshopPage() {
+export default async function BeheerWebshopPage() {
     const [{ dropWindows, products, settings }, accessData] = await Promise.all([
-        loadWebshopAdminData(),
+        loadWebshopBeheerData(),
         checkBeheerAccess()
     ]);
     const canViewPickupList = canAccess(accessData.user?.committees, 'webshop_pickup');

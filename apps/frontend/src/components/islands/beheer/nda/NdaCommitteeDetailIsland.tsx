@@ -48,7 +48,6 @@ import NdaSignatureLayoutEditor from '@/components/islands/beheer/nda/NdaSignatu
 
 interface Props {
     detail: NdaCommitteeDetail;
-    isSecretary: boolean;
 }
 
 function getStatusBadgeMeta(status: DerivedNdaStatus): { label: string; color?: string } {
@@ -82,7 +81,7 @@ function parseDutchDate(input: string): string | null {
     return ymd ? trimmed : null;
 }
 
-export default function NdaCommitteeDetailIsland({ detail, isSecretary }: Props) {
+export default function NdaCommitteeDetailIsland({ detail }: Props) {
     const { committee, template, members } = detail;
 
     const [uploading, setUploading] = useState(false);
@@ -136,7 +135,7 @@ export default function NdaCommitteeDetailIsland({ detail, isSecretary }: Props)
         setSendResult(
             result.success
                 ? `Verstuurd naar ${result.sentCount} lid/leden.`
-                : result.error ?? 'Versturen mislukt'
+                : result.error || 'Versturen mislukt'
         );
         if (result.success) window.location.reload();
     };
@@ -272,33 +271,27 @@ export default function NdaCommitteeDetailIsland({ detail, isSecretary }: Props)
                         <Title order={3} size="h5" c="dimmed">
                             Bevestigen en klaarzetten
                         </Title>
-                        {isSecretary ? (
-                            <Stack gap="md" maw={460}>
-                                <Text size="sm" c="dimmed">
-                                    Controleer of het geüploade document de handtekeningen van de secretaris en de voorzitter bevat, en bevestig dan dat de NDA klaar is om naar de leden verstuurd te worden.
-                                </Text>
-                                {confirmError && (
-                                    <Alert color="error" py="xs">
-                                        {confirmError}
-                                    </Alert>
-                                )}
-                                <Button
-                                    type="button"
-                                    onClick={() => {
-                                        void handleConfirmReady();
-                                    }}
-                                    loading={confirming}
-                                    leftSection={<CheckCircle2 size={16} />}
-                                    w="fit-content"
-                                >
-                                    Bevestigen: klaar om te versturen
-                                </Button>
-                            </Stack>
-                        ) : (
+                        <Stack gap="md" maw={460}>
                             <Text size="sm" c="dimmed">
-                                Wacht op bevestiging door de aangewezen secretaris.
+                                Controleer of het geüploade document de handtekeningen van de secretaris en de voorzitter bevat, en bevestig dan dat de NDA klaar is om naar de leden verstuurd te worden.
                             </Text>
-                        )}
+                            {confirmError && (
+                                <Alert color="error" py="xs">
+                                    {confirmError}
+                                </Alert>
+                            )}
+                            <Button
+                                type="button"
+                                onClick={() => {
+                                    void handleConfirmReady();
+                                }}
+                                loading={confirming}
+                                leftSection={<CheckCircle2 size={16} />}
+                                w="fit-content"
+                            >
+                                Bevestigen: klaar om te versturen
+                            </Button>
+                        </Stack>
                     </Stack>
                 </Card>
             )}

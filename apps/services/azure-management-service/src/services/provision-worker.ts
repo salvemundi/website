@@ -108,7 +108,10 @@ export class ProvisionWorkerService {
 
                         logInfo(`[provision-worker.ts][start] Azure account created for ${task.email}`);
 
-                        const activeGroupId = process.env.AZURE_ACTIVE_LID_GROUP_ID || '2e17c12a-28d6-49ae-981a-8b5b8d88db8a';
+                        const activeGroupId = (process.env.AZURE_ACTIVE_LID_GROUP_ID || '').replace(/^"|"$/g, '').trim();
+                        if (!activeGroupId) {
+                            throw new Error('AZURE_ACTIVE_LID_GROUP_ID environment variable is required');
+                        }
                         try {
                             logInfo(`[provision-worker.ts][start] Adding user to group ${activeGroupId}...`);
                             await GraphService.addGroupMember(activeGroupId, result.id, token);

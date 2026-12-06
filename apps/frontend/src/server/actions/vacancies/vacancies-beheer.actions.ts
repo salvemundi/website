@@ -2,14 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { vacancyAdminSchema, type VacancyAdminForm, type VacancySubmissionDTO } from '@salvemundi/validations';
+import { vacancyBeheerSchema, type VacancyBeheerForm, type VacancySubmissionDTO } from '@salvemundi/validations';
 import {
-    withAdminAction,
-    withAdminQueryAction,
+    withBeheerAction,
+    withBeheerQueryAction,
     type ActionFieldErrors,
 } from '@/server/actions/action-wrapper';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
-import type { AdminVacancyDetailDTO, AdminVacancyListItemDTO } from '@/server/dto/vacancy.dto';
+import type { BeheerVacancyDetailDTO, BeheerVacancyListItemDTO } from '@/server/dto/vacancy.dto';
 import { extractBaseVacancyFormFields, extractVacancyAttachments } from './vacancy-form.utils';
 import { createVacancyService } from './vacancy-service.utils';
 
@@ -45,14 +44,14 @@ function revalidateVacancyPaths(): void {
 const positiveIdSchema = z.number().int().positive();
 
 const createVacancyInputSchema = z.object({
-    fields: vacancyAdminSchema,
+    fields: vacancyBeheerSchema,
     imageFile: z.custom<File | null>((value) => value === null || value instanceof File),
     documentFile: z.custom<File | null>((value) => value === null || value instanceof File),
 });
 
 const updateVacancyInputSchema = z.object({
     id: positiveIdSchema,
-    fields: vacancyAdminSchema,
+    fields: vacancyBeheerSchema,
     imageFile: z.custom<File | null>((value) => value === null || value instanceof File),
     documentFile: z.custom<File | null>((value) => value === null || value instanceof File),
     removeImage: z.boolean(),
@@ -64,53 +63,54 @@ const rejectSubmissionInputSchema = z.object({
     reason: z.string().trim().min(1, 'Geef een reden op voor afwijzing.').max(1000),
 });
 
-function buildAdminFieldsCandidate(formData: FormData) {
+function buildBeheerFieldsCandidate(formData: FormData) {
     return {
         ...extractBaseVacancyFormFields(formData),
         is_visible: formData.get('is_visible') === 'true',
     };
 }
 
-const executeGetAdminVacancies = withAdminQueryAction<void, void, AdminVacancyListItemDTO[]>({
-    actionName: 'vacancies-admin.actions.ts][getAdminVacancies',
+const executeGetBeheerVacancies = withBeheerQueryAction<void, void, BeheerVacancyListItemDTO[]>({
+    actionName: 'vacancies-beheer.actions.ts][getBeheerVacancies',
     feature: 'vacatures',
     fallbackValue: [],
-    handler: async () => createVacancyService().getAdminVacancies(),
+    handler: async () => createVacancyService().getBeheerVacancies(),
 });
 
-const executeGetAdminVacancyById = withAdminQueryAction<number, number, AdminVacancyDetailDTO | null>({
-    actionName: 'vacancies-admin.actions.ts][getAdminVacancyById',
+const executeGetBeheerVacancyById = withBeheerQueryAction<number, number, BeheerVacancyDetailDTO | null>({
+    actionName: 'vacancies-beheer.actions.ts][getBeheerVacancyById',
     feature: 'vacatures',
     schema: positiveIdSchema,
     fallbackValue: null,
-    handler: async (id) => createVacancyService().getAdminVacancyById(id),
+    handler: async (id) => createVacancyService().getBeheerVacancyById(id),
 });
 
-const executeGetPendingSubmissions = withAdminQueryAction<void, void, VacancySubmissionDTO[]>({
-    actionName: 'vacancies-admin.actions.ts][getPendingSubmissions',
+const executeGetPendingSubmissions = withBeheerQueryAction<void, void, VacancySubmissionDTO[]>({
+    actionName: 'vacancies-beheer.actions.ts][getPendingSubmissions',
     feature: 'vacatures',
     fallbackValue: [],
     handler: async () => createVacancyService().getPendingSubmissions(),
 });
 
-const executeCreateVacancy = withAdminAction<
+const executeCreateVacancy = withBeheerAction<
     FormData,
-    { fields: VacancyAdminForm; imageFile: File | null; documentFile: File | null },
+    { fields: VacancyBeheerForm; imageFile: File | null; documentFile: File | null },
     CreateVacancyResult
 >({
-    actionName: 'vacancies-admin.actions.ts][createVacancyAction',
+    actionName: 'vacancies-beheer.actions.ts][createVacancyAction',
     feature: 'vacatures',
     schema: createVacancyInputSchema,
     mapInput: (formData) => {
         const attachments = extractVacancyAttachments(formData);
         return {
-            fields: buildAdminFieldsCandidate(formData),
+            fields: buildBeheerFieldsCandidate(formData),
             imageFile: attachments.imageFile,
             documentFile: attachments.documentFile,
         };
     },
     validationErrorMessage: 'Ongeldige invoer.',
     fallbackErrorMessage: 'Aanmaken van de vacature is mislukt.',
+    audit: { action: 'vacatures.vacancy.created' },
     handler: async (input, ctx) => {
         const outcome = await createVacancyService().createVacancy({
             data: input.fields,
@@ -123,8 +123,7 @@ const executeCreateVacancy = withAdminAction<
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAdminAction({
-            action: 'vacatures.vacancy.created',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy',
                 id: String(outcome.id),
@@ -146,11 +145,11 @@ const executeCreateVacancy = withAdminAction<
     },
 });
 
-const executeUpdateVacancy = withAdminAction<
+const executeUpdateVacancy = withBeheerAction<
     { id: number; formData: FormData },
     {
         id: number;
-        fields: VacancyAdminForm;
+        fields: VacancyBeheerForm;
         imageFile: File | null;
         documentFile: File | null;
         removeImage: boolean;
@@ -158,14 +157,14 @@ const executeUpdateVacancy = withAdminAction<
     },
     UpdateVacancyResult
 >({
-    actionName: 'vacancies-admin.actions.ts][updateVacancyAction',
+    actionName: 'vacancies-beheer.actions.ts][updateVacancyAction',
     feature: 'vacatures',
     schema: updateVacancyInputSchema,
     mapInput: ({ id, formData }) => {
         const attachments = extractVacancyAttachments(formData);
         return {
             id,
-            fields: buildAdminFieldsCandidate(formData),
+            fields: buildBeheerFieldsCandidate(formData),
             imageFile: attachments.imageFile,
             documentFile: attachments.documentFile,
             removeImage: formData.get('removeImage') === 'true',
@@ -174,9 +173,10 @@ const executeUpdateVacancy = withAdminAction<
     },
     validationErrorMessage: 'Ongeldige invoer.',
     fallbackErrorMessage: 'Bijwerken van de vacature is mislukt.',
-    handler: async (input) => {
+    audit: { action: 'vacatures.vacancy.updated' },
+    handler: async (input, ctx) => {
         const service = createVacancyService();
-        const existing = await service.getAdminVacancyById(input.id).catch(() => null);
+        const existing = await service.getBeheerVacancyById(input.id).catch(() => null);
         const outcome = await service.updateVacancy({
             id: input.id,
             data: input.fields,
@@ -190,8 +190,7 @@ const executeUpdateVacancy = withAdminAction<
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAdminAction({
-            action: 'vacatures.vacancy.updated',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy',
                 id: String(input.id),
@@ -229,22 +228,22 @@ const executeUpdateVacancy = withAdminAction<
     },
 });
 
-const executeDeleteVacancy = withAdminAction<number, number, DeleteVacancyResult>({
-    actionName: 'vacancies-admin.actions.ts][deleteVacancyAction',
+const executeDeleteVacancy = withBeheerAction<number, number, DeleteVacancyResult>({
+    actionName: 'vacancies-beheer.actions.ts][deleteVacancyAction',
     feature: 'vacatures',
     schema: positiveIdSchema,
     validationErrorMessage: 'Ongeldig vacature-ID.',
     fallbackErrorMessage: 'Verwijderen van de vacature is mislukt.',
-    handler: async (id) => {
+    audit: { action: 'vacatures.vacancy.deleted' },
+    handler: async (id, ctx) => {
         const service = createVacancyService();
-        const existing = await service.getAdminVacancyById(id).catch(() => null);
+        const existing = await service.getBeheerVacancyById(id).catch(() => null);
         const outcome = await service.deleteVacancy(id);
         if (!outcome.success) {
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAdminAction({
-            action: 'vacatures.vacancy.deleted',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy',
                 id: String(id),
@@ -265,20 +264,20 @@ const executeDeleteVacancy = withAdminAction<number, number, DeleteVacancyResult
     },
 });
 
-const executeApproveSubmission = withAdminAction<number, number, ApproveSubmissionResult>({
-    actionName: 'vacancies-admin.actions.ts][approveSubmissionAction',
+const executeApproveSubmission = withBeheerAction<number, number, ApproveSubmissionResult>({
+    actionName: 'vacancies-beheer.actions.ts][approveSubmissionAction',
     feature: 'vacatures',
     schema: positiveIdSchema,
     validationErrorMessage: 'Ongeldig aanmeldings-ID.',
     fallbackErrorMessage: 'Goedkeuren van de aanmelding is mislukt.',
+    audit: { action: 'vacatures.submission.approved' },
     handler: async (submissionId, ctx) => {
         const outcome = await createVacancyService().approveSubmission(submissionId, ctx.userId);
         if (!outcome.success) {
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAdminAction({
-            action: 'vacatures.submission.approved',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy_submission',
                 id: String(submissionId),
@@ -293,16 +292,17 @@ const executeApproveSubmission = withAdminAction<number, number, ApproveSubmissi
     },
 });
 
-const executeRejectSubmission = withAdminAction<
+const executeRejectSubmission = withBeheerAction<
     { submissionId: number; reason: string },
     { submissionId: number; reason: string },
     RejectSubmissionResult
 >({
-    actionName: 'vacancies-admin.actions.ts][rejectSubmissionAction',
+    actionName: 'vacancies-beheer.actions.ts][rejectSubmissionAction',
     feature: 'vacatures',
     schema: rejectSubmissionInputSchema,
     validationErrorMessage: 'Geef een reden op voor afwijzing.',
     fallbackErrorMessage: 'Afwijzen van de aanmelding is mislukt.',
+    audit: { action: 'vacatures.submission.rejected' },
     handler: async (input, ctx) => {
         const outcome = await createVacancyService().rejectSubmission(
             input.submissionId,
@@ -313,8 +313,7 @@ const executeRejectSubmission = withAdminAction<
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAdminAction({
-            action: 'vacatures.submission.rejected',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy_submission',
                 id: String(input.submissionId),
@@ -329,20 +328,20 @@ const executeRejectSubmission = withAdminAction<
     },
 });
 
-const executeDeleteSubmission = withAdminAction<number, number, DeleteSubmissionResult>({
-    actionName: 'vacancies-admin.actions.ts][deleteSubmissionAction',
+const executeDeleteSubmission = withBeheerAction<number, number, DeleteSubmissionResult>({
+    actionName: 'vacancies-beheer.actions.ts][deleteSubmissionAction',
     feature: 'vacatures',
     schema: positiveIdSchema,
     validationErrorMessage: 'Ongeldig aanmeldings-ID.',
     fallbackErrorMessage: 'Verwijderen van de aanmelding is mislukt.',
-    handler: async (submissionId) => {
+    audit: { action: 'vacatures.submission.deleted' },
+    handler: async (submissionId, ctx) => {
         const outcome = await createVacancyService().deleteSubmission(submissionId);
         if (!outcome.success) {
             return { success: false, error: outcome.error };
         }
 
-        await logFrontendAdminAction({
-            action: 'vacatures.submission.deleted',
+        ctx.setAudit({
             resource: {
                 type: 'vacancy_submission',
                 id: String(submissionId),
@@ -355,12 +354,12 @@ const executeDeleteSubmission = withAdminAction<number, number, DeleteSubmission
     },
 });
 
-export async function getAdminVacancies(): Promise<AdminVacancyListItemDTO[]> {
-    return executeGetAdminVacancies(undefined);
+export async function getBeheerVacancies(): Promise<BeheerVacancyListItemDTO[]> {
+    return executeGetBeheerVacancies(undefined);
 }
 
-export async function getAdminVacancyById(id: number): Promise<AdminVacancyDetailDTO | null> {
-    return executeGetAdminVacancyById(id);
+export async function getBeheerVacancyById(id: number): Promise<BeheerVacancyDetailDTO | null> {
+    return executeGetBeheerVacancyById(id);
 }
 
 export async function getPendingSubmissions(): Promise<VacancySubmissionDTO[]> {

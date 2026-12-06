@@ -3,7 +3,7 @@ const config = {
   ignore: ["apps/frontend/public/**"],
   workspaces: {
     ".": {
-      entry: ["tests/*.test.mjs", "apps/mobile/tests/*.test.mjs"]
+      entry: ["tests/*.test.{mjs,ts}", "apps/mobile/tests/*.test.mjs"]
     },
     "apps/frontend": {
       entry: ["src/sw.ts"],

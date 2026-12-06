@@ -27,7 +27,7 @@ import {
 } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import type { Trip, TripSignup, TripActivity } from '@salvemundi/validations';
 import { useRouter } from 'next/navigation';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 import ReisSignupForm from './ReisSignupForm';
 import ReisSignupActivities from './ReisSignupActivities';
@@ -62,7 +62,7 @@ interface ReisParticipantDetailIslandProps {
 interface ActionState {
     success: boolean;
     error?: string;
-    fieldErrors?: Record<string, string[]>;
+    fieldErrors?: Record<string, string[] | undefined>;
     initialData?: Record<
         string,
         FormDataEntryValue | FormDataEntryValue[] | boolean | number | null | undefined
@@ -76,7 +76,7 @@ export default function ReisParticipantDetailIsland({
     initialSelectedActivities,
 }: ReisParticipantDetailIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const [state, formAction, isSaving] = useActionState<ActionState | null, FormData>(
         updateTripSignup,
@@ -144,7 +144,7 @@ export default function ReisParticipantDetailIsland({
           ? 'Aanbetaling'
           : 'Niet betaald';
 
-    const adminStats = [
+    const beheerStats = [
         {
             label: 'Status',
             value: initialSignup.status === 'confirmed' ? 'Bevestigd' : 'Afwachtend',
@@ -201,7 +201,7 @@ export default function ReisParticipantDetailIsland({
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
-                        {adminStats.map((stat) => (
+                        {beheerStats.map((stat) => (
                             <Card key={stat.label} p="md" shadow="xs">
                                 <Group gap="xs">
                                     <ThemeIcon size="sm">

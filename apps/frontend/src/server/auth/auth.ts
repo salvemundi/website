@@ -57,6 +57,11 @@ export const auth = betterAuth({
           }
         : authEnv.BETTER_AUTH_URL,
     trustedOrigins: authEnv.BETTER_AUTH_TRUSTED_ORIGINS ? trustedOriginsList : [authEnv.BETTER_AUTH_URL],
+    advanced: {
+        ipAddress: {
+            ipAddressHeaders: ['x-trusted-ip', 'cf-connecting-ip', 'x-real-ip'],
+        },
+    },
     socialProviders: {
         microsoft: {
             clientId: authEnv.AZURE_WEBSITEV7_AUTH_CLIENT_ID,
@@ -84,8 +89,7 @@ export const auth = betterAuth({
             date_of_birth: { type: "string", input: false },
             avatar: { type: "string", input: false },
             minecraft_username: { type: "string", input: false },
-            entra_id: { type: "string", input: false },
-            role: { type: "string", input: false }
+            entra_id: { type: "string", input: false }
         }
     },
     session: {

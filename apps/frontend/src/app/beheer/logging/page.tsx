@@ -44,11 +44,11 @@ export default async function AuditLoggingPage() {
         signupsRes,
         settingsRes,
     ] = await Promise.all([
-        getLoggingOverviewAction('14d'),
-        getAlertGroupsAction({ includeResolved: false }),
-        getStructuredLogsAction({ stream: 'audit', limit: 50, offset: 0 }),
-        getStructuredLogsAction({ stream: 'health', limit: 50, offset: 0 }),
-        getStructuredLogsAction({ stream: 'telemetry', limit: 50, offset: 0 }),
+        getLoggingOverviewAction('14d', 'prod'),
+        getAlertGroupsAction({ environment: 'prod', includeResolved: false }),
+        getStructuredLogsAction({ environment: 'prod', stream: 'audit', limit: 50, offset: 0 }),
+        getStructuredLogsAction({ environment: 'prod', stream: 'health', limit: 50, offset: 0 }),
+        getStructuredLogsAction({ environment: 'prod', stream: 'telemetry', limit: 50, offset: 0 }),
         getPendingSignupsAction(),
         getAuditSettingsAction(),
     ]);

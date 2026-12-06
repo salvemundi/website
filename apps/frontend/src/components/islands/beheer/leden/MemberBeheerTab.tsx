@@ -26,8 +26,8 @@ import {
     Title,
 } from '@mantine/core';
 import { cleanName } from './LedenSharedComponents';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { isBoardGroupId } from '@/shared/lib/permissions';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface Member {
     id: string;
@@ -63,7 +63,7 @@ interface Props {
     isActionInProgress: string | null;
 }
 
-export default function MemberAdminTab({
+export default function MemberBeheerTab({
     member,
     optimisticMemberships,
     availableCommittees,
@@ -73,7 +73,7 @@ export default function MemberAdminTab({
     onSync,
     isActionInProgress,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [provisioningLoading, setProvisioningLoading] = useState(false);
     const [renewMonths, setRenewMonths] = useState(12);
     const [renewLoading, setRenewLoading] = useState(false);
@@ -177,7 +177,7 @@ export default function MemberAdminTab({
                                         if (!groupId) return null;
                                         const isLeader =
                                             m.is_leader &&
-                                            m.committee_id.azure_group_id !== COMMITTEES.BESTUUR;
+                                            !isBoardGroupId(m.committee_id.azure_group_id);
                                         return (
                                             <Paper key={m.id} p="md" withBorder>
                                                 <Group justify="space-between" wrap="nowrap">

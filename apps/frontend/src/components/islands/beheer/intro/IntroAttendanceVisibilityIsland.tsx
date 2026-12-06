@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { toggleIntroAttendanceVisibility } from '@/server/actions/beheer/intro/beheer-intro-core.actions';
 
 interface Props {
@@ -14,7 +14,7 @@ export default function IntroAttendanceVisibilityIsland({ initialVisible }: Prop
     const router = useRouter();
     const [isVisible, setIsVisible] = useState(initialVisible);
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const handleToggle = () => {
         startTransition(async () => {

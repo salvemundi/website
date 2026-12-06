@@ -5,7 +5,7 @@ import { Gamepad2, Lock, Pen, Save } from 'lucide-react';
 import { ActionIcon, Box, Group, Paper, Stack, Text, TextInput, ThemeIcon } from '@mantine/core';
 import { Tile, formatForBreak } from './ProfielUI';
 import { UseFormRegister, UseFormHandleSubmit } from 'react-hook-form';
-import { isMembershipActive } from '@/lib/leden/leden-utils';
+import { isActiveMember } from '@salvemundi/validations';
 
 interface ProfielGamingProps {
     user?: {
@@ -31,7 +31,7 @@ export default function ProfielGaming({
     isPending = false
 }: ProfielGamingProps) {
     // Mirrors the server-side check in member-profile.ts: only members with a valid membership can set a Minecraft name
-    const canEditMinecraft = isMembershipActive(user);
+    const canEditMinecraft = isActiveMember(user);
 
     return (
         <Tile title="Social Gaming" icon={<Gamepad2 size={20} />}>

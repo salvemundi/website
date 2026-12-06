@@ -5,7 +5,7 @@ import { Calendar, ChevronRight, CreditCard } from 'lucide-react';
 import { Anchor, Button, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
 import { Tile } from './ProfielUI';
 import { slugify } from '@/shared/lib/utils/slug';
-import { type ProfileSignupItem } from '@/lib/profile/profile-admin.utils';
+import { type ProfileSignupItem } from '@/lib/profile/profile-beheer.utils';
 
 const formatDate = (dateStr: string) =>
     new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(dateStr));

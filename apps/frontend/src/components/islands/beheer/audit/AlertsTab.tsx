@@ -21,18 +21,19 @@ import {
     Title,
     Tooltip,
 } from '@mantine/core';
-import type { AlertGroup, LogDomain, LogSeverity } from '@salvemundi/validations';
+import type { AlertGroup, LogDomain, LogEnvironmentFilter, LogSeverity } from '@salvemundi/validations';
 import {
     acknowledgeAlertAction,
     getAlertGroupsAction,
     resolveAlertAction,
     resolveAllOpenAlertsAction,
 } from '@/server/actions/infrastructure/audit.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import { buildDomainOptions, resolveDomainLabel, SEVERITY_OPTIONS, severityColor, severityLabel } from './log-ui';
 
 interface AlertsTabProps {
+    environment?: LogEnvironmentFilter;
     initialGroups: AlertGroup[];
     initialOpenCount: number;
     availableDomains?: string[];
@@ -64,8 +65,15 @@ function buildTargetPayload(targetGroups: AlertGroup[]): { fingerprints: string[
     };
 }
 
-export default function AlertsTab({ initialGroups, initialOpenCount, availableDomains, onSelect, onChanged }: AlertsTabProps) {
-    const { showToast } = useAdminToast();
+export default function AlertsTab({
+    environment = 'prod',
+    initialGroups,
+    initialOpenCount,
+    availableDomains,
+    onSelect,
+    onChanged,
+}: AlertsTabProps) {
+    const { showToast } = useBeheerToast();
     const [groups, setGroups] = useState<AlertGroup[]>(initialGroups);
     const domainOptions = useMemo(
         () => buildDomainOptions([...(availableDomains ?? []), ...groups.map((g) => g.domain)]),
@@ -103,6 +111,7 @@ export default function AlertsTab({ initialGroups, initialOpenCount, availableDo
         setIncludeResolved(filters.includeResolved);
         setLoading(true);
         const res = await getAlertGroupsAction({
+            environment,
             includeResolved: filters.includeResolved,
             ...(filters.domain ? { domain: filters.domain } : {}),
             ...(filters.severity ? { severity: filters.severity } : {}),

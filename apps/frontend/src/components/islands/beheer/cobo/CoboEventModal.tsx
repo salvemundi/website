@@ -98,7 +98,7 @@ export default function CoboEventModal({
                 if (res.success) {
                     showToast('Nieuwe CoBo succesvol aangemaakt', 'success');
                     onClose();
-                    document.cookie = `cobo_admin_selected_id=${res.event.id}; path=/; max-age=31536000; SameSite=Lax`;
+                    document.cookie = `cobo_beheer_selected_id=${res.event.id}; path=/; max-age=31536000; SameSite=Lax`;
                     router.refresh();
                 } else {
                     showToast(res.error || 'Aanmaken mislukt', 'error');

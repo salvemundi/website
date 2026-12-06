@@ -9,7 +9,7 @@ import {
     updatePubCrawlTickets,
     deletePubCrawlSignup,
 } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import SignupHeader from './signup/SignupHeader';
 import SignupPersonalDetails from './signup/SignupPersonalDetails';
 import SignupTicketList from './signup/SignupTicketList';
@@ -24,7 +24,7 @@ interface SignupFormProps {
 
 export default function SignupForm({ signup, eventGroups = [] }: SignupFormProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const [togglingId, setTogglingId] = useState<number | null>(null);
     const [formData, setFormData] = useState({
@@ -44,11 +44,15 @@ export default function SignupForm({ signup, eventGroups = [] }: SignupFormProps
         if (togglingId) return;
         setTogglingId(ticketId);
         try {
-            await togglePubCrawlTicketCheckIn(
+            const res = await togglePubCrawlTicketCheckIn(
                 ticketId,
                 currentStatus,
                 Number(signup.pub_crawl_event_id.id)
             );
+            if (!res.success) {
+                showToast(res.error || 'Fout bij bijwerken', 'error');
+                return;
+            }
             setTicketsData((prev) =>
                 prev.map((t) => (t.id === ticketId ? { ...t, checked_in: !currentStatus } : t))
             );
@@ -85,7 +89,11 @@ export default function SignupForm({ signup, eventGroups = [] }: SignupFormProps
 
         startTransition(async () => {
             try {
-                await deletePubCrawlSignup(Number(signup.id), Number(signup.pub_crawl_event_id.id));
+                const res = await deletePubCrawlSignup(Number(signup.id), Number(signup.pub_crawl_event_id.id));
+                if (!res.success) {
+                    showToast(res.error || 'Fout bij verwijderen', 'error');
+                    return;
+                }
                 showToast('Aanmelding verwijderd', 'success');
                 router.push('/beheer/kroegentocht');
                 router.refresh();
@@ -108,11 +116,15 @@ export default function SignupForm({ signup, eventGroups = [] }: SignupFormProps
 
         startTransition(async () => {
             try {
-                await deletePubCrawlTicket(
+                const res = await deletePubCrawlTicket(
                     ticketId,
                     Number(signup.id),
                     Number(signup.pub_crawl_event_id.id)
                 );
+                if (!res.success) {
+                    showToast(res.error || 'Fout bij verwijderen ticket', 'error');
+                    return;
+                }
                 showToast('Ticket verwijderd', 'success');
                 router.refresh();
             } catch (error) {
@@ -130,7 +142,7 @@ export default function SignupForm({ signup, eventGroups = [] }: SignupFormProps
         startTransition(async () => {
             try {
                 const eventId = Number(signup.pub_crawl_event_id.id);
-                await Promise.all([
+                const [signupRes, ticketsRes] = await Promise.all([
                     updatePubCrawlSignup(Number(signup.id), eventId, formData),
                     updatePubCrawlTickets(
                         Number(signup.id),
@@ -142,6 +154,11 @@ export default function SignupForm({ signup, eventGroups = [] }: SignupFormProps
                         }))
                     ),
                 ]);
+
+                if (!signupRes.success || !ticketsRes.success) {
+                    showToast(signupRes.error || ticketsRes.error || 'Fout bij opslaan', 'error');
+                    return;
+                }
 
                 showToast('Aanmelding en tickets succesvol bijgewerkt', 'success');
                 router.push('/beheer/kroegentocht');

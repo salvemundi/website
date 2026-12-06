@@ -35,7 +35,7 @@ import {
 import { getServicesStatusAction, type ServiceStatus } from '@/server/actions/infrastructure/services-status.actions';
 import { toggleAutomationSetting, type AutomationSetting } from '@/server/actions/beheer/services/beheer-automation.actions';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface Props {
@@ -57,7 +57,7 @@ export default function SystemManagementIsland({
     initialStatuses = [],
     initialAutomationSettings = []
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [statuses, setStatuses] = useState<ServiceStatus[]>(initialStatuses);
     const [automationSettings, setAutomationSettings] = useState<AutomationSetting[]>(initialAutomationSettings);
     const [lastUpdated, setLastUpdated] = useState<Date | null>(initialStatuses.length > 0 ? new Date() : null);

@@ -247,6 +247,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@salvemundi/db": "workspace:*",
+        "@salvemundi/logging": "workspace:*",
         "drizzle-zod": "^0.8.3",
         "zod": "catalog:",
       },

@@ -12,6 +12,7 @@ import {
     Award,
     User as UserIcon,
     Layers,
+    Gamepad2,
 } from 'lucide-react';
 import {
     ActionIcon,
@@ -36,7 +37,7 @@ import {
     EmptyState,
     cleanName,
 } from './LedenSharedComponents';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 
@@ -49,6 +50,7 @@ interface Member {
     membership_expiry?: string | null;
     phone_number?: string | null;
     entra_id?: string | null;
+    minecraft_username?: string | null;
 }
 
 interface CommitteeMembership {
@@ -89,7 +91,7 @@ export default function MemberProfileTab({
     hasAccess,
     onUpdateProfile,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isEditing, setIsEditing] = useState(false);
     const [editData, setEditData] = useState<Partial<Member>>({
         first_name: member.first_name || '',
@@ -227,6 +229,11 @@ export default function MemberProfileTab({
                                     icon={Phone}
                                     label="Telefoonnummer"
                                     value={member.phone_number || 'Geen'}
+                                />
+                                <InfoRow
+                                    icon={Gamepad2}
+                                    label="Minecraft username"
+                                    value={member.minecraft_username || 'Geen'}
                                 />
                                 <InfoRow
                                     icon={Clock}

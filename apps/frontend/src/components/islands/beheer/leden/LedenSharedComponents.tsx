@@ -11,7 +11,7 @@ import {
     Text,
     ThemeIcon,
 } from '@mantine/core';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { isBoardGroupId } from '@/shared/lib/permissions';
 
 interface CommitteeMembership {
     committee_id: {
@@ -65,7 +65,7 @@ export function CommitteeCard({
                         {cleanName(membership.committee_id.name)}
                     </Text>
                     {membership.is_leader &&
-                        membership.committee_id.azure_group_id !== COMMITTEES.BESTUUR && (
+                        !isBoardGroupId(membership.committee_id.azure_group_id) && (
                             <Badge
                                 mt={4}
                                 size="xs"

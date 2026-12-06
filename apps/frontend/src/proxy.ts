@@ -140,8 +140,12 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
         return nextWithNonce(true);
     }
 
-    if (pathname === '/api/finance/webhook/mollie' || pathname.startsWith('/api/auth/')) {
+    if (pathname === '/api/finance/webhook/mollie') {
         return nextWithNonce();
+    }
+
+    if (pathname === '/api/client-errors' || pathname.startsWith('/api/auth/')) {
+        return nextWithNonce(true);
     }
 
     const disabledRoutes = await getDisabledRoutes();

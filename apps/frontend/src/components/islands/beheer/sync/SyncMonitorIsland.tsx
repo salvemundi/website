@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import SyncLogs from '@/components/admin/sync/SyncLogs';
+import SyncLogs from '@/components/beheer/sync/SyncLogs';
 import { Activity, AlertCircle, RefreshCw, Search } from 'lucide-react';
 import {
     ActionIcon,

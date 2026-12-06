@@ -1,15 +1,34 @@
 export const LOG_STREAMS = ['alert', 'audit', 'health', 'telemetry'] as const;
 
+export const LOG_ENVIRONMENTS = ['prod', 'acc'] as const;
+export type LogEnvironment = (typeof LOG_ENVIRONMENTS)[number];
+
+export function normalizeLogEnvironment(value: string | null | undefined): LogEnvironment | null {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === 'prod' || normalized === 'acc') {
+    return normalized;
+  }
+  return null;
+}
+
 export const LOG_DOMAINS = [
   'auth',
   'leden',
+  'commissies',
   'activiteiten',
+  'camera',
+  'cobo',
+  'intro',
+  'kroegentocht',
+  'nda',
   'reis',
   'webshop',
   'finance',
   'mail',
   'sync',
   'vacatures',
+  'frontend',
+  'infra',
   'systeem',
 ] as const;
 
@@ -32,9 +51,12 @@ export const DEFAULT_MAX_PAYLOAD_BYTES = 16384;
 
 const IRREGULAR_DOMAIN_LABELS = new Map<string, string>([
   ['auth', 'Authenticatie'],
+  ['cobo', 'COBO'],
+  ['nda', 'NDA'],
   ['finance', 'Financiën'],
   ['mail', 'E-mail'],
   ['sync', 'Synchronisatie'],
+  ['infra', 'Infrastructuur'],
 ]);
 
 /**

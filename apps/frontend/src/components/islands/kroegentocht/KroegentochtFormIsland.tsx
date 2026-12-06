@@ -28,7 +28,7 @@ import {
     PUB_CRAWL_ASSOCIATIONS
 } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { Plus, Minus, Mail, Building, Ticket } from 'lucide-react';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface KroegentochtFormIslandProps {
     event?: PubCrawlEvent;
@@ -43,7 +43,7 @@ export default function KroegentochtFormIsland({
     event = {} as PubCrawlEvent,
     initialUser
 }: KroegentochtFormIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
 
     const {

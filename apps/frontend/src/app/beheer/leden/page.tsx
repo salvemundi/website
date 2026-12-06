@@ -1,10 +1,10 @@
 import BackButton from '@/components/ui/BackButton';
 import { Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import LedenOverzichtIsland, { type Member } from '@/components/islands/beheer/leden/LedenOverzichtIsland';
-import { EXCLUDED_EMAILS } from '@/shared/lib/constants/admin.constants';
+import { EXCLUDED_EMAILS } from '@/shared/lib/constants/beheer.constants';
 import { db, schema } from '@salvemundi/db';
 import { isNotNull, notInArray, and, asc } from 'drizzle-orm';
-import { isMembershipActive } from '@/lib/leden/leden-utils';
+import { isActiveMember } from '@salvemundi/validations';
 
 export const metadata = {
     title: 'Leden Beheer | SV Salve Mundi'
@@ -35,7 +35,7 @@ export default async function LedenBeheerPage() {
     members = rows as unknown as Member[];
     totalCount = rows.length;
 
-    const activeCount = members.filter(m => isMembershipActive(m)).length;
+    const activeCount = members.filter(m => isActiveMember(m)).length;
     const inactiveCount = totalCount - activeCount;
 
     return (

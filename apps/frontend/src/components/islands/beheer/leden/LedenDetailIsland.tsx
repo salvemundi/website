@@ -27,14 +27,14 @@ import { updateMemberProfileAction } from '@/server/actions/beheer/leden/beheer-
 import { renewMembershipAction } from '@/server/actions/beheer/leden/beheer-leden-membership.actions';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import {
     type BeheerMember,
     type CommitteeMembership,
     type BeheerSignup,
+    isActiveMember as checkIsMembershipActive,
 } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
-import { isMembershipActive as checkIsMembershipActive } from '@/lib/leden/leden-utils';
 
 export type Member = BeheerMember;
 export type Signup = BeheerSignup;
@@ -42,7 +42,7 @@ export { type CommitteeMembership };
 
 import MemberProfileTab from './MemberProfileTab';
 import MemberActivitiesTab from './MemberActivitiesTab';
-import MemberAdminTab from './MemberAdminTab';
+import MemberBeheerTab from './MemberBeheerTab';
 import MemberTransactionsTab, { type MemberTransaction } from './MemberTransactionsTab';
 
 interface Props {
@@ -67,7 +67,7 @@ export default function LedenDetailIsland({
     allCommittees = [],
     hasAccess = false,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [activeTab, setActiveTab] = useState<'profiel' | 'activiteiten' | 'transacties' | 'beheer'>('profiel');
 
     const [, startTransition] = useTransition();
@@ -342,7 +342,7 @@ export default function LedenDetailIsland({
 
                     {hasAccess && (
                         <Tabs.Panel value="beheer">
-                            <MemberAdminTab
+                            <MemberBeheerTab
                                 member={localMember}
                                 optimisticMemberships={optimisticMemberships}
                                 availableCommittees={availableCommittees}

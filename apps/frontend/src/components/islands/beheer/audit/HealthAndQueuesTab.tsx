@@ -15,7 +15,7 @@ import {
     rejectSignupAction,
     updateAuditSettingsAction,
 } from '@/server/actions/infrastructure/audit.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import LogsTab, { type LoadLogsResult } from './LogsTab';
 import PendingTab from './PendingTab';
@@ -30,8 +30,8 @@ interface HealthAndQueuesTabProps {
     stats?: LoggingStats | null;
     initialSignups: PendingSignup[];
     manualApproval: boolean;
-    initialHealthLogs: SystemLog[];
-    initialHealthTotal: number;
+    initialHealthLogs?: SystemLog[];
+    initialHealthTotal?: number;
     availableDomains?: string[];
     onSelectLog: (log: SystemLog) => void;
     onPendingChanged: (count: number) => void;
@@ -67,7 +67,7 @@ export default function HealthAndQueuesTab({
     onPendingChanged,
     onLoadLogs,
 }: HealthAndQueuesTabProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [signups, setSignups] = useState<PendingSignup[]>(initialSignups);
     const [manualApproval, setManualApproval] = useState(initialManualApproval);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());

@@ -8,6 +8,7 @@ import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import WebshopCheckoutIsland from '@/components/islands/webshop/WebshopCheckoutIsland';
 import { getProductBySlug } from '@/server/actions/public/webshop.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { isActiveMember } from '@salvemundi/validations';
 import { isProductSoldOut } from '@/shared/lib/utils/webshop-stock';
 
 export const metadata: Metadata = {
@@ -51,8 +52,7 @@ export default async function WebshopBestellenPage({ searchParams }: PageProps) 
     if (!product) notFound();
 
     const user = session?.user;
-    const isLoggedIn = !!session?.user;
-    const isMember = user?.membership_status === 'active';
+    const isMember = isActiveMember(user);
     const isDropOpen = !product.drop_window || product.drop_window.status === 'open';
     const isSoldOut = isProductSoldOut(product);
 
@@ -68,7 +68,7 @@ export default async function WebshopBestellenPage({ searchParams }: PageProps) 
                         <BlockedCard icon={Lock} title="Uitverkocht" message="Dit product is helaas uitverkocht." />
                     ) : !isDropOpen ? (
                         <BlockedCard icon={Lock} title="Drop gesloten" message="Deze drop is gesloten voor nieuwe bestellingen." />
-                    ) : !isLoggedIn ? (
+                    ) : !user ? (
                         <BlockedCard icon={LogIn} title="Log in om te bestellen" message="Je moet ingelogd zijn met je Salve Mundi account om een bestelling te plaatsen." />
                     ) : !isMember ? (
                         <BlockedCard icon={ShieldAlert} title="Alleen voor leden" message="Bestellen in de webshop is op dit moment alleen mogelijk voor leden van Salve Mundi." />
@@ -78,7 +78,7 @@ export default async function WebshopBestellenPage({ searchParams }: PageProps) 
                                 product={product}
                                 initialUser={{
                                     ...resolveCheckoutName(user.first_name, user.last_name, user.name),
-                                    email: session.user.email,
+                                    email: user.email,
                                     phone_number: user.phone_number
                                 }}
                             />

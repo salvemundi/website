@@ -1,77 +1,92 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { fetchPreorderByIdDb, fetchPreorderWithLinesDb, updatePreorderDb, restoreStockForLinesDb } from '@/server/internal/webshop/webshop-preorder-db.utils';
+import {
+    fetchPreorderByIdDb,
+    fetchPreorderWithLinesDb,
+    updatePreorderDb,
+    restoreStockForLinesDb,
+} from '@/server/internal/webshop/webshop-preorder-db.utils';
 import { webshopPreorderStatusUpdateSchema } from '@salvemundi/validations/schema/beheer-webshop.zod';
-import { safeConsoleError } from '@/server/utils/logger';
-import { logFrontendAdminAction } from '@/server/utils/audit-logger';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 
-export async function updatePreorderStatus(id: number, status: string) {
-    await requireBeheerFeature('webshop');
+type SimplePreorderResult = { success: boolean; error?: string };
+type PreorderPaymentLinkResult = { success: boolean; link?: string; error?: string };
 
-    const validated = webshopPreorderStatusUpdateSchema.safeParse({ id, status });
-    if (!validated.success) {
-        return { success: false, error: 'Ongeldige status.' };
-    }
+const executeUpdatePreorderStatus = withBeheerAction({
+    actionName: 'beheer-webshop-preorders.updatePreorderStatus',
+    feature: 'webshop',
+    schema: webshopPreorderStatusUpdateSchema,
+    validationErrorMessage: 'Ongeldige status.',
+    fallbackErrorMessage: 'Bijwerken mislukt.',
+    audit: { action: 'webshop.preorder.status_updated' },
+    handler: async (data, ctx): Promise<SimplePreorderResult> => {
+        const existing = await fetchPreorderByIdDb(data.id);
+        const isNewlyCancelled = data.status === 'cancelled' && existing?.status !== 'cancelled';
 
-    try {
-        const existing = await fetchPreorderByIdDb(validated.data.id);
-        const isNewlyCancelled = validated.data.status === 'cancelled' && existing?.status !== 'cancelled';
-
-        const ok = await updatePreorderDb(validated.data.id, { status: validated.data.status });
+        const ok = await updatePreorderDb(data.id, { status: data.status });
         if (!ok) throw new Error('Update failed');
 
         if (isNewlyCancelled) {
-            const preorderWithLines = await fetchPreorderWithLinesDb(validated.data.id);
+            const preorderWithLines = await fetchPreorderWithLinesDb(data.id);
             if (preorderWithLines) await restoreStockForLinesDb(preorderWithLines.lines);
         }
 
-        const preorderLabel = `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${id}`;
-        await logFrontendAdminAction({
-            action: 'webshop.preorder.status_updated',
-            resource: { type: 'webshop_preorder', id: String(id), label: preorderLabel },
+        const preorderLabel =
+            `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${data.id}`;
+        ctx.setAudit({
+            resource: { type: 'webshop_preorder', id: String(data.id), label: preorderLabel },
             before: existing ? { status: existing.status } : undefined,
-            after: { status: validated.data.status },
+            after: { status: data.status },
         });
         revalidatePath('/beheer/webshop/bestellingen');
         return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-webshop-preorders.actions.ts][updatePreorderStatus]', error);
-        return { success: false, error: 'Bijwerken mislukt.' };
-    }
+    },
+});
+
+export async function updatePreorderStatus(id: number, status: string): Promise<SimplePreorderResult> {
+    return executeUpdatePreorderStatus({ id, status });
 }
 
-export async function toggleOrderPickedUp(id: number, pickedUp: boolean) {
-    await requireBeheerFeature('webshop_pickup');
-
-    try {
+const executeToggleOrderPickedUp = withBeheerAction<
+    { id: number; pickedUp: boolean },
+    { id: number; pickedUp: boolean },
+    SimplePreorderResult
+>({
+    actionName: 'beheer-webshop-preorders.toggleOrderPickedUp',
+    feature: 'webshop_pickup',
+    fallbackErrorMessage: 'Bijwerken mislukt.',
+    audit: { action: 'webshop.order.picked_up_toggled' },
+    handler: async ({ id, pickedUp }, ctx) => {
         const existing = await fetchPreorderByIdDb(id);
         const ok = await updatePreorderDb(id, {
             picked_up: pickedUp,
-            picked_up_at: pickedUp ? new Date().toISOString() : null
+            picked_up_at: pickedUp ? new Date().toISOString() : null,
         });
         if (!ok) throw new Error('Update failed');
 
-        const preorderLabel = `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${id}`;
-        await logFrontendAdminAction({
-            action: 'webshop.order.picked_up_toggled',
+        const preorderLabel =
+            `${existing?.first_name ?? ''} ${existing?.last_name ?? ''}`.trim() || `Bestelling #${id}`;
+        ctx.setAudit({
             resource: { type: 'webshop_preorder', id: String(id), label: preorderLabel },
             before: { picked_up: existing?.picked_up ?? !pickedUp },
             after: { picked_up: pickedUp },
         });
         revalidatePath('/beheer/webshop/afhalen');
         return { success: true };
-    } catch (error) {
-        safeConsoleError('[beheer-webshop-preorders.actions.ts][toggleOrderPickedUp]', error);
-        return { success: false, error: 'Bijwerken mislukt.' };
-    }
+    },
+});
+
+export async function toggleOrderPickedUp(id: number, pickedUp: boolean): Promise<SimplePreorderResult> {
+    return executeToggleOrderPickedUp({ id, pickedUp });
 }
 
-export async function getPreorderPaymentLink(id: number) {
-    await requireBeheerFeature('webshop');
-
-    try {
+const executeGetPreorderPaymentLink = withBeheerAction<number, number, PreorderPaymentLinkResult>({
+    actionName: 'beheer-webshop-preorders.getPreorderPaymentLink',
+    feature: 'webshop',
+    fallbackErrorMessage: 'Link ophalen mislukt.',
+    audit: false,
+    handler: async (id) => {
         const preorder = await fetchPreorderByIdDb(id);
         if (!preorder) return { success: false, error: 'Bestelling niet gevonden.' };
 
@@ -79,8 +94,9 @@ export async function getPreorderPaymentLink(id: number) {
         const link = `${publicUrl}/merch/bevestiging?preorder=${id}&token=${preorder.access_token}`;
 
         return { success: true, link };
-    } catch (error) {
-        safeConsoleError('[beheer-webshop-preorders.actions.ts][getPreorderPaymentLink]', error);
-        return { success: false, error: 'Link ophalen mislukt.' };
-    }
+    },
+});
+
+export async function getPreorderPaymentLink(id: number): Promise<PreorderPaymentLinkResult> {
+    return executeGetPreorderPaymentLink(id);
 }

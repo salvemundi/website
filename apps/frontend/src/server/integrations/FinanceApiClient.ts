@@ -62,6 +62,51 @@ export class FinanceApiError extends Error {
 
 const MAX_PAYMENT_RETRIES = 2;
 const RETRY_DELAY_MS = 150;
+const FINANCE_STATUS_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+
+export function isValidFinanceStatusId(id: string): boolean {
+    return FINANCE_STATUS_ID_REGEX.test(id);
+}
+
+export function buildFinanceStatusUrl(
+    id: string,
+    baseUrl: string | undefined = getFinanceServiceUrl()
+): URL | null {
+    if (!baseUrl || !isValidFinanceStatusId(id)) {
+        return null;
+    }
+
+    try {
+        const base = new URL(baseUrl);
+        const encodedId = encodeURIComponent(id);
+        const expectedPath = `/api/finance/status/${encodedId}`;
+        const target = new URL(expectedPath, base);
+
+        if (target.origin !== base.origin || target.pathname !== expectedPath) {
+            return null;
+        }
+
+        return target;
+    } catch {
+        return null;
+    }
+}
+
+export async function fetchFinancePaymentStatus(
+    id: string,
+    options?: { timeout?: number }
+): Promise<Response | null> {
+    const url = buildFinanceStatusUrl(id);
+    if (!url) {
+        return null;
+    }
+
+    return fetchWithTimeout(url.toString(), {
+        headers: getInternalHeaders(),
+        cache: 'no-store',
+        timeout: options?.timeout,
+    });
+}
 
 function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));

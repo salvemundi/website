@@ -3,7 +3,7 @@
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { revalidateTag, revalidatePath } from "next/cache";
 
-import { stickerPublicSchema } from "@salvemundi/validations";
+import { isActiveMember, stickerPublicSchema } from "@salvemundi/validations";
 
 import { db, schema } from '@salvemundi/db';
 import { eq, desc } from 'drizzle-orm';
@@ -25,7 +25,7 @@ const stickerCreateSchema = z.object({
 
 export async function getPublicStickers() {
     const session = await getEnrichedSession();
-    const isLoggedIn = !!session?.user && session.user.membership_status === 'active';
+    const isLoggedIn = isActiveMember(session?.user);
 
     const rows = await db.select({
         s: schema.Stickers,
@@ -67,7 +67,7 @@ export async function getPublicStickers() {
 export async function createStickerPublic(data: unknown) {
     const session = await getEnrichedSession();
 
-    if (!session?.user || session.user.membership_status !== 'active') {
+    if (!session?.user || !isActiveMember(session.user)) {
         throw new Error('Je moet een actief lid zijn om een sticker toe te voegen.');
     }
 
@@ -101,7 +101,7 @@ export async function createStickerPublic(data: unknown) {
 
 export async function uploadFileAction(formData: FormData): Promise<{ success: true; data: string } | { success: false; error: string }> {
     const session = await getEnrichedSession();
-    if (!session?.user || session.user.membership_status !== 'active') {
+    if (!session?.user || !isActiveMember(session.user)) {
         throw new Error('Niet geautoriseerd: Je moet een actief lid zijn om bestanden te uploaden.');
     }
 

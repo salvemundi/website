@@ -25,7 +25,7 @@ const FooterIsland = dynamic(() => import('@/components/islands/layout/FooterIsl
 
 interface LayoutAuthState {
     session: ExtendedSession | null;
-    canAccessAdmin: boolean;
+    canAccessBeheer: boolean;
     impersonation: ImpersonationInfo | null;
 }
 
@@ -33,18 +33,18 @@ const getLayoutAuthState = cache(async (): Promise<LayoutAuthState> => {
     try {
         const session = await getEnrichedSession();
         if (!session?.user) {
-            return { session: null, canAccessAdmin: false, impersonation: null };
+            return { session: null, canAccessBeheer: false, impersonation: null };
         }
 
         const access = await checkBeheerAccess().catch(() => null);
         return {
             session,
-            canAccessAdmin: Boolean(access?.isAuthorized),
+            canAccessBeheer: Boolean(access?.isAuthorized),
             impersonation: access?.impersonation ?? null,
         };
     } catch (error) {
         safeConsoleError('[layout.tsx][getLayoutAuthState] ', error);
-        return { session: null, canAccessAdmin: false, impersonation: null };
+        return { session: null, canAccessBeheer: false, impersonation: null };
     }
 });
 
@@ -130,6 +130,7 @@ export const metadata: Metadata = {
 const poppins = localFont({
     variable: '--font-poppins',
     display: 'swap',
+    preload: false,
     src: [
         { path: '../../public/fonts/poppins/Poppins-Thin.ttf', weight: '100', style: 'normal' },
         { path: '../../public/fonts/poppins/Poppins-ExtraLight.ttf', weight: '200', style: 'normal' },
@@ -156,7 +157,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <body className={`${poppins.variable} flex min-h-screen flex-col font-sans antialiased`}>
                 <MantineAppProvider>
                     <ImpersonationWrapper />
-                    <HeaderWrapper nonce={nonce} />
+                    <HeaderWrapper />
                     <Box
                         component="main"
                         style={{
@@ -180,7 +181,7 @@ async function ImpersonationWrapper() {
     return <ImpersonationStatusClient initialImpersonation={impersonation} />;
 }
 
-async function HeaderWrapper({ nonce }: { nonce?: string }) {
+async function HeaderWrapper() {
     let disabledRoutes: string[] = [];
     const authState = await getLayoutAuthState();
     try {
@@ -193,8 +194,7 @@ async function HeaderWrapper({ nonce }: { nonce?: string }) {
         <NavigationHeader
             disabledRoutes={disabledRoutes}
             initialSession={authState.session}
-            canAccessAdmin={authState.canAccessAdmin}
-            nonce={nonce}
+            canAccessBeheer={authState.canAccessBeheer}
         />
     );
 }

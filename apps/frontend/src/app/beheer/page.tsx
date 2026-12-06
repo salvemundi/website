@@ -14,7 +14,7 @@ import {
     getRecentActivities,
     getTopStickers
 } from '@/server/actions/public/dashboard.actions';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { isBoardMember, isIctMember } from '@/shared/lib/permissions';
 
 export const metadata = {
     title: 'Beheer Dashboard | SV Salve Mundi'
@@ -61,9 +61,7 @@ export default async function BeheerPage() {
     const visibleCount = allPermissions.filter(Boolean).length;
     const isLimitedAccess = visibleCount <= 2;
 
-    const isIct = permissions.includes('ict');
-    const isBestuur = access.user.committees.some(c => c.azure_group_id === COMMITTEES.BESTUUR);
-    const hideStickers = isIct || isBestuur;
+    const hideStickers = isIctMember(access.user.committees) || isBoardMember(access.user.committees);
 
     return (
         <Container>

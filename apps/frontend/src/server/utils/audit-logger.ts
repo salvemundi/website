@@ -15,16 +15,16 @@ import {
 } from '@salvemundi/logging';
 import { db } from '@/lib/database/db';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { logInternalError } from '@/server/utils/logger';
 
-type AuditMap = { [key: string]: unknown };
+export type AuditMap = { [key: string]: unknown };
 
 export interface FrontendLogDiff {
     before: AuditMap;
     after: AuditMap;
 }
 
-export interface FrontendLogInput {
+export interface LogFrontendActionInput {
     action: string;
     stream?: LogStream;
     domain?: LogDomain;
@@ -55,7 +55,7 @@ export interface FrontendLogInput {
     error?: unknown;
 }
 
-export async function logFrontendAdminAction(input: FrontendLogInput): Promise<void> {
+export async function logFrontendAction(input: LogFrontendActionInput): Promise<void> {
     try {
         const def = getEventDefinition(input.action);
         const effectiveStream = input.stream ?? def?.stream;
@@ -74,6 +74,9 @@ export async function logFrontendAdminAction(input: FrontendLogInput): Promise<v
             const session = await getEnrichedSession().catch(() => null);
             if (!session) {
                 if (effectiveStream !== 'alert') {
+                    logInternalError(
+                        `[audit-logger.ts][logFrontendAction] Skipped non-alert action ${input.action}: no active session or explicit actor`
+                    );
                     return;
                 }
                 resolvedActorType = 'system';
@@ -121,6 +124,6 @@ export async function logFrontendAdminAction(input: FrontendLogInput): Promise<v
 
         await logEvent(eventInput, db);
     } catch (error: unknown) {
-        safeConsoleError(`[audit-logger.ts][logFrontendAdminAction] Failed to log ${input.action}:`, error);
+        logInternalError(`[audit-logger.ts][logFrontendAction] Failed to log ${input.action}`, error);
     }
 }

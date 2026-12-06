@@ -4,6 +4,7 @@ import { Container, Divider, Stack, Text, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import ClubsList from '@/components/ui/clubs/ClubsList';
 import { getClubs } from '@/server/actions/public/clubs.actions';
+import { isActiveMember as checkActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export default async function ClubsPage() {
     ]);
 
     const currentUser = session?.user ?? null;
-    const isActiveMember = currentUser?.membership_status === 'active';
+    const isActiveMember = checkActiveMember(currentUser);
 
     return (
         <PublicPageShell>

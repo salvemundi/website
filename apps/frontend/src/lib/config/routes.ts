@@ -15,7 +15,7 @@ export const ROUTES = {
     ACCOUNT: '/profiel',
     STICKERS: '/stickers',
     SAFE_HAVENS: '/safe-havens',
-    ADMIN: '/beheer',
+    BEHEER: '/beheer',
     BIJBANENBANK: '/bijbanenbank',
     COBO: '/cobo',
     PIZZA: '/pizza',
@@ -31,20 +31,20 @@ export interface SiteRoute {
 
 export const SITE_ROUTES: readonly SiteRoute[] = [
     { name: 'Home', href: ROUTES.HOME, icon: 'Home' },
-    { name: 'Intro', href: ROUTES.INTRO, icon: 'Sparkles' },
-    { name: 'Merch', href: ROUTES.MERCH, icon: 'Shirt' },
     { name: 'Lidmaatschap', href: ROUTES.MEMBERSHIP, icon: 'User' },
     { name: 'Activiteiten', href: ROUTES.ACTIVITIES, icon: 'CalendarDays' },
     { name: 'Commissies', href: ROUTES.COMMITTEES, icon: 'Users' },
+    { name: 'Safe Havens', href: ROUTES.SAFE_HAVENS, icon: 'Shield' },
+    { name: 'Contact', href: ROUTES.CONTACT, icon: 'Mail' },
+    { name: 'Intro', href: ROUTES.INTRO, icon: 'Sparkles' },
+    { name: 'Merch', href: ROUTES.MERCH, icon: 'Shirt' },
     { name: 'Clubs', href: ROUTES.CLUBS, icon: 'Users' },
     { name: 'Kroegentocht', href: ROUTES.PUB_CRAWL, icon: 'Beer' },
     { name: 'CoBo', href: ROUTES.COBO, icon: 'Wine' },
     { name: 'Reis', href: ROUTES.TRIP, icon: 'Map' },
-    { name: 'Safe Havens', href: ROUTES.SAFE_HAVENS, icon: 'Shield' },
     { name: 'Stickers', href: ROUTES.STICKERS, icon: 'MapPin' },
     { name: 'Bijbanenbank', href: ROUTES.BIJBANENBANK, icon: 'Briefcase' },
     { name: 'QR-generator', href: ROUTES.QR_GENERATOR, icon: 'QrCode' },
-    { name: 'Contact', href: ROUTES.CONTACT, icon: 'Mail' },
 ];
 
 export function getPublicNavRoutes(disabledRoutes: string[] = []): SiteRoute[] {
@@ -65,6 +65,7 @@ export const PUBLIC_ROUTES: string[] = [
     ROUTES.INTRO_QR_CODE,
     '/kroegentocht-scanner',
     '/api/assets',
+    '/api/client-errors',
     '/api/intro/planning.ics',
     '/api/activiteiten/ics',
     '/api/kroegentocht/tickets',

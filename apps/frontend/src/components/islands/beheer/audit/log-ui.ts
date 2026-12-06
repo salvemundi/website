@@ -90,8 +90,8 @@ export function formatDiffValue(value: unknown): string {
 }
 
 export function envBadgeColor(env: string): string {
-    if (env === 'productie' || env === 'prod') return 'error';
-    if (env === 'acceptatie' || env === 'acc') return 'accent';
+    if (env === 'prod') return 'error';
+    if (env === 'acc') return 'accent';
     return 'brand';
 }
 

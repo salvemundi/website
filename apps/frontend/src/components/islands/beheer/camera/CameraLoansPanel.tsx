@@ -15,17 +15,27 @@ import {
     TextInput,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { CAMERA_CHECKLIST_ITEMS, type CameraAdminLoan } from '@salvemundi/validations';
+import { CAMERA_CHECKLIST_ITEMS, type CameraBeheerLoan } from '@salvemundi/validations';
 import { formatDate } from '@/shared/lib/utils/date';
 import { returnCameraAction } from '@/server/actions/beheer/camera/beheer-camera.actions';
 
 type Toast = (message: string, type: 'success' | 'error') => void;
 
-function missingItems(loan: CameraAdminLoan) {
+function missingItems(loan: CameraBeheerLoan) {
     return CAMERA_CHECKLIST_ITEMS.filter((i) => !loan.checklist[i.key]).map((i) => i.label);
 }
 
-function LoanCard({ loan, today, showToast }: { loan: CameraAdminLoan; today: string; showToast: Toast }) {
+function LoanCard({
+    loan,
+    today,
+    showToast,
+    canManageCamera,
+}: {
+    loan: CameraBeheerLoan;
+    today: string;
+    showToast: Toast;
+    canManageCamera: boolean;
+}) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [returnedOn, setReturnedOn] = useState(today);
@@ -81,7 +91,7 @@ function LoanCard({ loan, today, showToast }: { loan: CameraAdminLoan; today: st
                 {loan.handout_note && <Text size="xs" c="dimmed">Bij meegeven: {loan.handout_note}</Text>}
                 {loan.condition_on_return && <Text size="xs" c="dimmed">Staat bij terugbrengen: {loan.condition_on_return}</Text>}
 
-                {open && (
+                {open && canManageCamera && (
                     <>
                         <Divider />
                         <Group align="flex-end" wrap="wrap" gap="sm">
@@ -120,10 +130,12 @@ export default function CameraLoansPanel({
     loans,
     today,
     showToast,
+    canManageCamera,
 }: {
-    loans: CameraAdminLoan[];
+    loans: CameraBeheerLoan[];
     today: string;
     showToast: Toast;
+    canManageCamera: boolean;
 }) {
     if (loans.length === 0) {
         return <Text py="xl" ta="center" size="sm" fw={700} c="dimmed">Er is nog niets uitgeleend.</Text>;
@@ -132,7 +144,7 @@ export default function CameraLoansPanel({
     return (
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
             {sorted.map((l) => (
-                <LoanCard key={l.id} loan={l} today={today} showToast={showToast} />
+                <LoanCard key={l.id} loan={l} today={today} showToast={showToast} canManageCamera={canManageCamera} />
             ))}
         </SimpleGrid>
     );

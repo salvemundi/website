@@ -12,9 +12,10 @@ import {
     enrichedPubCrawlSignupSchema,
     type EnrichedPubCrawlSignup
 } from '@salvemundi/validations/schema/pub-crawl.zod';
+import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { calculateMembershipStatus } from '@/lib/profile/profile-admin.utils';
+import { calculateMembershipStatus } from '@/lib/profile/profile-beheer.utils';
 import { isCommitteeGroup } from '@/shared/lib/permissions';
 import { db, schema } from '@salvemundi/db';
 import { eq, or, desc } from 'drizzle-orm';
@@ -106,7 +107,7 @@ export async function getUserTransactions(): Promise<Transaction[]> {
 export async function getWhatsAppGroups(): Promise<WhatsAppGroup[]> {
     const session = await getEnrichedSession();
     if (!session?.user) return [];
-    if (session.user.membership_status !== 'active') return [];
+    if (!isActiveMember(session.user)) return [];
 
     const rows = await db.select({
         id: schema.whatsapp_groups.id,

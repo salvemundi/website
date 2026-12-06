@@ -3,16 +3,16 @@
 import React, { useState, useEffect } from 'react';
 import { Stack } from '@mantine/core';
 import type { Trip, TripActivity, TripSignup, TripSignupActivity } from '@salvemundi/validations';
-import ReisFilters from '@/components/admin/reis/ReisFilters';
-import ReisTable from '@/components/admin/reis/ReisTable';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import ReisFilters from '@/components/beheer/reis/ReisFilters';
+import ReisTable from '@/components/beheer/reis/ReisTable';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { downloadCSV } from '@/lib/utils/export';
 import BeheerReisSignupModalIsland from './BeheerReisSignupModalIsland';
-import { getPaymentStatus, getStatusBadge } from '@/lib/reis/trip-admin.utils';
+import { getPaymentStatus, getStatusBadge } from '@/lib/reis/trip-beheer.utils';
 import { generateReisCSVData } from '@/lib/reis/trip-export';
 import { useTripActions } from '@/hooks/use-trip-actions';
 
-interface AdminReisTableIslandProps {
+interface BeheerReisTableIslandProps {
     title?: string;
     initialSignups: TripSignup[];
     initialSignupActivities: Record<number, TripSignupActivity[]>;
@@ -20,13 +20,13 @@ interface AdminReisTableIslandProps {
     trip: Trip;
 }
 
-export default function AdminReisTableIsland({
+export default function BeheerReisTableIsland({
     initialSignups = [],
     initialSignupActivities = {},
     allTripActivities = [],
     trip,
-}: AdminReisTableIslandProps) {
-    const { showToast } = useAdminToast();
+}: BeheerReisTableIslandProps) {
+    const { showToast } = useBeheerToast();
 
     const {
         signups,

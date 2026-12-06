@@ -2,7 +2,7 @@
 
 import { AreaChart, BarChart } from '@mantine/charts';
 import { Badge, Group, Paper, SegmentedControl, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import type { LoggingStats } from '@salvemundi/validations';
+import type { LogEnvironmentFilter, LoggingStats } from '@salvemundi/validations';
 import { formatDate } from '@/shared/lib/utils/date';
 import { resolveDomainLabel } from './log-ui';
 
@@ -12,6 +12,8 @@ interface LoggingStatsHeaderProps {
     stats: LoggingStats | null;
     range?: OverviewRange;
     onRangeChange?: (range: OverviewRange) => void;
+    environment?: LogEnvironmentFilter;
+    onEnvironmentChange?: (environment: LogEnvironmentFilter) => void;
 }
 
 const RANGE_OPTIONS: { value: OverviewRange; label: string }[] = [
@@ -19,6 +21,12 @@ const RANGE_OPTIONS: { value: OverviewRange; label: string }[] = [
     { value: '7d', label: '7d' },
     { value: '14d', label: '14d' },
     { value: '30d', label: '30d' },
+];
+
+const ENVIRONMENT_OPTIONS: { value: LogEnvironmentFilter; label: string }[] = [
+    { value: 'prod', label: 'Productie' },
+    { value: 'acc', label: 'Acceptatie' },
+    { value: 'all', label: 'Alles' },
 ];
 
 function getSyncBadge(status: LoggingStats['lastSyncStatus']): { label: string; color: string } {
@@ -51,6 +59,8 @@ export default function LoggingStatsHeader({
     stats,
     range = '14d',
     onRangeChange,
+    environment = 'prod',
+    onEnvironmentChange,
 }: LoggingStatsHeaderProps) {
     if (!stats) {
         return (
@@ -81,15 +91,26 @@ export default function LoggingStatsHeader({
                 <Text size="xs" fw={600} c="dimmed" tt="uppercase">
                     Overzicht ({rangeLabel})
                 </Text>
-                <SegmentedControl
-                    size="xs"
-                    value={range}
-                    onChange={(value): void => {
-                        onRangeChange?.(value as OverviewRange);
-                    }}
-                    data={RANGE_OPTIONS}
-                    aria-label="Tijdsbereik"
-                />
+                <Group gap="sm" wrap="wrap">
+                    <SegmentedControl
+                        size="xs"
+                        value={environment}
+                        onChange={(value): void => {
+                            onEnvironmentChange?.(value as LogEnvironmentFilter);
+                        }}
+                        data={ENVIRONMENT_OPTIONS}
+                        aria-label="Omgeving"
+                    />
+                    <SegmentedControl
+                        size="xs"
+                        value={range}
+                        onChange={(value): void => {
+                            onRangeChange?.(value as OverviewRange);
+                        }}
+                        data={RANGE_OPTIONS}
+                        aria-label="Tijdsbereik"
+                    />
+                </Group>
             </Group>
 
             <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
@@ -113,14 +134,14 @@ export default function LoggingStatsHeader({
 
                 <Paper withBorder p="md">
                     <Stack gap={4}>
-                        <Text size="xs" fw={600} c="dimmed" tt="uppercase">Admin Acties (24u)</Text>
+                        <Text size="xs" fw={600} c="dimmed" tt="uppercase">Beheeracties (24u)</Text>
                         <Text
                             size="xl"
                             fw={700}
                             lh={1}
                             style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                            {stats.adminActions24h}
+                            {stats.beheerActions24h}
                         </Text>
                         <Text size="xs" c="dimmed">{stats.errors24h} fouten in 24 uur</Text>
                     </Stack>

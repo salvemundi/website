@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { Container, Group, Stack, Text, Title } from '@mantine/core';
 import { getWhatsAppGroups } from '@/server/actions/profile/profiel.actions';
 import { WhatsAppGroupsIsland } from '@/components/islands/social/WhatsAppGroupsIsland';
+import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export default async function WhatsAppGroepenPage() {
         redirect('/');
     }
 
-    if (session.user.membership_status !== 'active') {
+    if (!isActiveMember(session.user)) {
         redirect('/lidmaatschap');
     }
 

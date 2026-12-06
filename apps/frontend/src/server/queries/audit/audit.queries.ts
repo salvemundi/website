@@ -24,6 +24,7 @@ import {
     type DomainBreakdownPoint,
     type LogActorType,
     type LogDomain,
+    type LogEnvironmentFilter,
     type LogFilter,
     type LoggingStats,
     type LoggingTrendPoint,
@@ -105,6 +106,7 @@ const isAlertRow = and(eq(system_logs.stream, 'alert'), isNotNull(system_logs.fi
 const isOpenAlertRow = and(isAlertRow, isNull(system_logs.acknowledged_at), isNull(system_logs.resolved_at));
 
 export interface AlertGroupOptions {
+    environment?: LogEnvironmentFilter;
     includeResolved?: boolean;
     domain?: LogDomain;
     severity?: LogSeverity;
@@ -259,8 +261,18 @@ export function mapDbRowToSystemLog(row: typeof system_logs.$inferSelect): Syste
     };
 }
 
+function buildEnvironmentCondition(environment: LogEnvironmentFilter = 'prod'): SQL | undefined {
+    if (environment === 'all') {
+        return undefined;
+    }
+    return eq(system_logs.environment, environment);
+}
+
 function buildLogConditions(filter: LogFilter): SQL | undefined {
-    const conditions: (SQL | undefined)[] = [isStructuredRow];
+    const conditions: (SQL | undefined)[] = [
+        isStructuredRow,
+        buildEnvironmentCondition(filter.environment ?? 'prod'),
+    ];
 
     if (filter.stream) {
         conditions.push(eq(system_logs.stream, filter.stream));
@@ -473,7 +485,10 @@ export async function getGroupedAlertsInternal(options: AlertGroupOptions = {}):
         const limit = Number.isFinite(rawLimit) ? Math.max(0, Math.min(1000, Math.trunc(rawLimit))) : 100;
         if (limit === 0) return [];
 
-        const conditions: (SQL | undefined)[] = [isAlertRow];
+        const conditions: (SQL | undefined)[] = [
+            isAlertRow,
+            buildEnvironmentCondition(options.environment ?? 'prod'),
+        ];
         if (!options.includeResolved) {
             conditions.push(isNull(system_logs.resolved_at));
         }
@@ -613,7 +628,8 @@ function buildDayKeys(now: Date, days: number): string[] {
 }
 
 export async function getLoggingOverviewInternal(
-    range: OverviewRange = '7d'
+    range: OverviewRange = '7d',
+    environment: LogEnvironmentFilter = 'prod'
 ): Promise<LoggingStats> {
     try {
         const now = new Date();
@@ -622,6 +638,7 @@ export async function getLoggingOverviewInternal(
         const rangeDays =
             range === '24h' ? 1 : range === '14d' ? 14 : range === '30d' ? 30 : DEFAULT_TREND_DAYS;
         const sinceRange = new Date(now.getTime() - rangeDays * dayMs).toISOString();
+        const envCondition = buildEnvironmentCondition(environment);
 
         const [pendingRows, openAlertRows, windowRows, syncRows] = await Promise.all([
             db.select({ total: count() }).from(transactions).where(
@@ -634,7 +651,7 @@ export async function getLoggingOverviewInternal(
             db.select({
                 id: system_logs.id,
                 severity: system_logs.severity,
-            }).from(system_logs).where(isOpenAlertRow),
+            }).from(system_logs).where(envCondition ? and(isOpenAlertRow, envCondition) : isOpenAlertRow),
             db.select({
                 stream: system_logs.stream,
                 domain: system_logs.domain,
@@ -643,7 +660,11 @@ export async function getLoggingOverviewInternal(
                 status: system_logs.status,
                 created_at: system_logs.created_at,
             }).from(system_logs)
-                .where(and(isStructuredRow, gte(system_logs.created_at, sinceRange)))
+                .where(
+                    envCondition
+                        ? and(isStructuredRow, envCondition, gte(system_logs.created_at, sinceRange))
+                        : and(isStructuredRow, gte(system_logs.created_at, sinceRange))
+                )
                 .orderBy(desc(system_logs.created_at))
                 .limit(OVERVIEW_SCAN_LIMIT),
             db.select({
@@ -655,6 +676,7 @@ export async function getLoggingOverviewInternal(
                 .where(
                     and(
                         isStructuredRow,
+                        ...(envCondition ? [envCondition] : []),
                         or(
                             inArray(system_logs.action, ['sync.job.completed', 'sync.job.failed']),
                             and(eq(system_logs.domain, 'sync'), eq(system_logs.stream, 'health'))
@@ -677,7 +699,7 @@ export async function getLoggingOverviewInternal(
         );
         const domainMap = new Map<string, DomainBreakdownPoint>();
 
-        let adminActions24h = 0;
+        let beheerActions24h = 0;
         let errors24h = 0;
 
         for (const row of windowRows) {
@@ -694,7 +716,7 @@ export async function getLoggingOverviewInternal(
             const isAlert = row.stream === 'alert';
 
             if (Number.isFinite(createdMs) && createdMs >= since24hMs) {
-                if (isAudit) adminActions24h += 1;
+                if (isAudit) beheerActions24h += 1;
                 if (isFailure || isAlert) errors24h += 1;
             }
 
@@ -738,7 +760,7 @@ export async function getLoggingOverviewInternal(
         return {
             openAlertsCount,
             criticalAlertsCount,
-            adminActions24h,
+            beheerActions24h,
             errors24h,
             pendingSignupsCount,
             lastSyncStatus,

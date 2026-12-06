@@ -1,5 +1,5 @@
 /**
- * Shared administrative constants for Salve Mundi Beheer.
+ * Shared constants for Salve Mundi Beheer.
  */
 
 export const EXCLUDED_EMAILS = [
