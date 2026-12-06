@@ -612,6 +612,15 @@ export const EVENT_REGISTRY = {
     'reis_group_assigned',
     'Deelnemer aan kamer/bus toegewezen'
   ),
+  'reis.group.mail_sent': defineEvent(
+    'reis.group.mail_sent',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_mail_sent',
+    'Persoonlijke kamer-/busindeling gemaild naar reisdeelnemers'
+  ),
   'reis.mail.failed': defineEvent(
     'reis.mail.failed',
     'alert',

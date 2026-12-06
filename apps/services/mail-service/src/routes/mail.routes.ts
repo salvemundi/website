@@ -1,6 +1,7 @@
 import { type FastifyInstance } from 'fastify';
-import { MailRequestSchema } from '@salvemundi/validations';
+import { MailRequestSchema, sendTripGroupingMailSchema } from '@salvemundi/validations';
 import { MailWorkerService } from '../services/mail-worker.js';
+import { queueTripGroupingMails } from '../services/trip-grouping-mail.service.js';
 import { verifyInternalToken } from '../middleware/auth.js';
 import { mailLogger } from '../utils/logger.js';
 import { z } from 'zod';
@@ -89,4 +90,40 @@ export default async function mailRoutes(fastify: FastifyInstance) {
             return reply.status(500).send({ error: 'Failed to queue bulk emails' });
         }
     });
-}
+
+    fastify.post('/trip-grouping', { preHandler: [verifyInternalToken] }, async (request, reply) => {
+        const validation = sendTripGroupingMailSchema.safeParse(request.body);
+
+        if (!validation.success) {
+            return reply.status(400).send({
+                error: 'Invalid payload',
+                details: validation.error.format()
+            });
+        }
+
+        try {
+            const result = await queueTripGroupingMails(fastify.redis, validation.data);
+            if (!result) {
+                return reply.status(404).send({ error: 'Reis niet gevonden.' });
+            }
+
+            return {
+                success: true,
+                tripName: result.tripName,
+                queuedCount: result.queuedCount,
+                withoutRoomCount: result.withoutRoomCount,
+                withoutBusCount: result.withoutBusCount,
+            };
+        } catch (error: unknown) {
+            const err = error instanceof Error ? error : new Error(String(error));
+            fastify.log.error(err, '[MAIL] Failed to queue trip grouping emails');
+            await mailLogger.error('mail.message.failed', err, {
+                resourceType: 'trip',
+                resourceId: String(validation.data.tripId),
+                resourceLabel: `Reis #${validation.data.tripId}`,
+                metadata: { stage: 'enqueue_trip_grouping', audience: validation.data.audience }
+            });
+            return reply.status(500).send({ error: 'Verzenden van indelingsmails mislukt.' });
+        }
+    });
+}

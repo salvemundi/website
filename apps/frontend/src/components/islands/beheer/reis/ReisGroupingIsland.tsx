@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { BedDouble, Bus, Car, Download, Plus, Users } from 'lucide-react';
+import { BedDouble, Bus, Car, Download, Mail, Plus, Users } from 'lucide-react';
 import {
     Alert,
     Badge,
@@ -32,6 +32,7 @@ import {
 } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
 import ReisGroupCard from './ReisGroupCard';
 import ReisGroupFormModal from './ReisGroupFormModal';
+import ReisGroupingMailModal from './ReisGroupingMailModal';
 
 interface ReisGroupingIslandProps {
     trips: Trip[];
@@ -54,6 +55,7 @@ export default function ReisGroupingIsland({
     const [signups, setSignups] = useState<TripSignup[]>(initialSignups);
 
     const [modalOpen, setModalOpen] = useState(false);
+    const [mailModalOpen, setMailModalOpen] = useState(false);
     const [editingGroup, setEditingGroup] = useState<TripGroup | null>(null);
     const [modalError, setModalError] = useState<string | null>(null);
     const [submittingModal, setSubmittingModal] = useState(false);
@@ -307,6 +309,15 @@ export default function ReisGroupingIsland({
                         <BeheerReisSwitcher trips={trips} activeTripId={trip.id} />
                         <Button
                             type="button"
+                            variant="light"
+                            size="sm"
+                            leftSection={<Mail size={14} />}
+                            onClick={() => setMailModalOpen(true)}
+                        >
+                            Indeling mailen
+                        </Button>
+                        <Button
+                            type="button"
                             color="success"
                             size="sm"
                             leftSection={<Download size={14} />}
@@ -468,6 +479,19 @@ export default function ReisGroupingIsland({
                 onClose={() => setModalOpen(false)}
                 onSubmit={(values) => {
                     void handleModalSubmit(values);
+                }}
+            />
+
+            <ReisGroupingMailModal
+                opened={mailModalOpen}
+                trip={trip}
+                signups={signups}
+                onClose={() => setMailModalOpen(false)}
+                onSent={(queuedCount) => {
+                    showToast(
+                        `${queuedCount} persoonlijke indelingsmail${queuedCount === 1 ? '' : 's'} in de wachtrij gezet.`,
+                        'success'
+                    );
                 }}
             />
         </Container>

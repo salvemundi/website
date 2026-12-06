@@ -1,6 +1,9 @@
 import { type Redis } from 'ioredis';
-import { schema, eq, type db as dbType } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
+import * as schema from '@salvemundi/db/schema';
+import type { db as dbType } from '@salvemundi/db';
 import { DirectusRetryService } from './directus-retry.service.js';
+import { resolveRegistrationStatusUpdate } from './registration-status.utils.js';
 import { type FastifyBaseLogger } from 'fastify';
 
 export interface RegistrationUpdateMetadata {
@@ -38,35 +41,21 @@ export class RegistrationService {
         }
 
         const targetStatus = status || 'paid';
-        let updateData: Record<string, unknown> = { payment_status: targetStatus };
+        const resolved = resolveRegistrationStatusUpdate({
+            registrationType,
+            targetStatus,
+            paymentType,
+        });
 
-        if (registrationType === 'trip_signup') {
-            if (targetStatus === 'paid') {
-                if (paymentType === 'final') {
-                    updateData = {
-                        full_payment_paid: true,
-                        full_payment_paid_at: new Date().toISOString()
-                    };
-                } else {
-                    updateData = {
-                        deposit_paid: true,
-                        deposit_paid_at: new Date().toISOString()
-                    };
-                }
-            }
-        } else if (registrationType === 'webshop_preorder') {
-            if (targetStatus === 'paid') {
-                updateData = {
-                    deposit_paid: true,
-                    deposit_paid_at: new Date().toISOString(),
-                    status: 'completed'
-                };
-            } else if (['failed', 'canceled', 'expired'].includes(targetStatus)) {
-                updateData = {
-                    status: 'cancelled'
-                };
-            }
+        if (resolved.action === 'skip' || !resolved.updateData) {
+            log.info(
+                { registrationId, registrationType, status: targetStatus },
+                `[registration.service.ts][updateStatus] ${resolved.skipReason ?? 'Skipped update'}`
+            );
+            return;
         }
+
+        const updateData = resolved.updateData;
 
         try {
             let schemaTable;
@@ -93,8 +82,10 @@ export class RegistrationService {
 
             log.info(`[registration.service.ts][updateStatus] Direct SQL update success for ${targetCollection} ${registrationId}`);
 
-            await DirectusRetryService.queueUpdate(redis, targetCollection, registrationId, updateData);
-            log.info(`[registration.service.ts][updateStatus] Queued Directus update for ${targetCollection} ${registrationId}`);
+            if (resolved.shouldQueueDirectusRetry) {
+                await DirectusRetryService.queueUpdate(redis, targetCollection, registrationId, updateData);
+                log.info(`[registration.service.ts][updateStatus] Queued Directus update for ${targetCollection} ${registrationId}`);
+            }
         } catch (error) {
             log.error(error, `[registration.service.ts][updateStatus] Failed to update registration ${registrationId}`);
             throw error;
