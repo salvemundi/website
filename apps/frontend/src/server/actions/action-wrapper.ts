@@ -84,14 +84,15 @@ export interface MemberActionContext {
 }
 
 interface BeheerActionAuditData {
+    action?: EventAction;
     resource?: LogResource;
     before?: AuditMap | null;
     after?: AuditMap | null;
     metadata?: AuditMap | null;
 }
 
-interface BeheerActionAuditConfig {
-    action: EventAction;
+interface BeheerActionAuditConfig<TParsed = unknown, TResult = unknown> {
+    action: EventAction | ((input: TParsed, result: TResult) => EventAction);
     failureAction?: EventAction;
     logValidationFailure?: boolean;
 }
@@ -135,7 +136,7 @@ export interface BeheerActionOptions<TRaw, TParsed, TResult> extends BaseActionO
     feature: BeheerFeature;
     requireLeader?: boolean;
     leaderErrorMessage?: string;
-    audit: BeheerActionAuditConfig | false;
+    audit: BeheerActionAuditConfig<TParsed, TResult> | false;
     handler: (input: TParsed, ctx: BeheerActionContext) => Promise<TResult>;
 }
 
@@ -353,6 +354,7 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
         let resolvedImpersonator: LogImpersonator | null = null;
 
         const setAudit = (data: BeheerActionAuditData): void => {
+            if (data.action !== undefined) auditState.action = data.action;
             if (data.resource !== undefined) auditState.resource = data.resource;
             if (data.before !== undefined) auditState.before = data.before;
             if (data.after !== undefined) auditState.after = data.after;
@@ -464,8 +466,13 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
                 if (isActionFailure(result)) {
                     await logAuditFailure(result.error);
                 } else {
+                    const resolvedAction =
+                        auditState.action ??
+                        (typeof auditConfig.action === 'function'
+                            ? auditConfig.action(validated.data, result)
+                            : auditConfig.action);
                     await logFrontendAction({
-                        action: auditConfig.action,
+                        action: resolvedAction,
                         actor: resolvedActor,
                         impersonatedBy: resolvedImpersonator,
                         resource: auditState.resource ?? defaultResource,
