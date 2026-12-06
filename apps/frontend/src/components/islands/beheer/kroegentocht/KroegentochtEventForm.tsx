@@ -115,14 +115,12 @@ export default function KroegentochtEventForm({ event }: KroegentochtEventFormPr
             uploadData.append('file', file);
 
             try {
-                const result: unknown = await uploadPubCrawlImage(uploadData);
-                if (result && typeof result === 'object') {
-                    const obj = result as { data?: { id?: string }; id?: string };
-                    const fileId = obj.data?.id ?? obj.id;
-                    if (typeof fileId === 'string') {
-                        setFormData((prev) => ({ ...prev, image: fileId }));
-                    }
+                const result = await uploadPubCrawlImage(uploadData);
+                if (!result.success) {
+                    showToast(result.error || 'Upload mislukt', 'error');
+                    return;
                 }
+                setFormData((prev) => ({ ...prev, image: result.data.id }));
                 showToast('Afbeelding succesvol geüpload', 'success');
             } catch (error) {
                 safeConsoleError(
@@ -147,10 +145,14 @@ export default function KroegentochtEventForm({ event }: KroegentochtEventFormPr
         }
         startTransition(async () => {
             try {
-                await upsertPubCrawlEvent({
+                const res = await upsertPubCrawlEvent({
                     ...formData,
                     id: event?.id,
                 });
+                if (!res.success) {
+                    showToast(res.error || 'Fout bij opslaan', 'error');
+                    return;
+                }
                 showToast('Event succesvol opgeslagen', 'success');
                 router.push('/beheer/kroegentocht');
                 router.refresh();

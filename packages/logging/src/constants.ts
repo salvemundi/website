@@ -18,6 +18,8 @@ export const LOG_DOMAINS = [
   'activiteiten',
   'camera',
   'cobo',
+  'intro',
+  'kroegentocht',
   'nda',
   'reis',
   'webshop',

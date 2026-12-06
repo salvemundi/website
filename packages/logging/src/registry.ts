@@ -1228,6 +1228,339 @@ export const EVENT_REGISTRY = {
     'beheer_nda_expiry_checked',
     'Verloopcheck voor NDA-ondertekeningen uitgevoerd'
   ),
+  'intro.confidant.saved': defineEvent(
+    'intro.confidant.saved',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_confidant_saved',
+    'Intro-vertrouwenspersoon opgeslagen'
+  ),
+  'intro.confidant.deleted': defineEvent(
+    'intro.confidant.deleted',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_confidant_deleted',
+    'Intro-vertrouwenspersoon verwijderd'
+  ),
+  'intro.confidant.image_uploaded': defineEvent(
+    'intro.confidant.image_uploaded',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_confidant_image_uploaded',
+    'Foto van intro-vertrouwenspersoon geüpload'
+  ),
+  'intro.gallery.uploaded': defineEvent(
+    'intro.gallery.uploaded',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_gallery_uploaded',
+    'Intro-sfeerfoto geüpload'
+  ),
+  'intro.gallery.updated': defineEvent(
+    'intro.gallery.updated',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_gallery_updated',
+    'Intro-sfeerfoto bijgewerkt'
+  ),
+  'intro.gallery.reordered': defineEvent(
+    'intro.gallery.reordered',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_gallery_reordered',
+    'Volgorde van intro-sfeerfoto\'s gewijzigd'
+  ),
+  'intro.gallery.deleted': defineEvent(
+    'intro.gallery.deleted',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_gallery_deleted',
+    'Intro-sfeerfoto verwijderd'
+  ),
+  'intro.group.created': defineEvent(
+    'intro.group.created',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_group_created',
+    'Intro-groepje aangemaakt'
+  ),
+  'intro.group.updated': defineEvent(
+    'intro.group.updated',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_group_updated',
+    'Intro-groepje bijgewerkt'
+  ),
+  'intro.group.deleted': defineEvent(
+    'intro.group.deleted',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_group_deleted',
+    'Intro-groepje verwijderd'
+  ),
+  'intro.group.leader_added': defineEvent(
+    'intro.group.leader_added',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_group_leader_added',
+    'Intro-ouder gekoppeld aan groepje'
+  ),
+  'intro.group.leader_removed': defineEvent(
+    'intro.group.leader_removed',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_group_leader_removed',
+    'Intro-ouder losgekoppeld van groepje'
+  ),
+  'intro.planning.saved': defineEvent(
+    'intro.planning.saved',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_planning_saved',
+    'Intro-planningitem opgeslagen'
+  ),
+  'intro.planning.deleted': defineEvent(
+    'intro.planning.deleted',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_planning_deleted',
+    'Intro-planningitem verwijderd'
+  ),
+  'intro.planning.image_uploaded': defineEvent(
+    'intro.planning.image_uploaded',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_planning_image_uploaded',
+    'Intro-planningafbeelding geüpload'
+  ),
+  'intro.planning.image_removed': defineEvent(
+    'intro.planning.image_removed',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_planning_image_removed',
+    'Intro-planningafbeelding verwijderd'
+  ),
+  'intro.booklet.uploaded': defineEvent(
+    'intro.booklet.uploaded',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_booklet_uploaded',
+    'Intro-informatieboekje geüpload'
+  ),
+  'intro.booklet.removed': defineEvent(
+    'intro.booklet.removed',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_booklet_removed',
+    'Intro-informatieboekje verwijderd'
+  ),
+  'intro.settings.toggled': defineEvent(
+    'intro.settings.toggled',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_settings_toggled',
+    'Intro-instelling gewijzigd'
+  ),
+  'intro.signup.updated': defineEvent(
+    'intro.signup.updated',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_signup_updated',
+    'Intro-inschrijving bijgewerkt'
+  ),
+  'intro.signup.deleted': defineEvent(
+    'intro.signup.deleted',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_signup_deleted',
+    'Intro-inschrijving verwijderd'
+  ),
+  'intro.parent_signup.updated': defineEvent(
+    'intro.parent_signup.updated',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_parent_signup_updated',
+    'Intro-ouderinschrijving bijgewerkt'
+  ),
+  'intro.parent_signup.deleted': defineEvent(
+    'intro.parent_signup.deleted',
+    'audit',
+    'intro',
+    'warning',
+    'success',
+    'beheer_intro_parent_signup_deleted',
+    'Intro-ouderinschrijving verwijderd'
+  ),
+  'kroegentocht.event.saved': defineEvent(
+    'kroegentocht.event.saved',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_event_saved',
+    'Kroegentocht-evenement opgeslagen'
+  ),
+  'kroegentocht.event.image_uploaded': defineEvent(
+    'kroegentocht.event.image_uploaded',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_event_image_uploaded',
+    'Kroegentocht-afbeelding geüpload'
+  ),
+  'kroegentocht.event.groups_updated': defineEvent(
+    'kroegentocht.event.groups_updated',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_event_groups_updated',
+    'Kroegentocht-groepen bijgewerkt'
+  ),
+  'kroegentocht.signup.created': defineEvent(
+    'kroegentocht.signup.created',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_signup_created',
+    'Handmatige kroegentocht-inschrijving aangemaakt'
+  ),
+  'kroegentocht.signup.updated': defineEvent(
+    'kroegentocht.signup.updated',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_signup_updated',
+    'Kroegentocht-inschrijving bijgewerkt'
+  ),
+  'kroegentocht.signup.deleted': defineEvent(
+    'kroegentocht.signup.deleted',
+    'audit',
+    'kroegentocht',
+    'warning',
+    'success',
+    'beheer_kroegentocht_signup_deleted',
+    'Kroegentocht-inschrijving verwijderd'
+  ),
+  'kroegentocht.signup.distributed': defineEvent(
+    'kroegentocht.signup.distributed',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_signup_distributed',
+    'Kroegentocht-deelnemers verdeeld over groepen'
+  ),
+  'kroegentocht.signup.groups_assigned': defineEvent(
+    'kroegentocht.signup.groups_assigned',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_signup_groups_assigned',
+    'Groepsindeling van kroegentocht opgeslagen'
+  ),
+  'kroegentocht.ticket.checked_in': defineEvent(
+    'kroegentocht.ticket.checked_in',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_ticket_checked_in',
+    'Check-in van kroegentocht-ticket gewijzigd'
+  ),
+  'kroegentocht.ticket.updated': defineEvent(
+    'kroegentocht.ticket.updated',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_ticket_updated',
+    'Kroegentocht-tickets bijgewerkt'
+  ),
+  'kroegentocht.ticket.deleted': defineEvent(
+    'kroegentocht.ticket.deleted',
+    'audit',
+    'kroegentocht',
+    'warning',
+    'success',
+    'beheer_kroegentocht_ticket_deleted',
+    'Kroegentocht-ticket verwijderd'
+  ),
+  'kroegentocht.ticket.email_resent': defineEvent(
+    'kroegentocht.ticket.email_resent',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_ticket_email_resent',
+    'Kroegentocht-tickete-mail opnieuw verzonden'
+  ),
+  'kroegentocht.sheet.synced': defineEvent(
+    'kroegentocht.sheet.synced',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_sheet_synced',
+    'Kroegentocht Google Sheet gesynchroniseerd'
+  ),
+  'kroegentocht.scanner.toggled': defineEvent(
+    'kroegentocht.scanner.toggled',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_scanner_toggled',
+    'Kroegentocht-scanner gewijzigd'
+  ),
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventAction = keyof typeof EVENT_REGISTRY;
