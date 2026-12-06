@@ -1,6 +1,6 @@
 'use client';
 
-import { Search, Download, Mail, Compass } from 'lucide-react';
+import { Search, Download, Mail, Compass, BedDouble } from 'lucide-react';
 import Link from 'next/link';
 import { Button, Group, Paper, Select, TextInput } from '@mantine/core';
 
@@ -81,6 +81,14 @@ export default function ReisFilters({
                         leftSection={<Compass size={14} />}
                     >
                         Activiteiten
+                    </Button>
+                    <Button
+                        component={Link}
+                        href={`/beheer/reis/indeling?tripId=${tripId}`}
+                        size="sm"
+                        leftSection={<BedDouble size={14} />}
+                    >
+                        Indeling
                     </Button>
                     <Button
                         component={Link}

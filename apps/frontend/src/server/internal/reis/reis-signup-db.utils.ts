@@ -3,6 +3,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq, and, desc, ne } from 'drizzle-orm';
 import type { TripSignup, TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
 import { toLocalISOString } from '@/lib/utils/date-utils';
+import { applyStatusGroupRelease } from './reis-group-assignment';
 
 export type TripSignupActivityRow = typeof schema.trip_signup_activities.$inferSelect;
 
@@ -108,7 +109,8 @@ export async function insertTripSignupDb(payload: Partial<TripSignup>): Promise<
 
 export async function updateTripSignupDb(id: number, data: Partial<TripSignup>): Promise<boolean> {
     if (Object.keys(data).length === 0) return true;
-    const result = await db.update(schema.trip_signups).set(data as Partial<typeof schema.trip_signups.$inferInsert>).where(eq(schema.trip_signups.id, id));
+    const payload = applyStatusGroupRelease(data);
+    const result = await db.update(schema.trip_signups).set(payload as Partial<typeof schema.trip_signups.$inferInsert>).where(eq(schema.trip_signups.id, id));
     return result.count > 0;
 }
 

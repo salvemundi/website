@@ -576,6 +576,42 @@ export const EVENT_REGISTRY = {
     'admin_trip_deleted',
     'Reis verwijderd'
   ),
+  'reis.group.created': defineEvent(
+    'reis.group.created',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_created',
+    'Reisgroep (kamer/bus) aangemaakt'
+  ),
+  'reis.group.updated': defineEvent(
+    'reis.group.updated',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_updated',
+    'Reisgroep (kamer/bus) bijgewerkt'
+  ),
+  'reis.group.deleted': defineEvent(
+    'reis.group.deleted',
+    'audit',
+    'reis',
+    'warning',
+    'success',
+    'reis_group_deleted',
+    'Reisgroep (kamer/bus) verwijderd'
+  ),
+  'reis.group.assigned': defineEvent(
+    'reis.group.assigned',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_assigned',
+    'Deelnemer aan kamer/bus toegewezen'
+  ),
   'reis.mail.failed': defineEvent(
     'reis.mail.failed',
     'alert',

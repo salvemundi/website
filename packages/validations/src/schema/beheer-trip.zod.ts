@@ -1,9 +1,19 @@
 import { z } from 'zod';
 import { createSelectSchema } from 'drizzle-zod';
-import { trips as tripsTable, trip_activities as trip_activitiesTable } from '@salvemundi/db/schema';
+import { trips as tripsTable, trip_activities as trip_activitiesTable, trip_groups as trip_groupsTable } from '@salvemundi/db/schema';
 
 const selectTripsSchema = createSelectSchema(tripsTable);
 const selectTripActivitiesSchema = createSelectSchema(trip_activitiesTable);
+const selectTripGroupsSchema = createSelectSchema(trip_groupsTable);
+
+const coerceBoolean = (defaultValue: boolean) =>
+    z.preprocess((value) => {
+        if (value === undefined || value === null) return defaultValue;
+        if (typeof value === 'boolean') return value;
+        if (value === 'true' || value === '1' || value === 'on') return true;
+        if (value === 'false' || value === '0' || value === 'off') return false;
+        return Boolean(value);
+    }, z.boolean());
 
 export const tripSchema = selectTripsSchema.extend({
     id: z.coerce.number().int(),
@@ -47,13 +57,9 @@ export const tripSchema = selectTripsSchema.extend({
         if (typeof value === 'number' || typeof value === 'boolean') return String(value);
         return null;
     }, z.string().nullable().optional()),
-    registration_open: z.preprocess((value) => {
-        if (value === undefined || value === null) return false;
-        if (typeof value === 'boolean') return value;
-        if (value === 'true' || value === '1' || value === 'on') return true;
-        if (value === 'false' || value === '0' || value === 'off') return false;
-        return Boolean(value);
-    }, z.boolean().optional()),
+    registration_open: coerceBoolean(false).optional(),
+    allow_group_selection: coerceBoolean(false).optional(),
+    show_group_members: coerceBoolean(true).optional(),
     max_participants: z.coerce.number().int(),
     base_price: z.coerce.number().nonnegative().optional().nullable(),
     crew_discount: z.coerce.number().nonnegative().optional().nullable(),
@@ -122,3 +128,47 @@ export const tripActivitySchema = selectTripActivitiesSchema.extend({
 
 export type TripActivity = z.infer<typeof tripActivitySchema>;
 export type BeheerTripActivity = TripActivity;
+
+export const TRIP_GROUP_TYPES = ['room', 'bus'] as const;
+export type TripGroupType = typeof TRIP_GROUP_TYPES[number];
+
+export const tripGroupSchema = selectTripGroupsSchema.extend({
+    id: z.coerce.number().int(),
+    trip_id: z.coerce.number().int(),
+    type: z.enum(TRIP_GROUP_TYPES),
+    name: z.string().trim().min(1, 'Naam is verplicht').max(255, 'Naam is te lang'),
+    capacity: z.coerce.number().int().min(1, 'Capaciteit moet minimaal 1 zijn').max(500, 'Capaciteit is te hoog'),
+    notes: z.string().trim().max(2000, 'Notitie is te lang').nullable().optional(),
+    is_locked: coerceBoolean(false),
+    display_order: z.coerce.number().int().min(0).default(0),
+});
+export type TripGroup = z.infer<typeof tripGroupSchema>;
+
+export const createTripGroupSchema = z.object({
+    trip_id: z.coerce.number().int().positive('Ongeldige reis'),
+    type: z.enum(TRIP_GROUP_TYPES),
+    name: z.string().trim().min(1, 'Naam is verplicht').max(255, 'Naam is te lang'),
+    capacity: z.coerce.number().int().min(1, 'Capaciteit moet minimaal 1 zijn').max(500, 'Capaciteit is te hoog'),
+    notes: z.string().trim().max(2000, 'Notitie is te lang').nullable().optional(),
+    is_locked: coerceBoolean(false).default(false),
+    display_order: z.coerce.number().int().min(0).default(0),
+});
+export type CreateTripGroupInput = z.infer<typeof createTripGroupSchema>;
+
+export const updateTripGroupSchema = z.object({
+    id: z.coerce.number().int().positive('Ongeldige groep'),
+    name: z.string().trim().min(1, 'Naam is verplicht').max(255, 'Naam is te lang').optional(),
+    capacity: z.coerce.number().int().min(1, 'Capaciteit moet minimaal 1 zijn').max(500, 'Capaciteit is te hoog').optional(),
+    notes: z.string().trim().max(2000, 'Notitie is te lang').nullable().optional(),
+    is_locked: coerceBoolean(false).optional(),
+    display_order: z.coerce.number().int().min(0).optional(),
+});
+export type UpdateTripGroupInput = z.infer<typeof updateTripGroupSchema>;
+
+export const assignTripGroupSchema = z.object({
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    type: z.enum(TRIP_GROUP_TYPES),
+    groupId: z.coerce.number().int().positive().nullable(),
+});
+export type AssignTripGroupInput = z.infer<typeof assignTripGroupSchema>;

@@ -97,6 +97,8 @@ export default function ReisForm({
     const [registrationOpen, setRegistrationOpen] = useState(false);
     const [allowFinalPayments, setAllowFinalPayments] = useState(false);
     const [allowDepositPayments, setAllowDepositPayments] = useState(false);
+    const [allowGroupSelection, setAllowGroupSelection] = useState(false);
+    const [showGroupMembers, setShowGroupMembers] = useState(true);
     const [isBusTrip, setIsBusTrip] = useState(false);
     const [startDate, setStartDate] = useState<string | null>(() => {
         const d = (editingTrip?.start_date as string) || (state?.initialData?.start_date as string);
@@ -132,6 +134,8 @@ export default function ReisForm({
             setRegistrationOpen(!!editingTrip.registration_open);
             setAllowFinalPayments(!!editingTrip.allow_final_payments);
             setAllowDepositPayments(!!editingTrip.allow_deposit_payments);
+            setAllowGroupSelection(!!editingTrip.allow_group_selection);
+            setShowGroupMembers(editingTrip.show_group_members ?? true);
             setIsBusTrip(!!editingTrip.is_bus_trip);
         }
 
@@ -140,6 +144,12 @@ export default function ReisForm({
             setRegistrationOpen(d.registration_open === 'on' || d.registration_open === 'true' || d.registration_open === true);
             setAllowFinalPayments(d.allow_final_payments === 'on' || d.allow_final_payments === 'true' || d.allow_final_payments === true);
             setAllowDepositPayments(d.allow_deposit_payments === 'on' || d.allow_deposit_payments === 'true' || d.allow_deposit_payments === true);
+            setAllowGroupSelection(d.allow_group_selection === 'on' || d.allow_group_selection === 'true' || d.allow_group_selection === true);
+            setShowGroupMembers(
+                d.show_group_members === undefined
+                    ? true
+                    : d.show_group_members === 'on' || d.show_group_members === 'true' || d.show_group_members === true
+            );
             setIsBusTrip(d.is_bus_trip === 'on' || d.is_bus_trip === 'true' || d.is_bus_trip === true);
         }
     }, [editingTrip, state]);
@@ -193,6 +203,8 @@ export default function ReisForm({
                 <TextInput display="none" name="registration_open" value={registrationOpen ? 'on' : 'off'} readOnly />
                 <TextInput display="none" name="allow_final_payments" value={allowFinalPayments ? 'on' : 'off'} readOnly />
                 <TextInput display="none" name="allow_deposit_payments" value={allowDepositPayments ? 'on' : 'off'} readOnly />
+                <TextInput display="none" name="allow_group_selection" value={allowGroupSelection ? 'on' : 'off'} readOnly />
+                <TextInput display="none" name="show_group_members" value={showGroupMembers ? 'on' : 'off'} readOnly />
                 <TextInput display="none" name="is_bus_trip" value={isBusTrip ? 'on' : 'off'} readOnly />
                 <TextInput display="none" name="existing_image_id" value={existingImageId || ''} readOnly />
 
@@ -375,6 +387,10 @@ export default function ReisForm({
                             setAllowFinalPayments={setAllowFinalPayments}
                             allowDepositPayments={allowDepositPayments}
                             setAllowDepositPayments={setAllowDepositPayments}
+                            allowGroupSelection={allowGroupSelection}
+                            setAllowGroupSelection={setAllowGroupSelection}
+                            showGroupMembers={showGroupMembers}
+                            setShowGroupMembers={setShowGroupMembers}
                             isBusTrip={isBusTrip}
                             setIsBusTrip={setIsBusTrip}
                             registrationStartDate={editingTrip?.registration_start_date}

@@ -56,6 +56,11 @@ function parseTripFormData(rawData: Record<string, FormDataEntryValue>, newImage
         is_bus_trip: rawData.is_bus_trip === 'on' || rawData.is_bus_trip === 'true',
         allow_final_payments: rawData.allow_final_payments === 'on' || rawData.allow_final_payments === 'true',
         allow_deposit_payments: rawData.allow_deposit_payments === 'on' || rawData.allow_deposit_payments === 'true',
+        allow_group_selection: rawData.allow_group_selection === 'on' || rawData.allow_group_selection === 'true',
+        show_group_members:
+            'show_group_members' in rawData
+                ? rawData.show_group_members === 'on' || rawData.show_group_members === 'true'
+                : true,
         max_participants: parseInt(rawData.max_participants as string) || 0,
         max_crew: parseInt(rawData.max_crew as string) || null,
         base_price: parseFloat(rawData.base_price as string) || 0,
@@ -118,6 +123,7 @@ const executeCreateTrip = withBeheerAction<FormData, FormData, CreateTripResult>
         revalidatePath('/beheer/reis');
         revalidatePath('/beheer/reis/instellingen');
         revalidatePath('/beheer/reis/activiteiten');
+        revalidatePath('/beheer/reis/indeling');
         revalidatePath('/reis');
 
         return { success: true, id: newId };
@@ -180,6 +186,8 @@ const executeUpdateTrip = withBeheerAction<FormData, FormData, UpdateTripResult>
                     is_bus_trip: existing.is_bus_trip,
                     allow_final_payments: existing.allow_final_payments,
                     allow_deposit_payments: existing.allow_deposit_payments,
+                    allow_group_selection: existing.allow_group_selection,
+                    show_group_members: existing.show_group_members,
                     max_participants: existing.max_participants,
                     max_crew: existing.max_crew,
                     base_price: existing.base_price,
@@ -197,6 +205,7 @@ const executeUpdateTrip = withBeheerAction<FormData, FormData, UpdateTripResult>
         revalidatePath('/beheer/reis');
         revalidatePath('/beheer/reis/instellingen');
         revalidatePath('/beheer/reis/activiteiten');
+        revalidatePath('/beheer/reis/indeling');
         revalidatePath('/reis');
 
         return { success: true };
