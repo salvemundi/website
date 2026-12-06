@@ -922,6 +922,168 @@ export const EVENT_REGISTRY = {
     'infra_redis_circuit_opened',
     'Redis circuit breaker geopend'
   ),
+  'cobo.event.created': defineEvent(
+    'cobo.event.created',
+    'audit',
+    'cobo',
+    'info',
+    'success',
+    'beheer_cobo_event_created',
+    'CoBo-evenement aangemaakt'
+  ),
+  'cobo.event.updated': defineEvent(
+    'cobo.event.updated',
+    'audit',
+    'cobo',
+    'info',
+    'success',
+    'beheer_cobo_event_updated',
+    'CoBo-evenement bijgewerkt'
+  ),
+  'cobo.preference.updated': defineEvent(
+    'cobo.preference.updated',
+    'audit',
+    'cobo',
+    'info',
+    'success',
+    'beheer_cobo_preference_updated',
+    'CoBo-voorkeuren bestuurslid bijgewerkt'
+  ),
+  'cobo.guest_board.added': defineEvent(
+    'cobo.guest_board.added',
+    'audit',
+    'cobo',
+    'info',
+    'success',
+    'beheer_cobo_guest_board_added',
+    'Gastbestuur toegevoegd aan CoBo'
+  ),
+  'cobo.guest_board.status_updated': defineEvent(
+    'cobo.guest_board.status_updated',
+    'audit',
+    'cobo',
+    'info',
+    'success',
+    'beheer_cobo_guest_board_status_updated',
+    'Status van CoBo-gastbestuur bijgewerkt'
+  ),
+  'cobo.guest_board.reordered': defineEvent(
+    'cobo.guest_board.reordered',
+    'audit',
+    'cobo',
+    'info',
+    'success',
+    'beheer_cobo_guest_board_reordered',
+    'Volgorde van CoBo-gastbesturen gewijzigd'
+  ),
+  'cobo.guest_board.deleted': defineEvent(
+    'cobo.guest_board.deleted',
+    'audit',
+    'cobo',
+    'warning',
+    'success',
+    'beheer_cobo_guest_board_deleted',
+    'Gastbestuur verwijderd uit CoBo'
+  ),
+  'finance.coupon.created': defineEvent(
+    'finance.coupon.created',
+    'audit',
+    'finance',
+    'info',
+    'success',
+    'beheer_coupon_created',
+    'Kortingscode aangemaakt'
+  ),
+  'finance.coupon.deleted': defineEvent(
+    'finance.coupon.deleted',
+    'audit',
+    'finance',
+    'warning',
+    'success',
+    'beheer_coupon_deleted',
+    'Kortingscode verwijderd'
+  ),
+  'finance.coupon.toggled': defineEvent(
+    'finance.coupon.toggled',
+    'audit',
+    'finance',
+    'info',
+    'success',
+    'beheer_coupon_toggled',
+    'Status van kortingscode gewijzigd'
+  ),
+  'webshop.media.uploaded': defineEvent(
+    'webshop.media.uploaded',
+    'audit',
+    'webshop',
+    'info',
+    'success',
+    'beheer_webshop_media_uploaded',
+    'Webshop-afbeelding geüpload'
+  ),
+  'systeem.automation.toggled': defineEvent(
+    'systeem.automation.toggled',
+    'audit',
+    'systeem',
+    'info',
+    'success',
+    'beheer_automation_toggled',
+    'Automatisering-instelling gewijzigd'
+  ),
+  'systeem.alert.acknowledged': defineEvent(
+    'systeem.alert.acknowledged',
+    'audit',
+    'systeem',
+    'info',
+    'success',
+    'beheer_alert_acknowledged',
+    'Melding gemarkeerd als gezien'
+  ),
+  'systeem.alert.resolved': defineEvent(
+    'systeem.alert.resolved',
+    'audit',
+    'systeem',
+    'info',
+    'success',
+    'beheer_alert_resolved',
+    'Melding opgelost'
+  ),
+  'systeem.alert.resolved_all': defineEvent(
+    'systeem.alert.resolved_all',
+    'audit',
+    'systeem',
+    'info',
+    'success',
+    'beheer_alert_resolved_all',
+    'Alle openstaande meldingen opgelost'
+  ),
+  'sync.job.triggered': defineEvent(
+    'sync.job.triggered',
+    'audit',
+    'sync',
+    'info',
+    'success',
+    'beheer_sync_job_triggered',
+    'Azure-synchronisatie handmatig gestart'
+  ),
+  'sync.job.stopped': defineEvent(
+    'sync.job.stopped',
+    'audit',
+    'sync',
+    'warning',
+    'success',
+    'beheer_sync_job_stopped',
+    'Azure-synchronisatie gestopt'
+  ),
+  'sync.job.reset': defineEvent(
+    'sync.job.reset',
+    'audit',
+    'sync',
+    'warning',
+    'success',
+    'beheer_sync_job_reset',
+    'Azure-synchronisatiestatus gereset'
+  ),
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventAction = keyof typeof EVENT_REGISTRY;
