@@ -10,6 +10,7 @@ import ReisVisibilityToggle from '@/components/islands/beheer/reis/ReisVisibilit
 import { getReisSiteSettings } from '@/server/actions/events/reis/reis-public.actions';
 import { getBeheerTrips, getBeheerTripById } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import { getTripSignups, getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
+import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
 import { getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
 import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
@@ -52,10 +53,11 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
         return { success: false as const, error: 'Reis niet gevonden', notFound: true as const };
     }
 
-    const [signups, allSignupSelections, allTripActivities] = await Promise.all([
+    const [signups, allSignupSelections, allTripActivities, tripGroups] = await Promise.all([
         getTripSignups(activeTrip.id),
         getTripSignupActivitiesAction(activeTrip.id),
-        getTripActivities(activeTrip.id)
+        getTripActivities(activeTrip.id),
+        getTripGroupsAction(activeTrip.id)
     ]);
 
     const activitiesMap = groupActivitiesBySignup(signups, allSignupSelections);
@@ -77,6 +79,7 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
         activeTripId,
         signups,
         allTripActivities,
+        tripGroups,
         activitiesMap,
         stats,
         noTrips: false as const
@@ -132,6 +135,7 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
         activeTripId,
         signups,
         allTripActivities,
+        tripGroups,
         activitiesMap,
         stats
     } = data;
@@ -185,6 +189,7 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
                     initialSignups={signups}
                     initialSignupActivities={activitiesMap}
                     allTripActivities={allTripActivities}
+                    tripGroups={tripGroups}
                 />
             </Stack>
         </Container>

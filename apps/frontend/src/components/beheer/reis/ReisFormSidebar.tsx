@@ -34,6 +34,10 @@ interface ReisFormSidebarProps {
     setAllowFinalPayments: (allow: boolean) => void;
     allowDepositPayments: boolean;
     setAllowDepositPayments: (allow: boolean) => void;
+    allowGroupSelection: boolean;
+    setAllowGroupSelection: (allow: boolean) => void;
+    showGroupMembers: boolean;
+    setShowGroupMembers: (show: boolean) => void;
     isBusTrip: boolean;
     setIsBusTrip: (isBus: boolean) => void;
     registrationStartDate?: string | null;
@@ -52,6 +56,10 @@ export default function ReisFormSidebar({
     setAllowFinalPayments,
     allowDepositPayments,
     setAllowDepositPayments,
+    allowGroupSelection,
+    setAllowGroupSelection,
+    showGroupMembers,
+    setShowGroupMembers,
     isBusTrip,
     setIsBusTrip,
     registrationStartDate
@@ -199,6 +207,22 @@ export default function ReisFormSidebar({
                             checked={isBusTrip}
                             onChange={(e) => setIsBusTrip(e.currentTarget.checked)}
                             label="Busreis (Rijbewijs)"
+                        />
+                    </Paper>
+
+                    <Paper withBorder p="sm">
+                        <Checkbox
+                            checked={allowGroupSelection}
+                            onChange={(e) => setAllowGroupSelection(e.currentTarget.checked)}
+                            label="Kamer-/buskeuze open voor deelnemers"
+                        />
+                    </Paper>
+
+                    <Paper withBorder p="sm">
+                        <Checkbox
+                            checked={showGroupMembers}
+                            onChange={(e) => setShowGroupMembers(e.currentTarget.checked)}
+                            label="Toon namen van kamer-/busgenoten"
                         />
                     </Paper>
                 </Stack>
