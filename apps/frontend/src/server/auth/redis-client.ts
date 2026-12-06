@@ -1,9 +1,15 @@
 import { Redis } from "ioredis";
 import { logInfo, logWarn } from '@/server/utils/logger';
+import { dispatchServerTelemetryEvent } from '@/server/utils/error-telemetry';
 
 const REDIS_CONNECT_TIMEOUT_MS = 5000;
+const REDIS_KEEP_ALIVE_MS = 30_000;
 const REDIS_CIRCUIT_COOLDOWN_MS = 15_000;
 const REDIS_LOG_THROTTLE_MS = 30_000;
+const REDIS_ALERT_FAILURE_THRESHOLD = 3;
+const REDIS_ALERT_MIN_OUTAGE_MS = 2_000;
+const REDIS_ALERT_WINDOW_MS = 60_000;
+const REDIS_ALERT_FINGERPRINT = 'infra:redis:circuit_opened:session_cache';
 
 function resolveRedisUrl(): string | undefined {
     const directUrl = process.env.REDIS_URL;
@@ -25,6 +31,10 @@ let connectPromise: Promise<void> | null = null;
 let unavailableUntil = 0;
 let wasUnavailable = false;
 let lastWarnAt = 0;
+let consecutiveFailures = 0;
+let firstFailureAt = 0;
+let lastFailureAt = 0;
+let circuitAlertSent = false;
 
 function logThrottledRedisWarn(context: string, reason: string): void {
     const now = Date.now();
@@ -35,10 +45,57 @@ function logThrottledRedisWarn(context: string, reason: string): void {
     logWarn(`${context} ${reason}`);
 }
 
+function dispatchRedisCircuitOpenedAlert(context: string, reason: string, outageDurationMs: number): void {
+    const shortReason = reason.length > 200 ? `${reason.slice(0, 200)}…` : reason;
+
+    void dispatchServerTelemetryEvent({
+        action: 'infra.redis.circuit_opened',
+        stream: 'alert',
+        domain: 'infra',
+        severity: 'critical',
+        outcome: 'failure',
+        actorType: 'system',
+        actorLabel: 'Redis Client',
+        resourceType: 'redis',
+        resourceId: 'session_cache',
+        resourceLabel: 'Redis Session Cache',
+        fingerprint: REDIS_ALERT_FINGERPRINT,
+        summary: `Redis circuit breaker geopend (${context}): ${shortReason}`,
+        errorMessage: reason,
+        metadata: {
+            context,
+            consecutive_failures: consecutiveFailures,
+            outage_duration_ms: outageDurationMs,
+            cooldown_ms: REDIS_CIRCUIT_COOLDOWN_MS,
+        },
+    }).catch(() => undefined);
+}
+
 export function markRedisUnavailable(reason: string, context = '[redis-client.ts]'): void {
-    unavailableUntil = Date.now() + REDIS_CIRCUIT_COOLDOWN_MS;
+    const now = Date.now();
+    unavailableUntil = now + REDIS_CIRCUIT_COOLDOWN_MS;
     wasUnavailable = true;
+
+    if (lastFailureAt === 0 || now - lastFailureAt > REDIS_ALERT_WINDOW_MS) {
+        consecutiveFailures = 1;
+        firstFailureAt = now;
+        circuitAlertSent = false;
+    } else {
+        consecutiveFailures += 1;
+    }
+    lastFailureAt = now;
+
     logThrottledRedisWarn(context, `Redis unavailable (fast-fail for ${REDIS_CIRCUIT_COOLDOWN_MS / 1000}s): ${reason}`);
+
+    const outageDurationMs = now - firstFailureAt;
+    if (
+        !circuitAlertSent &&
+        consecutiveFailures >= REDIS_ALERT_FAILURE_THRESHOLD &&
+        outageDurationMs >= REDIS_ALERT_MIN_OUTAGE_MS
+    ) {
+        circuitAlertSent = true;
+        dispatchRedisCircuitOpenedAlert(context, reason, outageDurationMs);
+    }
 }
 
 function isCircuitOpen(): boolean {
@@ -57,6 +114,7 @@ function ensureRedisClient(): Redis | null {
         maxRetriesPerRequest: 1,
         enableOfflineQueue: false,
         connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+        keepAlive: REDIS_KEEP_ALIVE_MS,
         lazyConnect: true,
         retryStrategy: (times) => Math.min(times * 500, 5000),
     });
@@ -68,6 +126,10 @@ function ensureRedisClient(): Redis | null {
         unavailableUntil = 0;
         wasUnavailable = false;
         lastWarnAt = 0;
+        consecutiveFailures = 0;
+        firstFailureAt = 0;
+        lastFailureAt = 0;
+        circuitAlertSent = false;
     });
 
     client.on('error', (error: Error) => {
