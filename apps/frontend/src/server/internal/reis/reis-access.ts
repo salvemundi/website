@@ -1,20 +1,14 @@
 import 'server-only';
-import { timingSafeEqual } from 'node:crypto';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import { fetchTripSignupByIdDb } from '@/server/internal/reis/reis-signup-db.utils';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { tokensMatchConstantTime } from '@/server/security/token-compare';
+
+export { tokensMatchConstantTime };
 
 export type ValidateTripSignupAccessResult =
     | { authorized: true; signup: TripSignup; viaToken: boolean }
     | { authorized: false; error: string; signup?: undefined };
-
-export function tokensMatchConstantTime(expected: string | null | undefined, provided: string | undefined): boolean {
-    if (!expected || !provided) return false;
-    const expectedBuf = Buffer.from(expected, 'utf8');
-    const providedBuf = Buffer.from(provided, 'utf8');
-    if (expectedBuf.length !== providedBuf.length) return false;
-    return timingSafeEqual(expectedBuf, providedBuf);
-}
 
 export async function validateTripSignupAccess(
     signupId: number,

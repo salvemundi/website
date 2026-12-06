@@ -13,6 +13,7 @@ interface StatusFailedProps {
 }
 
 export default function StatusFailed({ signupData, isMembership, isTrip }: StatusFailedProps) {
+    const isUnauthorized = signupData?.errorType === 'unauthorized';
     const isCanceled = signupData?.errorType === 'canceled';
     const isExpired = signupData?.errorType === 'expired';
 
@@ -30,14 +31,20 @@ export default function StatusFailed({ signupData, isMembership, isTrip }: Statu
 
             <Stack gap="xs" align="center">
                 <Title order={2} fz={{ base: '2rem', md: '2.5rem' }}>
-                    Betaling <Text span c="error" inherit>{isCanceled ? 'gecanceld' : isExpired ? 'verlopen' : 'mislukt'}</Text>
+                    {isUnauthorized ? (
+                        <>Geen <Text span c="error" inherit>toegang</Text></>
+                    ) : (
+                        <>Betaling <Text span c="error" inherit>{isCanceled ? 'gecanceld' : isExpired ? 'verlopen' : 'mislukt'}</Text></>
+                    )}
                 </Title>
                 <Text size="lg" c="dimmed" maw={460}>
-                    {isCanceled
-                        ? 'Je hebt de betaling afgebroken. Geen zorgen, je gegevens zijn nog niet verwerkt.'
-                        : isExpired
-                            ? 'De betaalsessie is verlopen. Probeer het opnieuw om je aanmelding te voltooien.'
-                            : 'Helaas is je betaling niet gelukt. Probeer het opnieuw of neem contact op als dit probleem blijft optreden.'}
+                    {isUnauthorized
+                        ? 'Je hebt geen toegang tot deze bevestiging. Open de volledige link uit je bevestigingsmail of log in met het account waarmee je je hebt aangemeld.'
+                        : isCanceled
+                            ? 'Je hebt de betaling afgebroken. Geen zorgen, je gegevens zijn nog niet verwerkt.'
+                            : isExpired
+                                ? 'De betaalsessie is verlopen. Probeer het opnieuw om je aanmelding te voltooien.'
+                                : 'Helaas is je betaling niet gelukt. Probeer het opnieuw of neem contact op als dit probleem blijft optreden.'}
                 </Text>
             </Stack>
 

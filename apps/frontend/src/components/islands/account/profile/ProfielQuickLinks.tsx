@@ -1,6 +1,6 @@
 'use client';
 
-import { CreditCard, MessageCircle, Briefcase, FileSignature, Users, Pizza, Camera } from 'lucide-react';
+import { CreditCard, MessageCircle, Briefcase, FileSignature, Users, Pizza, Camera, Ticket } from 'lucide-react';
 import { SimpleGrid } from '@mantine/core';
 import { Tile, QuickLink } from './ProfielUI';
 import { isActiveMember } from '@salvemundi/validations';
@@ -18,6 +18,11 @@ export default function ProfielQuickLinks({ user = {} }: ProfielQuickLinksProps)
     return (
         <Tile title="Snelle links">
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                <QuickLink
+                    label="Mijn tickets"
+                    icon={<Ticket size={22} />}
+                    href="/profiel/tickets"
+                />
                 <QuickLink
                     label="Lidmaatschap"
                     icon={<CreditCard size={22} />}

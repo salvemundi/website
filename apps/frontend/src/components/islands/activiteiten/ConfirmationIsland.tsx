@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { toPng } from 'html-to-image';
 import { getSignupStatus, type PaymentStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
 import StatusLoading from './confirmation/StatusLoading';
 import StatusPaidMembership from './confirmation/StatusPaidMembership';
@@ -17,7 +16,7 @@ interface ConfirmationIslandProps {
 }
 
 export interface SignupData {
-    errorType?: 'canceled' | 'failed' | 'expired' | 'timeout';
+    errorType?: 'canceled' | 'failed' | 'expired' | 'timeout' | 'unauthorized';
     amount_tickets?: number;
     tickets?: Array<{ qr_token: string | null }>;
     qr_token?: string | null;
@@ -41,7 +40,7 @@ export default function ConfirmationIsland({
     const [retryCount, setRetryCount] = useState(0);
 
     useEffect(() => {
-        if (status === 'paid' || status === 'failed') return;
+        if (status === 'paid' || status === 'failed' || status === 'unauthorized' || status === 'error') return;
 
         const checkStatus = async () => {
             try {
@@ -52,6 +51,8 @@ export default function ConfirmationIsland({
                     setIsMembership(!!res.isMembership);
                     setIsTrip(!!res.isTrip);
                     setStatus('paid');
+                } else if (res.status === 'unauthorized' || res.status === 'error') {
+                    setStatus(res.status);
                 } else if (res.status === 'canceled') {
                     setStatus('failed');
                     setIsMembership(!!res.isMembership);
@@ -97,28 +98,6 @@ export default function ConfirmationIsland({
         }
     }, [status, signupData, isMembership, isTrip]);
 
-    const downloadTicket = (elementId: string, ticketName: string) => {
-        const element = document.getElementById(elementId);
-        if (!element) return;
-
-        void (async () => {
-            try {
-                const dataUrl = await toPng(element, {
-                    quality: 0.95,
-                    backgroundColor: 'var(--mantine-color-darkBase-filled)',
-                    style: { borderRadius: '0' }
-                });
-
-                const link = document.createElement('a');
-                link.download = `Ticket-${ticketName.replace(/\s+/g, '-')}-${Date.now()}.png`;
-                link.href = dataUrl;
-                link.click();
-            } catch (error) {
-                safeConsoleError('[ConfirmationIsland.tsx][ConfirmationIsland] ', error);
-            }
-        })();
-    };
-
     const renderContent = () => {
         if (status === 'loading') {
             return <StatusLoading />;
@@ -133,15 +112,18 @@ export default function ConfirmationIsland({
                 <StatusPaidActivity
                     signupData={signupData}
                     isLoggedIn={isLoggedIn}
-                    downloadTicket={downloadTicket}
                 />
             );
         }
 
-        if (status === 'failed') {
+        if (status === 'failed' || status === 'unauthorized' || status === 'error') {
             return (
                 <StatusFailed
-                    signupData={signupData}
+                    signupData={
+                        status === 'unauthorized'
+                            ? { ...signupData, errorType: 'unauthorized' }
+                            : signupData
+                    }
                     isMembership={isMembership}
                     isTrip={isTrip}
                 />

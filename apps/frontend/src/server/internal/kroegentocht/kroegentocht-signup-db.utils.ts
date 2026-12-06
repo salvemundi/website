@@ -1,30 +1,77 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, desc, asc, sql } from 'drizzle-orm';
+import { eq, desc, asc, sql, inArray } from 'drizzle-orm';
 import { pubCrawlSignupSchema, enrichedPubCrawlSignupSchema, type PubCrawlSignup, type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { type EnrichedPubCrawlSignup } from './kroegentocht-types';
 import { safeConsoleError } from '@/server/utils/logger';
+
+function parseParticipants(nameInitials: unknown, context: string): { name: string; initial: string }[] {
+    if (!nameInitials) return [];
+    if (Array.isArray(nameInitials)) {
+        return nameInitials as { name: string; initial: string }[];
+    }
+    if (typeof nameInitials === 'string') {
+        try {
+            const parsed = JSON.parse(nameInitials) as unknown;
+            return Array.isArray(parsed)
+                ? (parsed as { name: string; initial: string }[])
+                : [parsed as { name: string; initial: string }];
+        } catch (error) {
+            safeConsoleError(`[signup-db.utils.ts][${context}] Error parsing name_initials:`, error);
+            return [];
+        }
+    }
+    if (typeof nameInitials === 'object') {
+        return [nameInitials as { name: string; initial: string }];
+    }
+    return [];
+}
+
+function mapPubCrawlTickets(
+    ticketRows: (typeof schema.pub_crawl_tickets.$inferSelect)[],
+    participants: { name: string; initial: string }[]
+): PubCrawlTicket[] {
+    return ticketRows.map((t, i) => {
+        const p = participants.find((_, idx) => idx === i);
+        return {
+            id: Number(t.id),
+            signup_id: t.signup_id ?? 0,
+            qr_token: t.qr_token || '',
+            checked_in: !!t.checked_in,
+            checked_in_at: t.checked_in_at ? String(t.checked_in_at) : null,
+            created_at: t.created_at ? String(t.created_at) : null,
+            updated_at: t.updated_at ? String(t.updated_at) : null,
+            name: p?.name || t.name || '',
+            initial: p?.initial || t.initial || '',
+        };
+    });
+}
+
+async function toEnrichedPubCrawlSignup(
+    signup: typeof schema.pub_crawl_signups.$inferSelect,
+    event: typeof schema.pub_crawl_events.$inferSelect,
+    tickets: PubCrawlTicket[]
+): Promise<EnrichedPubCrawlSignup> {
+    const { toLocalISOString } = await import('@/lib/utils/date-utils');
+    return enrichedPubCrawlSignupSchema.parse({
+        ...signup,
+        id: Number(signup.id),
+        pub_crawl_event_id: {
+            id: event.id,
+            name: event.name,
+            date: event.date ? toLocalISOString(event.date) : undefined,
+            description: event.description ?? undefined,
+            image: event.image ?? undefined
+        },
+        tickets
+    });
+}
 
 export async function fetchPubCrawlSignupsDb(eventId: number): Promise<(PubCrawlSignup & { participants: { name: string, initial: string }[] })[]> {
     const rows = await db.select().from(schema.pub_crawl_signups).where(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId)).orderBy(desc(schema.pub_crawl_signups.id)).limit(1000);
 
     return rows.map(raw => {
-        let participants: { name: string, initial: string }[] = [];
-
-        if (raw.name_initials) {
-            if (Array.isArray(raw.name_initials)) {
-                participants = raw.name_initials as { name: string, initial: string }[];
-            } else if (typeof raw.name_initials === 'string') {
-                try {
-                    const parsed = JSON.parse(raw.name_initials) as unknown;
-                    participants = Array.isArray(parsed) ? (parsed as { name: string, initial: string }[]) : [(parsed as { name: string, initial: string })];
-                } catch (error) {
-                    safeConsoleError('[signup-db.utils.ts][fetchPubCrawlSignupsDb] JSON parse error', error);
-                }
-            } else if (typeof raw.name_initials === 'object') {
-                participants = [(raw.name_initials as { name: string, initial: string })];
-            }
-        }
+        const participants = parseParticipants(raw.name_initials, 'fetchPubCrawlSignupsDb');
 
         const parsedSignup = pubCrawlSignupSchema.safeParse({
             ...raw,
@@ -73,51 +120,10 @@ export async function fetchPubCrawlSignupByIdDb(signupId: number): Promise<Enric
     const event = rows[0].e;
     
     const ticketRows = await db.select().from(schema.pub_crawl_tickets).where(eq(schema.pub_crawl_tickets.signup_id, Number(signup.id))).orderBy(asc(schema.pub_crawl_tickets.id));
+    const participants = parseParticipants(signup.name_initials, 'fetchPubCrawlSignupByIdDb');
+    const tickets = mapPubCrawlTickets(ticketRows, participants);
 
-    let participants: { name: string, initial: string }[] = [];
-    if (signup.name_initials) {
-        if (Array.isArray(signup.name_initials)) {
-            participants = signup.name_initials as { name: string, initial: string }[];
-        } else if (typeof signup.name_initials === 'string') {
-            try {
-                const parsed = JSON.parse(signup.name_initials) as unknown;
-                participants = Array.isArray(parsed) ? (parsed as { name: string, initial: string }[]) : [(parsed as { name: string, initial: string })];
-            } catch (error) {
-                safeConsoleError('[signup-db.utils.ts][fetchPubCrawlSignupByIdDb] Error parsing name_initials:', error);
-            }
-        } else if (typeof signup.name_initials === 'object') {
-            participants = [(signup.name_initials as { name: string, initial: string })];
-        }
-    }
-
-    const tickets: PubCrawlTicket[] = ticketRows.map((t, i) => {
-        const p = participants.find((_, idx) => idx === i);
-        return {
-            id: Number(t.id),
-            signup_id: t.signup_id ?? 0,
-            qr_token: t.qr_token || '',
-            checked_in: !!t.checked_in,
-            checked_in_at: t.checked_in_at ? String(t.checked_in_at) : null,
-            created_at: t.created_at ? String(t.created_at) : null,
-            updated_at: t.updated_at ? String(t.updated_at) : null,
-            name: p?.name || t.name || '',
-            initial: p?.initial || t.initial || ''
-        };
-    });
-
-    const { toLocalISOString } = await import('@/lib/utils/date-utils');
-    return enrichedPubCrawlSignupSchema.parse({
-        ...signup,
-        id: Number(signup.id),
-        pub_crawl_event_id: {
-            id: event.id,
-            name: event.name,
-            date: event.date ? toLocalISOString(event.date) : undefined,
-            description: event.description ?? undefined,
-            image: event.image ?? undefined
-        },
-        tickets
-    });
+    return toEnrichedPubCrawlSignup(signup, event, tickets);
 }
 
 export async function fetchUserPubCrawlSignupsDb(email: string): Promise<EnrichedPubCrawlSignup[]> {
@@ -129,17 +135,31 @@ export async function fetchUserPubCrawlSignupsDb(email: string): Promise<Enriche
       .where(sql`LOWER(${schema.pub_crawl_signups.email}) = LOWER(${email})`)
       .orderBy(desc(schema.pub_crawl_signups.created_at));
 
-    const { toLocalISOString } = await import('@/lib/utils/date-utils');
-    return rows.map(row => enrichedPubCrawlSignupSchema.parse({
-        ...row.s,
-        id: Number(row.s.id),
-        pub_crawl_event_id: {
-            id: row.e.id,
-            name: row.e.name,
-            date: row.e.date ? toLocalISOString(row.e.date) : undefined,
-            description: row.e.description ?? undefined,
-            image: row.e.image ?? undefined
+    if (rows.length === 0) return [];
+
+    const signupIds = rows.map(row => Number(row.s.id));
+    const allTicketRows = await db
+        .select()
+        .from(schema.pub_crawl_tickets)
+        .where(inArray(schema.pub_crawl_tickets.signup_id, signupIds))
+        .orderBy(asc(schema.pub_crawl_tickets.id));
+
+    const ticketsBySignupId = new Map<number, (typeof schema.pub_crawl_tickets.$inferSelect)[]>();
+    for (const ticketRow of allTicketRows) {
+        const sid = Number(ticketRow.signup_id);
+        const list = ticketsBySignupId.get(sid);
+        if (list) {
+            list.push(ticketRow);
+        } else {
+            ticketsBySignupId.set(sid, [ticketRow]);
         }
+    }
+
+    return Promise.all(rows.map(row => {
+        const signupId = Number(row.s.id);
+        const participants = parseParticipants(row.s.name_initials, 'fetchUserPubCrawlSignupsDb');
+        const tickets = mapPubCrawlTickets(ticketsBySignupId.get(signupId) ?? [], participants);
+        return toEnrichedPubCrawlSignup(row.s, row.e, tickets);
     }));
 }
 

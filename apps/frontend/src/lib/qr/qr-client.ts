@@ -1,5 +1,6 @@
 'use client';
 
+import { BRAND_COLORS } from '@/lib/config/theme';
 import { OWL_CROP_RATIO, buildSalveMundiQr, findOpaqueBounds, svgToDataUri, type LogoRgba } from './qr-render';
 
 export const QR_LOGO_SOURCES = {
@@ -65,4 +66,78 @@ export function loadPreparedLogo(src: string): Promise<LogoRgba> {
 export async function generateTicketQrSvgDataUri(value: string, size = 400): Promise<string> {
     const logo = await loadPreparedLogo(QR_LOGO_SOURCES.kleur);
     return svgToDataUri(buildSalveMundiQr(value, logo, { size }).svg);
+}
+
+export interface TicketQrDownloadOptions {
+    qrToken: string;
+    title: string;
+    subtitle?: string;
+    fileName?: string;
+}
+
+function sanitizeFileName(name: string): string {
+    return name
+        .trim()
+        .replace(/[^a-zA-Z0-9\s_-]/g, '')
+        .replace(/\s+/g, '-')
+        .slice(0, 80) || 'Salve-Mundi-Ticket';
+}
+
+export async function downloadTicketQrPng({
+    qrToken,
+    title,
+    subtitle,
+    fileName,
+}: TicketQrDownloadOptions): Promise<void> {
+    if (!qrToken) return;
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas niet beschikbaar');
+
+    const width = 600;
+    const height = 800;
+    canvas.width = width;
+    canvas.height = height;
+
+    // Solid white background ensures dark-mode galleries keep a scan-safe quiet zone
+    ctx.fillStyle = BRAND_COLORS.lightSurface;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = BRAND_COLORS.purple;
+    ctx.fillRect(0, 0, width, 120);
+
+    ctx.fillStyle = BRAND_COLORS.lightSurface;
+    ctx.font = 'bold 30px Poppins, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    const headerText = title.length > 28 ? `${title.slice(0, 27)}…` : title;
+    ctx.fillText(headerText.toUpperCase(), width / 2, 74, width - 48);
+
+    if (subtitle) {
+        ctx.fillStyle = BRAND_COLORS.darkBase;
+        ctx.font = 'bold 32px Poppins, Arial, sans-serif';
+        ctx.fillText(subtitle, width / 2, 200, width - 64);
+
+        ctx.strokeStyle = BRAND_COLORS.lightPurple;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(100, 240);
+        ctx.lineTo(500, 240);
+        ctx.stroke();
+    }
+
+    const qrDataUrl = await generateTicketQrSvgDataUri(qrToken, 440);
+    const qrImg = await loadImage(qrDataUrl);
+    const qrSize = 420;
+    const qrTop = subtitle ? 275 : 210;
+    ctx.drawImage(qrImg, (width - qrSize) / 2, qrTop, qrSize, qrSize);
+
+    ctx.fillStyle = BRAND_COLORS.darkSurface;
+    ctx.font = '20px Poppins, Arial, sans-serif';
+    ctx.fillText('Toon deze code bij de ingang', width / 2, 750);
+
+    const link = document.createElement('a');
+    link.download = `${sanitizeFileName(fileName ?? `Ticket-${title}`)}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
 }
