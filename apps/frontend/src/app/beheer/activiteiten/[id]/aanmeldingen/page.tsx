@@ -10,6 +10,7 @@ import {
     getActivityByIdInternal,
     getActivitySignupsInternal
 } from '@/server/queries/activiteiten/beheer-activiteiten.queries';
+import { canAccess } from '@/shared/lib/permissions';
 
 export const metadata: Metadata = {
     title: 'Activiteit Aanmeldingen | SV Salve Mundi'
@@ -56,9 +57,16 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
         amount_paid: s.amount_paid,
         created_at: s.created_at || new Date().toISOString(),
         checked_in: !!s.checked_in,
+        checked_in_at: s.checked_in_at || null,
         is_member: !!s.is_member,
         directus_relations: s.directus_relations as unknown as Signup['directus_relations']
     }));
+
+    const userCommittees = user.committees ?? [];
+    const canCheckIn =
+        canAccess(userCommittees, 'commissies') ||
+        (eventData.committee_id !== null &&
+            userCommittees.some((committee) => Number(committee.id) === Number(eventData.committee_id)));
 
     const totalSignups = signups.length;
     const checkedInCount = signups.filter(s => s.checked_in).length;
@@ -118,6 +126,7 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
                     event={event}
                     initialSignups={signups}
                     canAccessEdit={!!user.permissions?.includes('activiteiten:edit')}
+                    canCheckIn={canCheckIn}
                 />
             </Stack>
         </Container>

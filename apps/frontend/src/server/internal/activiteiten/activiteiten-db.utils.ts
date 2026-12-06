@@ -55,7 +55,11 @@ export async function createEventSignupDb(data: Partial<EventSignup>): Promise<n
     return result[0]?.id ?? null;
 }
 
-export async function updateEventSignupDb(id: number, data: Partial<EventSignup>): Promise<boolean> {
+export async function updateEventSignupDb(
+    id: number,
+    data: Partial<EventSignup>,
+    eventId?: number
+): Promise<boolean> {
     const updateData: Partial<typeof schema.event_signups.$inferInsert> = {};
     if (data.payment_status !== undefined) updateData.payment_status = data.payment_status;
     if (data.checked_in !== undefined) updateData.checked_in = data.checked_in;
@@ -67,11 +71,16 @@ export async function updateEventSignupDb(id: number, data: Partial<EventSignup>
 
     if (Object.keys(updateData).length === 0) return true;
 
-    const result = await db.update(schema.event_signups)
+    const whereClause = eventId !== undefined
+        ? and(eq(schema.event_signups.id, id), eq(schema.event_signups.event_id, eventId))
+        : eq(schema.event_signups.id, id);
+
+    const updated = await db.update(schema.event_signups)
         .set(updateData)
-        .where(eq(schema.event_signups.id, id));
-        
-    return result.count > 0;
+        .where(whereClause)
+        .returning({ id: schema.event_signups.id });
+
+    return updated.length > 0;
 }
 
 export async function deleteEventSignupDb(id: number): Promise<boolean> {

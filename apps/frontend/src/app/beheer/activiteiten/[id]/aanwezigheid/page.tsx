@@ -62,7 +62,7 @@ export default async function AttendancePage({ params }: PageProps) {
                 </Group>
 
                 <AttendanceIsland
-                    eventId={id}
+                    eventId={String(activity.id)}
                     eventName={activity.name}
                     initialSignups={mappedSignups}
                 />

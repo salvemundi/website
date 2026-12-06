@@ -29,6 +29,7 @@ const formatTime = (date: Date) =>
 interface ActivitySignupTableProps {
     signups: Signup[];
     canAccessEdit: boolean;
+    canCheckIn: boolean;
     onToggleCheckIn: (id: number, current: boolean) => void;
     onDelete: (id: number, email: string) => void;
     isDeletingId: number | null;
@@ -37,6 +38,7 @@ interface ActivitySignupTableProps {
 export default function ActivitySignupTable({
     signups,
     canAccessEdit,
+    canCheckIn,
     onToggleCheckIn,
     onDelete,
     isDeletingId
@@ -79,9 +81,10 @@ export default function ActivitySignupTable({
                                                 size="xs"
                                                 variant={signup.checked_in ? 'light' : 'default'}
                                                 color={signup.checked_in ? 'success' : undefined}
-                                                disabled={!canAccessEdit}
+                                                disabled={!canCheckIn}
                                                 onClick={() => onToggleCheckIn(signup.id, !!signup.checked_in)}
                                                 leftSection={signup.checked_in ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                                                style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                                             >
                                                 {signup.checked_in ? 'Ingecheckt' : 'Inchecken'}
                                             </Button>

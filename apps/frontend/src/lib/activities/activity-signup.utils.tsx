@@ -30,16 +30,18 @@ export function getSignupPhone(signup: Signup): string {
 /**
  * Renders a member/guest badge.
  */
+const badgeNoWrapStyle = { whiteSpace: 'nowrap', flexShrink: 0 } as const;
+
 export function MemberBadge({ signup }: { signup: Signup }) {
     if (signup.is_member || signup.directus_relations) {
         return (
-            <Badge color="success" size="sm" leftSection={<CheckCircle size={12} />}>
+            <Badge color="success" size="sm" leftSection={<CheckCircle size={12} />} style={badgeNoWrapStyle}>
                 Lid
             </Badge>
         );
     }
     return (
-        <Badge size="sm" leftSection={<User size={12} />}>
+        <Badge size="sm" leftSection={<User size={12} />} style={badgeNoWrapStyle}>
             Gast
         </Badge>
     );
@@ -54,14 +56,14 @@ const formatAmount = (amount: number) =>
 export function PaymentBadge({ status, amount }: { status: string; amount?: number | null }) {
     if (status === 'paid') {
         return (
-            <Badge size="sm" leftSection={<CheckCircle2 size={12} />}>
+            <Badge size="sm" leftSection={<CheckCircle2 size={12} />} style={badgeNoWrapStyle}>
                 {typeof amount === 'number' ? formatAmount(amount) : 'Betaald'}
             </Badge>
         );
     }
     if (status === 'open') {
         return (
-            <Badge color="accent" size="sm" leftSection={<CreditCard size={12} />}>
+            <Badge color="accent" size="sm" leftSection={<CreditCard size={12} />} style={badgeNoWrapStyle}>
                 {typeof amount === 'number' ? `Open · ${formatAmount(amount)}` : 'Open'}
             </Badge>
         );

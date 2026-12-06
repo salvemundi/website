@@ -10,6 +10,10 @@ import {
     fetchEventSignupByIdDb,
     fetchEventSignupByTokenDb,
 } from '@/server/internal/activiteiten/activiteiten-db.utils';
+import {
+    performToggleCheckIn,
+    type ToggleCheckInResult,
+} from '@/server/internal/activiteiten/activiteiten-checkin';
 import { safeConsoleError } from '@/server/utils/logger';
 import {
     createManualSignupSchema,
@@ -268,50 +272,30 @@ const executeToggleCheckIn = withBeheerAction({
     feature: 'activiteiten',
     schema: toggleCheckInSchema,
     validationErrorMessage: 'Ongeldige invoer',
-    fallbackErrorMessage: 'Failed to update check-in',
+    fallbackErrorMessage: 'Check-in status kon niet worden bijgewerkt.',
     audit: {
         action: ({ checkedIn }) => (checkedIn ? 'activiteiten.signup.checked_in' : 'activiteiten.signup.checked_out'),
         failureAction: 'activiteiten.signup.checkin_rollback',
     },
-    handler: async ({ signupId, eventId, checkedIn }, ctx): Promise<{ success: boolean; error?: string }> => {
-        try {
-            await verifyActivityBOLA(eventId);
-        } catch (error) {
-            return { success: false, error: error instanceof Error ? error.message : 'Unauthorized' };
-        }
-
-        const existing = await fetchEventSignupByIdDb(signupId).catch(() => null);
-        const signupLabel = existing?.participant_name || `Aanmelding #${signupId}`;
-
-        ctx.setAudit({
-            resource: { type: 'event_signup', id: String(signupId), label: signupLabel },
-            before: { checked_in: !checkedIn },
-            after: { checked_in: checkedIn },
-            metadata: { event_id: eventId },
-        });
-
-        const payload = {
-            checked_in: checkedIn,
-            checked_in_at: checkedIn ? new Date().toISOString() : null,
-        };
-
-        const updated = await updateEventSignupDb(signupId, payload);
-        if (!updated) throw new Error('Database update mislukt');
-
-        try {
-            await db.update(schema.event_signups).set(payload).where(eq(schema.event_signups.id, signupId));
-        } catch (error) {
-            await updateEventSignupDb(signupId, {
-                checked_in: !checkedIn,
-                checked_in_at: !checkedIn ? new Date().toISOString() : null,
-            });
-            safeConsoleError('[beheer-activiteiten-signups.actions.ts][toggleCheckInAction] Rollback triggered:', error);
-            ctx.setAudit({ metadata: { action: 'rollback_restore' } });
-            return { success: false, error: 'CMS Synchronisatie mislukt. Check-in status niet bijgewerkt.' };
-        }
-
-        revalidateTag(`event_signups_${eventId}`, 'max');
-        return { success: true };
+    handler: async ({ signupId, eventId, checkedIn }, ctx): Promise<ToggleCheckInResult> => {
+        return performToggleCheckIn(
+            { signupId, eventId, checkedIn },
+            {
+                verifyBola: async (id) => {
+                    await verifyActivityBOLA(id);
+                },
+                findSignupById: (id) => fetchEventSignupByIdDb(id),
+                updateSignupCheckIn: (id, evId, payload) => updateEventSignupDb(id, payload, evId),
+                revalidate: (evId) => {
+                    revalidateTag(`event_signups_${evId}`, 'max');
+                    revalidatePath(`/beheer/activiteiten/${evId}/aanmeldingen`);
+                    revalidatePath(`/beheer/activiteiten/${evId}/aanwezigheid`);
+                    revalidatePath(`/beheer/activiteiten/${evId}/scanner`);
+                    revalidatePath('/beheer/activiteiten');
+                },
+                setAudit: (data) => ctx.setAudit(data),
+            }
+        );
     },
 });
 
@@ -319,7 +303,7 @@ export async function toggleCheckInAction(
     signupId: number,
     eventId: number,
     checkedIn: boolean
-): Promise<{ success: boolean; error?: string }> {
+): Promise<ToggleCheckInResult> {
     return executeToggleCheckIn({ signupId, eventId, checkedIn });
 }
 
