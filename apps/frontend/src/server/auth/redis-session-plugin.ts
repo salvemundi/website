@@ -4,7 +4,7 @@ import { beforeHandler, afterHandler } from "./redis-session/handlers";
 import { type AuthContext } from "./redis-session/types";
 import { safeConsoleError } from '@/server/utils/logger';
 import { extractHeadersSafely, extractSessionTokenFromHeaders } from "./redis-session/utils";
-import { getRedis } from "@/server/auth/redis-client";
+import { getReadyRedis, markRedisUnavailable } from "@/server/auth/redis-client";
 
 export function createRedisSessionPlugin(pool: Pool): BetterAuthPlugin {
     return {
@@ -41,12 +41,15 @@ export function createRedisSessionPlugin(pool: Pool): BetterAuthPlugin {
                                 const token = extractSessionTokenFromHeaders(requestHeaders);
 
                                 if (token) {
-                                    const redis = await getRedis();
-                                    await redis.del(`session:${token}`);
+                                    const redis = getReadyRedis();
+                                    if (redis) {
+                                        await redis.del(`session:${token}`);
+                                    }
                                 }
                             }
                         } catch (error: unknown) {
-                            safeConsoleError('[redis-session-plugin.ts][createRedisSessionPlugin] Sign out hook failed:', error);
+                            const typedError = error instanceof Error ? error : new Error(String(error));
+                            markRedisUnavailable(typedError.message, '[redis-session-plugin.ts][sign-out]');
                         }
                         return;
                     }
