@@ -58,7 +58,8 @@ export class MailerService {
         ['nda-secretary-missing-template', 'NDA Upload Vereist'],
         ['camera-request-received', 'Camera-aanvraag ontvangen'],
         ['camera-request-decision', 'Camera-aanvraag beoordeeld'],
-        ['camera-photographer-new-request', 'Nieuwe camera-aanvraag']
+        ['camera-photographer-new-request', 'Nieuwe camera-aanvraag'],
+        ['trip_grouping', 'Jouw kamer- en busindeling']
     ]);
 
     private static templateCache = new Map<string, HandlebarsTemplateDelegate>();

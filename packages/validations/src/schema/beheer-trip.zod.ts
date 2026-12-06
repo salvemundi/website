@@ -172,3 +172,73 @@ export const assignTripGroupSchema = z.object({
     groupId: z.coerce.number().int().positive().nullable(),
 });
 export type AssignTripGroupInput = z.infer<typeof assignTripGroupSchema>;
+
+export const TRIP_GROUP_MAIL_AUDIENCES = ['guests_only', 'assigned_only', 'all_deposit_paid'] as const;
+export type TripGroupMailAudience = typeof TRIP_GROUP_MAIL_AUDIENCES[number];
+
+export const sendTripGroupingMailSchema = z.object({
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    audience: z.enum(TRIP_GROUP_MAIL_AUDIENCES),
+});
+export type SendTripGroupingMailInput = z.infer<typeof sendTripGroupingMailSchema>;
+
+export interface TripGroupingMailCandidate {
+    id: number;
+    email?: string | null;
+    status: string;
+    deposit_paid: boolean | null;
+    directus_relations: string | null;
+    room_id: number | null;
+    bus_id: number | null;
+}
+
+export interface TripGroupingMailAudienceSummary {
+    totalRecipients: number;
+    withoutRoomCount: number;
+    withoutBusCount: number;
+}
+
+export function filterTripGroupingMailRecipients<T extends TripGroupingMailCandidate>(
+    signups: readonly T[],
+    audience: TripGroupMailAudience,
+    isBusTrip: boolean
+): T[] {
+    return signups.filter((signup) => {
+        if (signup.status === 'cancelled' || signup.status === 'waitlist') return false;
+        if (signup.deposit_paid !== true) return false;
+        if (!signup.email || !signup.email.trim()) return false;
+
+        if (audience === 'guests_only') {
+            return signup.directus_relations === null || signup.directus_relations === '';
+        }
+
+        if (audience === 'assigned_only') {
+            return signup.room_id !== null || (isBusTrip && signup.bus_id !== null);
+        }
+
+        return true;
+    });
+}
+
+export function summarizeTripGroupingMailAudience<T extends TripGroupingMailCandidate>(
+    signups: readonly T[],
+    audience: TripGroupMailAudience,
+    isBusTrip: boolean
+): TripGroupingMailAudienceSummary {
+    const recipients = filterTripGroupingMailRecipients(signups, audience, isBusTrip);
+    let withoutRoomCount = 0;
+    let withoutBusCount = 0;
+
+    for (const recipient of recipients) {
+        if (recipient.room_id === null) withoutRoomCount++;
+        if (isBusTrip && recipient.bus_id === null) withoutBusCount++;
+    }
+
+    return {
+        totalRecipients: recipients.length,
+        withoutRoomCount,
+        withoutBusCount,
+    };
+}
+
+

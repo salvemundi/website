@@ -1,5 +1,4 @@
 import { type FastifyInstance } from 'fastify';
-import { createDirectus, rest, staticToken, readItems} from '@directus/sdk';
 import {
     PaymentSuccessEventSchema,
     type MolliePaymentMetadata
@@ -52,16 +51,6 @@ export class PaymentService {
         const accessToken = txResult?.access_token || '';
 
         await this.finalizePayment(fastify, paymentId, payment.status, metadata, accessToken);
-    }
-    private static getDirectusClient() {
-        const directusUrl = process.env.DIRECTUS_SERVICE_URL || process.env.DIRECTUS_URL;
-        const directusToken = process.env.DIRECTUS_STATIC_TOKEN;
-
-        if (!directusUrl || !directusToken) {
-            throw new Error('Directus configuration is missing');
-        }
-
-        return createDirectus(directusUrl).with(staticToken(directusToken)).with(rest());
     }
 
     static async finalizePayment(
@@ -188,12 +177,12 @@ export class PaymentService {
                     manualApproval = true;
                 } else {
                     try {
-                        const directus = this.getDirectusClient();
-                        const flags = await directus.request(readItems('feature_flags', {
-                            filter: { name: { _eq: 'manual_approval' } },
-                            fields: ['is_active']
-                        })) as unknown as { is_active: boolean }[];
-                        manualApproval = flags[0]?.is_active ?? false;
+                        const flagRows = await fastify.db
+                            .select({ is_active: schema.feature_flags.is_active })
+                            .from(schema.feature_flags)
+                            .where(eq(schema.feature_flags.name, 'manual_approval'))
+                            .limit(1);
+                        manualApproval = flagRows[0]?.is_active ?? false;
                     } catch (authErr) {
                         fastify.log.error({ err: authErr }, `[payment-service][manual-approval] Failed to check manual_approval flag: ${authErr instanceof Error ? authErr.message : String(authErr)}`);
                         await this.getLogger(fastify.db).error('finance.payment.failed', authErr, {

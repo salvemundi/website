@@ -222,21 +222,39 @@ export class EventHandlers {
 
     private static async enrichGenericEvent(mailData: Record<string, unknown>, data: LocalPaymentSuccessEvent, url: string, token: string) {
         try {
-            const collection = data.registrationType === 'trip_signup' ? 'trip_signups' : 'event_signups';
-            const fields = data.registrationType === 'trip_signup' ? 'trip_id,first_name' : 'event_id,first_name,qr_token';
+            if (data.registrationType === 'trip_signup') {
+                if (!data.registrationId) return;
+                const tripSignup = await db
+                    .select({
+                        first_name: schema.trip_signups.first_name,
+                        trip_name: schema.trips.name,
+                    })
+                    .from(schema.trip_signups)
+                    .leftJoin(schema.trips, eq(schema.trip_signups.trip_id, schema.trips.id))
+                    .where(eq(schema.trip_signups.id, Number(data.registrationId)))
+                    .limit(1)
+                    .then((rows) => rows.at(0));
 
-            const signupRes = await fetch(`${url}/items/${collection}/${data.registrationId}?fields=${fields}`, {
+                if (tripSignup?.first_name) {
+                    mailData.firstName = tripSignup.first_name;
+                }
+                if (tripSignup?.trip_name) {
+                    mailData.eventName = tripSignup.trip_name;
+                }
+                return;
+            }
+
+            const signupRes = await fetch(`${url}/items/event_signups/${data.registrationId}?fields=event_id,first_name,qr_token`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            const json = await signupRes.json() as { data?: { first_name?: string; qr_token?: string; trip_id?: number | string; event_id?: number | string } };
+            const json = await signupRes.json() as { data?: { first_name?: string; qr_token?: string; event_id?: number | string } };
             const signup = json.data;
             mailData.firstName = signup?.first_name || mailData.firstName;
             if (signup?.qr_token) mailData.qrToken = signup.qr_token;
 
-            const eventId = signup?.trip_id || signup?.event_id;
+            const eventId = signup?.event_id;
             if (eventId) {
-                const eventCollection = data.registrationType === 'trip_signup' ? 'trips' : 'events';
-                const eventRes = await fetch(`${url}/items/${eventCollection}/${eventId}?fields=name`, {
+                const eventRes = await fetch(`${url}/items/events/${eventId}?fields=name`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 const eventJson = await eventRes.json() as { data?: { name?: string } };
