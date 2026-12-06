@@ -29,6 +29,7 @@ let capturedRedisOptions = null;
 const warnCalls = [];
 const errorCalls = [];
 const infoCalls = [];
+const telemetryCalls = [];
 
 mock.module('ioredis', () => ({
     Redis: class MockRedis extends FakeRedis {
@@ -55,6 +56,13 @@ mock.module('@/server/utils/logger', () => ({
     },
 }));
 
+mock.module('@/server/utils/error-telemetry', () => ({
+    dispatchServerTelemetryEvent: async (input) => {
+        telemetryCalls.push(input);
+        return true;
+    },
+}));
+
 function createMockRequest(sessionToken) {
     const cookieHeader = `better-auth.session_token=${sessionToken}.signature`;
     return {
@@ -69,12 +77,14 @@ function createMockRequest(sessionToken) {
 describe('Redis client & SessionService fast-fail', () => {
     const originalRedisUrl = process.env.REDIS_URL;
     const originalFetch = globalThis.fetch;
+    const originalDateNow = Date.now;
 
     beforeEach(() => {
         process.env.REDIS_URL = 'redis://default:test@127.0.0.1:6379';
         warnCalls.length = 0;
         errorCalls.length = 0;
         infoCalls.length = 0;
+        telemetryCalls.length = 0;
     });
 
     afterEach(() => {
@@ -84,14 +94,16 @@ describe('Redis client & SessionService fast-fail', () => {
             process.env.REDIS_URL = originalRedisUrl;
         }
         globalThis.fetch = originalFetch;
+        Date.now = originalDateNow;
     });
 
-    test('getRedis awaits cold-start ready state and configures enableOfflineQueue: false', async () => {
+    test('getRedis awaits cold-start ready state and configures enableOfflineQueue: false and keepAlive: 30000', async () => {
         const { getRedis } = await import(`../apps/frontend/src/server/auth/redis-client.ts?coldstart=${Date.now()}`);
         const client = await getRedis();
 
         expect(capturedRedisOptions?.enableOfflineQueue).toBe(false);
         expect(capturedRedisOptions?.maxRetriesPerRequest).toBe(1);
+        expect(capturedRedisOptions?.keepAlive).toBe(30000);
         expect(capturedRedisOptions?.lazyConnect).toBe(true);
         expect(client.status).toBe('ready');
         expect(activeFakeRedis?.connectCalls).toBe(1);
@@ -167,5 +179,109 @@ describe('Redis client & SessionService fast-fail', () => {
 
         expect(thirdResult.hasSession).toBe(true);
         expect(fake.getCalls).toBe(2);
+    });
+
+    test('single ECONNRESET followed by ready does not trigger infra.redis.circuit_opened alert', async () => {
+        const { getRedis } = await import(`../apps/frontend/src/server/auth/redis-client.ts?single-err=${Date.now()}`);
+        await getRedis();
+
+        activeFakeRedis?.emit('error', new Error('read ECONNRESET'));
+        activeFakeRedis?.emit('ready');
+
+        expect(telemetryCalls.length).toBe(0);
+    });
+
+    test('burst of 3+ markRedisUnavailable calls within a few milliseconds followed by ready does not trigger alert', async () => {
+        let fakeNow = 1_700_000_000_000;
+        Date.now = () => fakeNow;
+
+        const { getRedis, markRedisUnavailable } = await import(
+            `../apps/frontend/src/server/auth/redis-client.ts?burst=${fakeNow}`
+        );
+        await getRedis();
+
+        activeFakeRedis?.emit('error', new Error('read ECONNRESET'));
+        fakeNow += 2;
+        markRedisUnavailable('read ECONNRESET', '[SessionService.ts][resolveProxySession]');
+        fakeNow += 3;
+        markRedisUnavailable('read ECONNRESET', '[handlers.ts][beforeHandler]');
+        fakeNow += 4;
+        markRedisUnavailable('read ECONNRESET', '[redis-client.ts][connect]');
+
+        expect(telemetryCalls.length).toBe(0);
+
+        fakeNow += 500;
+        activeFakeRedis?.emit('ready');
+        expect(telemetryCalls.length).toBe(0);
+    });
+
+    test('sustained outage fires infra.redis.circuit_opened once per open cycle and resets after ready', async () => {
+        let fakeNow = 1_700_000_100_000;
+        Date.now = () => fakeNow;
+
+        const { getRedis, markRedisUnavailable } = await import(
+            `../apps/frontend/src/server/auth/redis-client.ts?sustained=${fakeNow}`
+        );
+        await getRedis();
+
+        // First sustained outage cycle
+        activeFakeRedis?.emit('error', new Error('connect ECONNREFUSED 10.0.0.5:6379'));
+        fakeNow += 1_000;
+        markRedisUnavailable('connect ECONNREFUSED 10.0.0.5:6379', '[redis-client.ts][connect]');
+        expect(telemetryCalls.length).toBe(0);
+
+        fakeNow += 1_200;
+        markRedisUnavailable('connect ECONNREFUSED 10.0.0.5:6379', '[redis-client.ts][error]');
+        expect(telemetryCalls.length).toBe(1);
+        expect(telemetryCalls[0]?.action).toBe('infra.redis.circuit_opened');
+        expect(telemetryCalls[0]?.stream).toBe('alert');
+        expect(telemetryCalls[0]?.domain).toBe('infra');
+        expect(telemetryCalls[0]?.severity).toBe('critical');
+        expect(telemetryCalls[0]?.fingerprint).toBe('infra:redis:circuit_opened:session_cache');
+
+        // Additional errors while circuit remains open must not spam alerts
+        fakeNow += 2_000;
+        markRedisUnavailable('connect ECONNREFUSED 10.0.0.5:6379', '[redis-client.ts][error]');
+        fakeNow += 5_000;
+        activeFakeRedis?.emit('error', new Error('connect ECONNREFUSED 10.0.0.5:6379'));
+        expect(telemetryCalls.length).toBe(1);
+
+        // Recovery via 'ready' resets alert state for future outages
+        fakeNow += 1_000;
+        activeFakeRedis?.emit('ready');
+
+        // Second sustained outage cycle reports once again
+        fakeNow += 1_000;
+        activeFakeRedis?.emit('error', new Error('ETIMEDOUT'));
+        fakeNow += 1_000;
+        markRedisUnavailable('ETIMEDOUT', '[redis-client.ts][connect]');
+        fakeNow += 1_500;
+        markRedisUnavailable('ETIMEDOUT', '[redis-client.ts][error]');
+        expect(telemetryCalls.length).toBe(2);
+        expect(telemetryCalls[1]?.fingerprint).toBe('infra:redis:circuit_opened:session_cache');
+
+        fakeNow += 2_000;
+        markRedisUnavailable('ETIMEDOUT', '[redis-client.ts][error]');
+        expect(telemetryCalls.length).toBe(2);
+    });
+
+    test('isolated failures spaced more than 60s apart without ready do not accumulate into an alert', async () => {
+        let fakeNow = 1_700_000_200_000;
+        Date.now = () => fakeNow;
+
+        const { getRedis, markRedisUnavailable } = await import(
+            `../apps/frontend/src/server/auth/redis-client.ts?sparse=${fakeNow}`
+        );
+        await getRedis();
+
+        markRedisUnavailable('Redis timeout (500ms)', '[SessionService.ts][resolveProxySession]');
+        fakeNow += 65_000;
+        markRedisUnavailable('Redis timeout (500ms)', '[SessionService.ts][resolveProxySession]');
+        fakeNow += 65_000;
+        markRedisUnavailable('Redis timeout (500ms)', '[SessionService.ts][resolveProxySession]');
+        fakeNow += 65_000;
+        markRedisUnavailable('Redis timeout (500ms)', '[SessionService.ts][resolveProxySession]');
+
+        expect(telemetryCalls.length).toBe(0);
     });
 });
