@@ -134,7 +134,11 @@ export default function KroegentochtManagementIsland({
         if (!confirm('Weet je zeker dat je deze inschrijving wilt verwijderen?')) return;
 
         try {
-            await deletePubCrawlSignup(Number(id), Number(selectedEvent.id));
+            const res = await deletePubCrawlSignup(Number(id), Number(selectedEvent.id));
+            if (!res.success) {
+                showToast(res.error || 'Fout bij verwijderen', 'error');
+                return;
+            }
             setSignups(prev => prev.filter(s => s.id !== id));
             showToast('Inschrijving succesvol verwijderd', 'success');
         } catch (error) {
@@ -145,7 +149,11 @@ export default function KroegentochtManagementIsland({
 
     const handleUpdateGroup = async (signupId: number, newGroupName: string | null) => {
         try {
-            await updatePubCrawlSignup(signupId, Number(selectedEvent?.id), { group_name: newGroupName });
+            const res = await updatePubCrawlSignup(signupId, Number(selectedEvent?.id), { group_name: newGroupName });
+            if (!res.success) {
+                showToast(res.error || 'Fout bij bijwerken groep', 'error');
+                return;
+            }
             setSignups(prev => prev.map(s => s.id === signupId ? { ...s, group_name: newGroupName } : s));
             showToast('Groep succesvol bijgewerkt', 'success');
         } catch (error) {

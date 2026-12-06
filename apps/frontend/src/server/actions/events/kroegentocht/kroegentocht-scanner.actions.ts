@@ -5,6 +5,7 @@ import { db, schema } from '@salvemundi/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { unstable_noStore as noStore, revalidateTag } from 'next/cache';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 
 const key = (eventId: number) => `kroegentocht-scanner:event:${eventId}`;
 
@@ -30,21 +31,68 @@ export async function getPubCrawlScannerEnabled(eventId: number) {
     return !!(await getPubCrawlScanner(eventId));
 }
 
-export async function setPubCrawlScannerEnabled(eventId: number, enabled: boolean) {
-    await requireBeheerFeature('kroegentocht');
-    if (!Number.isSafeInteger(eventId) || eventId < 1 || typeof enabled !== 'boolean') throw new Error('Ongeldige instelling');
-    // Serialize creation as route_match has no unique constraint.
-    await db.transaction(async tx => {
-        await tx.execute(sql`select pg_advisory_xact_lock(72831, ${eventId})`);
-        const events = await tx.select({ id: schema.pub_crawl_events.id }).from(schema.pub_crawl_events).where(eq(schema.pub_crawl_events.id, eventId));
-        const event = events.at(0);
-        if (!event) throw new Error('Evenement niet gevonden');
-        const flags = await tx.select().from(schema.feature_flags).where(eq(schema.feature_flags.route_match, key(eventId))).limit(1);
-        const flag = flags.at(0);
-        if (flag) await tx.update(schema.feature_flags).set({ is_active: enabled }).where(eq(schema.feature_flags.id, flag.id));
-        else await tx.insert(schema.feature_flags).values({ name: `Kroegentocht scanner ${eventId}`, route_match: key(eventId), is_active: enabled });
-    });
-    return enabled;
+const executeSetPubCrawlScannerEnabled = withBeheerAction<
+    { eventId: number; enabled: boolean },
+    { eventId: number; enabled: boolean },
+    { success: true; enabled: boolean } | { success: false; error: string }
+>({
+    actionName: 'kroegentocht-scanner.setPubCrawlScannerEnabled',
+    feature: 'kroegentocht',
+    fallbackErrorMessage: 'Instellen van scanner mislukt.',
+    audit: { action: 'kroegentocht.scanner.toggled' },
+    handler: async ({ eventId, enabled }, ctx) => {
+        if (!Number.isSafeInteger(eventId) || eventId < 1 || typeof enabled !== 'boolean') {
+            return { success: false, error: 'Ongeldige instelling' };
+        }
+        // Serialize creation as route_match has no unique constraint.
+        const txResult = await db.transaction(async (tx): Promise<{ notFound: true } | { notFound: false; previousEnabled: boolean }> => {
+            await tx.execute(sql`select pg_advisory_xact_lock(72831, ${eventId})`);
+            const events = await tx
+                .select({ id: schema.pub_crawl_events.id })
+                .from(schema.pub_crawl_events)
+                .where(eq(schema.pub_crawl_events.id, eventId));
+            const event = events.at(0);
+            if (!event) {
+                return { notFound: true };
+            }
+            const flags = await tx
+                .select()
+                .from(schema.feature_flags)
+                .where(eq(schema.feature_flags.route_match, key(eventId)))
+                .limit(1);
+            const flag = flags.at(0);
+            const previousEnabled = Boolean(flag?.is_active);
+            if (flag) {
+                await tx
+                    .update(schema.feature_flags)
+                    .set({ is_active: enabled })
+                    .where(eq(schema.feature_flags.id, flag.id));
+            } else {
+                await tx
+                    .insert(schema.feature_flags)
+                    .values({ name: `Kroegentocht scanner ${eventId}`, route_match: key(eventId), is_active: enabled });
+            }
+            return { notFound: false, previousEnabled };
+        });
+        if (txResult.notFound) {
+            return { success: false, error: 'Evenement niet gevonden' };
+        }
+
+        ctx.setAudit({
+            resource: { type: 'pub_crawl_scanner', id: String(eventId), label: `Scanner kroegentocht #${eventId}` },
+            before: { enabled: txResult.previousEnabled },
+            after: { enabled },
+            metadata: { event_id: eventId },
+        });
+        return { success: true, enabled };
+    },
+});
+
+export async function setPubCrawlScannerEnabled(
+    eventId: number,
+    enabled: boolean
+): Promise<{ success: true; enabled: boolean } | { success: false; error: string }> {
+    return executeSetPubCrawlScannerEnabled({ eventId, enabled });
 }
 
 export async function scanPubCrawlTicket(eventId: number, group: string, token: string) {

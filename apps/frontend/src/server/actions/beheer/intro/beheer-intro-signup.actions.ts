@@ -1,92 +1,164 @@
 'use server';
 
 import 'server-only';
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from 'next/cache';
 import { getIntroSignupsInternal, getIntroParentSignupsInternal } from '@/server/queries/intro/beheer-intro.queries';
-import { db, schema } from "@salvemundi/db";
+import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { introSignupSchema, introParentSignupSchema, type IntroSignup, type IntroParentSignup } from '@salvemundi/validations/schema/intro.zod';
+import {
+    introSignupSchema,
+    introParentSignupSchema,
+    type IntroSignup,
+    type IntroParentSignup,
+} from '@salvemundi/validations/schema/intro.zod';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 
 export async function getIntroSignups(): Promise<IntroSignup[]> {
     await requireBeheerFeature('intro');
     const rows = await getIntroSignupsInternal();
-    return rows.map(r => introSignupSchema.parse({
-        ...r,
-        id: Number(r.id),
-        email: r.email || ''
-    }));
+    return rows.map((r) =>
+        introSignupSchema.parse({
+            ...r,
+            id: Number(r.id),
+            email: r.email || '',
+        })
+    );
 }
 
-export async function deleteIntroSignup(id: number): Promise<{ success: boolean; error?: string }> {
-    await requireBeheerFeature('intro');
-    try {
+const executeDeleteIntroSignup = withBeheerAction<number, number, { success: boolean; error?: string }>({
+    actionName: 'beheer-intro-signup.deleteIntroSignup',
+    feature: 'intro',
+    fallbackErrorMessage: 'Verwijderen mislukt',
+    audit: { action: 'intro.signup.deleted' },
+    handler: async (id, ctx) => {
         await db.delete(schema.intro_signups).where(eq(schema.intro_signups.id, id));
+        ctx.setAudit({
+            resource: { type: 'intro_signup', id: String(id), label: `Intro-inschrijving #${id}` },
+        });
         revalidatePath('/beheer/intro');
         return { success: true };
-    } catch {
-        return { success: false, error: 'Verwijderen mislukt' };
-    }
+    },
+});
+
+export async function deleteIntroSignup(id: number): Promise<{ success: boolean; error?: string }> {
+    return executeDeleteIntroSignup(id);
 }
 
 export async function getIntroParentSignups(): Promise<IntroParentSignup[]> {
     await requireBeheerFeature('intro');
     const rows = await getIntroParentSignupsInternal();
-    return rows.map(r => introParentSignupSchema.parse({
-        ...r,
-        id: Number(r.id),
-        email: r.email || ''
-    }));
+    return rows.map((r) =>
+        introParentSignupSchema.parse({
+            ...r,
+            id: Number(r.id),
+            email: r.email || '',
+        })
+    );
 }
+
+const executeDeleteIntroParentSignup = withBeheerAction<number, number, { success: boolean; error?: string }>({
+    actionName: 'beheer-intro-signup.deleteIntroParentSignup',
+    feature: 'intro',
+    fallbackErrorMessage: 'Verwijderen mislukt',
+    audit: { action: 'intro.parent_signup.deleted' },
+    handler: async (id, ctx) => {
+        await db.delete(schema.intro_parent_signups).where(eq(schema.intro_parent_signups.id, id));
+        ctx.setAudit({
+            resource: { type: 'intro_parent_signup', id: String(id), label: `Intro-ouderinschrijving #${id}` },
+        });
+        revalidatePath('/beheer/intro');
+        return { success: true };
+    },
+});
 
 export async function deleteIntroParentSignup(id: number): Promise<{ success: boolean; error?: string }> {
-    await requireBeheerFeature('intro');
-    try {
-        await db.delete(schema.intro_parent_signups).where(eq(schema.intro_parent_signups.id, id));
-        revalidatePath('/beheer/intro');
-        return { success: true };
-    } catch {
-        return { success: false, error: 'Verwijderen mislukt' };
-    }
+    return executeDeleteIntroParentSignup(id);
 }
 
-export async function updateIntroSignup(id: number, data: Partial<{ [key: string]: unknown }>): Promise<{ success: boolean; error?: string }> {
-    await requireBeheerFeature('intro');
-    const allowedFields = ['status', 'payment_status', 'is_member', 'notes', 'checked_in'];
-    const filteredData = Object.fromEntries(
-        Object.entries(data).filter(([key]) => allowedFields.includes(key))
-    );
+const executeUpdateIntroSignup = withBeheerAction<
+    { id: number; data: Partial<{ [key: string]: unknown }> },
+    { id: number; data: Partial<{ [key: string]: unknown }> },
+    { success: boolean; error?: string }
+>({
+    actionName: 'beheer-intro-signup.updateIntroSignup',
+    feature: 'intro',
+    fallbackErrorMessage: 'Bijwerken mislukt',
+    audit: { action: 'intro.signup.updated' },
+    handler: async ({ id, data }, ctx) => {
+        const allowedFields = ['status', 'payment_status', 'is_member', 'notes', 'checked_in'];
+        const filteredData = Object.fromEntries(
+            Object.entries(data).filter(([key]) => allowedFields.includes(key))
+        );
 
-    if (Object.keys(filteredData).length === 0) {
-        return { success: false, error: 'Geen geldige velden om bij te werken' };
-    }
+        if (Object.keys(filteredData).length === 0) {
+            return { success: false, error: 'Geen geldige velden om bij te werken' };
+        }
 
-    try {
         await db.update(schema.intro_signups).set(filteredData).where(eq(schema.intro_signups.id, id));
+
+        ctx.setAudit({
+            resource: { type: 'intro_signup', id: String(id), label: `Intro-inschrijving #${id}` },
+            after: {
+                ...(filteredData.status !== undefined && { status: filteredData.status }),
+                ...(filteredData.payment_status !== undefined && { payment_status: filteredData.payment_status }),
+                ...(filteredData.is_member !== undefined && { is_member: filteredData.is_member }),
+                ...(filteredData.checked_in !== undefined && { checked_in: filteredData.checked_in }),
+            },
+            metadata: { updated_fields: Object.keys(filteredData) },
+        });
+
         revalidatePath('/beheer/intro');
         return { success: true };
-    } catch {
-        return { success: false, error: 'Bijwerken mislukt' };
-    }
+    },
+});
+
+export async function updateIntroSignup(
+    id: number,
+    data: Partial<{ [key: string]: unknown }>
+): Promise<{ success: boolean; error?: string }> {
+    return executeUpdateIntroSignup({ id, data });
 }
 
-export async function updateIntroParentSignup(id: number, data: Partial<{ [key: string]: unknown }>): Promise<{ success: boolean; error?: string }> {
-    await requireBeheerFeature('intro');
-    const allowedFields = ['status', 'payment_status', 'notes', 'checked_in'];
-    const filteredData = Object.fromEntries(
-        Object.entries(data).filter(([key]) => allowedFields.includes(key))
-    );
+const executeUpdateIntroParentSignup = withBeheerAction<
+    { id: number; data: Partial<{ [key: string]: unknown }> },
+    { id: number; data: Partial<{ [key: string]: unknown }> },
+    { success: boolean; error?: string }
+>({
+    actionName: 'beheer-intro-signup.updateIntroParentSignup',
+    feature: 'intro',
+    fallbackErrorMessage: 'Bijwerken mislukt',
+    audit: { action: 'intro.parent_signup.updated' },
+    handler: async ({ id, data }, ctx) => {
+        const allowedFields = ['status', 'payment_status', 'notes', 'checked_in'];
+        const filteredData = Object.fromEntries(
+            Object.entries(data).filter(([key]) => allowedFields.includes(key))
+        );
 
-    if (Object.keys(filteredData).length === 0) {
-        return { success: false, error: 'Geen geldige velden om bij te werken' };
-    }
+        if (Object.keys(filteredData).length === 0) {
+            return { success: false, error: 'Geen geldige velden om bij te werken' };
+        }
 
-    try {
         await db.update(schema.intro_parent_signups).set(filteredData).where(eq(schema.intro_parent_signups.id, id));
+
+        ctx.setAudit({
+            resource: { type: 'intro_parent_signup', id: String(id), label: `Intro-ouderinschrijving #${id}` },
+            after: {
+                ...(filteredData.status !== undefined && { status: filteredData.status }),
+                ...(filteredData.payment_status !== undefined && { payment_status: filteredData.payment_status }),
+                ...(filteredData.checked_in !== undefined && { checked_in: filteredData.checked_in }),
+            },
+            metadata: { updated_fields: Object.keys(filteredData) },
+        });
+
         revalidatePath('/beheer/intro');
         return { success: true };
-    } catch {
-        return { success: false, error: 'Bijwerken mislukt' };
-    }
+    },
+});
+
+export async function updateIntroParentSignup(
+    id: number,
+    data: Partial<{ [key: string]: unknown }>
+): Promise<{ success: boolean; error?: string }> {
+    return executeUpdateIntroParentSignup({ id, data });
 }

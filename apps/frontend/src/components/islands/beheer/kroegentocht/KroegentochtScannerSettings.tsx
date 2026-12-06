@@ -54,7 +54,16 @@ export default function KroegentochtScannerSettings({ eventId }: { eventId: numb
                     onChange={() => {
                         setPending(true);
                         void setPubCrawlScannerEnabled(eventId, !enabled)
-                            .then(setEnabled)
+                            .then((res) => {
+                                if (res.success) {
+                                    setEnabled(res.enabled);
+                                } else {
+                                    setError(
+                                        res.error ||
+                                            'Bijwerken van de scanner mislukt. Vernieuw de pagina en probeer opnieuw.'
+                                    );
+                                }
+                            })
                             .catch(() =>
                                 setError(
                                     'Bijwerken van de scanner mislukt. Vernieuw de pagina en probeer opnieuw.'
