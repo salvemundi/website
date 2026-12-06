@@ -31,7 +31,7 @@ import {
 interface ActionState {
     success: boolean;
     error?: string;
-    fieldErrors?: Record<string, string[]>;
+    fieldErrors?: Record<string, string[] | undefined>;
     initialData?: { [key: string]: unknown };
 }
 

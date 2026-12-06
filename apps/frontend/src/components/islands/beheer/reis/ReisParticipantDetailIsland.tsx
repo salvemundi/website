@@ -62,7 +62,7 @@ interface ReisParticipantDetailIslandProps {
 interface ActionState {
     success: boolean;
     error?: string;
-    fieldErrors?: Record<string, string[]>;
+    fieldErrors?: Record<string, string[] | undefined>;
     initialData?: Record<
         string,
         FormDataEntryValue | FormDataEntryValue[] | boolean | number | null | undefined

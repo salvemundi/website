@@ -1,15 +1,31 @@
 'use server';
 
 import { z } from 'zod';
-
 import { revalidateTag, revalidatePath } from 'next/cache';
+import { tripActivitySchema } from '@salvemundi/validations';
+import { withBeheerAction, type ActionFieldErrors } from '@/server/actions/action-wrapper';
 import {
-    tripActivitySchema
-} from '@salvemundi/validations';
-import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { createTripActivityDb, updateTripActivityDb, deleteTripActivityDb } from '@/server/internal/reis/reis-activity-db.utils';
+    createTripActivityDb,
+    updateTripActivityDb,
+    deleteTripActivityDb,
+} from '@/server/internal/reis/reis-activity-db.utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { uploadToDirectus } from '@/server/utils/media';
+
+type TripActivityActionResult = {
+    success: boolean;
+    error?: string;
+    fieldErrors?: ActionFieldErrors;
+    initialData?: { [key: string]: unknown };
+};
+
+function revalidateTripActivities(tagMode: 'max' | 'default' = 'max'): void {
+    revalidateTag('trip_activities', tagMode);
+    revalidatePath('/beheer/reis');
+    revalidatePath('/beheer/reis/instellingen');
+    revalidatePath('/beheer/reis/activiteiten');
+    revalidatePath('/reis');
+}
 
 async function handleImageUpload(formData: FormData): Promise<string | null> {
     const file = formData.get('image_file') as File | null;
@@ -20,21 +36,16 @@ async function handleImageUpload(formData: FormData): Promise<string | null> {
         safeConsoleError('[trip-activities.actions.ts][handleImageUpload] Upload failed:', uploadResult.error);
         return null;
     }
-    
+
     return uploadResult.id;
 }
 
-export async function createTripActivity(formData: FormData) {
-    await requireBeheerFeature('reis');
-
+function parseTripActivityFormData(formData: FormData, newImageId: string | null, isUpdate: boolean) {
     const maxParticipantsRaw = formData.get('max_participants') as string;
     const maxSelectionsRaw = formData.get('max_selections') as string;
-
-    const newImageId = await handleImageUpload(formData);
-
     const tripIdRaw = formData.get('trip_id');
 
-    const rawData = {
+    return {
         name: formData.get('name') as string,
         description: formData.get('description') as string,
         price: formData.get('price') === '' ? null : parseFloat(formData.get('price') as string),
@@ -42,125 +53,131 @@ export async function createTripActivity(formData: FormData) {
         display_order: formData.get('display_order') === '' ? 0 : parseInt(formData.get('display_order') as string),
         ...(maxParticipantsRaw && maxParticipantsRaw !== '' ? { max_participants: parseInt(maxParticipantsRaw) } : {}),
         ...(maxSelectionsRaw && maxSelectionsRaw !== '' ? { max_selections: parseInt(maxSelectionsRaw) } : {}),
-        trip_id: tripIdRaw && tripIdRaw !== '' ? parseInt(tripIdRaw as string) : null,
-        image: newImageId || (formData.get('existing_image_id') as string) || null,
-        options: (() => {
-            try {
-                return JSON.parse(formData.get('options') as string || '[]') as unknown[];
-            } catch {
-                return [];
-            }
-        })()
-    };
-
-    const validated = tripActivitySchema.omit({ id: true }).safeParse(rawData);
-    if (!validated.success) {
-        safeConsoleError('[trip-activities.actions.ts][createTripActivity] Validation failed:', z.flattenError(validated.error).fieldErrors);
-        safeConsoleError('[trip-activities.actions.ts][createTripActivity] Raw data:', rawData);
-        return {
-            error: "Sommige velden zijn niet correct ingevuld. Controleer het formulier.",
-            fieldErrors: z.flattenError(validated.error).fieldErrors,
-            success: false,
-            initialData: rawData
-        };
-    }
-
-    try {
-        const newId = await createTripActivityDb(validated.data);
-        if (!newId) throw new Error('Database insert failed');
-
-        revalidateTag('trip_activities', 'max');
-        revalidatePath('/beheer/reis');
-        revalidatePath('/beheer/reis/instellingen');
-        revalidatePath('/beheer/reis/activiteiten');
-        revalidatePath('/reis');
-
-        return { success: true };
-    } catch (error) {
-        const message = error instanceof Error ? error.message : 'Onbekende fout';
-
-        return { success: false, error: message };
-    }
-}
-
-export async function updateTripActivity(formData: FormData) {
-    await requireBeheerFeature('reis');
-
-    const id = parseInt(formData.get('id') as string);
-    if (!id) throw new Error('Geen ID gevonden voor update');
-
-    const maxParticipantsRaw = formData.get('max_participants') as string;
-    const maxSelectionsRaw = formData.get('max_selections') as string;
-
-    const newImageId = await handleImageUpload(formData);
-
-    const tripIdRaw = formData.get('trip_id');
-
-    const rawData = {
-        name: formData.get('name') as string,
-        description: formData.get('description') as string,
-        price: formData.get('price') === '' ? null : parseFloat(formData.get('price') as string),
-        is_active: formData.get('is_active') === 'on' || formData.get('is_active') === 'true',
-        display_order: formData.get('display_order') === '' ? 0 : parseInt(formData.get('display_order') as string),
-        ...(maxParticipantsRaw && maxParticipantsRaw !== '' ? { max_participants: parseInt(maxParticipantsRaw) } : {}),
-        ...(maxSelectionsRaw && maxSelectionsRaw !== '' ? { max_selections: parseInt(maxSelectionsRaw) } : {}),
-        trip_id: tripIdRaw && tripIdRaw !== '' ? parseInt(tripIdRaw as string) : undefined,
+        trip_id: tripIdRaw && tripIdRaw !== '' ? parseInt(tripIdRaw as string) : isUpdate ? undefined : null,
         image: newImageId || (formData.get('existing_image_id') as string) || null,
         options: (() => {
             try {
                 const opts = formData.get('options');
-                return opts ? (JSON.parse(opts as string) as unknown[]) : undefined;
+                if (isUpdate) {
+                    return opts ? (JSON.parse(opts as string) as unknown[]) : undefined;
+                }
+                return JSON.parse((opts as string) || '[]') as unknown[];
             } catch {
-                return undefined;
+                return isUpdate ? undefined : [];
             }
-        })()
+        })(),
     };
+}
 
-    const validated = tripActivitySchema.omit({ id: true }).partial().safeParse(rawData);
-    if (!validated.success) {
-        return {
-            error: "Sommige velden zijn niet correct ingevuld. Controleer het formulier.",
-            fieldErrors: z.flattenError(validated.error).fieldErrors,
-            success: false,
-            initialData: rawData
-        };
-    }
+const executeCreateTripActivity = withBeheerAction<FormData, FormData, TripActivityActionResult>({
+    actionName: 'beheer-reis-activities.createTripActivity',
+    feature: 'reis',
+    fallbackErrorMessage: 'Aanmaken van reisactiviteit mislukt.',
+    audit: { action: 'reis.activity.created' },
+    handler: async (formData, ctx) => {
+        const newImageId = await handleImageUpload(formData);
+        const rawData = parseTripActivityFormData(formData, newImageId, false);
 
-    try {
+        const validated = tripActivitySchema.omit({ id: true }).safeParse(rawData);
+        if (!validated.success) {
+            return {
+                error: 'Sommige velden zijn niet correct ingevuld. Controleer het formulier.',
+                fieldErrors: z.flattenError(validated.error).fieldErrors,
+                success: false,
+                initialData: rawData,
+            };
+        }
+
+        const newId = await createTripActivityDb(validated.data);
+        if (!newId) throw new Error('Database insert failed');
+
+        ctx.setAudit({
+            resource: { type: 'trip_activity', id: String(newId), label: validated.data.name },
+            after: {
+                name: validated.data.name,
+                price: validated.data.price,
+                is_active: validated.data.is_active,
+                display_order: validated.data.display_order,
+                max_participants: validated.data.max_participants ?? null,
+                trip_id: validated.data.trip_id ?? null,
+            },
+        });
+
+        revalidateTripActivities();
+        return { success: true };
+    },
+});
+
+export async function createTripActivity(formData: FormData): Promise<TripActivityActionResult> {
+    return executeCreateTripActivity(formData);
+}
+
+const executeUpdateTripActivity = withBeheerAction<FormData, FormData, TripActivityActionResult>({
+    actionName: 'beheer-reis-activities.updateTripActivity',
+    feature: 'reis',
+    fallbackErrorMessage: 'Bijwerken van reisactiviteit mislukt.',
+    audit: { action: 'reis.activity.updated' },
+    handler: async (formData, ctx) => {
+        const id = parseInt(formData.get('id') as string);
+        if (!id) {
+            return { success: false, error: 'Geen ID gevonden voor update' };
+        }
+
+        const newImageId = await handleImageUpload(formData);
+        const rawData = parseTripActivityFormData(formData, newImageId, true);
+
+        const validated = tripActivitySchema.omit({ id: true }).partial().safeParse(rawData);
+        if (!validated.success) {
+            return {
+                error: 'Sommige velden zijn niet correct ingevuld. Controleer het formulier.',
+                fieldErrors: z.flattenError(validated.error).fieldErrors,
+                success: false,
+                initialData: rawData,
+            };
+        }
+
         const success = await updateTripActivityDb(id, validated.data);
         if (!success) throw new Error('Database update failed');
 
-        revalidateTag('trip_activities', 'max');
-        revalidatePath('/beheer/reis');
-        revalidatePath('/beheer/reis/instellingen');
-        revalidatePath('/beheer/reis/activiteiten');
-        revalidatePath('/reis');
+        ctx.setAudit({
+            resource: { type: 'trip_activity', id: String(id), label: validated.data.name ?? `Reisactiviteit #${id}` },
+            after: {
+                ...(validated.data.name !== undefined && { name: validated.data.name }),
+                ...(validated.data.price !== undefined && { price: validated.data.price }),
+                ...(validated.data.is_active !== undefined && { is_active: validated.data.is_active }),
+                ...(validated.data.display_order !== undefined && { display_order: validated.data.display_order }),
+                ...(validated.data.max_participants !== undefined && { max_participants: validated.data.max_participants }),
+                ...(validated.data.trip_id !== undefined && { trip_id: validated.data.trip_id }),
+            },
+        });
 
+        revalidateTripActivities();
         return { success: true };
-    } catch (error) {
-        const message = error instanceof Error ? error.message : 'Onbekende fout';
+    },
+});
 
-        return { success: false, error: message };
-    }
+export async function updateTripActivity(formData: FormData): Promise<TripActivityActionResult> {
+    return executeUpdateTripActivity(formData);
 }
 
-export async function deleteTripActivity(id: number) {
-    await requireBeheerFeature('reis');
-
-    try {
+const executeDeleteTripActivity = withBeheerAction<number, number, { success: boolean; error?: string }>({
+    actionName: 'beheer-reis-activities.deleteTripActivity',
+    feature: 'reis',
+    fallbackErrorMessage: 'Verwijderen van reisactiviteit mislukt.',
+    audit: { action: 'reis.activity.deleted' },
+    handler: async (id, ctx) => {
         const success = await deleteTripActivityDb(id);
         if (!success) throw new Error('Database delete failed');
 
-        revalidateTag('trip_activities', 'default');
-        revalidatePath('/beheer/reis');
-        revalidatePath('/beheer/reis/instellingen');
-        revalidatePath('/beheer/reis/activiteiten');
-        revalidatePath('/reis');
+        ctx.setAudit({
+            resource: { type: 'trip_activity', id: String(id), label: `Reisactiviteit #${id}` },
+        });
 
+        revalidateTripActivities('default');
         return { success: true };
-    } catch (error) {
-        safeConsoleError(`[trip-activities.actions.ts][deleteTripActivity] Failed to delete trip activity ${id}:`, error);
-        const message = error instanceof Error ? error.message : 'Onbekende fout';
-        return { success: false, error: message };
-    }
+    },
+});
+
+export async function deleteTripActivity(id: number): Promise<{ success: boolean; error?: string }> {
+    return executeDeleteTripActivity(id);
 }

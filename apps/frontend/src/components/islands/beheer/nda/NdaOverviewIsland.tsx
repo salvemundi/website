@@ -74,6 +74,10 @@ export default function NdaOverviewIsland({
         setCheckResult(null);
         const result = await checkExpiredAndRenewNdas();
         setChecking(false);
+        if (!result.success) {
+            setCheckResult(result.error);
+            return;
+        }
         setCheckResult(
             `${result.expiredCount} NDA('s) verlopen gezet, ${result.renewalsSent} verlenging(en) verstuurd.`
         );

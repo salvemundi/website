@@ -52,7 +52,7 @@ export default function BeheerLedenSearch({
             try {
                 const res = await searchMembersAction(debouncedQuery);
                 if (res.success) {
-                    setResults(res.data);
+                    setResults(res.data ?? []);
                     setIsOpen(true);
                 } else {
                     setResults([]);

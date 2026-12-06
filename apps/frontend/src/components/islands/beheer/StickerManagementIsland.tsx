@@ -23,7 +23,11 @@ export default function StickerManagementIsland({
 
     const handleDelete = async (id: number) => {
         try {
-            await deleteSticker(id);
+            const res = await deleteSticker(id);
+            if (!res.success) {
+                showToast(res.error || 'Fout bij verwijderen', 'error');
+                return;
+            }
             setStickers(prev => prev.filter(s => s.id !== id));
             showToast('Sticker succesvol verwijderd', 'success');
         } catch (error) {
@@ -34,7 +38,11 @@ export default function StickerManagementIsland({
 
     const handleApprove = async (id: number) => {
         try {
-            await updateSticker(id, { status: 'published' });
+            const res = await updateSticker(id, { status: 'published' });
+            if (!res.success) {
+                showToast(res.error || 'Fout bij publiceren', 'error');
+                return;
+            }
             setStickers(prev => prev.map(s => s.id === id ? { ...s, status: 'published' } : s));
             showToast('Sticker succesvol gepubliceerd', 'success');
         } catch (error) {

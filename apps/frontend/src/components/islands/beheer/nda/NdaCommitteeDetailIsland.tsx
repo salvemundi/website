@@ -135,7 +135,7 @@ export default function NdaCommitteeDetailIsland({ detail }: Props) {
         setSendResult(
             result.success
                 ? `Verstuurd naar ${result.sentCount} lid/leden.`
-                : result.error ?? 'Versturen mislukt'
+                : result.error || 'Versturen mislukt'
         );
         if (result.success) window.location.reload();
     };

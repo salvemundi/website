@@ -2,9 +2,10 @@
 
 import 'server-only';
 import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { tripSignupSchema, type TripSignup, type TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { withBeheerAction, type ActionFieldErrors } from '@/server/actions/action-wrapper';
 import {
     fetchAllTripSignupsDb,
     fetchTripSignupByIdDb,
@@ -12,43 +13,43 @@ import {
     updateTripSignupDb,
     deleteTripSignupDb,
     fetchSelectedSignupActivitiesDb,
-    type EnrichedTripSignupActivity
+    type EnrichedTripSignupActivity,
 } from '@/server/internal/reis/reis-signup-db.utils';
 import { fetchTripByIdDb } from '@/server/internal/reis/reis-trip-db.utils';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { logFrontendAction } from '@/server/utils/audit-logger';
 
 export async function getTripSignups(tripId: number): Promise<TripSignup[]> {
     await requireBeheerFeature('reis');
-    return await fetchAllTripSignupsDb(tripId);
+    return fetchAllTripSignupsDb(tripId);
 }
 
 export async function getTripSignup(id: number): Promise<TripSignup | null> {
     await requireBeheerFeature('reis');
-    return await fetchTripSignupByIdDb(id);
+    return fetchTripSignupByIdDb(id);
 }
 
-export async function updateSignupStatus(
-    signupId: number,
-    status: string
-): Promise<{ success: true } | { success: false; error: string }> {
-    await requireBeheerFeature('reis');
-
-    try {
+const executeUpdateSignupStatus = withBeheerAction<
+    { signupId: number; status: string },
+    { signupId: number; status: string },
+    { success: true } | { success: false; error: string }
+>({
+    actionName: 'beheer-reis-signups.updateSignupStatus',
+    feature: 'reis',
+    fallbackErrorMessage: 'Update mislukt',
+    audit: { action: 'reis.signup.status_updated' },
+    handler: async ({ signupId, status }, ctx) => {
         const signup = await fetchTripSignupByIdDb(signupId);
-        if (!signup) throw new Error('Aanmelding niet gevonden');
+        if (!signup) return { success: false, error: 'Aanmelding niet gevonden' };
 
         const oldStatus = signup.status;
-
         const success = await updateTripSignupDb(signupId, { status: status as TripSignup['status'] });
         if (!success) throw new Error('Database update mislukt');
 
         const signupLabel = `${signup.first_name || ''} ${signup.last_name || ''}`.trim() || `Aanmelding #${signupId}`;
-        await logFrontendAction({
-            action: 'reis.signup.status_updated',
+        ctx.setAudit({
             resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
             before: { status: oldStatus },
             after: { status },
@@ -72,45 +73,54 @@ export async function updateSignupStatus(
                 fetch(`${mailUrl}/api/mail/send`, {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'application/json',
                     },
                     body: JSON.stringify({
                         to: signup.email,
                         templateId: 'trip_status_update',
                         data: {
                             firstName: signup.first_name,
-                            tripName: tripName,
+                            tripName,
                             isWaitlistPromotion: oldStatus === 'waitlist',
-                            dashboardUrl: dashboardUrl,
-                            isGuest: isGuest
-                        }
-                    })
+                            dashboardUrl,
+                            isGuest,
+                        },
+                    }),
                 }).catch((error) => {
-                    safeConsoleError(`[trip-signups.actions.ts][updateSignupStatus] Failed to send status update email for trip ${signup.trip_id} signup ${signupId}:`, error);
+                    safeConsoleError(
+                        `[trip-signups.actions.ts][updateSignupStatus] Failed to send status update email for trip ${signup.trip_id} signup ${signupId}:`,
+                        error
+                    );
                 });
             }
         }
 
-        const { revalidatePath, revalidateTag } = await import('next/cache');
         revalidateTag('reis-status', 'max');
-
         revalidatePath('/beheer/reis');
         revalidatePath('/reis');
 
         return { success: true };
-    } catch (error) {
-        safeConsoleError(`[trip-signups.actions.ts][updateSignupStatus] Failed to update trip signup ${signupId}:`, error);
-        return { success: false, error: error instanceof Error ? error.message : 'Update mislukt' };
-    }
+    },
+});
+
+export async function updateSignupStatus(
+    signupId: number,
+    status: string
+): Promise<{ success: true } | { success: false; error: string }> {
+    return executeUpdateSignupStatus({ signupId, status });
 }
 
-export async function deleteTripSignup(
-    signupId: number
-): Promise<{ success: true } | { success: false; error: string }> {
-    await requireBeheerFeature('reis');
-
-    try {
+const executeDeleteTripSignup = withBeheerAction<
+    number,
+    number,
+    { success: true } | { success: false; error: string }
+>({
+    actionName: 'beheer-reis-signups.deleteTripSignup',
+    feature: 'reis',
+    fallbackErrorMessage: 'Verwijderen mislukt',
+    audit: { action: 'reis.signup.deleted' },
+    handler: async (signupId, ctx) => {
         const existing = await fetchTripSignupByIdDb(signupId);
         const success = await deleteTripSignupDb(signupId);
         if (!success) throw new Error('Database delete mislukt');
@@ -118,13 +128,10 @@ export async function deleteTripSignup(
         const signupLabel = existing
             ? `${existing.first_name || ''} ${existing.last_name || ''}`.trim() || `Aanmelding #${signupId}`
             : `Aanmelding #${signupId}`;
-        await logFrontendAction({
-            action: 'reis.signup.deleted',
+        ctx.setAudit({
             resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
             before: existing
                 ? {
-                    first_name: existing.first_name,
-                    last_name: existing.last_name,
                     status: existing.status,
                     role: existing.role,
                     trip_id: existing.trip_id,
@@ -134,51 +141,66 @@ export async function deleteTripSignup(
                 : undefined,
         });
 
-        const { revalidatePath, revalidateTag } = await import('next/cache');
         revalidateTag('reis-status', 'max');
-
         revalidatePath('/beheer/reis');
         revalidatePath('/reis');
 
         return { success: true };
-    } catch (error) {
-        safeConsoleError(`[trip-signups.actions.ts][deleteTripSignup] Failed to delete trip signup ${signupId}:`, error);
-        return { success: false, error: error instanceof Error ? error.message : 'Verwijderen mislukt' };
-    }
+    },
+});
+
+export async function deleteTripSignup(
+    signupId: number
+): Promise<{ success: true } | { success: false; error: string }> {
+    return executeDeleteTripSignup(signupId);
 }
 
-export async function updateTripSignup(
-    prevState: unknown,
-    formData: FormData
-): Promise<{ success: true } | { success: false; error: string; fieldErrors?: Record<string, string[]>; initialData?: Record<string, FormDataEntryValue> }> {
-    await requireBeheerFeature('reis');
-
-    const id = parseInt(formData.get('id') as string);
-    if (!id) throw new Error('Geen ID gevonden voor update');
-
-    const rawData = Object.fromEntries(formData.entries());
-
-    const data = {
-        first_name: rawData.first_name as string,
-        last_name: rawData.last_name as string,
-        email: rawData.email as string,
-        phone_number: rawData.phone_number as string,
-        willing_to_drive: rawData.willing_to_drive === 'on' || rawData.willing_to_drive === 'true',
-        deposit_paid: rawData.deposit_paid === 'on' || rawData.deposit_paid === 'true',
-        full_payment_paid: rawData.full_payment_paid === 'on' || rawData.full_payment_paid === 'true',
-        date_of_birth: normalizeDate(rawData.date_of_birth as string),
-        status: rawData.status as string,
-        role: rawData.role as string,
-        allergies: rawData.allergies as string,
-        special_notes: rawData.special_notes as string
+type UpdateTripSignupResult =
+    | { success: true }
+    | {
+        success: false;
+        error: string;
+        fieldErrors?: ActionFieldErrors;
+        initialData?: Record<string, FormDataEntryValue>;
     };
 
-    const validated = tripSignupSchema.partial().safeParse(data);
-    if (!validated.success) {
-        return { success: false, error: 'Sommige velden zijn niet correct ingevuld. Controleer het formulier.', fieldErrors: z.flattenError(validated.error).fieldErrors, initialData: rawData };
-    }
+const executeUpdateTripSignup = withBeheerAction<FormData, FormData, UpdateTripSignupResult>({
+    actionName: 'beheer-reis-signups.updateTripSignup',
+    feature: 'reis',
+    fallbackErrorMessage: 'Update mislukt',
+    audit: { action: 'reis.signup.updated' },
+    handler: async (formData, ctx) => {
+        const id = parseInt(formData.get('id') as string);
+        if (!id) {
+            return { success: false, error: 'Geen ID gevonden voor update' };
+        }
 
-    try {
+        const rawData = Object.fromEntries(formData.entries());
+        const data = {
+            first_name: rawData.first_name as string,
+            last_name: rawData.last_name as string,
+            email: rawData.email as string,
+            phone_number: rawData.phone_number as string,
+            willing_to_drive: rawData.willing_to_drive === 'on' || rawData.willing_to_drive === 'true',
+            deposit_paid: rawData.deposit_paid === 'on' || rawData.deposit_paid === 'true',
+            full_payment_paid: rawData.full_payment_paid === 'on' || rawData.full_payment_paid === 'true',
+            date_of_birth: normalizeDate(rawData.date_of_birth as string),
+            status: rawData.status as string,
+            role: rawData.role as string,
+            allergies: rawData.allergies as string,
+            special_notes: rawData.special_notes as string,
+        };
+
+        const validated = tripSignupSchema.partial().safeParse(data);
+        if (!validated.success) {
+            return {
+                success: false,
+                error: 'Sommige velden zijn niet correct ingevuld. Controleer het formulier.',
+                fieldErrors: z.flattenError(validated.error).fieldErrors,
+                initialData: rawData,
+            };
+        }
+
         const existing = await fetchTripSignupByIdDb(id);
         const success = await updateTripSignupDb(id, validated.data);
         if (!success) throw new Error('Database update mislukt');
@@ -186,57 +208,66 @@ export async function updateTripSignup(
         const firstName = validated.data.first_name ?? existing?.first_name ?? '';
         const lastName = validated.data.last_name ?? existing?.last_name ?? '';
         const signupLabel = `${firstName} ${lastName}`.trim() || `Aanmelding #${id}`;
-        await logFrontendAction({
-            action: 'reis.signup.updated',
+        ctx.setAudit({
             resource: { type: 'trip_signup', id: String(id), label: signupLabel },
             before: existing
                 ? {
-                    first_name: existing.first_name,
-                    last_name: existing.last_name,
-                    email: existing.email,
-                    phone_number: existing.phone_number,
                     willing_to_drive: existing.willing_to_drive,
                     deposit_paid: existing.deposit_paid,
                     full_payment_paid: existing.full_payment_paid,
-                    date_of_birth: existing.date_of_birth,
                     status: existing.status,
                     role: existing.role,
-                    allergies: existing.allergies,
-                    special_notes: existing.special_notes,
                 }
                 : undefined,
-            after: validated.data,
+            after: {
+                willing_to_drive: validated.data.willing_to_drive,
+                deposit_paid: validated.data.deposit_paid,
+                full_payment_paid: validated.data.full_payment_paid,
+                status: validated.data.status,
+                role: validated.data.role,
+            },
+            metadata: {
+                trip_id: existing?.trip_id ?? null,
+                updated_fields: Object.keys(validated.data),
+            },
         });
 
-        const { revalidatePath, revalidateTag } = await import('next/cache');
         revalidateTag('reis-status', 'max');
-
         revalidatePath('/beheer/reis');
         revalidatePath(`/beheer/reis/deelnemer/${id}`);
         revalidatePath('/reis');
 
         return { success: true };
-    } catch (error) {
-        safeConsoleError(`[trip-signups.actions.ts][updateTripSignup] Failed to update trip signup ${id}:`, error);
-        return { success: false, error: error instanceof Error ? error.message : 'Update mislukt' };
-    }
+    },
+});
+
+export async function updateTripSignup(
+    _prevState: unknown,
+    formData: FormData
+): Promise<UpdateTripSignupResult> {
+    return executeUpdateTripSignup(formData);
 }
 
 export async function getSignupActivities(signupId: number): Promise<TripSignupActivity[]> {
     await requireBeheerFeature('reis');
-    return await fetchSelectedSignupActivitiesDb(signupId);
+    return fetchSelectedSignupActivitiesDb(signupId);
 }
 
-export async function updateSignupActivities(
-    signupId: number,
-    activityIds: number[]
-): Promise<{ success: true } | { success: false; error: string }> {
-    await requireBeheerFeature('reis');
-
-    try {
-        const current = await getSignupActivities(signupId);
-        const currentActivityIds = current.map(a => Number(a.trip_activity_id)).filter(Boolean);
-        const toDelete = current.filter(a => a.trip_activity_id && !activityIds.includes(Number(a.trip_activity_id)));
+const executeUpdateSignupActivities = withBeheerAction<
+    { signupId: number; activityIds: number[] },
+    { signupId: number; activityIds: number[] },
+    { success: true } | { success: false; error: string }
+>({
+    actionName: 'beheer-reis-signups.updateSignupActivities',
+    feature: 'reis',
+    fallbackErrorMessage: 'Interne serverfout',
+    audit: { action: 'reis.signup.activities_updated' },
+    handler: async ({ signupId, activityIds }, ctx) => {
+        const current = await fetchSelectedSignupActivitiesDb(signupId);
+        const currentActivityIds = current.map((a) => Number(a.trip_activity_id)).filter(Boolean);
+        const toDelete = current.filter(
+            (a) => a.trip_activity_id && !activityIds.includes(Number(a.trip_activity_id))
+        );
 
         for (const item of toDelete) {
             if (item.id) {
@@ -244,11 +275,11 @@ export async function updateSignupActivities(
             }
         }
 
-        const toAdd = activityIds.filter(id => !currentActivityIds.includes(id));
+        const toAdd = activityIds.filter((id) => !currentActivityIds.includes(id));
         for (const activityId of toAdd) {
             await db.insert(schema.trip_signup_activities).values({
                 trip_signup_id: signupId,
-                trip_activity_id: activityId
+                trip_activity_id: activityId,
             });
         }
 
@@ -256,8 +287,7 @@ export async function updateSignupActivities(
         const signupLabel = existingSignup
             ? `${existingSignup.first_name || ''} ${existingSignup.last_name || ''}`.trim() || `Aanmelding #${signupId}`
             : `Aanmelding #${signupId}`;
-        await logFrontendAction({
-            action: 'reis.signup.activities_updated',
+        ctx.setAudit({
             resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
             before: { activity_ids: currentActivityIds },
             after: { activity_ids: activityIds },
@@ -266,10 +296,14 @@ export async function updateSignupActivities(
         revalidatePath('/beheer/reis');
         revalidatePath(`/beheer/reis/deelnemer/${signupId}`);
         return { success: true };
-    } catch (error) {
-        safeConsoleError(`[trip-signups.actions.ts][updateSignupActivities] Failed to update activities for signup ${signupId}:`, error);
-        return { success: false, error: error instanceof Error ? error.message : 'Interne serverfout' };
-    }
+    },
+});
+
+export async function updateSignupActivities(
+    signupId: number,
+    activityIds: number[]
+): Promise<{ success: true } | { success: false; error: string }> {
+    return executeUpdateSignupActivities({ signupId, activityIds });
 }
 
 export async function getTripSignupActivitiesAction(tripId: number): Promise<EnrichedTripSignupActivity[]> {
@@ -277,8 +311,10 @@ export async function getTripSignupActivitiesAction(tripId: number): Promise<Enr
     try {
         return await fetchTripSignupActivitiesDb(tripId);
     } catch (error) {
-        safeConsoleError(`[beheer-reis-signups.actions.ts][getTripSignupActivitiesAction] Failed to fetch activities for trip ${tripId}:`, error);
+        safeConsoleError(
+            `[beheer-reis-signups.actions.ts][getTripSignupActivitiesAction] Failed to fetch activities for trip ${tripId}:`,
+            error
+        );
         throw new Error('Kon reisactiviteiten niet ophalen uit de database.');
     }
 }
-
