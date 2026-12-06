@@ -17,7 +17,7 @@ export function PaymentSuccess({ trip }: PaymentSuccessProps) {
 
             <Stack gap="sm" align="center">
                 <Title order={2} size="h1">
-                    Activiteiten Opgeslagen!
+                    Keuzes Opgeslagen!
                 </Title>
                 <Text c="dimmed" maw={440}>
                     Je keuzes zijn succesvol verwerkt. Zodra de restbetaling voor <Text span fw={700}>{trip.name}</Text> wordt geopend, ontvang je van ons een e-mail om de betaling af te ronden.
