@@ -133,6 +133,8 @@ export interface MemberActionOptions<TRaw, TParsed, TResult> extends BaseActionO
 
 export interface BeheerActionOptions<TRaw, TParsed, TResult> extends BaseActionOptions<TRaw, TParsed> {
     feature: BeheerFeature;
+    requireLeader?: boolean;
+    leaderErrorMessage?: string;
     audit: BeheerActionAuditConfig | false;
     handler: (input: TParsed, ctx: BeheerActionContext) => Promise<TResult>;
 }
@@ -418,6 +420,13 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
                 label: userLabel,
             };
             resolvedImpersonator = beheerAccess.impersonatedBy;
+
+            if (options.requireLeader && !beheerAccess.isLeader) {
+                return {
+                    success: false,
+                    error: options.leaderErrorMessage ?? 'Je hebt geen bewerkrechten voor deze actie.',
+                };
+            }
 
             if (options.rateLimit) {
                 const rateResult = await checkRateLimit(

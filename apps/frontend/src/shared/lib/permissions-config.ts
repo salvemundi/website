@@ -28,7 +28,8 @@ export const COMMITTEES = {
     REIS: '4c027a6d-0307-4aee-b719-23d67bcd0959',
     KANDI: 'adf4d258-a404-4bc0-ae73-6bfa429a1537',
     COBO: 'f550025a-3dc3-4325-bc1b-256466066df9',
-    WEBSHOP: 'acbdeb68-7547-4019-b58e-38bd3aaf63e4'
+    WEBSHOP: 'acbdeb68-7547-4019-b58e-38bd3aaf63e4',
+    CAMERA: 'ffe78b01-b471-41c3-8151-12f013ac0273'
 };
 
 export const BOARD_GROUP_IDS: readonly string[] = [
@@ -39,6 +40,7 @@ export const BOARD_GROUP_IDS: readonly string[] = [
 export const TEAM_GROUP_IDS: readonly string[] = [
     COMMITTEES.WEBSHOP,
     COMMITTEES.COBO,
+    COMMITTEES.CAMERA,
 ];
 
 export interface FeatureRegistry {
@@ -65,7 +67,7 @@ export interface FeatureRegistry {
 export const FEATURE_ACCESS: FeatureRegistry = {
     // Content group dashboard.
     activiteiten: [COMMITTEES.KAMP, COMMITTEES.FEEST, COMMITTEES.STUDY, COMMITTEES.ACTIVITEITEN, COMMITTEES.BESTUUR, COMMITTEES.KANDI],
-    camera: [COMMITTEES.MEDIA, COMMITTEES.BESTUUR, COMMITTEES.KANDI],
+    camera: [COMMITTEES.CAMERA, COMMITTEES.BESTUUR, COMMITTEES.KANDI],
     cobo: [COMMITTEES.COBO, COMMITTEES.BESTUUR, COMMITTEES.KANDI],
     intro: [COMMITTEES.INTRO, COMMITTEES.BESTUUR, COMMITTEES.KANDI],
     kroegentocht: [COMMITTEES.FEEST, COMMITTEES.BESTUUR, COMMITTEES.KANDI],

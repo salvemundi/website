@@ -841,6 +841,78 @@ export const EVENT_REGISTRY = {
     'client_console_error',
     'Client console-fout opgetreden'
   ),
+  'camera.request.updated': defineEvent(
+    'camera.request.updated',
+    'audit',
+    'camera',
+    'info',
+    'success',
+    'beheer_camera_request_updated',
+    'Camera-aanvraag bijgewerkt'
+  ),
+  'camera.request.update_failed': defineEvent(
+    'camera.request.update_failed',
+    'alert',
+    'camera',
+    'error',
+    'failure',
+    'beheer_camera_request_update_failed',
+    'Bijwerken van camera-aanvraag mislukt'
+  ),
+  'camera.request.requester_updated': defineEvent(
+    'camera.request.requester_updated',
+    'audit',
+    'camera',
+    'info',
+    'success',
+    'beheer_camera_requester_updated',
+    'Aanvrager van camera-aanvraag gewijzigd'
+  ),
+  'camera.request.requester_update_failed': defineEvent(
+    'camera.request.requester_update_failed',
+    'alert',
+    'camera',
+    'error',
+    'failure',
+    'beheer_camera_requester_update_failed',
+    'Wijzigen van aanvrager mislukt'
+  ),
+  'camera.loan.created': defineEvent(
+    'camera.loan.created',
+    'audit',
+    'camera',
+    'info',
+    'success',
+    'beheer_camera_loan_created',
+    'Camera uitgegeven'
+  ),
+  'camera.loan.create_failed': defineEvent(
+    'camera.loan.create_failed',
+    'alert',
+    'camera',
+    'error',
+    'failure',
+    'beheer_camera_loan_create_failed',
+    'Uitgeven van camera mislukt'
+  ),
+  'camera.loan.returned': defineEvent(
+    'camera.loan.returned',
+    'audit',
+    'camera',
+    'info',
+    'success',
+    'beheer_camera_loan_returned',
+    'Camera teruggebracht'
+  ),
+  'camera.loan.return_failed': defineEvent(
+    'camera.loan.return_failed',
+    'alert',
+    'camera',
+    'error',
+    'failure',
+    'beheer_camera_loan_return_failed',
+    'Registreren van retour mislukt'
+  ),
   'infra.redis.circuit_opened': defineEvent(
     'infra.redis.circuit_opened',
     'alert',

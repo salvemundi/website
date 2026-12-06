@@ -117,7 +117,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
             start_time: '',
             end_date: '',
             end_time: '',
-            proposed_photographer_id: '',
+            proposed_photographer_user_id: '',
             note: '',
         },
     });
@@ -368,7 +368,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                         {photographers.length > 0 && (
                             <Box style={{ gridColumn: '1 / -1' }}>
                                 <Controller
-                                    name="proposed_photographer_id"
+                                    name="proposed_photographer_user_id"
                                     control={control}
                                     render={({ field }) => (
                                         <Select
@@ -376,7 +376,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                                             data={photographerOptions}
                                             value={field.value ?? ''}
                                             onChange={(val) => field.onChange(val ?? '')}
-                                            error={errors.proposed_photographer_id?.message}
+                                            error={errors.proposed_photographer_user_id?.message}
                                             allowDeselect={false}
                                         />
                                     )}

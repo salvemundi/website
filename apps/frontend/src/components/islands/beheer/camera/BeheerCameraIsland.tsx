@@ -1,10 +1,10 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Camera, CalendarDays, Check, CalendarClock, ClipboardList, HandHelping, Pencil, Plus, Trash2, UserCheck, X } from 'lucide-react';
+import { AlertTriangle, Camera, CalendarDays, Check, CalendarClock, ClipboardList, HandHelping, Pencil, UserCheck, Users, X } from 'lucide-react';
 import {
-    ActionIcon,
     Alert,
     Badge,
     Button,
@@ -18,17 +18,15 @@ import {
     Tabs,
     Text,
     TextInput,
-    Title,
     Tooltip,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
 import {
     CAMERA_CHECKLIST_ITEMS,
     CAMERA_PHOTO_STATUSES,
     CAMERA_PHOTO_STATUS_LABEL,
     type CameraPhotoStatus,
     type CameraBeheerLoan,
-    type CameraBeheerPhotographer,
+    type CameraPhotographerOption,
     type CameraBeheerRequest,
     type CameraChecklist,
     type CameraMemberOption,
@@ -39,23 +37,22 @@ import CameraLoansPanel from './CameraLoansPanel';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
-    addCameraPhotographerAction,
-    removeCameraPhotographerAction,
     handoutCameraAction,
     saveCameraRequestAction,
     searchCameraMembersAction,
-    updateCameraPhotographerAction,
     updateCameraRequesterAction,
 } from '@/server/actions/beheer/camera/beheer-camera.actions';
 import { STATUS_LABEL } from '@/components/islands/camera/camera-utils';
 
 interface Props {
     requests: CameraBeheerRequest[];
-    photographers: CameraBeheerPhotographer[];
+    photographers: CameraPhotographerOption[];
     loans: CameraBeheerLoan[];
+    canManageCommittees: boolean;
+    canManageCamera: boolean;
 }
 
-type Tab = 'pending' | 'upcoming' | 'calendar' | 'loans' | 'archive' | 'photographers';
+type Tab = 'pending' | 'upcoming' | 'calendar' | 'loans' | 'archive';
 type Toast = ReturnType<typeof useBeheerToast>['showToast'];
 
 function formatPeriod(r: CameraBeheerRequest) {
@@ -256,16 +253,18 @@ function RequestCard({
     photographers,
     loan,
     showToast,
+    canManageCamera,
 }: {
     request: CameraBeheerRequest;
-    photographers: CameraBeheerPhotographer[];
+    photographers: CameraPhotographerOption[];
     loan: CameraBeheerLoan | undefined;
     showToast: Toast;
+    canManageCamera: boolean;
 }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [photographerId, setPhotographerId] = useState(
-        request.assigned_photographer_id ?? request.proposed_photographer_id ?? '',
+        request.assigned_photographer_user_id ?? request.proposed_photographer_user_id ?? '',
     );
     const [noteBeheer, setNoteBeheer] = useState(request.note_admin ?? '');
     const [photoStatus, setPhotoStatus] = useState<CameraPhotoStatus>(request.photo_status);
@@ -276,7 +275,7 @@ function RequestCard({
                 id: request.id,
                 status,
                 photo_status: photoStatus,
-                assigned_photographer_id: photographerId || null,
+                assigned_photographer_user_id: photographerId || null,
                 note_admin: noteBeheer,
             });
             if (result.success) {
@@ -289,7 +288,7 @@ function RequestCard({
     };
 
     const active = request.status === 'requested' || request.status === 'approved';
-    const needsPhotographer = active && !request.assigned_photographer_id;
+    const needsPhotographer = active && !request.assigned_photographer_user_id;
     const statusBadge = getStatusBadgeProps(request.status);
 
     return (
@@ -317,7 +316,7 @@ function RequestCard({
                     </Text>
                 </SimpleGrid>
 
-                <RequesterEditor request={request} showToast={showToast} />
+                {canManageCamera && <RequesterEditor request={request} showToast={showToast} />}
 
                 {request.proposed_photographer_name && (
                     <Text size="xs" c="dimmed">Gewenste fotograaf: {request.proposed_photographer_name}</Text>
@@ -333,388 +332,136 @@ function RequestCard({
                     </Group>
                 )}
 
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                    <NativeSelect
-                        label="Toegewezen fotograaf"
-                        value={photographerId}
-                        onChange={(e) => setPhotographerId(e.currentTarget.value)}
-                        disabled={isPending}
-                        data={[
-                            { value: '', label: 'Nog niemand' },
-                            ...photographers.map((p) => ({ value: p.id, label: p.name })),
-                        ]}
-                    />
-                    <TextInput
-                        label="Opmerking beheer"
-                        value={noteBeheer}
-                        maxLength={500}
-                        onChange={(e) => setNoteBeheer(e.currentTarget.value)}
-                        disabled={isPending}
-                    />
-                </SimpleGrid>
+                {canManageCamera ? (
+                    <>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                            <NativeSelect
+                                label="Toegewezen fotograaf"
+                                value={photographerId}
+                                onChange={(e) => setPhotographerId(e.currentTarget.value)}
+                                disabled={isPending}
+                                data={[
+                                    { value: '', label: 'Nog niemand' },
+                                    ...photographers.map((p) => ({ value: p.id, label: p.name })),
+                                ]}
+                            />
+                            <TextInput
+                                label="Opmerking beheer"
+                                value={noteBeheer}
+                                maxLength={500}
+                                onChange={(e) => setNoteBeheer(e.currentTarget.value)}
+                                disabled={isPending}
+                            />
+                        </SimpleGrid>
 
-                {request.status === 'approved' && (
-                    <NativeSelect
-                        label="Foto's verwerken"
-                        value={photoStatus}
-                        onChange={(e) => setPhotoStatus(e.currentTarget.value as CameraPhotoStatus)}
-                        disabled={isPending}
-                        maw={{ sm: 320 }}
-                        data={CAMERA_PHOTO_STATUSES.map((st) => ({
-                            value: st,
-                            label: PHOTO_STATUS_LABEL_MAP.get(st) ?? st,
-                        }))}
-                    />
+                        {request.status === 'approved' && (
+                            <NativeSelect
+                                label="Foto's verwerken"
+                                value={photoStatus}
+                                onChange={(e) => setPhotoStatus(e.currentTarget.value as CameraPhotoStatus)}
+                                disabled={isPending}
+                                maw={{ sm: 320 }}
+                                data={CAMERA_PHOTO_STATUSES.map((st) => ({
+                                    value: st,
+                                    label: PHOTO_STATUS_LABEL_MAP.get(st) ?? st,
+                                }))}
+                            />
+                        )}
+
+                        <Group gap="xs" wrap="wrap" pt={4}>
+                            {request.status !== 'approved' && (
+                                <Button
+                                    type="button"
+                                    color="success"
+                                    size="xs"
+                                    loading={isPending}
+                                    onClick={() => save('approved', 'Aanvraag goedgekeurd')}
+                                    leftSection={<Check size={14} />}
+                                >
+                                    Goedkeuren
+                                </Button>
+                            )}
+                            {request.status === 'approved' && (
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    loading={isPending}
+                                    onClick={() => save('approved', 'Opgeslagen')}
+                                    leftSection={<UserCheck size={14} />}
+                                >
+                                    Opslaan
+                                </Button>
+                            )}
+                            {request.status !== 'rejected' && (
+                                <Button
+                                    type="button"
+                                    color="error"
+                                    size="xs"
+                                    loading={isPending}
+                                    onClick={() => save('rejected', 'Aanvraag afgewezen')}
+                                    leftSection={<X size={14} />}
+                                >
+                                    Afwijzen
+                                </Button>
+                            )}
+                            {request.status === 'approved' && (
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    loading={isPending}
+                                    onClick={() => save('cancelled', 'Aanvraag geannuleerd')}
+                                >
+                                    Annuleren
+                                </Button>
+                            )}
+                            {request.status === 'approved' && !loan && <HandoutForm request={request} showToast={showToast} />}
+                            {loan && (
+                                <Badge color={loan.returned_on ? 'success' : 'accent'}>
+                                    {loan.returned_on ? 'Teruggebracht' : 'Meegegeven'}
+                                </Badge>
+                            )}
+                            {(request.status === 'rejected' || request.status === 'cancelled') && (
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    loading={isPending}
+                                    onClick={() => save('requested', 'Teruggezet naar aangevraagd')}
+                                >
+                                    Terugzetten
+                                </Button>
+                            )}
+                        </Group>
+                    </>
+                ) : (
+                    <Stack gap={4}>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={4}>
+                            <Text size="xs" c="dimmed">
+                                Toegewezen fotograaf: {request.assigned_photographer_name ?? 'Nog niemand'}
+                            </Text>
+                            {request.status === 'approved' && (
+                                <Text size="xs" c="dimmed">
+                                    Foto&apos;s verwerken: {PHOTO_STATUS_LABEL_MAP.get(request.photo_status) ?? request.photo_status}
+                                </Text>
+                            )}
+                        </SimpleGrid>
+                        {request.note_admin && (
+                            <Text size="xs" c="dimmed">Opmerking beheer: {request.note_admin}</Text>
+                        )}
+                        {loan && (
+                            <Group gap="xs" pt={4}>
+                                <Badge color={loan.returned_on ? 'success' : 'accent'}>
+                                    {loan.returned_on ? 'Teruggebracht' : 'Meegegeven'}
+                                </Badge>
+                            </Group>
+                        )}
+                    </Stack>
                 )}
-
-                <Group gap="xs" wrap="wrap" pt={4}>
-                    {request.status !== 'approved' && (
-                        <Button
-                            type="button"
-                            color="success"
-                            size="xs"
-                            loading={isPending}
-                            onClick={() => save('approved', 'Aanvraag goedgekeurd')}
-                            leftSection={<Check size={14} />}
-                        >
-                            Goedkeuren
-                        </Button>
-                    )}
-                    {request.status === 'approved' && (
-                        <Button
-                            type="button"
-                            size="xs"
-                            loading={isPending}
-                            onClick={() => save('approved', 'Opgeslagen')}
-                            leftSection={<UserCheck size={14} />}
-                        >
-                            Opslaan
-                        </Button>
-                    )}
-                    {request.status !== 'rejected' && (
-                        <Button
-                            type="button"
-                            color="error"
-                            size="xs"
-                            loading={isPending}
-                            onClick={() => save('rejected', 'Aanvraag afgewezen')}
-                            leftSection={<X size={14} />}
-                        >
-                            Afwijzen
-                        </Button>
-                    )}
-                    {request.status === 'approved' && (
-                        <Button
-                            type="button"
-                            size="xs"
-                            loading={isPending}
-                            onClick={() => save('cancelled', 'Aanvraag geannuleerd')}
-                        >
-                            Annuleren
-                        </Button>
-                    )}
-                    {request.status === 'approved' && !loan && <HandoutForm request={request} showToast={showToast} />}
-                    {loan && (
-                        <Badge color={loan.returned_on ? 'success' : 'accent'}>
-                            {loan.returned_on ? 'Teruggebracht' : 'Meegegeven'}
-                        </Badge>
-                    )}
-                    {(request.status === 'rejected' || request.status === 'cancelled') && (
-                        <Button
-                            type="button"
-                            size="xs"
-                            loading={isPending}
-                            onClick={() => save('requested', 'Teruggezet naar aangevraagd')}
-                        >
-                            Terugzetten
-                        </Button>
-                    )}
-                </Group>
             </Stack>
         </Card>
     );
 }
 
-function PhotographerRow({
-    photographer: p,
-    showToast,
-    onRemove,
-    disabled,
-}: {
-    photographer: CameraBeheerPhotographer;
-    showToast: Toast;
-    onRemove: (p: CameraBeheerPhotographer) => void;
-    disabled: boolean;
-}) {
-    const router = useRouter();
-    const [isPending, startTransition] = useTransition();
-    const [editing, setEditing] = useState(false);
-    const [admittedOn, setAdmittedOn] = useState(p.admitted_on);
-    const [route, setRoute] = useState(p.route ?? '');
-    const [experienced, setExperienced] = useState(p.experienced);
-    const [note, setNote] = useState(p.note ?? '');
-
-    const save = () => {
-        startTransition(async () => {
-            const result = await updateCameraPhotographerAction({
-                id: p.id,
-                admitted_on: admittedOn,
-                route,
-                experienced,
-                note,
-            });
-            if (result.success) {
-                showToast(`${p.name} bijgewerkt`, 'success');
-                setEditing(false);
-                router.refresh();
-            } else {
-                showToast(result.error, 'error');
-            }
-        });
-    };
-
-    const cancel = () => {
-        setAdmittedOn(p.admitted_on);
-        setRoute(p.route ?? '');
-        setExperienced(p.experienced);
-        setNote(p.note ?? '');
-        setEditing(false);
-    };
-
-    if (editing) {
-        return (
-            <Card
-                withBorder
-                padding="md"
-                style={{ gridColumn: '1 / -1', borderColor: 'var(--mantine-color-brand-filled)' }}
-            >
-                <Stack gap="sm">
-                    <Text size="sm" fw={700}>{p.name}</Text>
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                        <DateInput
-                            label="Toegelaten op"
-                            value={admittedOn || null}
-                            onChange={(val) => setAdmittedOn(val ?? '')}
-                            valueFormat="DD-MM-YYYY"
-                        />
-                        <TextInput
-                            label="Route"
-                            value={route}
-                            maxLength={100}
-                            onChange={(e) => setRoute(e.currentTarget.value)}
-                        />
-                        <TextInput
-                            label="Opmerking"
-                            value={note}
-                            maxLength={300}
-                            onChange={(e) => setNote(e.currentTarget.value)}
-                            style={{ gridColumn: '1 / -1' }}
-                        />
-                    </SimpleGrid>
-                    <Checkbox
-                        label="Ervaren fotograaf"
-                        checked={experienced}
-                        onChange={(e) => setExperienced(e.currentTarget.checked)}
-                    />
-                    <Group gap="xs">
-                        <Button
-                            type="button"
-                            size="xs"
-                            onClick={save}
-                            loading={isPending}
-                            disabled={!admittedOn}
-                            leftSection={<Check size={14} />}
-                        >
-                            Opslaan
-                        </Button>
-                        <Button
-                            type="button"
-                            size="xs"
-                            onClick={cancel}
-                        >
-                            Annuleren
-                        </Button>
-                    </Group>
-                </Stack>
-            </Card>
-        );
-    }
-
-    return (
-        <Card withBorder padding="md">
-            <Group justify="space-between" align="center" wrap="nowrap" gap="sm">
-                <Stack gap={2} style={{ minWidth: 0 }}>
-                    <Group gap="xs" wrap="wrap">
-                        <Text size="sm" fw={700} truncate>{p.name}</Text>
-                        {p.experienced && (
-                            <Badge size="xs">
-                                Ervaren
-                            </Badge>
-                        )}
-                    </Group>
-                    <Text size="xs" c="dimmed">
-                        Toegelaten op {formatDate(p.admitted_on, 'd MMM yyyy')}
-                        {p.route && ` · ${p.route}`}
-                    </Text>
-                    {p.note && <Text size="xs" c="dimmed">{p.note}</Text>}
-                </Stack>
-                <Group gap={4} wrap="nowrap">
-                    <ActionIcon
-                        type="button"
-                        onClick={() => setEditing(true)}
-                        aria-label={`${p.name} bewerken`}
-                    >
-                        <Pencil size={16} />
-                    </ActionIcon>
-                    <ActionIcon
-                        type="button"
-                        color="error"
-                        onClick={() => onRemove(p)}
-                        disabled={disabled}
-                        aria-label={`${p.name} verwijderen`}
-                    >
-                        <Trash2 size={16} />
-                    </ActionIcon>
-                </Group>
-            </Group>
-        </Card>
-    );
-}
-
-function PhotographersPanel({
-    photographers,
-    showToast,
-}: {
-    photographers: CameraBeheerPhotographer[];
-    showToast: Toast;
-}) {
-    const router = useRouter();
-    const [isPending, startTransition] = useTransition();
-    const [query, setQuery] = useState('');
-    const [results, setResults] = useState<CameraMemberOption[]>([]);
-    const [member, setMember] = useState<CameraMemberOption | null>(null);
-    const [route, setRoute] = useState('');
-    const [experienced, setExperienced] = useState(false);
-
-    const search = (value: string) => {
-        setQuery(value);
-        setMember(null);
-        if (value.trim().length < 2) {
-            setResults([]);
-            return;
-        }
-        void searchCameraMembersAction(value).then(setResults);
-    };
-
-    const add = () => {
-        if (!member) return;
-        startTransition(async () => {
-            const result = await addCameraPhotographerAction({
-                user_id: member.id,
-                route,
-                experienced,
-                note: '',
-            });
-            if (result.success) {
-                showToast(`${member.name} is toegelaten als fotograaf`, 'success');
-                setQuery('');
-                setResults([]);
-                setMember(null);
-                setRoute('');
-                setExperienced(false);
-                router.refresh();
-            } else {
-                showToast(result.error, 'error');
-            }
-        });
-    };
-
-    const remove = (p: CameraBeheerPhotographer) => {
-        startTransition(async () => {
-            const result = await removeCameraPhotographerAction(p.id);
-            if (result.success) {
-                showToast(`${p.name} is verwijderd`, 'success');
-                router.refresh();
-            } else {
-                showToast(result.error, 'error');
-            }
-        });
-    };
-
-    return (
-        <Stack gap="lg">
-            <Card withBorder padding="lg">
-                <Stack gap="md">
-                    <Title order={3} size="h5">Fotograaf toelaten</Title>
-                    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-                        <TextInput
-                            label="Zoek een actief lid"
-                            value={member ? member.name : query}
-                            onChange={(e) => search(e.currentTarget.value)}
-                            placeholder="Voor- of achternaam"
-                            style={{ gridColumn: '1 / -1' }}
-                        />
-                        {!member && results.length > 0 && (
-                            <Stack gap={4} style={{ gridColumn: '1 / -1' }}>
-                                {results.map((r) => (
-                                    <Button
-                                        key={r.id}
-                                        type="button"
-                                        size="xs"
-                                        justify="flex-start"
-                                        fullWidth
-                                        onClick={() => setMember(r)}
-                                    >
-                                        {r.name}
-                                    </Button>
-                                ))}
-                            </Stack>
-                        )}
-                        <TextInput
-                            label="Route (optioneel)"
-                            value={route}
-                            maxLength={100}
-                            onChange={(e) => setRoute(e.currentTarget.value)}
-                            style={{ gridColumn: 'span 2' }}
-                        />
-                        <Checkbox
-                            label="Ervaren fotograaf"
-                            checked={experienced}
-                            onChange={(e) => setExperienced(e.currentTarget.checked)}
-                            style={{ alignSelf: 'end', paddingBottom: 8 }}
-                        />
-                    </SimpleGrid>
-                    <Group>
-                        <Button
-                            type="button"
-                            size="xs"
-                            onClick={add}
-                            disabled={!member || isPending}
-                            loading={isPending}
-                            leftSection={<Plus size={14} />}
-                        >
-                            Toelaten
-                        </Button>
-                    </Group>
-                </Stack>
-            </Card>
-
-            {photographers.length === 0 ? (
-                <Text py="xl" ta="center" size="sm" fw={700} c="dimmed">
-                    Er zijn nog geen fotografen toegelaten.
-                </Text>
-            ) : (
-                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-                    {photographers.map((p) => (
-                        <PhotographerRow key={p.id} photographer={p} showToast={showToast} onRemove={remove} disabled={isPending} />
-                    ))}
-                </SimpleGrid>
-            )}
-        </Stack>
-    );
-}
-
-export default function BeheerCameraIsland({ requests, photographers, loans }: Props) {
+export default function BeheerCameraIsland({ requests, photographers, loans, canManageCommittees, canManageCamera }: Props) {
     const { showToast } = useBeheerToast();
     const [tab, setTab] = useState<Tab>('pending');
 
@@ -755,51 +502,61 @@ export default function BeheerCameraIsland({ requests, photographers, loans }: P
                 </Text>
             </Alert>
 
-            <Tabs
-                value={tab}
-                onChange={(val) => {
-                    if (val) setTab(val as Tab);
-                }}
-            >
-                <Tabs.List>
-                    <Tabs.Tab value="pending" leftSection={<CalendarClock size={14} />}>
-                        Te beoordelen ({groups.pending.length})
-                    </Tabs.Tab>
-                    <Tabs.Tab value="upcoming" leftSection={<Camera size={14} />}>
-                        Goedgekeurd ({groups.upcoming.length})
-                    </Tabs.Tab>
-                    <Tabs.Tab value="calendar" leftSection={<CalendarDays size={14} />}>
-                        Kalender
-                    </Tabs.Tab>
-                    <Tabs.Tab value="loans" leftSection={<ClipboardList size={14} />}>
-                        Uitleenlog
-                    </Tabs.Tab>
-                    <Tabs.Tab value="archive">
-                        Archief
-                    </Tabs.Tab>
-                    <Tabs.Tab value="photographers" leftSection={<UserCheck size={14} />}>
-                        Fotografen ({photographers.length})
-                    </Tabs.Tab>
-                </Tabs.List>
-            </Tabs>
+            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                <Tabs
+                    value={tab}
+                    onChange={(val) => {
+                        if (val) setTab(val as Tab);
+                    }}
+                >
+                    <Tabs.List>
+                        <Tabs.Tab value="pending" leftSection={<CalendarClock size={14} />}>
+                            Te beoordelen ({groups.pending.length})
+                        </Tabs.Tab>
+                        <Tabs.Tab value="upcoming" leftSection={<Camera size={14} />}>
+                            Goedgekeurd ({groups.upcoming.length})
+                        </Tabs.Tab>
+                        <Tabs.Tab value="calendar" leftSection={<CalendarDays size={14} />}>
+                            Kalender
+                        </Tabs.Tab>
+                        <Tabs.Tab value="loans" leftSection={<ClipboardList size={14} />}>
+                            Uitleenlog
+                        </Tabs.Tab>
+                        <Tabs.Tab value="archive">
+                            Archief
+                        </Tabs.Tab>
+                    </Tabs.List>
+                </Tabs>
 
-            {tab === 'photographers' ? (
-                <PhotographersPanel photographers={photographers} showToast={showToast} />
-            ) : tab === 'calendar' ? (
+                {canManageCommittees && (
+                    <Button
+                        component={Link}
+                        href="/beheer/commissies"
+                        variant="light"
+                        size="xs"
+                        leftSection={<Users size={14} />}
+                    >
+                        Camera-team beheren ({photographers.length})
+                    </Button>
+                )}
+            </Group>
+
+            {tab === 'calendar' ? (
                 <CameraCalendar requests={requests} loans={loans} today={today} />
             ) : tab === 'loans' ? (
-                <CameraLoansPanel loans={loans} today={today} showToast={showToast} />
+                <CameraLoansPanel loans={loans} today={today} showToast={showToast} canManageCamera={canManageCamera} />
             ) : list.length === 0 ? (
                 <Text py="xl" ta="center" size="sm" fw={700} c="dimmed">{empty}</Text>
             ) : (
                 <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
                     {list.map((r) => (
                         <RequestCard
-                            key={`${r.id}-${r.status}-${r.assigned_photographer_id ?? ''}`}
+                            key={`${r.id}-${r.status}-${r.assigned_photographer_user_id ?? ''}`}
                             request={r}
                             photographers={photographers}
                             loan={loanByRequest.get(r.id)}
                             showToast={showToast}
+                            canManageCamera={canManageCamera}
                         />
                     ))}
                 </SimpleGrid>
