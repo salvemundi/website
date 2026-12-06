@@ -392,29 +392,27 @@ export class SyncJob {
         const movedExpired = status.movedExpiredCount;
         const errors = status.errorCount;
 
-        if (movedActive > 0 || movedExpired > 0 || errors > 0) {
-            await logEvent(
-                {
-                    action: errors > 0 ? 'sync.job.failed' : 'sync.job.completed',
-                    actorType: 'service',
-                    actorLabel: 'azure-sync-service',
-                    resourceType: 'sync_job',
-                    resourceId: jobId,
-                    resourceLabel: jobId,
-                    metadata: {
-                        job_id: jobId,
-                        processed: status.processed,
-                        moved_active: movedActive,
-                        moved_expired: movedExpired,
-                        errors,
-                        duration_ms: status.startTime ? (Date.now() - new Date(status.startTime).getTime()) : null,
-                        moved_active_users: status.movedActiveUsers ?? [],
-                        moved_expired_users: status.movedExpiredUsers ?? []
-                    }
-                },
-                db
-            );
-        }
+        await logEvent(
+            {
+                action: errors > 0 ? 'sync.job.failed' : 'sync.job.completed',
+                actorType: 'service',
+                actorLabel: 'azure-sync-service',
+                resourceType: 'sync_job',
+                resourceId: jobId,
+                resourceLabel: jobId,
+                metadata: {
+                    job_id: jobId,
+                    processed: status.processed,
+                    moved_active: movedActive,
+                    moved_expired: movedExpired,
+                    errors,
+                    duration_ms: status.startTime ? (Date.now() - new Date(status.startTime).getTime()) : null,
+                    moved_active_users: status.movedActiveUsers ?? [],
+                    moved_expired_users: status.movedExpiredUsers ?? []
+                }
+            },
+            db
+        );
 
         await cleanupExpiredLogs(db);
     }

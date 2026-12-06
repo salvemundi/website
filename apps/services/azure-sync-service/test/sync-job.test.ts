@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 
 process.env.AZURE_ACTIVE_LID_GROUP_ID = '11111111-1111-1111-1111-111111111111';
 process.env.AZURE_EXPIRED_LID_GROUP_ID = '22222222-2222-2222-2222-222222222222';
+process.env.ENV_NAME = 'prod';
 
 const insertedLogs: Array<Record<string, unknown>> = [];
 const deletePredicates: unknown[] = [];
@@ -49,7 +50,7 @@ describe('SyncJob.logSummary & tiered retention cleanup', () => {
         setMockDb(dbDelegate);
     });
 
-    it('skips summary logEvent when there are no moves or errors while still executing all 4 tiered cleanup deletes', async () => {
+    it('emits sync.job.completed (health/SUCCESS) with fingerprint and environment even when there are no moves or errors while executing all 4 tiered cleanup deletes', async () => {
         await SyncJob.logSummary('job-noop', {
             processed: 120,
             movedActiveCount: 0,
@@ -60,7 +61,20 @@ describe('SyncJob.logSummary & tiered retention cleanup', () => {
             movedExpiredUsers: [],
         });
 
-        expect(mocks.insertedLogs).toHaveLength(0);
+        expect(mocks.insertedLogs).toHaveLength(1);
+        expect(mocks.insertedLogs[0]).toMatchObject({
+            action: 'sync.job.completed',
+            stream: 'health',
+            domain: 'sync',
+            environment: 'prod',
+            status: 'SUCCESS',
+            outcome: 'success',
+            resource_type: 'sync_job',
+            resource_id: 'job-noop',
+        });
+        expect(typeof mocks.insertedLogs[0].fingerprint).toBe('string');
+        expect((mocks.insertedLogs[0].fingerprint as string).length).toBeGreaterThan(0);
+
         const deleteQueries = compileDeletes();
         expect(deleteQueries).toHaveLength(4);
         expect(deleteQueries.map(q => q.params[0])).toEqual(['telemetry', 'health', 'audit', 'alert']);
