@@ -1,7 +1,7 @@
 'use server';
 
 import 'server-only';
-import { headers } from 'next/headers';
+import { resolveActionOrigin } from '@/server/utils/request-utils';
 import { db, schema } from '@salvemundi/db';
 import { eq, and, lte, isNull, gte, desc } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
@@ -9,17 +9,6 @@ import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 import { sendNdaMail } from './nda-mail.utils';
 import { getCommitteeMembersWithUserId, getNdaSettingsInternal } from '@/server/queries/nda/beheer-nda.queries';
-
-async function getSiteUrl(): Promise<string> {
-    try {
-        const h = await headers();
-        const host = h.get('host') || h.get('x-forwarded-host') || 'localhost:3000';
-        const proto = h.get('x-forwarded-proto') || 'https';
-        return process.env.NEXT_PUBLIC_SITE_URL || `${proto}://${host}`;
-    } catch {
-        return process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-    }
-}
 
 function addYears(dateIso: string, years: number): string {
     const date = new Date(dateIso);
@@ -44,7 +33,7 @@ async function notifySecretaryOfBatch(
     const secretaryEmail = secretaryRows[0]?.email;
     if (!secretaryEmail) return;
 
-    const siteUrl = await getSiteUrl();
+    const siteUrl = await resolveActionOrigin();
 
     await sendNdaMail(secretaryEmail, 'nda-secretary-batch-sent', {
         committeeName,
@@ -113,7 +102,7 @@ const executeSendNdaToCommitteeMembers = withBeheerAction<number, number, SendNd
                 const signatureId = inserted[0]?.id;
                 if (!signatureId) continue;
 
-                const siteUrl = await getSiteUrl();
+                const siteUrl = await resolveActionOrigin();
                 const sent = await sendNdaMail(member.email, 'nda-invite', {
                     name: member.displayName,
                     committeeName,
@@ -192,7 +181,7 @@ const executeResendNdaInvite = withBeheerAction<number, number, { success: boole
         }
 
         const committeeName = committeeRows[0]?.name ?? 'de commissie';
-        const siteUrl = await getSiteUrl();
+        const siteUrl = await resolveActionOrigin();
         await sendNdaMail(member.email, 'nda-invite', {
             name: `${member.firstName ?? ''} ${member.lastName ?? ''}`.trim(),
             committeeName,
@@ -286,7 +275,7 @@ const executeSendRenewalReminderToMember = withBeheerAction<number, number, { su
             return { success: false, error: 'Aanmaken van nieuwe NDA mislukt' };
         }
 
-        const siteUrl = await getSiteUrl();
+        const siteUrl = await resolveActionOrigin();
         await sendNdaMail(member.email, 'nda-renewal-reminder', {
             name: `${member.firstName ?? ''} ${member.lastName ?? ''}`.trim(),
             committeeName,
@@ -444,7 +433,7 @@ export async function runNdaExpiryCheckInternal(): Promise<{ expiredCount: numbe
                     .where(eq(schema.directus_users.id, secretarySettings.secretaryUserId))
                     .limit(1);
                 if (secretaryRows[0]?.email) {
-                    const siteUrl = await getSiteUrl();
+                    const siteUrl = await resolveActionOrigin();
                     await sendNdaMail(secretaryRows[0].email, 'nda-secretary-missing-template', {
                         committeeName,
                         affectedCount: rows.length,
@@ -485,7 +474,7 @@ export async function runNdaExpiryCheckInternal(): Promise<{ expiredCount: numbe
             const signatureId = inserted[0]?.id;
             if (!signatureId) continue;
 
-            const siteUrl = await getSiteUrl();
+            const siteUrl = await resolveActionOrigin();
             const name = `${member.firstName ?? ''} ${member.lastName ?? ''}`.trim();
             const sent = await sendNdaMail(member.email, 'nda-renewal-reminder', {
                 name,

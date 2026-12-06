@@ -712,6 +712,8 @@ describe('GraphService & ManagementService resilience', () => {
     it('retries transient 503 responses in ManagementService.addGroupMember', async () => {
         let fetchCalls = 0;
         const originalFetch = globalThis.fetch;
+        const originalMgmtUrl = process.env.AZURE_MANAGEMENT_SERVICE_URL;
+        process.env.AZURE_MANAGEMENT_SERVICE_URL = 'http://management-service:3004';
         globalThis.fetch = (async () => {
             fetchCalls++;
             if (fetchCalls === 1) {
@@ -728,6 +730,11 @@ describe('GraphService & ManagementService resilience', () => {
             expect(fetchCalls).toBe(2);
         } finally {
             globalThis.fetch = originalFetch;
+            if (originalMgmtUrl === undefined) {
+                delete process.env.AZURE_MANAGEMENT_SERVICE_URL;
+            } else {
+                process.env.AZURE_MANAGEMENT_SERVICE_URL = originalMgmtUrl;
+            }
         }
     });
 });

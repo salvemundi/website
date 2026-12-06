@@ -59,6 +59,8 @@ export const auth = betterAuth({
     trustedOrigins: authEnv.BETTER_AUTH_TRUSTED_ORIGINS ? trustedOriginsList : [authEnv.BETTER_AUTH_URL],
     advanced: {
         ipAddress: {
+            // proxy.ts strips incoming x-trusted-ip and injects it on /api/auth/*;
+            // cf-connecting-ip and x-real-ip are intentional Cloudflare/proxy fallbacks (x-forwarded-for omitted).
             ipAddressHeaders: ['x-trusted-ip', 'cf-connecting-ip', 'x-real-ip'],
         },
     },

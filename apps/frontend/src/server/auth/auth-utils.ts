@@ -224,6 +224,7 @@ const getEnrichedSessionCached = cache(async (): Promise<ExtendedSession | null>
     return fetchEnrichedSession();
 });
 
+// createRedisSessionPlugin enriches session.user (including session.user.committees) during auth.api.getSession().
 export async function getEnrichedSession(requestHeaders?: Headers): Promise<ExtendedSession | null> {
     if (requestHeaders) {
         return fetchEnrichedSession(requestHeaders);
