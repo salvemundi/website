@@ -6,6 +6,7 @@ import Handlebars from 'handlebars';
 import { type Redis } from 'ioredis';
 import { TokenService } from './token.service.js';
 import { prepareEmailQrAssets } from './qr-attachments.js';
+import { resolveEmailSubject } from './subjects.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,28 +41,6 @@ function ms(start: number): string {
 }
 
 export class MailerService {
-    private static readonly SUBJECT_MAP = new Map<string, string>([
-        ['payment_confirmed', 'Betaling Bevestigd'],
-        ['event-ticket', 'Je Ticket is Klaar!'],
-        ['membership_renewal', 'Lidmaatschap Verlengd'],
-        ['pub_crawl_ticket', 'Je Tickets voor de Kroegentocht'],
-        ['welcome_payment', 'Welkom bij Salve Mundi'],
-        ['event_signup', 'Inschrijving Bevestigd'],
-        ['vacancy_verification', 'Bevestig je vacature'],
-        ['vacancy_approved', 'Vacature Goedgekeurd'],
-        ['vacancy_rejected', 'Vacature Beoordeeld'],
-        ['vacancy_beheer_notification', 'Nieuwe Vacature ter Beoordeling'],
-        ['nda-invite', 'NDA Ondertekenen'],
-        ['nda-signed-confirmation', 'NDA Ondertekend'],
-        ['nda-renewal-reminder', 'NDA Verloopt Binnenkort'],
-        ['nda-secretary-batch-sent', 'NDA\'s Verstuurd'],
-        ['nda-secretary-missing-template', 'NDA Upload Vereist'],
-        ['camera-request-received', 'Camera-aanvraag ontvangen'],
-        ['camera-request-decision', 'Camera-aanvraag beoordeeld'],
-        ['camera-photographer-new-request', 'Nieuwe camera-aanvraag'],
-        ['trip_grouping', 'Jouw kamer- en busindeling']
-    ]);
-
     private static templateCache = new Map<string, HandlebarsTemplateDelegate>();
 
     private static cachedLogoAttachment: Record<string, unknown> | null = null;
@@ -111,6 +90,10 @@ export class MailerService {
         return template(data);
     }
 
+    static resolveSubject(templateId: string, customSubject?: string): string {
+        return resolveEmailSubject(templateId, customSubject);
+    }
+
     static async send(redis: Redis, to: string, templateId: string, data: Record<string, unknown>): Promise<boolean> {
         const totalStart = performance.now();
         safeConsoleLog(`[mailer.ts][send] Preparing ${templateId} for ${to}...`);
@@ -131,8 +114,8 @@ export class MailerService {
             const attachments = [...(logoAttachment ? [logoAttachment] : []), ...qrAttachments];
 
             const senderEmail = process.env.AZURE_MAIL_SENDER || 'info@salvemundi.nl';
-            const customSubject = data['subject'] as string | undefined;
-            const userFriendlySubject = customSubject || this.SUBJECT_MAP.get(templateId) || templateId.replace(/[-_]/g, ' ');
+            const customSubject = typeof data['subject'] === 'string' ? data['subject'] : undefined;
+            const subject = this.resolveSubject(templateId, customSubject);
 
             const t4 = performance.now();
             const response = await fetch(`https://graph.microsoft.com/v1.0/users/${senderEmail}/sendMail`, {
@@ -143,7 +126,7 @@ export class MailerService {
                 },
                 body: JSON.stringify({
                     message: {
-                        subject: `Salve Mundi - ${userFriendlySubject}`,
+                        subject,
                         body: {
                             contentType: 'HTML',
                             content: htmlContent

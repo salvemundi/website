@@ -19,6 +19,7 @@ import {
     fetchUserEventSignupsDb
 } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
+import { generateActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
 import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
@@ -224,7 +225,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
             return { success: false, error: 'U bent al aangemeld voor deze activiteit.' };
         }
 
-        const qrToken = `r-${parsed.data.event_id}-${crypto.randomUUID()}`;
+        const qrToken = generateActivityQrToken(parsed.data.event_id);
 
         const payload: Partial<EventSignup> = {
             event_id: parsed.data.event_id,
