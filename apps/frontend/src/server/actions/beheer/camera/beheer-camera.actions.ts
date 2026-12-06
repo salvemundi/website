@@ -20,6 +20,7 @@ import { safeConsoleError } from '@/server/utils/logger';
 type Result = { success: true } | { success: false; error: string };
 
 const GENERIC_ERROR = 'Er ging iets mis. Probeer het later opnieuw.';
+const CAMERA_MANAGE_FORBIDDEN = 'Alleen Camera-teamleiders en het bestuur mogen camera-aanvragen en uitleningen wijzigen.';
 
 function revalidate(): void {
     revalidatePath('/beheer/camera');
@@ -55,6 +56,8 @@ async function notifyDecision(
 const executeSaveCameraRequest = withBeheerAction({
     actionName: 'beheer-camera.saveCameraRequest',
     feature: 'camera',
+    requireLeader: true,
+    leaderErrorMessage: CAMERA_MANAGE_FORBIDDEN,
     schema: saveCameraRequestSchema,
     validationErrorMessage: 'Ongeldige invoer',
     fallbackErrorMessage: GENERIC_ERROR,
@@ -144,7 +147,10 @@ export async function saveCameraRequestAction(input: unknown): Promise<Result> {
 
 /** Actieve leden zoeken om als aanvrager van een aanvraag te koppelen. */
 export async function searchCameraMembersAction(query: string): Promise<CameraMemberOption[]> {
-    await requireBeheerFeature('camera');
+    const { isLeader } = await requireBeheerFeature('camera');
+    if (!isLeader) {
+        throw new Error(CAMERA_MANAGE_FORBIDDEN);
+    }
 
     const q = query.trim();
     if (q.length < 2 || q.length > 50) return [];
@@ -178,6 +184,8 @@ export async function searchCameraMembersAction(query: string): Promise<CameraMe
 const executeHandoutCamera = withBeheerAction({
     actionName: 'beheer-camera.handoutCamera',
     feature: 'camera',
+    requireLeader: true,
+    leaderErrorMessage: CAMERA_MANAGE_FORBIDDEN,
     schema: handoutCameraSchema,
     validationErrorMessage: 'Ongeldige invoer',
     fallbackErrorMessage: GENERIC_ERROR,
@@ -251,6 +259,8 @@ export async function handoutCameraAction(input: unknown): Promise<Result> {
 const executeReturnCamera = withBeheerAction({
     actionName: 'beheer-camera.returnCamera',
     feature: 'camera',
+    requireLeader: true,
+    leaderErrorMessage: CAMERA_MANAGE_FORBIDDEN,
     schema: returnCameraSchema,
     validationErrorMessage: 'Ongeldige invoer',
     fallbackErrorMessage: GENERIC_ERROR,
@@ -306,6 +316,8 @@ const updateCameraRequesterSchema = z.object({
 const executeUpdateCameraRequester = withBeheerAction({
     actionName: 'beheer-camera.updateCameraRequester',
     feature: 'camera',
+    requireLeader: true,
+    leaderErrorMessage: CAMERA_MANAGE_FORBIDDEN,
     schema: updateCameraRequesterSchema,
     validationErrorMessage: 'Ongeldige invoer.',
     fallbackErrorMessage: GENERIC_ERROR,

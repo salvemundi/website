@@ -88,6 +88,10 @@ export function canToggleBeheerVisibility(committees: Committee[] | undefined, f
     return isLeader || isIctMember(committees) || isBoardMember(committees);
 }
 
+export function canManageCamera(committees: Committee[] | undefined): boolean {
+    return checkFeatureAccess(committees, 'camera').isLeader;
+}
+
 export function hasPermission(committees: Committee[] | undefined, feature: BeheerFeature): boolean {
     return canAccess(committees, feature);
 }

@@ -4,7 +4,7 @@ import { Container, Group, Stack, Title } from '@mantine/core';
 import { getCameraLoansDb, getCameraPhotographersDb, getCameraRequestsDb } from '@/server/queries/camera/beheer-camera.queries';
 import BeheerCameraIsland from '@/components/islands/beheer/camera/BeheerCameraIsland';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { canAccess } from '@/shared/lib/permissions';
+import { canAccess, canManageCamera } from '@/shared/lib/permissions';
 import { connection } from 'next/server';
 
 export const metadata: Metadata = {
@@ -22,6 +22,7 @@ export default async function BeheerCameraPage() {
     ]);
 
     const canManageCommittees = canAccess(session?.user.committees, 'commissies');
+    const canManage = canManageCamera(session?.user.committees);
 
     return (
         <Container size="xl" py="lg">
@@ -40,6 +41,7 @@ export default async function BeheerCameraPage() {
                     photographers={photographers.map(({ id, name }) => ({ id, name }))}
                     loans={loans}
                     canManageCommittees={canManageCommittees}
+                    canManageCamera={canManage}
                 />
             </Stack>
         </Container>
