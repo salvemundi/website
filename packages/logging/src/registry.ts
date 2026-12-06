@@ -1084,6 +1084,150 @@ export const EVENT_REGISTRY = {
     'beheer_sync_job_reset',
     'Azure-synchronisatiestatus gereset'
   ),
+  'reis.activity.created': defineEvent(
+    'reis.activity.created',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'beheer_trip_activity_created',
+    'Reisactiviteit aangemaakt'
+  ),
+  'reis.activity.updated': defineEvent(
+    'reis.activity.updated',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'beheer_trip_activity_updated',
+    'Reisactiviteit bijgewerkt'
+  ),
+  'reis.activity.deleted': defineEvent(
+    'reis.activity.deleted',
+    'audit',
+    'reis',
+    'warning',
+    'success',
+    'beheer_trip_activity_deleted',
+    'Reisactiviteit verwijderd'
+  ),
+  'reis.mail.payment_sent': defineEvent(
+    'reis.mail.payment_sent',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'beheer_trip_payment_mail_sent',
+    'Betaalverzoek verzonden voor reis'
+  ),
+  'reis.mail.bulk_sent': defineEvent(
+    'reis.mail.bulk_sent',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'beheer_trip_bulk_mail_sent',
+    'Bulk-e-mail verzonden naar reisdeelnemers'
+  ),
+  'reis.mail.bulk_payment_sent': defineEvent(
+    'reis.mail.bulk_payment_sent',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'beheer_trip_bulk_payment_mail_sent',
+    'Bulk-betaalverzoeken verzonden voor reis'
+  ),
+  'nda.settings.secretary_updated': defineEvent(
+    'nda.settings.secretary_updated',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_secretary_updated',
+    'NDA-secretaris bijgewerkt'
+  ),
+  'nda.settings.status_toggled': defineEvent(
+    'nda.settings.status_toggled',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_status_toggled',
+    'Status van NDA-systeem gewijzigd'
+  ),
+  'nda.template.uploaded': defineEvent(
+    'nda.template.uploaded',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_template_uploaded',
+    'NDA-sjabloon geüpload'
+  ),
+  'nda.template.layout_saved': defineEvent(
+    'nda.template.layout_saved',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_layout_saved',
+    'Handtekening-layout van NDA opgeslagen'
+  ),
+  'nda.template.confirmed': defineEvent(
+    'nda.template.confirmed',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_template_confirmed',
+    'NDA-sjabloon bevestigd'
+  ),
+  'nda.signature.sent': defineEvent(
+    'nda.signature.sent',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_signature_sent',
+    'NDA-uitnodigingen verzonden naar commissieleden'
+  ),
+  'nda.signature.invite_resent': defineEvent(
+    'nda.signature.invite_resent',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_invite_resent',
+    'NDA-uitnodiging opnieuw verzonden'
+  ),
+  'nda.signature.renewal_reminded': defineEvent(
+    'nda.signature.renewal_reminded',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_renewal_reminded',
+    'NDA-verlengingsherinnering verzonden'
+  ),
+  'nda.signature.historical_recorded': defineEvent(
+    'nda.signature.historical_recorded',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_historical_recorded',
+    'Historische NDA-ondertekening geregistreerd'
+  ),
+  'nda.signature.expiry_checked': defineEvent(
+    'nda.signature.expiry_checked',
+    'audit',
+    'nda',
+    'info',
+    'success',
+    'beheer_nda_expiry_checked',
+    'Verloopcheck voor NDA-ondertekeningen uitgevoerd'
+  ),
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventAction = keyof typeof EVENT_REGISTRY;

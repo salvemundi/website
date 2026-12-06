@@ -27,7 +27,7 @@ interface ActionState {
     success: boolean;
     id?: number;
     error?: string;
-    fieldErrors?: Record<string, string[]>;
+    fieldErrors?: Record<string, string[] | undefined>;
     initialData?: Record<string, string | number | boolean | File | null | undefined>;
 }
 

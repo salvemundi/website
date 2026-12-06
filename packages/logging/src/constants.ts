@@ -18,6 +18,7 @@ export const LOG_DOMAINS = [
   'activiteiten',
   'camera',
   'cobo',
+  'nda',
   'reis',
   'webshop',
   'finance',
@@ -49,6 +50,7 @@ export const DEFAULT_MAX_PAYLOAD_BYTES = 16384;
 const IRREGULAR_DOMAIN_LABELS = new Map<string, string>([
   ['auth', 'Authenticatie'],
   ['cobo', 'COBO'],
+  ['nda', 'NDA'],
   ['finance', 'Financiën'],
   ['mail', 'E-mail'],
   ['sync', 'Synchronisatie'],

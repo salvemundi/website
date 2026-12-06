@@ -116,12 +116,14 @@ export default function ReisMailIsland({
                         'success'
                     );
                 } else {
+                    const errors = res.errors ?? [];
                     const errorMsg =
-                        res.errors.length > 0
-                            ? res.errors.length === 1
-                                ? res.errors[0]
-                                : `${res.errors.length} verzoeken mislukt. Eerste fout: ${res.errors[0]}`
-                            : `Verzenden voltooid: ${res.successCount || 0} gelukt, ${res.failCount || 0} mislukt.`;
+                        errors.length > 0
+                            ? errors.length === 1
+                                ? errors[0]
+                                : `${errors.length} verzoeken mislukt. Eerste fout: ${errors[0]}`
+                            : res.error ||
+                              `Verzenden voltooid: ${res.successCount || 0} gelukt, ${res.failCount || 0} mislukt.`;
                     showToast(errorMsg, 'error');
                 }
             }
