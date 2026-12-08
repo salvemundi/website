@@ -14,6 +14,7 @@ const MIN_NIGHT_SIGNUPS = 2;
 const MIN_MONTH_STREAK = 3;
 const MIN_COMMITTEES_HOPPER = 4;
 const MIN_COMMITTEES_TIGER = 3; // Commissietijger: nu in zoveel commissies tegelijk
+const MIN_COMMITTEES_CENTIPEDE = 5; // Duizendpoot: nu in zoveel commissies tegelijk
 const NEIGHBOURHOOD_KM = 1;
 const MIN_NEIGHBOURHOOD_STICKERS = 3;
 const FAST_DEPOSIT_MINUTES = 60;
@@ -62,12 +63,12 @@ export interface BadgeContext {
 type BadgeId =
     | 'snelle-jelle' | 'verste-sticker' | 'buurtbaas' | 'pionier' | 'early-bird'
     | 'binnen-5-minuten' | 'stickeren-3-uur' | 'nachtbraker' | 'last-minute' | 'direct-betaald'
-    | 'streak' | 'commissietijger' | 'commissie-hopper' | 'veteraan' | 'groentje';
+    | 'streak' | 'duizendpoot' | 'commissietijger' | 'commissie-hopper' | 'veteraan' | 'groentje';
 
 const RARITY: BadgeId[] = [
     'snelle-jelle', 'verste-sticker', 'buurtbaas', 'pionier',
     'binnen-5-minuten', 'stickeren-3-uur', 'nachtbraker', 'last-minute', 'early-bird', 'direct-betaald',
-    'streak', 'commissietijger', 'commissie-hopper', 'veteraan', 'groentje'
+    'streak', 'duizendpoot', 'commissietijger', 'commissie-hopper', 'veteraan', 'groentje'
 ];
 
 function times(n: number): string {
@@ -139,7 +140,10 @@ export async function getWrappedBadgesInternal(ctx: BadgeContext): Promise<{ fea
 
     // ── Commissies (huidige situatie) ───────────────────────────────
     const currentCommittees = new Set(ctx.currentCommittees).size;
-    if (currentCommittees >= MIN_COMMITTEES_TIGER) {
+    // Alleen de hoogste trede: wie in 5+ commissies zit krijgt Duizendpoot, niet ook Commissietijger
+    if (currentCommittees >= MIN_COMMITTEES_CENTIPEDE) {
+        add('duizendpoot', '🐛', 'Duizendpoot', `Je zit nu in ${currentCommittees} commissies. Heb je er een paar armen bij gekregen?`);
+    } else if (currentCommittees >= MIN_COMMITTEES_TIGER) {
         add('commissietijger', '🐯', 'Commissietijger', `Je zit nu in ${currentCommittees} commissies tegelijk. Waar haal je de tijd vandaan?`);
     }
 
