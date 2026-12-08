@@ -13,6 +13,7 @@ const MIN_LAST_MINUTE = 2;
 const MIN_NIGHT_SIGNUPS = 2;
 const MIN_MONTH_STREAK = 3;
 const MIN_COMMITTEES_HOPPER = 4;
+const MIN_COMMITTEES_TIGER = 3; // Commissietijger: nu in zoveel commissies tegelijk
 const NEIGHBOURHOOD_KM = 1;
 const MIN_NEIGHBOURHOOD_STICKERS = 3;
 const FAST_DEPOSIT_MINUTES = 60;
@@ -46,6 +47,8 @@ export interface BadgeContext {
     signups: BadgeUserSignup[];
     stickers: BadgeUserSticker[];
     trips: BadgeUserTrip[];
+    /** Namen van de commissies waar de gebruiker nu in zit. */
+    currentCommittees: string[];
     memberSince: string | null;
     daysMember: number | null;
     distanceKm: (lat: number, lng: number) => number;
@@ -59,12 +62,12 @@ export interface BadgeContext {
 type BadgeId =
     | 'snelle-jelle' | 'verste-sticker' | 'buurtbaas' | 'pionier' | 'early-bird'
     | 'binnen-5-minuten' | 'stickeren-3-uur' | 'nachtbraker' | 'last-minute' | 'direct-betaald'
-    | 'streak' | 'commissie-hopper' | 'veteraan' | 'groentje';
+    | 'streak' | 'commissietijger' | 'commissie-hopper' | 'veteraan' | 'groentje';
 
 const RARITY: BadgeId[] = [
     'snelle-jelle', 'verste-sticker', 'buurtbaas', 'pionier',
     'binnen-5-minuten', 'stickeren-3-uur', 'nachtbraker', 'last-minute', 'early-bird', 'direct-betaald',
-    'streak', 'commissie-hopper', 'veteraan', 'groentje'
+    'streak', 'commissietijger', 'commissie-hopper', 'veteraan', 'groentje'
 ];
 
 function times(n: number): string {
@@ -132,6 +135,12 @@ export async function getWrappedBadgesInternal(ctx: BadgeContext): Promise<{ fea
     const streak = longestMonthStreak(ctx.signups.map((s) => s.eventDate));
     if (streak >= MIN_MONTH_STREAK) {
         add('streak', '🔥', 'On Fire', `${streak} maanden op rij was je bij minstens één activiteit. Die streak breek je niet zomaar.`);
+    }
+
+    // ── Commissies (huidige situatie) ───────────────────────────────
+    const currentCommittees = new Set(ctx.currentCommittees).size;
+    if (currentCommittees >= MIN_COMMITTEES_TIGER) {
+        add('commissietijger', '🐯', 'Commissietijger', `Je zit nu in ${currentCommittees} commissies tegelijk. Waar haal je de tijd vandaan?`);
     }
 
     const committees = new Set(ctx.signups.map((s) => s.committee).filter(Boolean)).size;
