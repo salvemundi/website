@@ -1,14 +1,17 @@
 'use client';
 
 import React from 'react';
-import { Gamepad2, Pen, Save } from 'lucide-react';
-import { ActionIcon, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
+import { Gamepad2, Lock, Pen, Save } from 'lucide-react';
+import { ActionIcon, Box, Group, Paper, Stack, Text, TextInput, ThemeIcon } from '@mantine/core';
 import { Tile, formatForBreak } from './ProfielUI';
 import { UseFormRegister, UseFormHandleSubmit } from 'react-hook-form';
+import { isActiveMember } from '@salvemundi/validations';
 
 interface ProfielGamingProps {
     user?: {
         minecraft_username?: string | null;
+        membership_status?: string | null;
+        membership_expiry?: string | null;
     };
     isEditingMinecraft?: boolean;
     setIsEditingMinecraft?: (val: boolean) => void;
@@ -27,6 +30,9 @@ export default function ProfielGaming({
     onSaveMinecraft = () => { },
     isPending = false
 }: ProfielGamingProps) {
+    // Mirrors the server-side check in member-profile.ts: only members with a valid membership can set a Minecraft name
+    const canEditMinecraft = isActiveMember(user);
+
     return (
         <Tile title="Social Gaming" icon={<Gamepad2 size={20} />}>
             <Stack gap={6}>
@@ -34,10 +40,14 @@ export default function ProfielGaming({
                     <Text size="xs" fw={900} tt="uppercase" c="brand">
                         Minecraft Username
                     </Text>
-                    {!isEditingMinecraft && (
+                    {!canEditMinecraft && (
+                        <ThemeIcon size="sm" variant="light" color="brand" role="img" aria-label="Minecraft username vergrendeld">
+                            <Lock size={12} strokeWidth={2.5} />
+                        </ThemeIcon>
+                    )}
+                    {canEditMinecraft && !isEditingMinecraft && (
                         <ActionIcon
                             type="button"
-                            variant="subtle"
                             size="sm"
                             onClick={() => setIsEditingMinecraft(true)}
                             aria-label="Minecraft username bewerken"
@@ -52,8 +62,9 @@ export default function ProfielGaming({
                         <Text span c="brand" lh={1}>
                             <Gamepad2 size={20} />
                         </Text>
-                        {isEditingMinecraft ? (
-                            <form
+                        {isEditingMinecraft && canEditMinecraft ? (
+                            <Box
+                                component="form"
                                 onSubmit={(e) => {
                                     void handleSubmitMinecraft(onSaveMinecraft)(e);
                                 }}
@@ -69,7 +80,6 @@ export default function ProfielGaming({
                                     />
                                     <ActionIcon
                                         type="submit"
-                                        variant="filled"
                                         size="lg"
                                         loading={isPending}
                                         aria-label="Minecraft username opslaan"
@@ -77,7 +87,7 @@ export default function ProfielGaming({
                                         <Save size={16} />
                                     </ActionIcon>
                                 </Group>
-                            </form>
+                            </Box>
                         ) : (
                             <Text size="sm" fw={700} style={{ wordBreak: 'break-word', minWidth: 0, flex: 1 }}>
                                 {formatForBreak(user.minecraft_username) || 'Niet ingesteld'}
@@ -85,6 +95,12 @@ export default function ProfielGaming({
                         )}
                     </Group>
                 </Paper>
+
+                {!canEditMinecraft && (
+                    <Text size="xs" c="dimmed" pl={4}>
+                        Je hebt een geldig lidmaatschap nodig om je Minecraft-naam in te stellen.
+                    </Text>
+                )}
             </Stack>
         </Tile>
     );

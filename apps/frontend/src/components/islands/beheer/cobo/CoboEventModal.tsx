@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import {
+    Box,
     Button,
     Divider,
     Group,
@@ -97,7 +98,7 @@ export default function CoboEventModal({
                 if (res.success) {
                     showToast('Nieuwe CoBo succesvol aangemaakt', 'success');
                     onClose();
-                    document.cookie = `cobo_admin_selected_id=${res.event.id}; path=/; max-age=31536000; SameSite=Lax`;
+                    document.cookie = `cobo_beheer_selected_id=${res.event.id}; path=/; max-age=31536000; SameSite=Lax`;
                     router.refresh();
                 } else {
                     showToast(res.error || 'Aanmaken mislukt', 'error');
@@ -123,7 +124,7 @@ export default function CoboEventModal({
             size="lg"
             centered
         >
-            <form onSubmit={handleSubmit} aria-busy={isPending}>
+            <Box component="form" onSubmit={handleSubmit} aria-busy={isPending}>
                 <Stack gap="md">
                     <TextInput
                         id="cobo-title"
@@ -191,7 +192,6 @@ export default function CoboEventModal({
                     <Group justify="flex-end" gap="sm">
                         <Button
                             type="button"
-                            variant="default"
                             onClick={onClose}
                             disabled={isPending}
                         >
@@ -205,7 +205,7 @@ export default function CoboEventModal({
                         </Button>
                     </Group>
                 </Stack>
-            </form>
+            </Box>
         </Modal>
     );
 }

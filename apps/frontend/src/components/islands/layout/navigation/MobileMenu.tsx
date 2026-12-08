@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { Shield, Sparkles, LogOut, ChevronRight, X } from 'lucide-react';
@@ -34,7 +34,7 @@ interface MobileMenuProps {
     user: EnrichedUser | null;
     isAuthenticated: boolean;
     navItems: { name: string; href: string; icon: IconName }[];
-    canAccessAdmin: boolean;
+    canAccessBeheer: boolean;
     onLogout: () => void;
     mounted: boolean;
 }
@@ -45,7 +45,7 @@ export default function MobileMenu({
     user,
     isAuthenticated,
     navItems,
-    canAccessAdmin,
+    canAccessBeheer,
     onLogout,
     mounted,
 }: MobileMenuProps) {
@@ -78,13 +78,11 @@ export default function MobileMenu({
                                     src={user.avatar ? getImageUrl(user.avatar) : (user.image || undefined)}
                                     alt={user.name || 'Profiel'}
                                     size={40}
-                                    radius="xl"
                                     color="brand"
                                 />
                             ) : (
                                 <Avatar
                                     size={40}
-                                    radius="xl"
                                     bg="var(--mantine-color-default)"
                                     style={{ boxShadow: 'var(--mantine-shadow-xs)' }}
                                 >
@@ -112,7 +110,6 @@ export default function MobileMenu({
 
                     <ActionIcon
                         type="button"
-                        variant="subtle"
                         size="lg"
                         onClick={onClose}
                         aria-label="Sluit menu"
@@ -122,10 +119,10 @@ export default function MobileMenu({
                 </Group>
 
                 <Stack gap="xs">
-                    {canAccessAdmin && (
+                    {canAccessBeheer && (
                         <Button
                             component={Link}
-                            href={ROUTES.ADMIN}
+                            href={ROUTES.BEHEER}
                             onClick={onClose}
                             leftSection={<Shield size={18} />}
                             fullWidth
@@ -191,7 +188,6 @@ export default function MobileMenu({
                             <Button
                                 type="button"
                                 color="error"
-                                variant="light"
                                 fullWidth
                                 leftSection={<LogOut size={18} />}
                                 onClick={onLogout}

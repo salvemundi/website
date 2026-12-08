@@ -1,7 +1,6 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Group, Stack, Text, Title } from '@mantine/core';
 import { notFound } from 'next/navigation';
 import { getActivityById } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { getActivitySignups } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-core.actions';
@@ -50,15 +49,7 @@ export default async function AttendancePage({ params }: PageProps) {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href={`/beheer/activiteiten/${id}/aanmeldingen`}
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href={`/beheer/activiteiten/${id}/aanmeldingen`} />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
                                 Aanwezigheid

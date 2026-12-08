@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { MobileError } from './http';
 import { activityAdminForUser } from './activity-admin-auth';
 import type { MobileUser } from './session';
+import { mobileNotificationsAvailable } from './policy';
 
 export interface NotificationPreferences {
     registrations: boolean;
@@ -23,6 +24,7 @@ export const defaultNotificationPreferences: NotificationPreferences = {
 };
 
 export async function readNotificationPreferences(userId: string): Promise<NotificationPreferences> {
+    if (!mobileNotificationsAvailable()) return defaultNotificationPreferences;
     const { rows } = await pool.query<NotificationPreferences>(
         `SELECT registrations, payments, event_changes AS "eventChanges", reminders,
          activity_announcements AS "activityAnnouncements", activity_committee_ids AS "activityCommitteeIDs",
@@ -34,6 +36,7 @@ export async function readNotificationPreferences(userId: string): Promise<Notif
 }
 
 export async function removeMobileDevicesForSession(userId: string, sessionId: string): Promise<void> {
+    if (!mobileNotificationsAvailable()) return;
     try {
         await pool.query(`DELETE FROM mobile_devices WHERE environment = 'acc' AND user_id = $1 AND session_id = $2`, [userId, sessionId]);
     } catch (error: unknown) {
@@ -61,6 +64,7 @@ export async function notificationOptions(user: MobileUser) {
     }
 }
 export async function saveNotificationPreferences(user: MobileUser, patch: z.infer<typeof notificationPreferencesSchema>) {
+    if (!mobileNotificationsAvailable()) throw new MobileError('APNS_ENVIRONMENT_DISABLED', 'Notificaties zijn nog niet beschikbaar.', 409);
     const options = await notificationOptions(user);
     if (patch.activityCommitteeIDs?.some(id => !options.committees.some(c => c.id === id))) throw new MobileError('invalid_preferences', 'Kies bestaande commissies.', 400);
     if ((patch.organizerAlmostFull === true || (patch.organizerSignupThresholds?.length ?? 0) > 0) && !options.canReceiveOrganizerAlerts) throw new MobileError('forbidden', 'Je hebt geen toegang tot organisatormeldingen.', 403);

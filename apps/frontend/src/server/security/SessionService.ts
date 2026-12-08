@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server';
 import type { Session } from 'better-auth';
 import type { EnrichedUser } from '@/types/auth';
-import type { BeheerFeature } from '@/shared/lib/permissions-config';
-import type { StronglyTypedAdminUser } from '@/server/actions/beheer/beheer-utils.actions';
-import { getRedis } from '@/server/auth/redis-client';
+import { isActiveMember } from '@salvemundi/validations';
+import { getReadyRedis, markRedisUnavailable } from '@/server/auth/redis-client';
+import { normalizeSessionToken } from '@/server/auth/redis-session/utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const REDIS_SESSION_TIMEOUT_MS = 500;
@@ -42,10 +42,6 @@ export type ActiveSession = {
 export type MemberSessionVerification =
     | { ok: true; session: ActiveSession }
     | { ok: false; reason: 'unauthenticated' | 'not_member' };
-
-export type AdminSessionVerification =
-    | { ok: true; user: StronglyTypedAdminUser; isLeader: boolean; canToggleVisibility: boolean }
-    | { ok: false; error: string };
 
 async function withTimeout<T>(operation: Promise<T>, timeoutMs: number, label: string): Promise<T> {
     let timerId: ReturnType<typeof setTimeout> | undefined;
@@ -92,7 +88,7 @@ function extractProxyCookies(request: NextRequest): {
         extractCookieToken(rawCookie, 'directus_impersonation_token');
 
     const hasTestToken = Boolean(testTokenRaw);
-    const sessionToken = sessionTokenRaw ? sessionTokenRaw.split('.').at(0) : undefined;
+    const sessionToken = normalizeSessionToken(sessionTokenRaw);
     const hasSessionCookie = Boolean(sessionTokenRaw) || hasTestToken;
 
     return { rawCookie, sessionToken, hasTestToken, hasSessionCookie };
@@ -121,12 +117,14 @@ export class SessionService {
     }
 
     private async checkRedisSession(sessionToken: string, timeoutMs: number): Promise<boolean> {
+        const redis = getReadyRedis();
+        if (!redis) {
+            return false;
+        }
+
         try {
             const cached = await withTimeout(
-                (async (): Promise<string | null> => {
-                    const redis = await getRedis();
-                    return redis.get(`session:${sessionToken}`);
-                })(),
+                redis.get(`session:${sessionToken}`),
                 timeoutMs,
                 'Redis session cache lookup'
             );
@@ -137,9 +135,9 @@ export class SessionService {
             return Boolean(sessionData.user || sessionData.response?.user);
         } catch (redisError: unknown) {
             const typedRedisError = redisError instanceof Error ? redisError : new Error(String(redisError));
-            safeConsoleError(
-                '[SessionService.ts][checkRedisSession] ',
-                `Redis session cache check failed (falling back to database): ${typedRedisError.message}`
+            markRedisUnavailable(
+                `Session cache fallback to database: ${typedRedisError.message}`,
+                '[SessionService.ts][checkRedisSession]'
             );
             return false;
         }
@@ -227,35 +225,11 @@ export class SessionService {
             return { ok: false, reason: 'unauthenticated' };
         }
 
-        if (session.user.membership_status !== 'active') {
+        if (!isActiveMember(session.user)) {
             return { ok: false, reason: 'not_member' };
         }
 
         return { ok: true, session };
-    }
-
-    async requireAdminFeature(feature: BeheerFeature): Promise<{
-        user: StronglyTypedAdminUser;
-        isLeader: boolean;
-        canToggleVisibility: boolean;
-    }> {
-        const { enforceFeatureAccess } = await import('@/server/actions/beheer/beheer-utils.actions');
-        return enforceFeatureAccess(feature);
-    }
-
-    async verifyAdminFeature(feature: BeheerFeature): Promise<AdminSessionVerification> {
-        try {
-            const access = await this.requireAdminFeature(feature);
-            return {
-                ok: true,
-                user: access.user,
-                isLeader: access.isLeader,
-                canToggleVisibility: access.canToggleVisibility,
-            };
-        } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : 'Je hebt geen rechten voor deze actie.';
-            return { ok: false, error: message };
-        }
     }
 }
 

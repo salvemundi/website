@@ -1,95 +1,127 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Box, Group, Text } from '@mantine/core';
-import { cn } from '@/lib/utils/cn';
+import { Box, Flex, Group, Text, Menu, UnstyledButton } from '@mantine/core';
+import { ChevronDown } from 'lucide-react';
 import { isPathActive } from '@/lib/utils/link-utils';
 import Image from 'next/image';
 import { ThemeToggle } from '@/components/islands/layout/ThemeToggle';
-import { getPublicNavRoutes, MIN_VISIBLE_NAV_ITEMS } from '@/lib/config/routes';
+import { getPublicNavRoutes } from '@/lib/config/routes';
 import { HeaderShell } from './navigation/HeaderShell';
 import { NavUserSection } from './navigation/NavUserSection';
 import { MobileNav } from './navigation/MobileNav';
+import { useAuth } from '@/features/auth/providers/auth-provider';
 import { type ExtendedSession } from '@/types/auth';
-
 import { BRAND_CONFIG } from '@/lib/config/brand';
 
-const NAV_ITEM_GAP_PX = 16;
+type MantineDesktopTier = 'lg' | 'xl';
+type DesktopTier = MantineDesktopTier | 'xxl';
+
+interface DesktopNavLimits {
+    readonly md: number;
+    readonly lg: number;
+    readonly xl: number;
+    readonly xxl: number;
+}
+
+const DESKTOP_NAV_LIMITS: Record<'compact' | 'wide', DesktopNavLimits> = {
+    compact: { md: 7, lg: 10, xl: 12, xxl: 13 },
+    wide: { md: 5, lg: 8, xl: 10, xxl: 12 },
+};
+
+function getBarVisibleFrom(index: number, limits: DesktopNavLimits): DesktopTier | undefined {
+    if (index < limits.md) return undefined;
+    if (index < limits.lg) return 'lg';
+    if (index < limits.xl) return 'xl';
+    return 'xxl';
+}
+
+function getOverflowHiddenFrom(index: number, limits: DesktopNavLimits): DesktopTier | undefined {
+    if (index < limits.lg) return 'lg';
+    if (index < limits.xl) return 'xl';
+    if (index < limits.xxl) return 'xxl';
+    return undefined;
+}
+
+function getMoreButtonHiddenFrom(itemCount: number, limits: DesktopNavLimits): DesktopTier | undefined {
+    if (itemCount <= limits.lg) return 'lg';
+    if (itemCount <= limits.xl) return 'xl';
+    if (itemCount <= limits.xxl) return 'xxl';
+    return undefined;
+}
+
+function getVisibleFromProps(tier: DesktopTier | undefined): {
+    visibleFrom?: MantineDesktopTier;
+    mod?: { 'nav-visible-from': 'xxl' };
+} {
+    if (tier === 'xxl') return { mod: { 'nav-visible-from': 'xxl' } };
+    return { visibleFrom: tier };
+}
+
+function getHiddenFromProps(tier: DesktopTier | undefined): {
+    hiddenFrom?: MantineDesktopTier;
+    mod?: { 'nav-hidden-from': 'xxl' };
+} {
+    if (tier === 'xxl') return { mod: { 'nav-hidden-from': 'xxl' } };
+    return { hiddenFrom: tier };
+}
+
+function NavUnderline({ active, hiddenFrom }: { active?: boolean; hiddenFrom?: DesktopTier }) {
+    const hiddenProps = getHiddenFromProps(hiddenFrom);
+    const mod = active
+        ? hiddenProps.mod
+        : { 'nav-underline': true, ...hiddenProps.mod };
+
+    return (
+        <Box
+            mod={mod}
+            hiddenFrom={hiddenProps.hiddenFrom}
+            pos="absolute"
+            bottom={-8}
+            left={0}
+            h={2}
+            w="100%"
+            bg="var(--mantine-color-brand-filled)"
+            style={{
+                transformOrigin: 'left',
+                borderRadius: '9999px',
+                transition: active ? undefined : 'transform 200ms ease-out',
+            }}
+        />
+    );
+}
 
 interface NavigationHeaderProps {
     disabledRoutes?: string[];
     initialSession?: ExtendedSession | null;
-    canAccessAdmin?: boolean;
+    canAccessBeheer?: boolean;
 }
 
 const NavigationHeader = ({
     disabledRoutes = [],
     initialSession,
-    canAccessAdmin: initialCanAccessAdmin = false
+    canAccessBeheer: initialCanAccessBeheer = false,
 }: NavigationHeaderProps) => {
     const pathname = usePathname() || '/';
-    const user = initialSession?.user ?? null;
+    const { user: clientUser, isPending, error } = useAuth();
+    const user = isPending || error ? (initialSession?.user ?? null) : (clientUser ?? null);
     const isAuthenticated = !!user;
+    const canAccessBeheer = Boolean(user && initialCanAccessBeheer);
 
-    const canAccessAdmin = !!(initialCanAccessAdmin || user?.permissions?.includes('ict') || (user?.committees && user.committees.length > 0));
-
+    const limits = canAccessBeheer ? DESKTOP_NAV_LIMITS.wide : DESKTOP_NAV_LIMITS.compact;
     const navItems = useMemo(() => getPublicNavRoutes(disabledRoutes), [disabledRoutes]);
-    const navRef = useRef<HTMLDivElement | null>(null);
-    const measureRef = useRef<HTMLDivElement | null>(null);
-    const [visibleHrefs, setVisibleHrefs] = useState<Set<string>>(
-        () => new Set<string>(navItems.filter((item) => item.priority === 1).map((item) => item.href))
-    );
+    const barItems = navItems.slice(0, limits.xxl);
+    const overflowItems = navItems.slice(limits.md);
+    const moreHiddenProps = getHiddenFromProps(getMoreButtonHiddenFrom(navItems.length, limits));
 
-    useEffect(() => {
-        const navEl = navRef.current;
-        const measureEl = measureRef.current;
-        if (!navEl || !measureEl) return;
-
-        const recalculate = () => {
-            const availableWidth = navEl.clientWidth;
-            const widthByHref = new Map<string, number>();
-
-            for (const child of Array.from(measureEl.children)) {
-                if (child instanceof HTMLElement && child.dataset.href) {
-                    widthByHref.set(child.dataset.href, child.offsetWidth);
-                }
-            }
-
-            const prioritized = [...navItems].sort((a, b) => a.priority - b.priority);
-            const selected = new Set<string>();
-            let usedWidth = 0;
-
-            for (const item of prioritized) {
-                const itemWidth = widthByHref.get(item.href) ?? 0;
-                const nextWidth = selected.size === 0 ? itemWidth : usedWidth + NAV_ITEM_GAP_PX + itemWidth;
-
-                if (nextWidth <= availableWidth) {
-                    selected.add(item.href);
-                    usedWidth = nextWidth;
-                }
-            }
-
-            const threshold = Math.min(MIN_VISIBLE_NAV_ITEMS, navItems.length);
-            const nextHrefs = selected.size < threshold ? new Set<string>() : selected;
-
-            setVisibleHrefs((prev) => {
-                if (prev.size === nextHrefs.size && [...prev].every((href) => nextHrefs.has(href))) {
-                    return prev;
-                }
-                return nextHrefs;
-            });
-        };
-
-        recalculate();
-        const ro = new ResizeObserver(recalculate);
-        ro.observe(navEl);
-        return () => ro.disconnect();
-    }, [navItems]);
-
-    const visibleNavItems = navItems.filter((item) => visibleHrefs.has(item.href));
-    const showHamburger = visibleHrefs.size === 0;
+    const activeIndex = navItems.findIndex((item) => isPathActive(pathname, item.href));
+    const isAlwaysOverflowActive = activeIndex >= limits.xxl;
+    const activeOverflowHiddenFrom =
+        activeIndex >= limits.md && activeIndex < limits.xxl
+            ? getOverflowHiddenFrom(activeIndex, limits)
+            : undefined;
 
     return (
         <HeaderShell>
@@ -105,7 +137,7 @@ const NavigationHeader = ({
                 style={{ zIndex: 10 }}
             >
                 <Box style={{ flexShrink: 0 }}>
-                    <Link href="/" className="group hover:scale-1.03 flex items-center gap-3 transition-transform duration-300 active:scale-95">
+                    <Link href="/" data-header-logo>
                         <Box pos="relative" w={48} h={48}>
                             <Image
                                 src={BRAND_CONFIG.logoLightMode}
@@ -123,7 +155,7 @@ const NavigationHeader = ({
                             />
                         </Box>
                         <Box visibleFrom="md" style={{ whiteSpace: 'nowrap' }}>
-                            <Text fz={13} lh={1} fw={600} c="brand">
+                            <Text fz="xs" lh={1} fw={600} c="brand">
                                 Salve Mundi
                             </Text>
                             <Text fz="xs" fw={600} mt={2}>
@@ -133,109 +165,132 @@ const NavigationHeader = ({
                     </Link>
                 </Box>
 
-                <Box
+                <Flex
+                    id="main-desktop-nav"
                     component="nav"
-                    ref={navRef}
+                    visibleFrom="md"
                     pos="relative"
                     py={10}
-                    style={{
-                        flex: 1,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
+                    flex={1}
+                    miw={0}
+                    align="center"
+                    justify="center"
                     aria-label="Hoofdnavigatie"
                 >
-                    <Group
-                        ref={measureRef}
-                        gap={NAV_ITEM_GAP_PX}
-                        wrap="nowrap"
-                        aria-hidden="true"
-                        style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            visibility: 'hidden',
-                            pointerEvents: 'none',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
-                        {navItems.map((link) => (
-                            <Box
-                                component="span"
-                                key={link.href}
-                                data-href={link.href}
-                                fz="clamp(13px, 1vw, 15px)"
-                                fw={600}
-                                style={{
-                                    display: 'inline-flex',
-                                    flexShrink: 0,
-                                    alignItems: 'center',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                {link.name}
-                            </Box>
-                        ))}
-                    </Group>
-
-                    {visibleNavItems.length > 0 && (
-                        <Group gap={NAV_ITEM_GAP_PX} justify="center" wrap="nowrap">
-                            {visibleNavItems.map((link) => {
-                                const active = isPathActive(pathname, link.href);
-                                return (
+                    <Flex gap={{ md: 12, lg: 14, xl: 16 }} align="center" justify="center" wrap="nowrap">
+                        {barItems.map((link, index) => {
+                            const active = isPathActive(pathname, link.href);
+                            const visibleProps = getVisibleFromProps(getBarVisibleFrom(index, limits));
+                            return (
+                                <Box
+                                    key={link.href}
+                                    {...visibleProps}
+                                    style={{ flexShrink: 0 }}
+                                >
                                     <Link
-                                        key={link.href}
                                         href={link.href}
+                                        prefetch={false}
                                         aria-current={active ? 'page' : undefined}
-                                        className={cn(
-                                            'group relative inline-flex shrink-0 items-center gap-2 text-sm font-semibold whitespace-nowrap transition-all duration-200',
-                                            active ? 'text-primary' : 'text-foreground',
-                                            !active && 'hover:text-primary'
-                                        )}
+                                        data-header-nav-link
                                     >
-                                        <Text component="span" inherit fz="clamp(13px, 1vw, 15px)" fw={600}>
+                                        <Text span inherit fz="clamp(13px, 1vw, 15px)" fw={600}>
                                             {link.name}
                                         </Text>
-                                        <Box
-                                            component="span"
-                                            mod={{ 'nav-underline': true }}
-                                            pos="absolute"
-                                            bottom={-8}
-                                            left={0}
-                                            h={2}
-                                            w="100%"
-                                            bg="var(--primary)"
-                                            style={{
-                                                transformOrigin: 'left',
-                                                borderRadius: '9999px',
-                                                transition: 'transform 200ms ease-out',
-                                            }}
-                                        />
+                                        <NavUnderline />
                                     </Link>
-                                );
-                            })}
-                        </Group>
-                    )}
-                </Box>
+                                </Box>
+                            );
+                        })}
+
+                        {overflowItems.length > 0 && (
+                            <Menu
+                                trigger="click-hover"
+                                openDelay={40}
+                                closeDelay={350}
+                                position="bottom-start"
+                                offset={10}
+                                radius="md"
+                                shadow="sm"
+                            >
+                                <Menu.Target>
+                                    <UnstyledButton
+                                        id="main-nav-more-btn"
+                                        {...moreHiddenProps}
+                                        aria-current={isAlwaysOverflowActive ? 'page' : undefined}
+                                        data-header-nav-link
+                                        style={{
+                                            gap: 4,
+                                            outline: 'none',
+                                        }}
+                                    >
+                                        <Text span inherit fz="clamp(13px, 1vw, 15px)" fw={600}>
+                                            Meer
+                                        </Text>
+                                        <ChevronDown size={14} />
+                                        <NavUnderline />
+                                        {activeOverflowHiddenFrom && (
+                                            <NavUnderline active hiddenFrom={activeOverflowHiddenFrom} />
+                                        )}
+                                    </UnstyledButton>
+                                </Menu.Target>
+
+                                <Menu.Dropdown
+                                    p={4}
+                                    miw={180}
+                                    style={{
+                                        backgroundColor: 'color-mix(in srgb, var(--mantine-color-body) 82%, transparent)',
+                                        backdropFilter: 'blur(16px)',
+                                        WebkitBackdropFilter: 'blur(16px)',
+                                        border: '1px solid color-mix(in srgb, var(--mantine-color-text) 10%, transparent)',
+                                    }}
+                                >
+                                    {overflowItems.map((link, overflowIndex) => {
+                                        const active = isPathActive(pathname, link.href);
+                                        const hiddenProps = getHiddenFromProps(
+                                            getOverflowHiddenFrom(overflowIndex + limits.md, limits)
+                                        );
+                                        return (
+                                            <Menu.Item
+                                                key={link.href}
+                                                component={Link}
+                                                href={link.href}
+                                                prefetch={false}
+                                                {...hiddenProps}
+                                                py={8}
+                                                px={12}
+                                                fz="sm"
+                                                fw={active ? 600 : 500}
+                                                c={active ? 'brand' : undefined}
+                                                style={{
+                                                    borderRadius: 'var(--mantine-radius-sm)',
+                                                }}
+                                            >
+                                                {link.name}
+                                            </Menu.Item>
+                                        );
+                                    })}
+                                </Menu.Dropdown>
+                            </Menu>
+                        )}
+                    </Flex>
+                </Flex>
 
                 <Group gap="xs" wrap="nowrap" justify="flex-end" style={{ flexShrink: 0 }}>
                     <NavUserSection
-                        initialSession={initialSession}
-                        canAccessAdmin={canAccessAdmin}
+                        user={user}
+                        canAccessBeheer={canAccessBeheer}
                     />
 
                     <ThemeToggle />
 
-                    <MobileNav
-                        user={user}
-                        isAuthenticated={isAuthenticated}
-                        navItems={navItems}
-                        canAccessAdmin={canAccessAdmin}
-                        visible={showHamburger}
-                    />
+                    <Box hiddenFrom="md">
+                        <MobileNav
+                            user={user}
+                            isAuthenticated={isAuthenticated}
+                            navItems={navItems}
+                            canAccessBeheer={canAccessBeheer}
+                        />
+                    </Box>
                 </Group>
             </Group>
         </HeaderShell>

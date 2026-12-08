@@ -1,7 +1,6 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Card, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Card, Container, Group, Stack, Text, Title } from '@mantine/core';
 import NdaSignIsland from '@/components/islands/nda/NdaSignIsland';
 import { getMyNdaToSign } from '@/server/actions/nda/member-nda.actions';
 
@@ -18,15 +17,7 @@ export default async function SignNdaPage({ params }: { params: Promise<{ id: st
             <Stack gap="xl">
                 <Stack component="header" gap="md">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/profiel/nda"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug naar mijn NDA&apos;s
-                        </Button>
+                        <BackButton href="/profiel/nda" label="Terug naar mijn NDA&apos;s" />
                     </Group>
                     <Title order={1}>NDA Ondertekenen</Title>
                 </Stack>

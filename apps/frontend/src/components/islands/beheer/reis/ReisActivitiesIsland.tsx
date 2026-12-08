@@ -1,9 +1,9 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useState, useTransition, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Layers, Plus } from 'lucide-react';
+import { Layers, Plus } from 'lucide-react';
 import {
     Button,
     Container,
@@ -20,7 +20,7 @@ import {
     createTripActivity,
     updateTripActivity,
 } from '@/server/actions/beheer/reis/beheer-reis-activities.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import ReisActivityCard from './ReisActivityCard';
 import ReisActivityForm from './ReisActivityForm';
 import ReisActivitySignupsModal, { type Signup } from './ReisActivitySignupsModal';
@@ -49,7 +49,7 @@ export default function ReisActivitiesIsland({
     tripName = 'Onbekende reis',
 }: Props) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [selectedTripId, setSelectedTripId] = useState<number>(initialSelectedTripId);
     const [activities, setActivities] = useState<TripActivity[]>(initialActivities);
     const [signupsByActivity] = useState<Map<number, Signup[]>>(
@@ -116,18 +116,10 @@ export default function ReisActivitiesIsland({
     return (
         <>
             {!editingActivity && (
-                <Paper radius={0} shadow="xs" py="md">
+                <Paper shadow="xs" py="md">
                     <Container size="xl" py={0}>
                         <Group gap="md">
-                            <Button
-                                component={Link}
-                                href="/beheer/reis"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer/reis" />
                             <Stack gap={0}>
                                 <Title order={1} size="h3" c="brand">
                                     Reis Activiteiten — {tripName}
@@ -183,7 +175,6 @@ export default function ReisActivitiesIsland({
                         <Paper
                             withBorder
                             py={80}
-                            radius="lg"
                             style={{ borderStyle: 'dashed' }}
                             ta="center"
                         >

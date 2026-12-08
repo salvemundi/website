@@ -4,7 +4,7 @@ import React from 'react';
 import { Group, Loader, Paper, Switch, Text } from '@mantine/core';
 import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 
-interface AdminVisibilityToggleProps {
+interface BeheerVisibilityToggleProps {
     isVisible: boolean;
     onToggle: () => void;
     isPending?: boolean;
@@ -18,7 +18,7 @@ export default function BeheerVisibilityToggle({
     isPending = false,
     label = 'Zichtbaarheid',
     disabled = false
-}: AdminVisibilityToggleProps) {
+}: BeheerVisibilityToggleProps) {
     const { canToggleVisibility } = useGuardAccess();
 
     if (!canToggleVisibility) {
@@ -28,7 +28,6 @@ export default function BeheerVisibilityToggle({
     return (
         <Paper
             withBorder
-            radius="md"
             px="sm"
             py={6}
             style={{
@@ -44,8 +43,6 @@ export default function BeheerVisibilityToggle({
                     checked={isVisible}
                     onChange={onToggle}
                     disabled={isPending || disabled}
-                    color="success"
-                    size="md"
                     aria-label={typeof label === 'string' ? label : 'Toggle zichtbaarheid'}
                     thumbIcon={isPending ? <Loader size={10} /> : undefined}
                 />

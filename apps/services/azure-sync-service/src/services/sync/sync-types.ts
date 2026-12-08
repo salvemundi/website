@@ -1,5 +1,6 @@
 import { type Redis } from 'ioredis';
 import { schema } from '@salvemundi/db';
+import { type AzureSyncRunOptions } from '@salvemundi/validations';
 
 export interface SyncStatus {
     jobId?: string;
@@ -30,26 +31,19 @@ export interface SyncStatus {
     fatalError?: { message: string; stack?: string };
 }
 
-export interface SyncOptions {
-    fields?: string[];
-    forceLink?: boolean;
-    activeOnly?: boolean;
-    forceSyncPhotos?: boolean;
-    silent?: boolean;
-    sendExpiryEmails?: boolean;
-    convertUpn?: boolean;
-    ignoreGracePeriod?: boolean;
-}
+export type SyncOptions = AzureSyncRunOptions;
 
 export interface SyncContext {
     redis: Redis;
     status: SyncStatus;
     options: SyncOptions;
     token: string;
+    isUpnConversionEnabled: boolean;
     committeeCache: Map<string, typeof schema.committees.$inferSelect>;
     committeeByIdCache?: Map<number, typeof schema.committees.$inferSelect>;
     ownerCache: Map<string, string[]>;
     userCacheByEntra: Map<string, typeof schema.directus_users.$inferSelect>;
+    userCacheByEmail?: Map<string, typeof schema.directus_users.$inferSelect>;
     membershipCache: Map<string, typeof schema.committee_members.$inferSelect[]>;
     membershipMap?: Map<string, Map<number, boolean>>;
     mainMembershipState: Map<string, Set<string>>;

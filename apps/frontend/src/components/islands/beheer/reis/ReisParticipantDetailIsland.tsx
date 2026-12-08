@@ -1,19 +1,11 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useState, useTransition, useActionState, useEffect } from 'react';
-import Link from 'next/link';
-import {
-    Save,
-    Trash,
-    ArrowLeft,
-    CheckCircle2,
-    Shield,
-    User,
-    CreditCard,
-    ChevronLeft,
-} from 'lucide-react';
+import { Save, Trash, ArrowLeft, CheckCircle2, Shield, User, CreditCard } from 'lucide-react';
 import {
     ActionIcon,
+    Box,
     Button,
     Card,
     Container,
@@ -24,6 +16,7 @@ import {
     SimpleGrid,
     Stack,
     Text,
+    TextInput,
     ThemeIcon,
     Title,
 } from '@mantine/core';
@@ -34,7 +27,7 @@ import {
 } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import type { Trip, TripSignup, TripActivity } from '@salvemundi/validations';
 import { useRouter } from 'next/navigation';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 import ReisSignupForm from './ReisSignupForm';
 import ReisSignupActivities from './ReisSignupActivities';
@@ -69,7 +62,7 @@ interface ReisParticipantDetailIslandProps {
 interface ActionState {
     success: boolean;
     error?: string;
-    fieldErrors?: Record<string, string[]>;
+    fieldErrors?: Record<string, string[] | undefined>;
     initialData?: Record<
         string,
         FormDataEntryValue | FormDataEntryValue[] | boolean | number | null | undefined
@@ -83,7 +76,7 @@ export default function ReisParticipantDetailIsland({
     initialSelectedActivities,
 }: ReisParticipantDetailIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const [state, formAction, isSaving] = useActionState<ActionState | null, FormData>(
         updateTripSignup,
@@ -151,7 +144,7 @@ export default function ReisParticipantDetailIsland({
           ? 'Aanbetaling'
           : 'Niet betaald';
 
-    const adminStats = [
+    const beheerStats = [
         {
             label: 'Status',
             value: initialSignup.status === 'confirmed' ? 'Bevestigd' : 'Afwachtend',
@@ -174,19 +167,11 @@ export default function ReisParticipantDetailIsland({
 
     return (
         <>
-            <Paper radius={0} shadow="xs" py="md">
+            <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md">
-                            <Button
-                                component={Link}
-                                href="/beheer/reis"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer/reis" />
                             <Stack gap={0}>
                                 <Title order={1} size="h3" c="brand">
                                     {initialSignup.first_name} {initialSignup.last_name}
@@ -201,7 +186,6 @@ export default function ReisParticipantDetailIsland({
                         <Button
                             type="button"
                             color="error"
-                            variant="light"
                             loading={isPending}
                             leftSection={<Trash size={16} />}
                             onClick={() => {
@@ -217,10 +201,10 @@ export default function ReisParticipantDetailIsland({
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
-                        {adminStats.map((stat) => (
+                        {beheerStats.map((stat) => (
                             <Card key={stat.label} p="md" shadow="xs">
                                 <Group gap="xs">
-                                    <ThemeIcon size="sm" variant="light" color="brand">
+                                    <ThemeIcon size="sm">
                                         <stat.icon size={14} />
                                     </ThemeIcon>
                                     <Text size="xs" fw={600} c="dimmed">
@@ -234,8 +218,8 @@ export default function ReisParticipantDetailIsland({
                         ))}
                     </SimpleGrid>
 
-                    <form action={formAction}>
-                        <input type="hidden" name="id" value={initialSignup.id} />
+                    <Box component="form" action={formAction}>
+                        <TextInput display="none" name="id" value={String(initialSignup.id)} readOnly />
                         <Grid gap="xl">
                             <Grid.Col span={{ base: 12, lg: 8 }}>
                                 <ReisSignupForm
@@ -298,7 +282,6 @@ export default function ReisParticipantDetailIsland({
                                         <Group gap="sm" wrap="nowrap">
                                             <Button
                                                 type="button"
-                                                variant="default"
                                                 flex={1}
                                                 size="md"
                                                 onClick={() => router.push('/beheer/reis')}
@@ -308,7 +291,6 @@ export default function ReisParticipantDetailIsland({
                                             </Button>
                                             <ActionIcon
                                                 type="button"
-                                                variant="light"
                                                 color="error"
                                                 size="xl"
                                                 loading={isPending}
@@ -324,7 +306,7 @@ export default function ReisParticipantDetailIsland({
                                 </Stack>
                             </Grid.Col>
                         </Grid>
-                    </form>
+                    </Box>
                 </Stack>
             </Container>
         </>

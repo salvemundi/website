@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { pool } from '@/lib/database/db';
 import { getRedis } from '@/server/auth/redis-client';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { insertSystemLogInternal } from '@/server/queries/audit/audit.queries';
+import { logFrontendAction, type LogFrontendActionInput } from '@/server/utils/audit-logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { buildCommitteeEmail } from '@/shared/lib/activity-utils';
 import { getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
@@ -30,11 +30,18 @@ export async function limitAdminOperation(actor: ActivityAdminActor, operation: 
     const count = await redis.eval(`local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n`, 1, `mobile:admin:${operation}:${actor.user.id}`, operation === 'mail' ? 300 : 60);
     if (Number(count) > limit) throw new MobileError('rate_limited', 'Te veel wijzigingen. Probeer het later opnieuw.', 429);
 }
-async function audit(actor: ActivityAdminActor, type: string, eventID: number, signupID?: number) {
-    await insertSystemLogInternal({ type, status: 'SUCCESS', payload: {
-        context: 'activiteit', event_id: eventID, ...(signupID === undefined ? {} : { id: signupID }),
-        admin_id: actor.user.id, admin_name: actor.user.name, source: actor.platform === 'android' ? 'android' : 'ios', timestamp: new Date().toISOString()
-    } });
+async function audit(
+    actor: ActivityAdminActor,
+    action: string,
+    eventID: number,
+    options: Omit<LogFrontendActionInput, 'action' | 'actor'> = {}
+) {
+    await logFrontendAction({
+        ...options,
+        action,
+        actor: { type: 'user', id: actor.user.id, label: actor.user.name },
+        metadata: { source: actor.platform === 'android' ? 'android' : 'ios', event_id: eventID, ...(options.metadata ?? {}) },
+    });
 }
 function invalidate(eventID: number) {
     revalidateTag('events', 'max'); revalidateTag(`event_${eventID}`, 'max'); revalidateTag(`event_signups_${eventID}`, 'max');
@@ -73,31 +80,52 @@ export async function createAdminActivity(actor: ActivityAdminActor, input: unkn
         eventID = row.id; await client.query('COMMIT');
     } catch (error) { await client.query('ROLLBACK'); throw error; }
     finally { client.release(); }
-    await audit(actor, 'admin_activity_created', eventID); invalidate(eventID); return eventID;
+    await audit(actor, 'activiteiten.activity.created', eventID, {
+        resource: { type: 'event', id: String(eventID), label: form.title },
+        after: { title: form.title, event_date: form.startsOn, location: form.location ?? null, status: form.status },
+    }); invalidate(eventID); return eventID;
 }
 export async function updateAdminActivity(actor: ActivityAdminActor, eventID: number, input: unknown) {
     requireActivityEdit(actor); const form = validateAdminActivityForm(input);
     await authorizeCommitteeAssignment(actor, form.committeeID ?? null);
-    await eventTransaction(actor, eventID, 'edit', async client => {
+    const oldEvent = await eventTransaction(actor, eventID, 'edit', async (client, event) => {
         await checkUniqueTitle(client, form.title, eventID);
         await client.query(`UPDATE events SET name=$1,description=$2,short_description=$3,description_logged_in=$4,event_date=$5,event_time=$6,
             event_date_end=$7,event_time_end=$8,location=$9,max_sign_ups=$10,price_members=$11,price_non_members=$12,only_members=$13,
             committee_id=$14,contact=$15,registration_deadline=$16,custom_url=$17,status=$18,publish_date=$19,updated_at=NOW(),
             image=CASE WHEN $20::boolean THEN NULL ELSE image END WHERE id=$21`, [...activityWriteValues(form), form.removeImage || false, eventID]);
+        return event;
     });
-    await audit(actor, 'admin_activity_updated', eventID); invalidate(eventID);
+    await audit(actor, 'activiteiten.activity.updated', eventID, {
+        resource: { type: 'event', id: String(eventID), label: form.title },
+        before: { name: oldEvent.name, event_date: oldEvent.event_date, location: oldEvent.location, status: oldEvent.status },
+        after: { name: form.title, event_date: form.startsOn, location: form.location ?? null, status: form.status },
+    }); invalidate(eventID);
 }
 export async function deleteAdminActivity(actor: ActivityAdminActor, eventID: number) {
-    await eventTransaction(actor, eventID, 'edit', async client => { await client.query('DELETE FROM events WHERE id=$1', [eventID]); });
-    await audit(actor, 'admin_activity_deleted', eventID); invalidate(eventID);
+    const deletedEvent = await eventTransaction(actor, eventID, 'edit', async (client, event) => {
+        await client.query('DELETE FROM events WHERE id=$1', [eventID]);
+        return event;
+    });
+    await audit(actor, 'activiteiten.activity.deleted', eventID, {
+        resource: { type: 'event', id: String(eventID), label: deletedEvent.name },
+        before: { name: deletedEvent.name, event_date: deletedEvent.event_date, location: deletedEvent.location, status: deletedEvent.status },
+    }); invalidate(eventID);
 }
 export async function uploadAdminActivityImage(actor: ActivityAdminActor, eventID: number, file: File) {
     await requireEventScope(actor, eventID, 'edit');
     if (file.size === 0) throw new MobileError('invalid_request', 'Kies een bestand.');
     const uploaded = await uploadToDirectus(file);
     if (!uploaded.success || !uploaded.id) throw new MobileError('upload_failed', uploaded.success ? 'Uploaden mislukt.' : uploaded.error, 409);
-    await eventTransaction(actor, eventID, 'edit', async client => { await client.query('UPDATE events SET image=$1,updated_at=NOW() WHERE id=$2', [uploaded.id, eventID]); });
-    await audit(actor, 'admin_activity_image_updated', eventID); invalidate(eventID);
+    const prevEvent = await eventTransaction(actor, eventID, 'edit', async (client, event) => {
+        await client.query('UPDATE events SET image=$1,updated_at=NOW() WHERE id=$2', [uploaded.id, eventID]);
+        return event;
+    });
+    await audit(actor, 'activiteiten.activity.image_updated', eventID, {
+        resource: { type: 'event', id: String(eventID), label: prevEvent.name },
+        before: { image: prevEvent.image },
+        after: { image: uploaded.id },
+    }); invalidate(eventID);
 }
 export async function listAdminRegistrations(actor: ActivityAdminActor, eventID: number) {
     await requireEventScope(actor, eventID);
@@ -141,7 +169,11 @@ export async function addAdminRegistration(actor: ActivityAdminActor, eventID: n
         if (!row) throw new MobileError('server_error', 'Aanmelding niet opgeslagen.', 503);
         return row;
     });
-    await audit(actor, 'admin_event_signup_manual_created', eventID, added.id); invalidate(eventID); return adminRegistration(added);
+    await audit(actor, 'activiteiten.signup.manual_created', eventID, {
+        resource: { type: 'event_signup', id: String(added.id), label: added.participant_name || `Aanmelding #${added.id}` },
+        after: { participant_name: added.participant_name, payment_status: added.payment_status, is_member: added.is_member },
+        metadata: { id: added.id },
+    }); invalidate(eventID); return adminRegistration(added);
 }
 export async function checkInAdminRegistration(actor: ActivityAdminActor, eventID: number, signupID: number, checkedIn: boolean) {
     const changed = await eventTransaction(actor, eventID, 'read', async client => {
@@ -150,7 +182,12 @@ export async function checkInAdminRegistration(actor: ActivityAdminActor, eventI
         const result = await client.query<SignupRow>('UPDATE event_signups SET checked_in=$1,checked_in_at=$2 WHERE event_id=$3 AND id=$4 RETURNING *', [checkedIn,checkedIn ? new Date().toISOString() : null,eventID,signupID]);
         return result.rows[0];
     });
-    await audit(actor, checkedIn ? 'admin_event_signup_checked_in' : 'admin_event_signup_checked_out', eventID, signupID); invalidate(eventID); return adminRegistration(changed);
+    await audit(actor, checkedIn ? 'activiteiten.signup.checked_in' : 'activiteiten.signup.checked_out', eventID, {
+        resource: { type: 'event_signup', id: String(signupID), label: changed.participant_name || `Aanmelding #${signupID}` },
+        before: { checked_in: !checkedIn },
+        after: { checked_in: checkedIn },
+        metadata: { id: signupID },
+    }); invalidate(eventID); return adminRegistration(changed);
 }
 export async function scanAdminRegistration(actor: ActivityAdminActor, eventID: number, token: string) {
     const result = await eventTransaction(actor, eventID, 'read', async client => {
@@ -162,7 +199,12 @@ export async function scanAdminRegistration(actor: ActivityAdminActor, eventID: 
         if (!alreadyCheckedIn) await client.query('UPDATE event_signups SET checked_in=true,checked_in_at=$1 WHERE event_id=$2 AND id=$3', [new Date().toISOString(),eventID,row.id]);
         return { registration: adminRegistration({ ...row, checked_in: true }), alreadyCheckedIn };
     });
-    await audit(actor, 'admin_event_signup_scanned', eventID, Number(result.registration.id)); invalidate(eventID); return result;
+    await audit(actor, 'activiteiten.signup.scanned', eventID, {
+        resource: { type: 'event_signup', id: result.registration.id, label: result.registration.name },
+        before: { checked_in: result.alreadyCheckedIn },
+        after: { checked_in: true },
+        metadata: { id: Number(result.registration.id), already_checked_in: result.alreadyCheckedIn },
+    }); invalidate(eventID); return result;
 }
 async function organizerEmail(event: AdminEventRow) {
     if (event.contact?.includes('@')) return event.contact;
@@ -183,7 +225,15 @@ export async function deleteAdminRegistration(actor: ActivityAdminActor, eventID
         return { event, row };
     });
     await cancellationEmail(deleted.event,deleted.row);
-    await audit(actor, 'admin_event_signup_deleted', eventID, signupID); invalidate(eventID);
+    await audit(actor, 'activiteiten.signup.deleted', eventID, {
+        resource: { type: 'event_signup', id: String(signupID), label: deleted.row.participant_name || `Aanmelding #${signupID}` },
+        before: {
+            participant_name: deleted.row.participant_name,
+            payment_status: deleted.row.payment_status,
+            event_name: deleted.event.name,
+        },
+        metadata: { id: signupID },
+    }); invalidate(eventID);
 }
 const messageSchema = z.object({ subject: z.string().trim().min(1).max(255), message: z.string().trim().min(1).max(30000), paidOnly: z.boolean() }).strict();
 export async function messageAdminRegistrations(actor: ActivityAdminActor, eventID: number, input: unknown) {
@@ -204,7 +254,10 @@ export async function messageAdminRegistrations(actor: ActivityAdminActor, event
     const response = await fetchWithTimeout(`${process.env.MAIL_SERVICE_URL}/api/mail/send-bulk`, { method:'POST',headers:getInternalHeaders(),
         body:JSON.stringify({to:Array.from(recipients.values()),subject:parsed.data.subject,template:'event-announcement',data:{message:parsed.data.message,eventName:event.name,eventId:eventID,organizerEmail:await organizerEmail(event)}}) });
     if (!response.ok) throw new MobileError('mail_failed','E-mail verzenden is mislukt.',503);
-    await audit(actor,'admin_event_bulk_mail_sent',eventID); return {success:true,recipientCount:recipients.size};
+    await audit(actor, 'activiteiten.mail.bulk_sent', eventID, {
+        resource: { type: 'event', id: String(eventID), label: event.name },
+        metadata: { recipient_count: recipients.size },
+    }); return {success:true,recipientCount:recipients.size};
 }
 export async function searchAdminMembers(actor: ActivityAdminActor, query: string) {
     requireActivityEdit(actor);

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { pool } from '@/lib/database/db';
 import { mobileError, mobileResponse, mobileRoute, readMobileJSON } from '@/server/mobile/http';
-import { validDeviceToken } from '@/server/mobile/policy';
+import { mobileNotificationsAvailable, validDeviceToken } from '@/server/mobile/policy';
 import { requireMobileUser } from '@/server/mobile/session';
 
 // `platform` is optional so existing iOS clients ({token, environment}) keep working.
@@ -16,6 +16,10 @@ export const POST = mobileRoute(async (request: Request) => {
     const parsed = deviceSchema.safeParse(await readMobileJSON(request));
     if (!parsed.success || !validDeviceToken(parsed.data.platform, parsed.data.token)) return mobileError('INVALID_DEVICE', 'Ongeldig apparaat.', 400);
     const { platform, environment } = parsed.data;
+    // Same code the app already handles for disabled TestFlight pushes: notifications only run on acceptance and dev.
+    if (!mobileNotificationsAvailable()) {
+        return mobileError('APNS_ENVIRONMENT_DISABLED', 'Notificaties zijn nog niet beschikbaar.', 409);
+    }
     // The same production gate covers APNs production and Android release builds.
     if (environment === 'production' && process.env.MOBILE_APNS_ALLOW_PRODUCTION !== 'true') {
         return mobileError('APNS_ENVIRONMENT_DISABLED', platform === 'android'

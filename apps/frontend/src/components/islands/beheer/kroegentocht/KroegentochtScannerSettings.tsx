@@ -54,7 +54,16 @@ export default function KroegentochtScannerSettings({ eventId }: { eventId: numb
                     onChange={() => {
                         setPending(true);
                         void setPubCrawlScannerEnabled(eventId, !enabled)
-                            .then(setEnabled)
+                            .then((res) => {
+                                if (res.success) {
+                                    setEnabled(res.enabled);
+                                } else {
+                                    setError(
+                                        res.error ||
+                                            'Bijwerken van de scanner mislukt. Vernieuw de pagina en probeer opnieuw.'
+                                    );
+                                }
+                            })
                             .catch(() =>
                                 setError(
                                     'Bijwerken van de scanner mislukt. Vernieuw de pagina en probeer opnieuw.'
@@ -69,9 +78,7 @@ export default function KroegentochtScannerSettings({ eventId }: { eventId: numb
                     </Anchor>
                     <Button
                         type="button"
-                        variant="subtle"
                         size="xs"
-                        px={0}
                         onClick={() => {
                             void navigator.clipboard
                                 .writeText(`${window.location.origin}${href}`)
@@ -86,7 +93,7 @@ export default function KroegentochtScannerSettings({ eventId }: { eventId: numb
                     </Button>
                 </Group>
                 {error && (
-                    <Alert color="error" variant="light" w="100%">
+                    <Alert color="error" w="100%">
                         {error}
                     </Alert>
                 )}

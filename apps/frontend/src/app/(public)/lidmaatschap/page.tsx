@@ -5,6 +5,8 @@ import MembershipFormIsland from '@/components/islands/membership/MembershipForm
 import MembershipStatusIsland from '@/components/islands/account/MembershipStatusIsland';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { fetchUserCommitteesDb, type Committee } from '@/server/internal/leden/leden-db.utils';
+import { hasActiveCommitteeMembership } from '@/shared/lib/permissions';
+import { isActiveMember } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export const metadata = {
@@ -29,13 +31,12 @@ export default async function MembershipPage() {
         }
     }
 
-    const isCommitteeMember = committees.length > 0;
+    const isCommitteeMember = hasActiveCommitteeMembership(committees);
     const baseAmount = isCommitteeMember ? 10.00 : 20.00;
 
     return (
         <PublicPageShell
             title={isGuest ? 'Word Lid!' : 'Mijn Lidmaatschap'}
-            backgroundImage=""
         >
             {isGuest ? (
                 <Container size="xl" py="xl">
@@ -69,7 +70,7 @@ export default async function MembershipPage() {
                     <Card padding="xl">
                         <Stack gap="lg">
                             <Title order={1} size="h2" c="brand">
-                                {user.membership_status === 'active' ? 'STATUS' : 'VERLENGEN'}
+                                {isActiveMember(user) ? 'STATUS' : 'VERLENGEN'}
                             </Title>
                             <MembershipStatusIsland user={user} baseAmount={baseAmount} />
                         </Stack>

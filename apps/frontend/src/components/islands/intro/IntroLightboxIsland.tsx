@@ -3,41 +3,46 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { Box, Modal, SimpleGrid, UnstyledButton } from '@mantine/core';
+import type { IntroGalleryItem } from '@salvemundi/validations/schema/intro.zod';
+import { getImageUrl } from '@/lib/utils/image-utils';
 import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
 
-const IMAGES = [
-    { src: '/img/Intro-2-2025.jpg', alt: 'Introductie Sfeer' },
-    { src: '/img/Intro-3-2025.jpg', alt: 'Introductie Sfeer' },
-    { src: '/img/Intro-4-2025.jpg', alt: 'Introductie Sfeer' },
-    { src: '/img/Intro2025.jpg', alt: 'Introductie Sfeer' },
-];
+interface IntroLightboxIslandProps {
+    images: IntroGalleryItem[];
+}
 
-export const IntroLightboxIsland = () => {
+export const IntroLightboxIsland = ({ images }: IntroLightboxIslandProps) => {
     const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
     const [lightboxOpen, setLightboxOpen] = useState(false);
-    const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+    const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
+
+    if (images.length === 0) {
+        return null;
+    }
 
     const closeLightbox = () => {
         setLightboxOpen(false);
-        setLightboxSrc(null);
+        setLightboxImage(null);
     };
 
-    const openLightbox = (src: string) => {
-        setLightboxSrc(src);
+    const openLightbox = (src: string, alt: string) => {
+        setLightboxImage({ src, alt });
         setLightboxOpen(true);
     };
 
     return (
         <>
             <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm" mt="lg">
-                {IMAGES.map((img, idx) => {
-                    const isFailed = failedImages.has(img.src);
+                {images.map((item) => {
+                    const src = getImageUrl(item.image);
+                    const alt = item.alt || 'Introductie Sfeer';
+                    const isFailed = failedImages.has(src);
 
                     return (
                         <UnstyledButton
-                            key={idx}
+                            key={item.id}
                             type="button"
-                            onClick={() => openLightbox(img.src)}
+                            onClick={() => openLightbox(src, alt)}
                             style={{ width: '100%' }}
                         >
                             <Box
@@ -47,20 +52,22 @@ export const IntroLightboxIsland = () => {
                                 style={{
                                     borderRadius: 'var(--mantine-radius-md)',
                                     overflow: 'hidden',
-                                    border: '1px solid color-mix(in srgb, var(--primary) 20%, transparent)',
-                                    backgroundColor: 'color-mix(in srgb, var(--primary) 8%, transparent)',
+                                    border: '1px solid var(--surface-subtle-border)',
+                                    backgroundColor: 'var(--surface-subtle)',
                                 }}
                             >
                                 {isFailed ? (
-                                    <FallbackLogo className="object-contain p-6" />
+                                    <Box pos="relative" w="100%" h="100%" p="lg">
+                                        <FallbackLogo className="object-contain" />
+                                    </Box>
                                 ) : (
                                     <Image
-                                        src={img.src}
-                                        alt={img.alt}
+                                        src={src}
+                                        alt={alt}
                                         fill
                                         sizes="(max-width: 640px) 50vw, 33vw"
                                         style={{ objectFit: 'cover' }}
-                                        onError={() => setFailedImages(prev => new Set([...prev, img.src]))}
+                                        onError={() => setFailedImages(prev => new Set([...prev, src]))}
                                     />
                                 )}
                             </Box>
@@ -70,23 +77,25 @@ export const IntroLightboxIsland = () => {
             </SimpleGrid>
 
             <Modal
-                opened={lightboxOpen && Boolean(lightboxSrc)}
+                opened={lightboxOpen && Boolean(lightboxImage)}
                 onClose={closeLightbox}
                 size="xl"
                 centered
-                radius="lg"
                 padding="xs"
                 aria-label="Foto voorbeeld"
             >
-                {lightboxSrc && (
+                {lightboxImage && (
                     <Box pos="relative" h="75vh" w="100%" style={{ borderRadius: 'var(--mantine-radius-md)', overflow: 'hidden' }}>
-                        {failedImages.has(lightboxSrc) ? (
-                            <FallbackLogo className="object-contain p-12" />
+                        {failedImages.has(lightboxImage.src) ? (
+                            <Box pos="relative" w="100%" h="100%" p={48}>
+                                <FallbackLogo className="object-contain" />
+                            </Box>
                         ) : (
                             <Image
-                                src={lightboxSrc}
-                                alt="Foto"
+                                src={lightboxImage.src}
+                                alt={lightboxImage.alt}
                                 fill
+                                sizes="90vw"
                                 style={{ objectFit: 'contain' }}
                             />
                         )}

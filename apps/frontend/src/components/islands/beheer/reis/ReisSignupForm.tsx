@@ -10,7 +10,7 @@ interface SignupFormProps {
     initialData?: Partial<TripSignup>;
     isBusTrip?: boolean;
     minimal?: boolean;
-    section?: 'all' | 'personal' | 'admin' | 'personal_basic' | 'personal_extended';
+    section?: 'all' | 'personal' | 'beheer' | 'personal_basic' | 'personal_extended';
     compact?: boolean;
     cockpit?: boolean;
 }

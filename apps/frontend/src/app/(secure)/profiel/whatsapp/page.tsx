@@ -1,10 +1,10 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
 import { redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Group, Stack, Text, Title } from '@mantine/core';
 import { getWhatsAppGroups } from '@/server/actions/profile/profiel.actions';
 import { WhatsAppGroupsIsland } from '@/components/islands/social/WhatsAppGroupsIsland';
+import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 
 export const metadata: Metadata = {
@@ -19,7 +19,7 @@ export default async function WhatsAppGroepenPage() {
         redirect('/');
     }
 
-    if (session.user.membership_status !== 'active') {
+    if (!isActiveMember(session.user)) {
         redirect('/lidmaatschap');
     }
 
@@ -31,15 +31,7 @@ export default async function WhatsAppGroepenPage() {
             <Stack gap="xl">
                 <Stack component="header" gap="md">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/profiel"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/profiel" />
                     </Group>
                     <Title order={1}>WhatsApp Groepen</Title>
                     <Text size="lg" c="dimmed" maw={720}>

@@ -1,10 +1,13 @@
 // Shared fail-closed policy, kept independent from Next.js for automated verification.
 
-// Non-production environments where the native app backend may run: acceptance and the isolated dev environment.
-// Production is never included, whatever its variables say.
+// Environments where the native app backend may run, with their fixed public origin.
+// - acc:  pilot. Shares production member data, so only allowlisted test accounts may sign in.
+// - dev:  isolated dev environment with its own database (also behind the pilot allowlist).
+// - prod: open to every active account (the same accounts that can sign in on the website).
 const MOBILE_ENVIRONMENTS: Record<string, string> = {
     acc: 'https://acc.salvemundi.nl',
     dev: 'https://dev.salvemundi.nl',
+    prod: 'https://salvemundi.nl',
 };
 
 export function mobileEnvironmentName(): string | null {
@@ -16,16 +19,31 @@ export function mobileEnabled(): boolean {
     return mobileEnvironmentName() !== null && process.env.MOBILE_API_ENABLED === 'true';
 }
 
-/** Public origin for links the API returns (website, assets). Fixed per environment, never taken from request headers. */
+/** Public origin for links the API returns (website, images, payment return). Fixed per environment, never taken from request headers. */
 export function mobilePublicOrigin(): string {
     return MOBILE_ENVIRONMENTS[mobileEnvironmentName() || 'acc'];
 }
 
-/** Login origins the mobile auth flow accepts: the environment's own origin, or a local http development server. */
+/** Login origins the mobile auth flow accepts: the environment's own origin, or a local http development server outside production. */
 export function mobileAllowedAuthOrigin(origin: string): boolean {
-    const url = new URL(origin);
-    if (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) return true;
-    return mobileEnvironmentName() !== null && origin === mobilePublicOrigin();
+    const env = mobileEnvironmentName();
+    if (env === null) return false;
+    if (origin === mobilePublicOrigin()) return true;
+    if (env !== 'prod') {
+        try {
+            const url = new URL(origin);
+            if (url.origin === origin && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) return true;
+        } catch {
+            return false;
+        }
+    }
+    return false;
+}
+
+// Push notifications only run on acceptance (pilot) and the isolated dev environment (Android testing).
+export function mobileNotificationsAvailable(): boolean {
+    const env = mobileEnvironmentName();
+    return mobileEnabled() && (env === 'acc' || env === 'dev');
 }
 
 export function mobileAssociationID(): string | null {
@@ -59,4 +77,23 @@ export function mobileAndroidAssociation(): { packageName: string; fingerprints:
     const segments = packageName.split('.');
     if (packageName.length > 255 || segments.length < 2 || !segments.every(segment => /^[a-zA-Z][a-zA-Z0-9_]*$/.test(segment))) return null;
     return { packageName, fingerprints: [...new Set(fingerprints)] };
+}
+
+// Pilot gate (everywhere except production): acceptance shares production member data, so only
+// explicitly approved ICT test accounts (directus_users.id UUIDs) may hold a mobile session.
+// Empty, wildcard or malformed lists allow nobody. Production has no pilot list.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function mobilePilotRequired(): boolean {
+    return mobileEnvironmentName() !== 'prod';
+}
+export function mobilePilotAllowedUserIDs(): string[] | null {
+    const entries = (process.env.MOBILE_PILOT_ALLOWED_USER_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!entries.length || !entries.every(id => UUID.test(id))) return null;
+    return entries.map(id => id.toLowerCase());
+}
+export function mobilePilotUserAllowed(userID: string): boolean {
+    if (typeof userID !== 'string' || !userID) return false;
+    if (!mobilePilotRequired()) return true;
+    const allowed = mobilePilotAllowedUserIDs();
+    return !!allowed && allowed.includes(userID.toLowerCase());
 }

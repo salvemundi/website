@@ -1,4 +1,4 @@
-import { sanitizePayload, redactString } from './log-sanitizer.js';
+import { sanitizePayload, redactString } from '@salvemundi/logging';
 
 export function logInternalError(message: string, context?: unknown) {
     const sanitizedMessage = redactString(message);
@@ -19,13 +19,23 @@ export function logWarn(message: string, context?: unknown) {
 }
 
 export function safeConsoleError(context: string, error?: unknown) {
-    const rawMessage = error instanceof Error
-        ? error.message
-        : typeof error === 'string'
-            ? error
-            : (typeof error === 'object' && error !== null
-                ? JSON.stringify(error)
-                : (error ? String(error as any) : 'Onbekende fout'));
+    let rawMessage: string;
+
+    if (error instanceof Error) {
+        rawMessage = error.message;
+    } else if (typeof error === 'string') {
+        rawMessage = error;
+    } else if (typeof error === 'object' && error !== null) {
+        try {
+            rawMessage = JSON.stringify(error);
+        } catch {
+            rawMessage = '[Unserializable Object]';
+        }
+    } else if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint' || typeof error === 'symbol') {
+        rawMessage = String(error);
+    } else {
+        rawMessage = 'Onbekende fout';
+    }
 
     const sanitizedMessage = redactString(rawMessage);
     const sanitizedContext = redactString(context);

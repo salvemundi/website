@@ -2,13 +2,15 @@ import 'server-only';
 
 import { z } from 'zod';
 
+import { isActiveMember } from '@salvemundi/validations';
 import { type Activiteit, type EventSignup, eventSignupFormSchema, type EventSignupForm } from '@salvemundi/validations/schema/activity.zod';
 import { revalidateTag } from 'next/cache';
 
 import {
     getActivitiesInternal,
     getActivityByIdInternal,
-    getActivityBySlugInternal
+    getActivityBySlugInternal,
+    type GetActivitiesOptions
 } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import {
     countActiveEventSignupsDb,
@@ -28,8 +30,11 @@ interface FinancePaymentResponse {
     checkoutUrl?: string;
 }
 
-export async function getActivities(email?: string): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
-    const activities = await getActivitiesInternal(true);
+export async function getActivities(
+    email?: string,
+    options?: GetActivitiesOptions
+): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
+    const activities = await getActivitiesInternal(true, options);
 
     if (!email) return activities;
 
@@ -111,7 +116,7 @@ export async function checkUserSignupStatus(eventId: number, email: string, user
     }
 }
 
-export async function signupForActivityForUser(data: EventSignupForm, session: { user: { id: string; membership_status?: string | null } } | null, paymentReturnURL?: string) {
+export async function signupForActivityForUser(data: EventSignupForm, session: { user: { id: string; membership_status?: string | null; membership_expiry?: string | Date | null } } | null, paymentReturnURL?: string) {
     const { checkRateLimit } = await import('@/server/utils/ratelimit');
     const rateLimitResult = await checkRateLimit('event-signup', 10, 600, 'Te veel aanmeldingen vanaf dit IP-adres. Probeer het over een kwartier opnieuw.');
     if (!rateLimitResult.success) return rateLimitResult;
@@ -162,7 +167,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
         }
 
         const user = session?.user;
-        const isMember = user ? user.membership_status === 'active' : false;
+        const isMember = isActiveMember(user);
 
         if (activity.only_members && !isMember) {
             return { success: false, error: 'Deze activiteit is alleen voor actieve leden.' };
@@ -285,7 +290,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
                 accessToken: qrToken
             };
 
-            await redis.xadd('v7:events', '*', 'payload', JSON.stringify(eventPayload));
+            await redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(eventPayload));
 
             return {
                 success: true,

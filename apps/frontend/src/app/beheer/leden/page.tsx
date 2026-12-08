@@ -1,11 +1,10 @@
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import LedenOverzichtIsland, { type Member } from '@/components/islands/beheer/leden/LedenOverzichtIsland';
-import { EXCLUDED_EMAILS } from '@/shared/lib/constants/admin.constants';
+import { EXCLUDED_EMAILS } from '@/shared/lib/constants/beheer.constants';
 import { db, schema } from '@salvemundi/db';
 import { isNotNull, notInArray, and, asc } from 'drizzle-orm';
-import { isMembershipActive } from '@/lib/leden/leden-utils';
+import { isActiveMember } from '@salvemundi/validations';
 
 export const metadata = {
     title: 'Leden Beheer | SV Salve Mundi'
@@ -36,7 +35,7 @@ export default async function LedenBeheerPage() {
     members = rows as unknown as Member[];
     totalCount = rows.length;
 
-    const activeCount = members.filter(m => isMembershipActive(m)).length;
+    const activeCount = members.filter(m => isActiveMember(m)).length;
     const inactiveCount = totalCount - activeCount;
 
     return (
@@ -44,21 +43,13 @@ export default async function LedenBeheerPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Leden Overzicht
                         </Title>
                     </Group>
 
-                    <Paper withBorder px="md" py="xs" radius="lg" visibleFrom="md">
+                    <Paper withBorder px="md" py="xs" visibleFrom="md">
                         <Group gap="md" wrap="nowrap">
                             <Stack gap={2} align="center" px={4}>
                                 <Text size="xs" c="dimmed" fw={600} lh={1}>Totaal</Text>

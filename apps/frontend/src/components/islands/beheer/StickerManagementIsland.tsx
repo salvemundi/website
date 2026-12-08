@@ -3,27 +3,31 @@
 import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Container, Paper, Stack, Text, Title } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { deleteSticker, updateSticker } from '@/server/actions/beheer/stickers/beheer-stickers.actions';
-import StickersTable from '@/components/admin/stickers/StickersTable';
+import StickersTable from '@/components/beheer/stickers/StickersTable';
 import { type StickerPublic } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
-type AdminSticker = Omit<StickerPublic, 'user_updated' | 'date_updated'>;
+type BeheerSticker = Omit<StickerPublic, 'user_updated' | 'date_updated'>;
 
 interface StickerManagementIslandProps {
-    initialStickers: AdminSticker[];
+    initialStickers: BeheerSticker[];
 }
 
 export default function StickerManagementIsland({
     initialStickers
 }: StickerManagementIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [stickers, setStickers] = useState(initialStickers);
 
     const handleDelete = async (id: number) => {
         try {
-            await deleteSticker(id);
+            const res = await deleteSticker(id);
+            if (!res.success) {
+                showToast(res.error || 'Fout bij verwijderen', 'error');
+                return;
+            }
             setStickers(prev => prev.filter(s => s.id !== id));
             showToast('Sticker succesvol verwijderd', 'success');
         } catch (error) {
@@ -34,7 +38,11 @@ export default function StickerManagementIsland({
 
     const handleApprove = async (id: number) => {
         try {
-            await updateSticker(id, { status: 'published' });
+            const res = await updateSticker(id, { status: 'published' });
+            if (!res.success) {
+                showToast(res.error || 'Fout bij publiceren', 'error');
+                return;
+            }
             setStickers(prev => prev.map(s => s.id === id ? { ...s, status: 'published' } : s));
             showToast('Sticker succesvol gepubliceerd', 'success');
         } catch (error) {

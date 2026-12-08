@@ -4,27 +4,56 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, RefreshCcw, Home } from 'lucide-react';
 import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import {
+    attemptChunkErrorRecovery,
+    isChunkLoadError,
+    reportClientError,
+} from '@/lib/utils/client-error-reporting';
 
 interface GlobalErrorProps {
     error: Error & { digest?: string };
     reset: () => void;
     title?: string;
+    description?: string;
 }
 
 export default function GlobalError({
     error,
     reset,
     title = 'Er is iets misgegaan',
+    description,
 }: GlobalErrorProps) {
+    const chunkError = isChunkLoadError(error);
+
     useEffect(() => {
-        // Log the error to an error reporting service if available
+        const autoReloaded = isChunkLoadError(error) ? attemptChunkErrorRecovery() : false;
+        reportClientError({
+            source: 'error-boundary',
+            error,
+            digest: error.digest ?? null,
+            autoReloaded,
+        });
     }, [error]);
+
+    const resolvedDescription = chunkError
+        ? 'Een onderdeel van deze pagina kon niet worden geladen (bijvoorbeeld door een korte netwerkpiek of een nieuwe versie van de website). Vernieuw de pagina om door te gaan.'
+        : description ||
+          error.message ||
+          'Onze servers konden het verzoek niet verwerken. Probeer het opnieuw of ga terug naar de homepagina.';
+
+    const handleRetry = (): void => {
+        if (chunkError && typeof window !== 'undefined') {
+            window.location.reload();
+            return;
+        }
+        reset();
+    };
 
     return (
         <Container size="sm">
             <Center mih="60vh">
                 <Stack align="center" gap="lg" ta="center">
-                    <ThemeIcon size={80} radius="lg" variant="light" color="error">
+                    <ThemeIcon size="xl" color="error">
                         <AlertTriangle size={40} />
                     </ThemeIcon>
 
@@ -32,25 +61,25 @@ export default function GlobalError({
                         {title}
                     </Title>
 
-                    <Text c="dimmed" maw={440}>
-                        {error.message || 'Onze servers konden het verzoek niet verwerken. Probeer het opnieuw of ga terug naar de homepagina.'}
+                    <Text c="dimmed" maw={460}>
+                        {resolvedDescription}
                     </Text>
 
                     <Group justify="center" gap="md">
                         <Button
                             type="button"
                             size="md"
-                            onClick={() => reset()}
+                            onClick={handleRetry}
                             leftSection={<RefreshCcw size={16} />}
                         >
-                            Opnieuw Proberen
+                            {chunkError ? 'Pagina Vernieuwen' : 'Opnieuw Proberen'}
                         </Button>
 
                         <Button
                             component={Link}
                             href="/"
-                            variant="default"
                             size="md"
+                            variant="default"
                             leftSection={<Home size={16} />}
                         >
                             Terug naar Home

@@ -1,7 +1,6 @@
 'use server';
 
-import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { logAuditAction } from '@/server/actions/infrastructure/audit.actions';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const FINANCE_URL = process.env.FINANCE_SERVICE_URL;
@@ -12,83 +11,115 @@ interface FinanceErrorResponse {
     message?: string;
 }
 
-export async function sendPaymentEmail(signupId: number, tripId: number, paymentType: 'deposit' | 'final') {
-    await requireBeheerFeature('reis');
+type PaymentType = 'deposit' | 'final';
 
+async function sendPaymentEmailRequest(
+    signupId: number,
+    tripId: number,
+    paymentType: PaymentType
+): Promise<{ success: true } | { success: false; error: string }> {
     if (!INTERNAL_SERVICE_TOKEN) {
         throw new Error('Missing service token');
     }
 
-    try {
-        const url = new URL(`${FINANCE_URL}/api/finance/trip-payment-request`);
+    const url = new URL(`${FINANCE_URL}/api/finance/trip-payment-request`);
+    const response = await fetch(url.toString(), {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${INTERNAL_SERVICE_TOKEN}`,
+        },
+        body: JSON.stringify({
+            signupId,
+            tripId,
+            paymentType,
+        }),
+    });
 
-        const response = await fetch(url.toString(), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${INTERNAL_SERVICE_TOKEN}`
-            },
-            body: JSON.stringify({
-                signupId,
-                tripId,
-                paymentType
-            })
-        });
-
-        if (!response.ok) {
-            const errText = await response.text().catch(() => 'Unknown API Error');
-            let parsedError = errText;
-             try {
-                const parsed = JSON.parse(errText) as FinanceErrorResponse;
-                parsedError = parsed.error || parsed.message || errText;
-            } catch {
-            }
-
-            safeConsoleError('[trip-mail.actions.ts][sendPaymentEmail] ', parsedError);
-            await logAuditAction('system_mail_error', 'ERROR', {
-                context: 'reis',
-                signup_id: signupId,
-                trip_id: tripId,
-                payment_type: paymentType,
-                errorMessage: parsedError
-            });
-            return { success: false, error: parsedError };
+    if (!response.ok) {
+        const errText = await response.text().catch(() => 'Unknown API Error');
+        let parsedError = errText;
+        try {
+            const parsed = JSON.parse(errText) as FinanceErrorResponse;
+            parsedError = parsed.error || parsed.message || errText;
+        } catch {
+            // Keep raw response text
         }
-
-        return { success: true };
-    } catch (error) {
-        safeConsoleError('[trip-mail.actions.ts][sendPaymentEmail] ', error);
-        await logAuditAction('system_mail_error', 'ERROR', {
-            context: 'reis',
-            signup_id: signupId,
-            trip_id: tripId,
-            payment_type: paymentType,
-            errorMessage: error instanceof Error ? error.message : String(error)
-        });
-        return { success: false, error: error instanceof Error ? error.message : 'Onbekende fout' };
+        safeConsoleError('[trip-mail.actions.ts][sendPaymentEmailRequest] ', parsedError);
+        return { success: false, error: parsedError };
     }
+
+    return { success: true };
 }
 
-export async function sendBulkTripEmail(data: {
+const executeSendPaymentEmail = withBeheerAction<
+    { signupId: number; tripId: number; paymentType: PaymentType },
+    { signupId: number; tripId: number; paymentType: PaymentType },
+    { success: boolean; error?: string }
+>({
+    actionName: 'beheer-reis-mail.sendPaymentEmail',
+    feature: 'reis',
+    fallbackErrorMessage: 'Onbekende fout',
+    audit: {
+        action: 'reis.mail.payment_sent',
+        failureAction: 'reis.mail.failed',
+    },
+    handler: async ({ signupId, tripId, paymentType }, ctx) => {
+        ctx.setAudit({
+            resource: { type: 'trip_signup', id: String(signupId), label: `Reis-aanmelding #${signupId}` },
+            metadata: { trip_id: tripId, signup_id: signupId, payment_type: paymentType },
+        });
+        return sendPaymentEmailRequest(signupId, tripId, paymentType);
+    },
+});
+
+export async function sendPaymentEmail(
+    signupId: number,
+    tripId: number,
+    paymentType: PaymentType
+): Promise<{ success: boolean; error?: string }> {
+    return executeSendPaymentEmail({ signupId, tripId, paymentType });
+}
+
+interface BulkTripEmailInput {
     tripId: number;
     recipients: { email: string; name: string }[];
     subject: string;
     message: string;
-}) {
-    await requireBeheerFeature('reis');
+}
 
-    if (!INTERNAL_SERVICE_TOKEN) {
-        throw new Error('Missing service token');
-    }
+const executeSendBulkTripEmail = withBeheerAction<
+    BulkTripEmailInput,
+    BulkTripEmailInput,
+    { success: boolean; error?: string }
+>({
+    actionName: 'beheer-reis-mail.sendBulkTripEmail',
+    feature: 'reis',
+    fallbackErrorMessage: 'Verzenden mislukt',
+    audit: {
+        action: 'reis.mail.bulk_sent',
+        failureAction: 'reis.mail.failed',
+    },
+    handler: async (data, ctx) => {
+        if (!INTERNAL_SERVICE_TOKEN) {
+            throw new Error('Missing service token');
+        }
 
-    const mailUrl = process.env.MAIL_SERVICE_URL;
+        ctx.setAudit({
+            resource: { type: 'trip', id: String(data.tripId), label: `Reis #${data.tripId}` },
+            metadata: {
+                trip_id: data.tripId,
+                recipient_count: data.recipients.length,
+                subject: data.subject,
+            },
+        });
 
-    try {
+        const mailUrl = process.env.MAIL_SERVICE_URL;
         const response = await fetch(`${mailUrl}/api/mail/send-bulk`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${INTERNAL_SERVICE_TOKEN}`
+                Authorization: `Bearer ${INTERNAL_SERVICE_TOKEN}`,
             },
             body: JSON.stringify({
                 to: data.recipients,
@@ -96,72 +127,102 @@ export async function sendBulkTripEmail(data: {
                 template: 'trip-announcement',
                 data: {
                     message: data.message,
-                    tripId: data.tripId
-                }
-            })
+                    tripId: data.tripId,
+                },
+            }),
         });
 
         if (!response.ok) {
             const errorData = (await response.json().catch(() => ({}))) as unknown;
             safeConsoleError('[trip-mail.actions.ts][sendBulkTripEmail] ', errorData);
-            await logAuditAction('system_mail_error', 'ERROR', {
-                context: 'reis',
-                trip_id: data.tripId,
-                recipient_count: data.recipients.length,
-                errorMessage: JSON.stringify(errorData)
-            });
+            ctx.setAudit({ metadata: { response_status: response.status } });
             return { success: false, error: 'Bulk e-mail verzenden mislukt' };
         }
 
         return { success: true };
-    } catch (error) {
-        safeConsoleError('[trip-mail.actions.ts][sendBulkTripEmail] ', error);
-        await logAuditAction('system_mail_error', 'ERROR', {
-            context: 'reis',
-            trip_id: data.tripId,
-            recipient_count: data.recipients.length,
-            errorMessage: error instanceof Error ? error.message : String(error)
-        });
-        return { success: false, error: error instanceof Error ? error.message : 'Verzenden mislukt' };
-    }
+    },
+});
+
+export async function sendBulkTripEmail(data: BulkTripEmailInput): Promise<{ success: boolean; error?: string }> {
+    return executeSendBulkTripEmail(data);
 }
 
-export async function sendBulkPaymentEmails(tripId: number, signupIds: number[], paymentType: 'deposit' | 'final') {
-    await requireBeheerFeature('reis');
+export type BulkPaymentEmailsResult = {
+    success: boolean;
+    error?: string;
+    errors?: string[];
+    successCount?: number;
+    failCount?: number;
+};
 
-    const results = {
-        successCount: 0,
-        failCount: 0
-    };
-    const errors: string[] = [];
+const executeSendBulkPaymentEmails = withBeheerAction<
+    { tripId: number; signupIds: number[]; paymentType: PaymentType },
+    { tripId: number; signupIds: number[]; paymentType: PaymentType },
+    BulkPaymentEmailsResult
+>({
+    actionName: 'beheer-reis-mail.sendBulkPaymentEmails',
+    feature: 'reis',
+    fallbackErrorMessage: 'Verzenden van betaalverzoeken mislukt.',
+    audit: {
+        action: 'reis.mail.bulk_payment_sent',
+        failureAction: 'reis.mail.failed',
+    },
+    handler: async ({ tripId, signupIds, paymentType }, ctx) => {
+        let successCount = 0;
+        let failCount = 0;
+        const errors: string[] = [];
 
-    for (const signupId of signupIds) {
-        try {
-            const res = await sendPaymentEmail(signupId, tripId, paymentType);
-            if (res.success) {
-                results.successCount++;
-            } else {
-                results.failCount++;
-                errors.push(`Deelnemer #${signupId}: ${res.error || 'Onbekende fout'}`);
+        for (const signupId of signupIds) {
+            try {
+                const res = await sendPaymentEmailRequest(signupId, tripId, paymentType);
+                if (res.success) {
+                    successCount++;
+                } else {
+                    failCount++;
+                    errors.push(`Deelnemer #${signupId}: ${res.error}`);
+                }
+            } catch (error) {
+                const errMsg = error instanceof Error ? error.message : String(error);
+                safeConsoleError('[trip-mail.actions.ts][sendBulkPaymentEmails] ', error);
+                failCount++;
+                errors.push(`Deelnemer #${signupId}: ${errMsg}`);
             }
-        } catch (error) {
-            const errMsg = error instanceof Error ? error.message : String(error);
-            safeConsoleError('[trip-mail.actions.ts][sendBulkPaymentEmails] ', error);
-            await logAuditAction('system_mail_error', 'ERROR', {
-                context: 'reis',
-                trip_id: tripId,
-                signup_id: signupId,
-                payment_type: paymentType,
-                errorMessage: errMsg
-            });
-            results.failCount++;
-            errors.push(`Deelnemer #${signupId}: ${errMsg}`);
         }
-    }
 
-    return {
-        success: results.failCount === 0,
-        errors,
-        ...results
-    };
+        ctx.setAudit({
+            resource: { type: 'trip', id: String(tripId), label: `Reis #${tripId}` },
+            metadata: {
+                trip_id: tripId,
+                payment_type: paymentType,
+                total_count: signupIds.length,
+                success_count: successCount,
+                fail_count: failCount,
+            },
+        });
+
+        if (failCount > 0) {
+            return {
+                success: false,
+                error: errors[0] ?? `${failCount} betaalverzoeken mislukt.`,
+                errors,
+                successCount,
+                failCount,
+            };
+        }
+
+        return {
+            success: true,
+            errors,
+            successCount,
+            failCount,
+        };
+    },
+});
+
+export async function sendBulkPaymentEmails(
+    tripId: number,
+    signupIds: number[],
+    paymentType: PaymentType
+): Promise<BulkPaymentEmailsResult> {
+    return executeSendBulkPaymentEmails({ tripId, signupIds, paymentType });
 }

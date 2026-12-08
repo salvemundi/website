@@ -1,11 +1,10 @@
 'use client';
 
 import { useOptimistic, useActionState, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Save, X } from 'lucide-react';
+import { Save, X } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Box,
     Button,
     Container,
@@ -16,7 +15,7 @@ import {
     Title,
 } from '@mantine/core';
 import { createActivityAction } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { useActivityForm, type ActivityStatus } from '@/hooks/use-activity-form';
 import {
     GeneralInfoSection,
@@ -24,7 +23,7 @@ import {
     CapacityCostsSection,
     BannerSection,
     StatusSection
-} from '@/components/admin/activities/ActivityFormSections';
+} from '@/components/beheer/activities/ActivityFormSections';
 
 interface Committee {
     id: number;
@@ -48,7 +47,7 @@ export default function ActiviteitNieuwIsland({
     committees = []
 }: ActiviteitNieuwIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const {
         status, setStatus,
@@ -125,7 +124,6 @@ export default function ActiviteitNieuwIsland({
             </Button>
             <Button
                 type="button"
-                variant="default"
                 size="md"
                 fullWidth
                 onClick={() => router.back()}
@@ -140,21 +138,13 @@ export default function ActiviteitNieuwIsland({
         <Container size="xl" py="xl" pb={80}>
             <Stack gap="xl">
                 <Group gap="md" align="center">
-                    <ActionIcon
-                        component={Link}
-                        href="/beheer/activiteiten"
-                        variant="default"
-                        size="lg"
-                        aria-label="Terug"
-                    >
-                        <ChevronLeft size={18} />
-                    </ActionIcon>
+                    <BackButton href="/beheer/activiteiten" />
                     <Title order={1} size="h2" c="brand">
                         Nieuwe activiteit
                     </Title>
                 </Group>
 
-                <form action={formAction}>
+                <Box component="form" action={formAction}>
                     <Stack gap="lg">
                         <Grid gap="lg" align="flex-start">
                             <Grid.Col span={{ base: 12, lg: 8 }}>
@@ -198,7 +188,7 @@ export default function ActiviteitNieuwIsland({
                             {actionButtons}
                         </Box>
                     </Stack>
-                </form>
+                </Box>
             </Stack>
         </Container>
     );

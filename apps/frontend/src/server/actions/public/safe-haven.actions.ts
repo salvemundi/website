@@ -1,5 +1,7 @@
 'use server';
 
+import { unstable_cache } from 'next/cache';
+import { isActiveMember } from '@salvemundi/validations';
 import { safeHavensSchema, type SafeHaven } from '@salvemundi/validations/schema/safe-havens.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
@@ -42,8 +44,14 @@ async function fetchSafeHavensFromDirectus(isAuthenticated: boolean): Promise<Sa
     }
 }
 
+const getCachedSafeHavensByAudience = (isAuthenticated: boolean): Promise<SafeHaven[]> => unstable_cache(
+    async (): Promise<SafeHaven[]> => fetchSafeHavensFromDirectus(isAuthenticated),
+    ['public:safe-havens', isAuthenticated ? 'member' : 'anon'],
+    { revalidate: 300 }
+)();
+
 export async function getSafeHavens(): Promise<SafeHaven[]> {
     const session = await getEnrichedSession();
-    const isAuthenticated = !!session?.user && session.user.membership_status === 'active';
-    return fetchSafeHavensFromDirectus(isAuthenticated);
+    const isAuthenticated = isActiveMember(session?.user);
+    return getCachedSafeHavensByAudience(isAuthenticated);
 }

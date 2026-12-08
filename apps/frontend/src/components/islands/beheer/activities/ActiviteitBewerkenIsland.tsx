@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, useOptimistic, useActionState, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Save, Trash, X } from 'lucide-react';
+import { Save, Trash, X } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Box,
     Button,
     Container,
@@ -18,7 +17,7 @@ import {
     Title,
 } from '@mantine/core';
 import { updateActivityAction, deleteActivity } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { type BeheerActivity, type Committee } from '@salvemundi/validations';
 import { useActivityForm, type ActivityStatus } from '@/hooks/use-activity-form';
 import {
@@ -27,12 +26,12 @@ import {
     CapacityCostsSection,
     BannerSection,
     StatusSection
-} from '@/components/admin/activities/ActivityFormSections';
+} from '@/components/beheer/activities/ActivityFormSections';
 
 interface ActionState {
     success: boolean;
     error?: string;
-    fieldErrors?: Record<string, string[]>;
+    fieldErrors?: Record<string, string[] | undefined>;
     initialData?: { [key: string]: unknown };
 }
 
@@ -46,7 +45,7 @@ export default function ActiviteitBewerkenIsland({
     committees = []
 }: ActiviteitBewerkenIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const {
         status, setStatus,
@@ -141,7 +140,6 @@ export default function ActiviteitBewerkenIsland({
 
             <Button
                 type="button"
-                variant="default"
                 size="md"
                 fullWidth
                 onClick={() => router.back()}
@@ -154,7 +152,6 @@ export default function ActiviteitBewerkenIsland({
 
             <Button
                 type="button"
-                variant="light"
                 color="error"
                 size="md"
                 fullWidth
@@ -172,15 +169,7 @@ export default function ActiviteitBewerkenIsland({
         <Container size="xl" py="xl" pb={80}>
             <Stack gap="xl">
                 <Group gap="md" align="center">
-                    <ActionIcon
-                        component={Link}
-                        href="/beheer/activiteiten"
-                        variant="default"
-                        size="lg"
-                        aria-label="Terug"
-                    >
-                        <ChevronLeft size={18} />
-                    </ActionIcon>
+                    <BackButton href="/beheer/activiteiten" />
                     <Stack gap={2}>
                         <Title order={1} size="h2" c="brand">
                             Activiteit bewerken
@@ -191,7 +180,7 @@ export default function ActiviteitBewerkenIsland({
                     </Stack>
                 </Group>
 
-                <form action={formAction}>
+                <Box component="form" action={formAction}>
                     <Stack gap="lg">
                         <Grid gap="lg" align="flex-start">
                             <Grid.Col span={{ base: 12, lg: 8 }}>
@@ -235,7 +224,7 @@ export default function ActiviteitBewerkenIsland({
                             {actionButtons}
                         </Box>
                     </Stack>
-                </form>
+                </Box>
             </Stack>
         </Container>
     );

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AlertCircle, Save } from 'lucide-react';
 import {
     Alert,
+    Box,
     Button,
     Group,
     Input,
@@ -13,11 +14,11 @@ import {
     TextInput,
 } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
-import { type AdminDropWindow } from './webshop-admin-types';
+import { type BeheerDropWindow } from './webshop-beheer-types';
 import { toLocalInputValue } from '@/shared/lib/utils/date';
 
 interface Props {
-    dropWindow?: AdminDropWindow | null;
+    dropWindow?: BeheerDropWindow | null;
     onSave: (formData: FormData) => void;
     onCancel: () => void;
     isPending: boolean;
@@ -56,10 +57,10 @@ export default function BeheerWebshopDropWindowForm({
     };
 
     return (
-        <form onSubmit={handleSubmit}>
+        <Box component="form" onSubmit={handleSubmit}>
             <Stack gap="lg">
                 {error && (
-                    <Alert color="error" variant="light" icon={<AlertCircle size={16} />}>
+                    <Alert color="error" icon={<AlertCircle size={16} />}>
                         {error}
                     </Alert>
                 )}
@@ -110,7 +111,7 @@ export default function BeheerWebshopDropWindowForm({
                 </SimpleGrid>
 
                 <Group justify="flex-end" gap="sm" pt="md">
-                    <Button type="button" variant="default" onClick={onCancel}>
+                    <Button type="button" onClick={onCancel}>
                         Annuleren
                     </Button>
                     <Button
@@ -122,6 +123,6 @@ export default function BeheerWebshopDropWindowForm({
                     </Button>
                 </Group>
             </Stack>
-        </form>
+        </Box>
     );
 }

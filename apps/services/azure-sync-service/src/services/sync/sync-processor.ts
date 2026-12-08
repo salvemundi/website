@@ -7,16 +7,20 @@ import { parseAzureDate, sanitizeAzureDate, shouldExcludeUser } from './sync-hel
 import { SyncLifecycle } from './sync-lifecycle.js';
 import { logInfo, safeConsoleError } from '../../utils/logger.js';
 
+const PHOTO_HASH_TTL_SECONDS = 86400 * 90;
+
 export class SyncProcessor {
     static async syncUserOptimized(ctx: SyncContext & { membershipMap: Map<string, Map<number, boolean>> }, aUser: AzureUser) {
         const changes: { field: string; old: unknown; new: unknown }[] = [];
         const currentUpn = aUser.userPrincipalName.toLowerCase();
         let targetUpn = currentUpn;
-        const isUpnConversionEnabled = await DbService.isFlagActive('auto_upn_conversion');
 
-        if (isUpnConversionEnabled && ctx.options.convertUpn && !shouldExcludeUser(currentUpn)) {
+        if (ctx.isUpnConversionEnabled && ctx.options.convertUpn && !shouldExcludeUser(currentUpn)) {
             const azureMemberships = ctx.membershipMap.get(aUser.id) || new Map<number, boolean>();
-            const isInCommittee = azureMemberships.size > 0;
+            const isInCommittee = Array.from(azureMemberships.keys()).some((committeeId) => {
+                const committee = ctx.committeeByIdCache?.get(Number(committeeId));
+                return Boolean(committee?.is_visible);
+            });
 
             if (isInCommittee && currentUpn.endsWith('@lid.salvemundi.nl')) {
                 targetUpn = currentUpn.replace('@lid.salvemundi.nl', '@salvemundi.nl');
@@ -31,7 +35,7 @@ export class SyncProcessor {
                 const pendingTarget = await ctx.redis.get(pendingKey);
                 if (pendingTarget !== targetUpn) {
                     logInfo(`[sync-processor.ts][syncUserOptimized] UPN change needed for ${aUser.id}: ${currentUpn} -> ${targetUpn}. Queueing change with 2-day delay...`);
-                    
+
                     const delayMs = (Number(process.env.UPN_CHANGE_DELAY_SECONDS) || 172800) * 1000;
                     const executionTime = Date.now() + delayMs;
                     const changeDateStr = new Date(executionTime).toLocaleDateString('nl-NL', {
@@ -51,7 +55,6 @@ export class SyncProcessor {
                     await ctx.redis.set(pendingKey, targetUpn);
                     await ctx.redis.zadd(queueKey, executionTime, JSON.stringify(task));
 
-                    // Send email immediately to current email address
                     if (process.env.MAIL_SERVICE_URL) {
                         logInfo(`[sync-processor.ts][syncUserOptimized] Sending immediate UPN change warning email to ${aUser.mail || currentUpn}...`);
                         await fetch(`${process.env.MAIL_SERVICE_URL}/api/mail/send`, {
@@ -75,25 +78,28 @@ export class SyncProcessor {
                         });
                     }
 
-                    changes.push({ field: 'UserPrincipalName change scheduled', old: currentUpn, new: `${targetUpn} (op ${changeDateStr})` });
+                    changes.push({ field: 'UPN-wijziging', old: currentUpn, new: `${targetUpn} (gepland op ${changeDateStr})` });
                 }
             } else {
-                // If they are in the correct state, clear any pending change
                 const pendingTarget = await ctx.redis.get(pendingKey);
                 if (pendingTarget) {
                     logInfo(`[sync-processor.ts][syncUserOptimized] User ${aUser.id} is in correct state now. Cancelling pending UPN change to ${pendingTarget}.`);
                     await ctx.redis.del(pendingKey);
-                    changes.push({ field: 'UserPrincipalName verandering gepland', old: `${pendingTarget}`, new: 'Geannuleerd' });
+                    changes.push({ field: 'UPN-wijziging', old: pendingTarget, new: 'Geannuleerd' });
                 }
             }
         }
 
         const email = (aUser.mail || aUser.userPrincipalName).toLowerCase();
         let dUser = ctx.userCacheByEntra.get(aUser.id);
+        let isNewUser = false;
 
         if (!dUser && ctx.options.forceLink) {
-            const existingByEmail = Array.from(ctx.userCacheByEntra.values()).find(u => u.email?.toLowerCase() === email);
-            if (existingByEmail) {
+            const existingByEmail = ctx.userCacheByEmail
+                ? ctx.userCacheByEmail.get(email)
+                : await DbService.getUserByEmail(email);
+
+            if (existingByEmail && !existingByEmail.entra_id) {
                 logInfo(`[sync-processor.ts][syncUserOptimized] Linking existing user ${email} to Entra ID ${aUser.id}`);
                 await DbService.updateUser(existingByEmail.id, {
                     entra_id: aUser.id,
@@ -102,7 +108,8 @@ export class SyncProcessor {
                 });
                 dUser = { ...existingByEmail, entra_id: aUser.id, provider: 'microsoft', external_identifier: email };
                 ctx.userCacheByEntra.set(aUser.id, dUser);
-                changes.push({ field: 'User Link', old: 'Geen Entra ID', new: `Gekoppeld aan ${aUser.id}` });
+                ctx.userCacheByEmail?.set(email, dUser);
+                changes.push({ field: 'Entra-koppeling', old: 'Geen Entra ID', new: aUser.id });
             }
         }
 
@@ -110,20 +117,20 @@ export class SyncProcessor {
             const csa = aUser.customSecurityAttributes?.SalveMundiLidmaatschap;
             const phone = aUser.mobilePhone || '';
 
-            let dob: string | undefined = undefined;
+            let dob: string | undefined;
             if (csa?.Geboortedatum) {
                 dob = sanitizeAzureDate(csa.Geboortedatum.includes('-') ? csa.Geboortedatum : parseAzureDate(csa.Geboortedatum)) || undefined;
             } else if (aUser.birthday) {
                 dob = sanitizeAzureDate(new Date(aUser.birthday).toISOString().split('T')[0]) || undefined;
             }
 
-            let expiry: string | undefined = undefined;
+            let expiry: string | undefined;
             const date = csa?.VerloopdatumStr || csa?.Verloopdatum;
             if (date) {
                 expiry = sanitizeAzureDate(parseAzureDate(date)) || undefined;
             }
 
-            let paidDate: string | undefined = undefined;
+            let paidDate: string | undefined;
             const pDate = csa?.OrigineleBetaalDatumStr || csa?.OrigineleBetaalDatum;
             if (pDate) {
                 paidDate = sanitizeAzureDate(parseAzureDate(pDate)) || undefined;
@@ -134,7 +141,7 @@ export class SyncProcessor {
                     id: crypto.randomUUID(),
                     first_name: aUser.givenName || '',
                     last_name: aUser.surname || '',
-                    email: email,
+                    email,
                     entra_id: aUser.id,
                     status: 'active',
                     text_direction: 'auto',
@@ -147,12 +154,14 @@ export class SyncProcessor {
                     provider: 'microsoft',
                     external_identifier: email
                 });
+                ctx.userCacheByEntra.set(aUser.id, dUser);
+                ctx.userCacheByEmail?.set(email, dUser);
+                isNewUser = true;
                 ctx.status.createdCount++;
-                changes.push({ field: 'User', old: 'Bestaat niet', new: 'Nieuw lid aangemaakt' });
-                ctx.status.createdUsers.push({ email, changes: [...changes] });
+                changes.push({ field: 'Account', old: 'Bestaat niet', new: 'Nieuw lid aangemaakt' });
             } catch (error) {
                 safeConsoleError('[sync-processor.ts][syncUserOptimized] [createUser]', error);
-                throw new Error(`Kon gebruiker ${email} niet aanmaken. Bestaat waarschijnlijk al zonder Entra ID. Gebruik 'Forceer Entra Link' om ze te koppelen.`, { cause: error });
+                throw new Error(`Kon gebruiker ${email} niet aanmaken. Bestaat waarschijnlijk al zonder Entra ID. Gebruik 'Forceer Entra-koppeling' om te koppelen.`, { cause: error });
             }
         }
 
@@ -163,14 +172,16 @@ export class SyncProcessor {
 
         if (fields.includes('status') && currentUser.status !== 'active') {
             updatePayload.status = 'active';
+            changes.push({ field: 'Accountstatus', old: currentUser.status || 'Leeg', new: 'active' });
         }
 
         if (fields.includes('membership_expiry')) {
             const date = csa?.VerloopdatumStr || csa?.Verloopdatum;
             const parsed = date ? sanitizeAzureDate(parseAzureDate(date)) : null;
-            if (parsed) {
+            if (parsed && currentUser.membership_expiry !== parsed) {
                 if (!currentUser.membership_expiry || new Date(parsed).getTime() >= new Date(currentUser.membership_expiry).getTime()) {
                     updatePayload.membership_expiry = parsed;
+                    changes.push({ field: 'Verloopdatum', old: currentUser.membership_expiry || 'Leeg', new: parsed });
                 }
             }
         }
@@ -182,56 +193,47 @@ export class SyncProcessor {
             } else if (aUser.birthday) {
                 azureDob = sanitizeAzureDate(new Date(aUser.birthday).toISOString().split('T')[0]);
             }
-            if (azureDob) updatePayload.date_of_birth = azureDob;
+            if (azureDob && currentUser.date_of_birth !== azureDob) {
+                updatePayload.date_of_birth = azureDob;
+                changes.push({ field: 'Geboortedatum', old: currentUser.date_of_birth || 'Leeg', new: azureDob });
+            }
         }
 
         if (fields.includes('originele_betaaldatum')) {
             const pDate = csa?.OrigineleBetaalDatumStr || csa?.OrigineleBetaalDatum;
             const parsed = pDate ? sanitizeAzureDate(parseAzureDate(pDate)) : null;
-            if (parsed) updatePayload.originele_betaaldatum = parsed;
+            if (parsed && currentUser.originele_betaaldatum !== parsed) {
+                updatePayload.originele_betaaldatum = parsed;
+                changes.push({ field: 'Originele betaaldatum', old: currentUser.originele_betaaldatum || 'Leeg', new: parsed });
+            }
         }
 
-        if (fields.includes('phone_number') && aUser.mobilePhone) {
+        if (fields.includes('phone_number') && aUser.mobilePhone && currentUser.phone_number !== aUser.mobilePhone) {
             updatePayload.phone_number = aUser.mobilePhone;
-        }
-
-        if ('status' in updatePayload && currentUser.status !== updatePayload.status) {
-            changes.push({ field: 'status', old: currentUser.status || 'leeg', new: updatePayload.status });
-        }
-        if ('membership_expiry' in updatePayload && currentUser.membership_expiry !== updatePayload.membership_expiry) {
-            changes.push({ field: 'membership_expiry', old: currentUser.membership_expiry || 'leeg', new: updatePayload.membership_expiry });
-        }
-        if ('date_of_birth' in updatePayload && currentUser.date_of_birth !== updatePayload.date_of_birth) {
-            changes.push({ field: 'date_of_birth', old: currentUser.date_of_birth || 'leeg', new: updatePayload.date_of_birth });
-        }
-        if ('originele_betaaldatum' in updatePayload && currentUser.originele_betaaldatum !== updatePayload.originele_betaaldatum) {
-            changes.push({ field: 'originele_betaaldatum', old: currentUser.originele_betaaldatum || 'leeg', new: updatePayload.originele_betaaldatum });
-        }
-        if ('phone_number' in updatePayload && currentUser.phone_number !== updatePayload.phone_number) {
-            changes.push({ field: 'phone_number', old: currentUser.phone_number || 'leeg', new: updatePayload.phone_number });
+            changes.push({ field: 'Telefoonnummer', old: currentUser.phone_number || 'Leeg', new: aUser.mobilePhone });
         }
 
         if (currentUser.provider !== 'microsoft') {
             updatePayload.provider = 'microsoft';
-            changes.push({ field: 'provider', old: currentUser.provider || 'default', new: 'microsoft' });
+            changes.push({ field: 'Authenticatieprovider', old: currentUser.provider || 'Standaard', new: 'microsoft' });
         }
 
         if (currentUser.email !== email) {
             updatePayload.email = email;
-            changes.push({ field: 'email', old: currentUser.email || 'leeg', new: email });
+            changes.push({ field: 'E-mailadres', old: currentUser.email || 'Leeg', new: email });
         }
 
         if (currentUser.external_identifier !== email) {
             updatePayload.external_identifier = email;
-            changes.push({ field: 'external_identifier', old: currentUser.external_identifier || 'leeg', new: email });
+            changes.push({ field: 'Externe identifier', old: currentUser.external_identifier || 'Leeg', new: email });
         }
 
         if (!currentUser.emailverified) {
             updatePayload.emailverified = true;
-            changes.push({ field: 'emailverified', old: false, new: true });
+            changes.push({ field: 'E-mail geverifieerd', old: 'Nee', new: 'Ja' });
         }
 
-        if (changes.length > 0 && Object.keys(updatePayload).length > 0) {
+        if (Object.keys(updatePayload).length > 0) {
             await DbService.updateUser(currentUser.id, updatePayload);
         }
 
@@ -255,7 +257,7 @@ export class SyncProcessor {
                 } else if (Boolean(existing.is_leader) !== isLeader) {
                     await DbService.updateCommitteeMember(existing.id, { is_leader: isLeader });
                     changes.push({
-                        field: `${committeeName} status`,
+                        field: `${committeeName} rol`,
                         old: existing.is_leader ? 'Leider' : 'Lid',
                         new: isLeader ? 'Leider' : 'Lid'
                     });
@@ -283,12 +285,25 @@ export class SyncProcessor {
             }
 
             if (photo) {
-                await DirectusService.uploadUserAvatar(currentUser.id, photo.buffer, `avatar_${aUser.id}.jpg`, photo.contentType);
-                changes.push({ field: 'Profielfoto', old: currentUser.avatar ? 'Bestaand' : 'Geen', new: 'Bijgewerkt vanuit Azure' });
+                const photoHash = crypto.createHash('sha256').update(photo.buffer).digest('hex');
+                const photoHashKey = `v7:sync:photo_hash:${aUser.id}`;
+                const cachedHash = await ctx.redis.get(photoHashKey);
+                const shouldUpload = Boolean(ctx.options.forceSyncPhotos) || !currentUser.avatar || cachedHash !== photoHash;
+
+                if (shouldUpload) {
+                    await DirectusService.uploadUserAvatar(currentUser.id, photo.buffer, `avatar_${aUser.id}.jpg`, photo.contentType);
+                    await ctx.redis.set(photoHashKey, photoHash, 'EX', PHOTO_HASH_TTL_SECONDS);
+                    changes.push({ field: 'Profielfoto', old: currentUser.avatar ? 'Bestaand' : 'Geen', new: 'Bijgewerkt vanuit Azure' });
+                }
             }
         }
 
-        if (changes.length > 0) {
+        if (isNewUser) {
+            ctx.status.createdUsers.push({
+                email,
+                changes
+            });
+        } else if (changes.length > 0) {
             if (!ctx.processedEmails) ctx.processedEmails = new Set<string>();
             if (!ctx.processedEmails.has(email)) {
                 ctx.status.successCount++;

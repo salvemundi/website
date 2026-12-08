@@ -39,7 +39,7 @@ export default function BorrelBarClaimCard({ initialStatus }: BorrelBarClaimCard
 
     const hasClaimed = status.hasClaimed;
     const passUrl = status.passUrl;
-    const logoUrl = status.logoImageId ? getImageUrl(status.logoImageId, { width: 96, height: 96, fit: 'inside' }) : null;
+    const logoUrl = status.logoImageId ? getImageUrl(status.logoImageId) : null;
 
     return (
         <Stack gap={6} style={{ gridColumn: '1 / -1' }}>
@@ -93,7 +93,6 @@ export default function BorrelBarClaimCard({ initialStatus }: BorrelBarClaimCard
                             ) : (
                                 <Badge
                                     color="success"
-                                    variant="light"
                                     size="lg"
                                     leftSection={<CheckCircle2 size={14} />}
                                 >
@@ -116,7 +115,7 @@ export default function BorrelBarClaimCard({ initialStatus }: BorrelBarClaimCard
             </Paper>
 
             {error && (
-                <Alert color="error" icon={<AlertCircle size={16} />} variant="light">
+                <Alert color="error" icon={<AlertCircle size={16} />}>
                     {error}
                 </Alert>
             )}

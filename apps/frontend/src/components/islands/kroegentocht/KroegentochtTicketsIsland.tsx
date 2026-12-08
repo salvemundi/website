@@ -3,10 +3,10 @@
 import React, { useState } from 'react';
 import { type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import QRDisplay from '@/shared/ui/QRDisplay';
-import { generateQRCode } from '@/lib/utils/qr-service';
+import { generateTicketQrSvgDataUri } from '@/lib/qr/qr-client';
 import { Download, CheckCircle2 } from 'lucide-react';
 import { Badge, Box, Button, Card, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { BRAND_COLORS } from '@/lib/config/theme';
 
 interface KroegentochtTicketsIslandProps {
@@ -15,7 +15,7 @@ interface KroegentochtTicketsIslandProps {
 }
 
 export default function KroegentochtTicketsIsland({ initialTickets = [], userEmail }: KroegentochtTicketsIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [tickets] = useState<PubCrawlTicket[]>(initialTickets);
 
     const downloadTicketAsImage = async (ticket: PubCrawlTicket, index: number) => {
@@ -51,7 +51,7 @@ export default function KroegentochtTicketsIsland({ initialTickets = [], userEma
             ctx.lineTo(500, 280);
             ctx.stroke();
 
-            const qrDataUrl = await generateQRCode(ticket.qr_token);
+            const qrDataUrl = await generateTicketQrSvgDataUri(ticket.qr_token, 400);
             const qrImg = new Image();
             qrImg.crossOrigin = 'anonymous';
 
@@ -82,7 +82,7 @@ export default function KroegentochtTicketsIsland({ initialTickets = [], userEma
     if (tickets.length === 0) return null;
 
     return (
-        <Card padding="xl" radius="xl" shadow="xl" withBorder mb="xl">
+        <Card padding="xl" shadow="xl" withBorder mb="xl">
             <Stack gap="lg">
                 <Stack gap={4}>
                     <Group gap="xs">
@@ -100,9 +100,9 @@ export default function KroegentochtTicketsIsland({ initialTickets = [], userEma
 
                 <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="lg">
                     {tickets.map((ticket, i) => (
-                        <Paper key={ticket.id} p="lg" radius="lg" withBorder>
+                        <Paper key={ticket.id} p="lg" withBorder>
                             <Stack align="center" gap="md">
-                                <Box p="xs" bg="#FFFFFF" style={{ borderRadius: 'var(--mantine-radius-md)' }}>
+                                <Box p="xs" bg="var(--mantine-color-white)" style={{ borderRadius: 'var(--mantine-radius-md)' }}>
                                     <QRDisplay qrToken={ticket.qr_token} size={180} />
                                 </Box>
 
@@ -122,7 +122,6 @@ export default function KroegentochtTicketsIsland({ initialTickets = [], userEma
                                         </Text>
                                         <Badge
                                             size="sm"
-                                            variant="light"
                                             color={ticket.checked_in ? 'success' : 'brand'}
                                         >
                                             {ticket.checked_in ? 'Ingecheckt' : 'Geldig'}
@@ -132,7 +131,6 @@ export default function KroegentochtTicketsIsland({ initialTickets = [], userEma
 
                                 <Button
                                     type="button"
-                                    variant="default"
                                     fullWidth
                                     size="sm"
                                     mt="xs"

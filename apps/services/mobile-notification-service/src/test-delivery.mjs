@@ -1,4 +1,4 @@
-// Explicit, single-account sandbox pilot. This module is never run by the worker.
+// Explicit, single-account APNs pilot. This module is never run by the worker.
 import { pathToFileURL } from 'node:url';
 import { configurationChecks, databaseChecks } from './readiness.mjs';
 import { allowedUserIds, deliveryEnabled, sharedPilotAllowed } from './policy.mjs';
@@ -9,14 +9,16 @@ const topic = 'nl.salvemundi.ios';
 const unavailable = () => ({ status: 'unavailable' });
 export function pilotDestinationAllowed(env) {
     const users = allowedUserIds(env);
-    if (users.length !== 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(users[0]) || env.MOBILE_APNS_ALLOW_PRODUCTION !== 'false') return false;
+    if (users.length !== 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(users[0]) || !['false', 'true'].includes(env.MOBILE_APNS_ALLOW_PRODUCTION)) return false;
+    if (env.MOBILE_APNS_ALLOW_PRODUCTION === 'true' && env.MOBILE_NOTIFICATION_TESTFLIGHT_PILOT !== 'true') return false;
     return env.MOBILE_NOTIFICATION_SHARED_DB_PILOT !== 'true' || sharedPilotAllowed(env);
 }
 export async function testDelivery(client, env, send = sendAPNs) {
     const users = allowedUserIds(env);
-    // One explicit member and sandbox only, even if the regular worker permits TestFlight.
-    if (!deliveryEnabled(env) || !pilotDestinationAllowed(env) || env.APNS_TOPIC !== topic || env.MOBILE_APNS_ALLOW_PRODUCTION !== 'false'
+    // Production APNs requires a separate explicit TestFlight pilot opt-in.
+    if (!deliveryEnabled(env) || !pilotDestinationAllowed(env) || env.APNS_TOPIC !== topic
         || !configurationChecks(env).every(check => check.passed)) return unavailable();
+    const destination = env.MOBILE_APNS_ALLOW_PRODUCTION === 'true' ? 'production' : 'sandbox';
     try {
         // Repeat the doctor's read-only checks here so invoking the CLI directly is safe too.
         if (!(await databaseChecks(client, env)).every(check => check.passed)) return unavailable();
@@ -25,15 +27,15 @@ export async function testDelivery(client, env, send = sendAPNs) {
             FROM mobile_devices d JOIN auth_sessions s ON s.id=d.session_id
             AND CAST(s.${columns.userId} AS TEXT)=CAST(d.user_id AS TEXT)
             JOIN directus_users u ON u.id=d.user_id
-            WHERE d.environment='acc' AND d.user_id=$1 AND d.apns_environment='sandbox'
+            WHERE d.environment='acc' AND d.user_id=$1 AND d.apns_environment=$2
             AND s.${columns.expiresAt}>now() AND u.status='active'
-            ORDER BY d.updated_at DESC,d.id DESC LIMIT 1`, [users[0]]);
+            ORDER BY d.updated_at DESC,d.id DESC LIMIT 1`, [users[0], destination]);
         const device = rows[0];
         // Defense in depth if a driver/adapter yields an unexpected row.
         if (!device || device.user_id !== users[0] || device.environment !== 'acc'
-            || device.apns_environment !== 'sandbox' || !/^[a-f0-9]{64,200}$/.test(device.token || '')) return unavailable();
+            || device.apns_environment !== destination || !/^[a-f0-9]{64,200}$/.test(device.token || '')) return unavailable();
         const payload = { aps: { alert: { title: 'Salve Mundi', body: 'Dit is een testmelding. Meldingen zijn klaar voor een controle op je iPhone.' }, sound: 'default' } };
-        const result = await send(device, payload, 'salve-mundi-explicit-sandbox-test', env);
+        const result = await send(device, payload, `salve-mundi-explicit-${destination}-test`, env);
         // Delivered here means accepted by APNs, never confirmation of a visible alert.
         return { status: result.status === 200 ? 'delivered' : 'rejected' };
     } catch { return unavailable(); }

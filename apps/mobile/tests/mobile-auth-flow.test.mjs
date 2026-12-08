@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as crypto from 'node:crypto';
-import { stripTypeScriptTypes } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+
+const tsTranspiler = new Bun.Transpiler({ loader: 'ts' });
 
 // Run the actual route/service sources, including SQL, against an isolated real
 // relational database. Only Microsoft/browser authentication and Redis I/O are
@@ -25,7 +26,7 @@ const mappings = {
     snake: { userId: 'user_id', expiresAt: 'expires_at', createdAt: 'created_at', updatedAt: 'updated_at', userAgent: 'user_agent' }
 };
 
-async function harness(t, layout, { sessionOwner = userID, sessionUser = userID, expired = false, revoked = false } = {}) {
+async function harness(t, layout, { sessionOwner = userID, sessionUser = userID, expired = false, revoked = false, pilot = userID, envName = 'acc' } = {}) {
     const columns = mappings[layout];
     const database = new DatabaseSync(':memory:');
     t.after(() => database.close());
@@ -83,10 +84,9 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
             return 'OK';
         }
     };
-    const context = createContext({
-        URL, Request, Response, Headers, Buffer, console,
-        process: { env: { ENV_NAME: 'acc', MOBILE_API_ENABLED: 'true', BETTER_AUTH_URL: 'https://acc.salvemundi.nl' } }
-    });
+    const env = { ENV_NAME: envName, MOBILE_API_ENABLED: 'true', BETTER_AUTH_URL: envName === 'prod' ? 'https://salvemundi.nl' : 'https://acc.salvemundi.nl' };
+    if (pilot !== null) env.MOBILE_PILOT_ALLOWED_USER_IDS = pilot;
+    const context = createContext({ URL, Request, Response, Headers, Buffer, console, process: { env } });
     const modules = new Map();
     function synthetic(identifier, exports) {
         const module = new SyntheticModule(Object.keys(exports), function () {
@@ -118,7 +118,7 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
     const sourceFiles = ['auth', 'session', 'session-columns', 'security', 'http', 'policy'];
     for (const name of sourceFiles) {
         const identifier = resolve(sourceRoot, `server/mobile/${name}.ts`);
-        const source = stripTypeScriptTypes(readFileSync(identifier, 'utf8'), { mode: 'strip', sourceUrl: pathToFileURL(identifier).href });
+        const source = tsTranspiler.transformSync(readFileSync(identifier, 'utf8'));
         modules.set(identifier, new SourceTextModule(source, { context, identifier, importModuleDynamically: async specifier => {
             const imported = modules.get(resolve(dirname(identifier), `${specifier}.ts`));
             assert.ok(imported, `unregistered dynamic dependency ${specifier}`);
@@ -165,7 +165,8 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
         }));
     }
     return {
-        database, columns, begin, complete, exchange, redisValues, grants, session, http, schema, queries,
+        env, database, columns, begin, complete, exchange, redisValues, grants, session, http, schema, queries,
+        startLogin: request => http.mobileRoute(auth.namespace.startMobileLogin)(request),
         logout: request => http.mobileRoute(auth.namespace.logoutMobileSession)(request),
         metadataCount: () => metadataQueries, failNextMetadata: () => { metadataFailures++; },
         devicesRemoved: () => removedDevices
@@ -206,6 +207,42 @@ for (const layout of ['camel', 'snake']) {
             assert.equal(h.redisValues.has(`mobile:login:${flow.flowID}`), true, 'failed identity check must not consume legitimate flow');
         });
     }
+    for (const [label, options] of [['missing', { pilot: null }], ['empty', { pilot: '' }], ['wildcard', { pilot: '*' }], ['other account', { pilot: otherUserID }], ['malformed', { pilot: `${userID},not-a-uuid` }]]) {
+        test(`${layout}: pilot allowlist ${label} blocks sign-in before a grant is issued`, async t => {
+            const h = await harness(t, layout, options);
+            const flow = await h.begin();
+            const response = await h.complete(flow);
+            assert.equal(response.status, 403, await response.clone().text());
+            assert.equal((await response.json()).error.code, 'pilot_not_allowed');
+            assert.equal(h.grants.length, 0);
+        });
+    }
+    test(`${layout}: production has no pilot allowlist, every active account can sign in`, async t => {
+        const h = await harness(t, layout, { envName: 'prod', pilot: null });
+        const response = await h.complete(await h.begin());
+        assert.equal(response.status, 302, await response.clone().text());
+        const code = new URL(response.headers.get('location')).searchParams.get('code');
+        const { data: credentials } = await (await h.exchange(code)).json();
+        const request = new Request('https://salvemundi.nl/api/mobile/v1/me', { headers: { Authorization: `Bearer ${credentials.token}` } });
+        assert.equal((await h.session.requireMobileUser(request)).id, userID);
+    });
+    test(`${layout}: production login refuses the acceptance origin`, async t => {
+        const h = await harness(t, layout, { envName: 'prod', pilot: null });
+        h.env.BETTER_AUTH_URL = 'https://acc.salvemundi.nl';
+        const url = new URL('https://salvemundi.nl/api/mobile/v1/auth/start');
+        url.searchParams.set('code_challenge', 'x'.repeat(43)); url.searchParams.set('state', 'y'.repeat(43)); url.searchParams.set('redirect_uri', 'salvemundi://auth/callback');
+        const response = await h.startLogin(new Request(url));
+        assert.equal(response.status, 503);
+    });
+    test(`${layout}: removing an account from the pilot allowlist blocks its existing native session`, async t => {
+        const h = await harness(t, layout, { pilot: ` ${otherUserID} , ${userID.toUpperCase()} ` });
+        const code = new URL((await h.complete(await h.begin())).headers.get('location')).searchParams.get('code');
+        const { data: credentials } = await (await h.exchange(code)).json();
+        const request = new Request('https://acc.salvemundi.nl/api/mobile/v1/me', { headers: { Authorization: `Bearer ${credentials.token}` } });
+        assert.equal((await h.session.requireMobileUser(request)).id, userID);
+        h.env.MOBILE_PILOT_ALLOWED_USER_IDS = otherUserID;
+        await assert.rejects(h.session.requireMobileUser(request), error => error.status === 403 && error.code === 'pilot_not_allowed');
+    });
     test(`${layout}: wrong/missing browser nonce is rejected before identity lookup or flow consumption`, async t => {
         const h = await harness(t, layout); const flow = await h.begin();
         for (const cookie of ['web-auth=verified', 'sm_mobile_flow=wrong; web-auth=verified']) {

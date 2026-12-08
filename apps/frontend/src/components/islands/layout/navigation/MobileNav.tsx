@@ -14,12 +14,12 @@ interface MobileNavProps {
     user: EnrichedUser | null;
     isAuthenticated: boolean;
     navItems: { name: string; href: string; icon: IconName }[];
-    canAccessAdmin: boolean;
+    canAccessBeheer: boolean;
     onLogout: () => void;
     visible?: boolean;
 }
 
-export function MobileNav({ user, isAuthenticated, navItems, canAccessAdmin, visible = true }: Omit<MobileNavProps, 'onLogout'>) {
+export function MobileNav({ user, isAuthenticated, navItems, canAccessBeheer, visible = true }: Omit<MobileNavProps, 'onLogout'>) {
     const [menuOpen, setMenuOpen] = useState(false);
     const pathname = usePathname();
     const router = useRouter();
@@ -49,7 +49,6 @@ export function MobileNav({ user, isAuthenticated, navItems, canAccessAdmin, vis
     return (
         <>
             <ActionIcon
-                variant="subtle"
                 size="lg"
                 pos="relative"
                 style={{ zIndex: 210 }}
@@ -66,7 +65,7 @@ export function MobileNav({ user, isAuthenticated, navItems, canAccessAdmin, vis
                 user={user}
                 isAuthenticated={isAuthenticated}
                 navItems={navItems}
-                canAccessAdmin={canAccessAdmin}
+                canAccessBeheer={canAccessBeheer}
                 onLogout={() => { void onLogout(); }}
                 mounted={true}
             />

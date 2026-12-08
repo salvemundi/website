@@ -24,7 +24,7 @@ export function adminActivitySummary(row: AdminEventRow, actor: ActivityAdminAct
         activity: {
             id: `event:${row.id}`, title: row.name, description: row.description || row.short_description || null,
             startsAt: eventStart(row.event_date, row.event_time), endsAt: eventStart(row.event_date_end, row.event_time_end),
-            location: row.location, imageURL: row.image ? `${mobilePublicOrigin()}/api/assets/${row.image}` : null,
+            location: row.location, imageURL: row.image ? (row.status === 'published' && !scheduled ? `${mobilePublicOrigin()}/api/mobile/v1/activities/event:${row.id}/image` : `${mobilePublicOrigin()}/api/assets/${row.image}`) : null,
             memberPriceCents: Math.round(Number(row.price_members) * 100), guestPriceCents: Math.round(Number(row.price_non_members) * 100),
             membersOnly: row.only_members, registrationDeadline: adminISO(row.registration_deadline), capacity: row.max_sign_ups,
             signupCount: Number(row.confirmed_count || 0), kind: 'event', registrationViaWebsite: Boolean(row.custom_url),

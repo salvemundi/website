@@ -6,7 +6,7 @@ import { Filter, BarChart3 } from 'lucide-react';
 import { Box, Button, Group, Stack } from '@mantine/core';
 
 import { createStickerPublic, uploadFileAction } from '@/server/actions/public/stickers.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import StickerMap from '@/components/ui/maps/StickerMap';
 import { type EnrichedUser } from '@/types/auth';
 import { type StickerPublic } from '@salvemundi/validations';
@@ -47,7 +47,7 @@ export default function StickerMapIsland({
     initialStickers,
     user,
 }: StickerMapIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [stickers, setStickers] = useState<StickerPublic[]>(initialStickers);
     const [isPending, startTransition] = useTransition();
 
@@ -89,8 +89,7 @@ export default function StickerMapIsland({
         window.history.replaceState({}, '', url);
     }, [searchParams, handlePlaceSticker]);
 
-    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+    const handleImageChange = (file: File | null) => {
         if (!file) return;
 
         void (async () => {
@@ -200,7 +199,6 @@ export default function StickerMapIsland({
                         <Button
                             type="button"
                             flex={1}
-                            variant="default"
                             size="sm"
                             leftSection={<Filter size={14} />}
                             onClick={() => {
@@ -213,7 +211,6 @@ export default function StickerMapIsland({
                         <Button
                             type="button"
                             flex={1}
-                            variant="default"
                             size="sm"
                             leftSection={<BarChart3 size={14} />}
                             onClick={() => {

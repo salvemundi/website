@@ -1,114 +1,116 @@
 'use server';
-import { safeConsoleError} from '@/server/utils/logger';
-import { getRedis } from "@/server/auth/redis-client";
-import { checkSyncAccess, AZURE_SYNC_URL, INTERNAL_TOKEN } from "@/server/actions/infrastructure/azure-sync/sync-access";
 
-export interface SyncStatus {
-    status?: string;
-    active?: boolean;
-    successCount?: number;
-    errorCount?: number;
-    warningCount?: number;
-    createdCount?: number;
-    missingDataCount?: number;
-    movedExpiredCount?: number;
-    excludedCount?: number;
-    processed?: number;
-    total?: number;
-    fatalError?: { message: string; stack?: string };
-    abortRequested?: boolean;
-    error?: string;
+import { getRedis } from '@/server/auth/redis-client';
+import { withBeheerAction } from '@/server/actions/action-wrapper';
+import { AZURE_SYNC_URL, INTERNAL_TOKEN } from '@/server/actions/infrastructure/azure-sync/sync-access';
+import {
+    EMPTY_SYNC_STATUS,
+    type GetSyncStatusResult,
+    type SyncActionResult,
+    type SyncStatus,
+} from '@/shared/types/sync';
+
+function normalizeSyncStatus(raw: Partial<SyncStatus>): SyncStatus {
+    return {
+        ...EMPTY_SYNC_STATUS,
+        ...raw,
+        errors: Array.isArray(raw.errors) ? raw.errors : [],
+        warnings: Array.isArray(raw.warnings) ? raw.warnings : [],
+        missingData: Array.isArray(raw.missingData) ? raw.missingData : [],
+        successfulUsers: Array.isArray(raw.successfulUsers) ? raw.successfulUsers : [],
+        excludedUsers: Array.isArray(raw.excludedUsers) ? raw.excludedUsers : [],
+        createdUsers: Array.isArray(raw.createdUsers) ? raw.createdUsers : [],
+        movedActiveUsers: Array.isArray(raw.movedActiveUsers) ? raw.movedActiveUsers : [],
+        movedExpiredUsers: Array.isArray(raw.movedExpiredUsers) ? raw.movedExpiredUsers : [],
+    };
 }
 
-export async function getSyncStatusAction(): Promise<SyncStatus | { success: false; error: string }> {
-    const admin = await checkSyncAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
-
-    if (!INTERNAL_TOKEN) {
-        return { success: false, error: "Systeemfout: Ontbrekende service token." };
-    }
-
-    if (!AZURE_SYNC_URL) {
-        safeConsoleError("[sync-monitoring.actions.ts][getSyncStatusAction] AZURE_SYNC_SERVICE_URL is not configured.");
-        return { success: false, error: "Systeemfout: Sync service URL niet geconfigureerd." };
-    }
-
-    try {
-        const res = await fetch(`${AZURE_SYNC_URL}/api/sync/status`, {
-            headers: {
-                'Authorization': `Bearer ${INTERNAL_TOKEN}`
-            },
-            cache: 'no-store'
-        });
-
-        if (res.ok) {
-            const data = await res.json() as SyncStatus;
-            return data;
-        }
-    } catch {
-        // Silent fallback to Redis when HTTP service is unreachable or blocked
-    }
-
-    try {
+const executeGetSyncStatus = withBeheerAction<void, void, GetSyncStatusResult>({
+    actionName: 'sync-monitoring.getSyncStatusAction',
+    feature: 'sync',
+    fallbackErrorMessage: 'Kon sync-status niet ophalen.',
+    audit: false,
+    handler: async () => {
         const redis = await getRedis();
         const statusRaw = await redis.get('v7:sync:status');
-        if (statusRaw) {
-            return JSON.parse(statusRaw) as SyncStatus;
+        if (!statusRaw) {
+            return { success: true, status: EMPTY_SYNC_STATUS };
         }
-    } catch (redisError: unknown) {
-        safeConsoleError('[sync-monitoring.actions.ts][getSyncStatusAction] Redis fallback', redisError);
-    }
+        const parsed = JSON.parse(statusRaw) as Partial<SyncStatus>;
+        return { success: true, status: normalizeSyncStatus(parsed) };
+    },
+});
 
-    return { success: false, error: "Status service onbeschikbaar" };
+export async function getSyncStatusAction(): Promise<GetSyncStatusResult> {
+    return executeGetSyncStatus(undefined);
 }
 
-export async function stopSyncAction() {
-    const admin = await checkSyncAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
-
-    try {
+const executeStopSync = withBeheerAction<void, void, SyncActionResult>({
+    actionName: 'sync-monitoring.stopSyncAction',
+    feature: 'sync',
+    fallbackErrorMessage: 'Stoppen van synchronisatie mislukt.',
+    audit: { action: 'sync.job.stopped' },
+    handler: async (_input, ctx) => {
         const redis = await getRedis();
-
-        // 1. Set the actual abort trigger key that the service polls
         await redis.set('v7:sync:abort', 'true', 'EX', 3600);
 
-        // 2. Update the status object for instant UI feedback (abortRequested flag)
+        let wasActive = false;
         const statusRaw = await redis.get('v7:sync:status');
         if (statusRaw) {
-            const status = JSON.parse(statusRaw) as SyncStatus;
+            const status = JSON.parse(statusRaw) as Partial<SyncStatus>;
             if (status.active) {
+                wasActive = true;
                 status.abortRequested = true;
                 await redis.set('v7:sync:status', JSON.stringify(status), 'EX', 86400 * 7);
             }
         }
+
+        ctx.setAudit({
+            resource: { type: 'sync_job', id: 'azure_sync', label: 'Azure Sync' },
+            before: { active: wasActive, abort_requested: false },
+            after: { abort_requested: true },
+        });
+
         return { success: true };
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : 'Onbekende fout';
-        safeConsoleError("[sync-monitoring.actions.ts][stopSyncAction] Stop sync failed:", message);
-        return { success: false, error: message };
-    }
+    },
+});
+
+export async function stopSyncAction(): Promise<SyncActionResult> {
+    return executeStopSync(undefined);
 }
 
-export async function resetSyncStatusAction() {
-    const admin = await checkSyncAccess();
-    if (!admin) return { success: false, error: "Unauthorized" };
+const executeResetSyncStatus = withBeheerAction<void, void, SyncActionResult>({
+    actionName: 'sync-monitoring.resetSyncStatusAction',
+    feature: 'sync',
+    fallbackErrorMessage: 'Reset mislukt.',
+    audit: { action: 'sync.job.reset' },
+    handler: async (_input, ctx) => {
+        if (!INTERNAL_TOKEN) {
+            return { success: false, error: 'Systeemfout: Ontbrekende service token.' };
+        }
 
-    if (!AZURE_SYNC_URL) return { success: false, error: "Sync service URL niet geconfigureerd." };
+        if (!AZURE_SYNC_URL) {
+            return { success: false, error: 'Sync service URL niet geconfigureerd.' };
+        }
 
-    try {
         const res = await fetch(`${AZURE_SYNC_URL}/api/sync/reset`, {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${INTERNAL_TOKEN}`
-            }
+                Authorization: `Bearer ${INTERNAL_TOKEN}`,
+            },
         });
 
-        if (!res.ok) return { success: false, error: "Reset mislukt" };
+        if (!res.ok) return { success: false, error: 'Reset mislukt.' };
+
+        ctx.setAudit({
+            resource: { type: 'sync_job', id: 'azure_sync', label: 'Azure Sync' },
+            after: { status: 'reset' },
+        });
 
         return { success: true };
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : 'Onbekende fout';
-        safeConsoleError("[sync-monitoring.actions.ts][resetSyncStatusAction] Reset sync failed:", message);
-        return { success: false, error: message };
-    }
+    },
+});
+
+export async function resetSyncStatusAction(): Promise<SyncActionResult> {
+    return executeResetSyncStatus(undefined);
 }

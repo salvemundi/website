@@ -26,16 +26,15 @@ import {
 import { updateMemberProfileAction } from '@/server/actions/beheer/leden/beheer-leden-profile.actions';
 import { renewMembershipAction } from '@/server/actions/beheer/leden/beheer-leden-membership.actions';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
-import { getImageUrl } from '@/lib/utils/image-utils';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import {
     type BeheerMember,
     type CommitteeMembership,
     type BeheerSignup,
+    isActiveMember as checkIsMembershipActive,
 } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
-import { isMembershipActive as checkIsMembershipActive } from '@/lib/leden/leden-utils';
 
 export type Member = BeheerMember;
 export type Signup = BeheerSignup;
@@ -43,7 +42,7 @@ export { type CommitteeMembership };
 
 import MemberProfileTab from './MemberProfileTab';
 import MemberActivitiesTab from './MemberActivitiesTab';
-import MemberAdminTab from './MemberAdminTab';
+import MemberBeheerTab from './MemberBeheerTab';
 import MemberTransactionsTab, { type MemberTransaction } from './MemberTransactionsTab';
 
 interface Props {
@@ -68,7 +67,7 @@ export default function LedenDetailIsland({
     allCommittees = [],
     hasAccess = false,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [activeTab, setActiveTab] = useState<'profiel' | 'activiteiten' | 'transacties' | 'beheer'>('profiel');
 
     const [, startTransition] = useTransition();
@@ -254,14 +253,13 @@ export default function LedenDetailIsland({
             <Group gap="xl" align="center" wrap="wrap">
                 {localMember.avatar ? (
                     <Paper
-                        radius="xl"
                         w={112}
                         h={112}
                         shadow="md"
                         style={{ overflow: 'hidden', flexShrink: 0 }}
                     >
                         <MediaAsset
-                            asset={getImageUrl(localMember.avatar, { width: 150, height: 150, fit: 'cover' }) || ''}
+                            asset={localMember.avatar}
                             alt="avatar"
                             width={112}
                             height={112}
@@ -269,7 +267,7 @@ export default function LedenDetailIsland({
                         />
                     </Paper>
                 ) : (
-                    <Avatar size={112} radius="xl" color="brand" variant="light">
+                    <Avatar size={112} color="brand" variant="light">
                         {localMember.first_name?.[0]}
                         {localMember.last_name?.[0]}
                     </Avatar>
@@ -291,7 +289,6 @@ export default function LedenDetailIsland({
                         <Badge
                             suppressHydrationWarning
                             size="sm"
-                            variant="light"
                             color={isMembershipActive ? 'success' : 'error'}
                         >
                             {isMembershipActive ? 'Actief Lidmaatschap' : 'Lidmaatschap Verlopen'}
@@ -345,7 +342,7 @@ export default function LedenDetailIsland({
 
                     {hasAccess && (
                         <Tabs.Panel value="beheer">
-                            <MemberAdminTab
+                            <MemberBeheerTab
                                 member={localMember}
                                 optimisticMemberships={optimisticMemberships}
                                 availableCommittees={availableCommittees}

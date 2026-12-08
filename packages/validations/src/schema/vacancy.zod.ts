@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { phoneNumberSchema } from './shared.zod.js';
+import { phoneNumberSchema } from './shared.zod';
 
 export const ICT_DIRECTIONS = [
     'Artificial Intelligence',
@@ -45,14 +45,14 @@ export const vacancySubmissionSchema = vacancyBaseSchema.extend({
 });
 export type VacancySubmissionForm = z.infer<typeof vacancySubmissionSchema>;
 
-// Admin create/edit: same shape, no honeypot, directions still required for internships.
-export const vacancyAdminSchema = vacancyBaseSchema.extend({
+// Beheer create/edit: same shape, no honeypot, directions still required for internships.
+export const vacancyBeheerSchema = vacancyBaseSchema.extend({
     is_visible: z.boolean(),
 }).refine((data) => data.type !== 'internship' || data.directions.length > 0, {
     message: 'Selecteer minimaal één ICT-richting voor een stage',
     path: ['directions'],
 });
-export type VacancyAdminForm = z.infer<typeof vacancyAdminSchema>;
+export type VacancyBeheerForm = z.infer<typeof vacancyBeheerSchema>;
 
 export const rejectSubmissionSchema = z.object({
     submissionId: z.union([z.string(), z.number()]),

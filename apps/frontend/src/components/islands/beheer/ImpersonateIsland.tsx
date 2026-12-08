@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronLeft, Key, Save, Shield, Trash } from 'lucide-react';
+import { Check, Key, Save, Shield, Trash } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Alert,
     Badge,
     Button,
@@ -20,7 +19,7 @@ import {
     Title,
 } from '@mantine/core';
 import { setImpersonateToken, clearImpersonateToken } from '@/server/actions/beheer/impersonation/beheer-impersonation.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface Props {
@@ -31,7 +30,7 @@ interface Props {
 
 export default function ImpersonateIsland({ activeToken, impersonatedName, impersonatedCommittees }: Props) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [token, setToken] = useState('');
     const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
     const [isPending, startTransition] = useTransition();
@@ -82,15 +81,7 @@ export default function ImpersonateIsland({ activeToken, impersonatedName, imper
             <Stack gap="lg">
                 <Group justify="space-between" align="center" wrap="wrap" gap="md">
                     <Group gap="sm" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            variant="default"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Test Modus
                         </Title>
@@ -100,7 +91,6 @@ export default function ImpersonateIsland({ activeToken, impersonatedName, imper
                         <Button
                             type="button"
                             color="error"
-                            variant="light"
                             onClick={handleClear}
                             loading={isPending}
                             leftSection={<Trash size={16} />}
@@ -111,7 +101,7 @@ export default function ImpersonateIsland({ activeToken, impersonatedName, imper
                 </Group>
 
                 {activeToken && (
-                    <Alert color="accent" variant="light" title="Actieve Sessie" icon={<Shield size={18} />}>
+                    <Alert color="accent" title="Actieve Sessie" icon={<Shield size={18} />}>
                         <Stack gap="sm">
                             <Text size="sm" fw={600}>
                                 Je navigeert nu over de website met de rechten van{' '}
@@ -121,7 +111,7 @@ export default function ImpersonateIsland({ activeToken, impersonatedName, imper
                             {impersonatedCommittees.length > 0 && (
                                 <Group gap="xs" wrap="wrap">
                                     {impersonatedCommittees.map((c) => (
-                                        <Badge key={c} color="accent" variant="light" size="md">
+                                        <Badge key={c} color="accent" size="md">
                                             {c}
                                         </Badge>
                                     ))}

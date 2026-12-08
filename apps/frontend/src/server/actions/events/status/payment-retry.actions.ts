@@ -5,6 +5,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
 import { canAccess } from '@/shared/lib/permissions';
+import { isActiveMember } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
 import { countActiveEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
@@ -39,10 +40,10 @@ export async function retryActivityPayment(signupId: number) {
         }
 
         const signup = rows[0];
-        const isCommitteeAdmin = canAccess(currentUser.committees, 'commissies');
+        const canManageCommittees = canAccess(currentUser.committees, 'commissies');
         const isParticipant = currentUser.email === signup.participant_email;
 
-        if (!isCommitteeAdmin && !isParticipant) {
+        if (!canManageCommittees && !isParticipant) {
             return { success: false, error: "Unauthorized" };
         }
 
@@ -62,7 +63,7 @@ export async function retryActivityPayment(signupId: number) {
             .set({ created_at: new Date().toISOString() })
             .where(eq(schema.event_signups.id, signup.id));
 
-        const isMember = currentUser.membership_status === 'active';
+        const isMember = isActiveMember(currentUser);
         const price = Number(isMember ? signup.price_members : signup.price_non_members) || 0;
 
         if (price <= 0) {

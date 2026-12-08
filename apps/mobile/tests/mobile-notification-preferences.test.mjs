@@ -6,11 +6,11 @@ import { SourceTextModule,SyntheticModule,createContext } from 'node:vm';
 const require=createRequire(new URL('../../frontend/package.json',import.meta.url));
 const ts=require('typescript');const {z}=require('zod');
 class MobileError extends Error {constructor(code,message,status=400){super(message);this.code=code;this.status=status;}}
-async function fixture(){
+async function fixture({notifications=true}={}){
  const state={admin:true,stored:null,writes:[],committees:[{id:1,name:'Feest'},{id:2,name:'Studie'}]};
  const context=createContext({console});
  const exports={
-  'server-only':{},'zod':{z},'./http':{MobileError},
+  'server-only':{},'zod':{z},'./http':{MobileError},'./policy':{mobileNotificationsAvailable:()=>notifications},
   './activity-admin-auth':{activityAdminForUser:async()=>{if(!state.admin)throw new MobileError('forbidden','No access',403);return {global:false,committeeIDs:[1]};}},
   '@/lib/database/db':{pool:{async query(sql,args){
    if(sql.includes('SELECT id,name'))return {rows:state.committees};
@@ -111,4 +111,10 @@ test('device removal accepts APNs and (percent-encoded) FCM tokens for the curre
  const before=state.queries.length;
  for(const token of ['not-a-token','%E0%A4%A','x'.repeat(99)])assert.equal((await remove(token)).status,400);
  assert.equal(state.queries.length,before);
+});
+test('without notifications (production) preferences read as defaults without touching the database and cannot be saved',async()=>{
+ const {api,state}=await fixture({notifications:false});state.stored={...api.defaultNotificationPreferences,activityAnnouncements:true};
+ assert.equal((await api.readNotificationPreferences('fixture')).activityAnnouncements,false);
+ await assert.rejects(api.saveNotificationPreferences(user,basic),e=>e.status===409&&e.code==='APNS_ENVIRONMENT_DISABLED');
+ assert.equal(state.writes.length,0);
 });

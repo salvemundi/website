@@ -1,9 +1,10 @@
 import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
-import { eq, isNotNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { hhmm, type CameraPeriod } from '@/shared/lib/camera-period';
 import { safeConsoleError } from '@/server/utils/logger';
+import { getCameraPhotographersDb } from '@/server/queries/camera/beheer-camera.queries';
 
 const INTERNAL_SERVICE_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
 
@@ -49,21 +50,11 @@ export function formatMailPeriod(p: CameraPeriod): string {
     return p.start_date === p.end_date && !p.start_time && !p.end_time ? from : `${from} t/m ${to}`;
 }
 
-/** Alle toegelaten fotografen: zij krijgen bij elke aanvraag een mail. */
+/** Alle leden van het Camera-team: zij krijgen bij elke aanvraag een mail. */
 export async function getCameraPhotographerRecipients(): Promise<{ name: string; email: string }[]> {
     try {
-        const rows = await db
-            .select({
-                first_name: schema.directus_users.first_name,
-                last_name: schema.directus_users.last_name,
-                email: schema.directus_users.email,
-            })
-            .from(schema.camera_photographers)
-            .innerJoin(schema.directus_users, eq(schema.camera_photographers.user_id, schema.directus_users.id))
-            .where(isNotNull(schema.directus_users.email));
-        return rows.flatMap((r) =>
-            r.email ? [{ name: `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() || 'fotograaf', email: r.email }] : [],
-        );
+        const members = await getCameraPhotographersDb();
+        return members.flatMap((m) => (m.email ? [{ name: m.name || 'fotograaf', email: m.email }] : []));
     } catch (error) {
         safeConsoleError('[camera-mail.ts][getCameraPhotographerRecipients] Error:', error);
         return [];

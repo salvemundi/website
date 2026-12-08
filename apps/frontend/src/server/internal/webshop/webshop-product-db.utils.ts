@@ -83,7 +83,7 @@ export async function fetchProductByIdDb(id: number): Promise<WebshopCatalogProd
     return hydrated;
 }
 
-// --- Admin: drop windows ---
+// --- Beheer: drop windows ---
 
 export async function fetchAllDropWindowsDb(): Promise<DropWindowRow[]> {
     return db.select().from(schema.webshop_drop_windows).orderBy(asc(schema.webshop_drop_windows.closes_at));
@@ -110,7 +110,7 @@ export async function deleteDropWindowDb(id: number): Promise<boolean> {
     return result.count > 0;
 }
 
-// --- Admin: products ---
+// --- Beheer: products ---
 
 export async function fetchAllProductsDb(): Promise<ProductRow[]> {
     return db.select().from(schema.webshop_products).orderBy(asc(schema.webshop_products.display_order));
@@ -169,7 +169,7 @@ export async function fetchProductSalesDb(): Promise<ProductSalesRow[]> {
     return rows.map(r => ({ ...r, quantity: Number(r.quantity ?? 0) }));
 }
 
-// --- Admin: variants ---
+// --- Beheer: variants ---
 
 export async function fetchProductVariantsDb(productId: number): Promise<VariantRow[]> {
     return db.select().from(schema.webshop_product_variants).where(eq(schema.webshop_product_variants.product_id, productId)).orderBy(asc(schema.webshop_product_variants.display_order));
@@ -191,7 +191,7 @@ export async function deleteProductVariantDb(id: number): Promise<boolean> {
     return result.count > 0;
 }
 
-// --- Admin: media ---
+// --- Beheer: media ---
 
 export async function fetchProductMediaDb(productId: number): Promise<MediaRow[]> {
     return db.select().from(schema.webshop_product_media).where(eq(schema.webshop_product_media.product_id, productId)).orderBy(asc(schema.webshop_product_media.display_order));

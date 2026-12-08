@@ -1,6 +1,5 @@
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Container, Group, Stack, Text, Title } from '@mantine/core';
 import KroegentochtEventForm from '@/components/islands/beheer/kroegentocht/KroegentochtEventForm';
 
 export const metadata = {
@@ -13,15 +12,7 @@ export default async function NewKroegentochtPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer/kroegentocht"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/kroegentocht" />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
                                 Nieuw Event

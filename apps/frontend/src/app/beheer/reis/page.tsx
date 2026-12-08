@@ -1,6 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
-import { Settings2, Plane, LayoutDashboard, ChevronLeft } from 'lucide-react';
+import { Settings2, Plane, LayoutDashboard } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { Button, Card, Center, Container, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
@@ -14,11 +15,11 @@ import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
 import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
 import { safeConsoleError } from '@/server/utils/logger';
 
-interface AdminReisPageProps {
+interface BeheerReisPageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-export async function generateMetadata({ searchParams }: AdminReisPageProps): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: BeheerReisPageProps): Promise<Metadata> {
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
     let title = 'Beheer Reis | SV Salve Mundi';
@@ -31,7 +32,7 @@ export async function generateMetadata({ searchParams }: AdminReisPageProps): Pr
     return { title };
 }
 
-async function loadReisAdminData(tripIdParam: string | undefined) {
+async function loadReisBeheerData(tripIdParam: string | undefined) {
     const [tripsRes, settingsRes, flagConfig] = await Promise.all([
         getBeheerTrips(),
         getReisSiteSettings(),
@@ -82,17 +83,17 @@ async function loadReisAdminData(tripIdParam: string | undefined) {
     };
 }
 
-type AdminReisData = Awaited<ReturnType<typeof loadReisAdminData>>;
+type BeheerReisData = Awaited<ReturnType<typeof loadReisBeheerData>>;
 
-export default async function AdminReisPage({ searchParams }: AdminReisPageProps) {
+export default async function BeheerReisPage({ searchParams }: BeheerReisPageProps) {
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
 
-    let data: AdminReisData;
+    let data: BeheerReisData;
     try {
-        data = await loadReisAdminData(tripIdParam);
+        data = await loadReisBeheerData(tripIdParam);
     } catch (error: unknown) {
-        safeConsoleError('[beheer/reis/page.tsx][AdminReisPage] Error loading admin trip data:', error);
+        safeConsoleError('[beheer/reis/page.tsx][BeheerReisPage] Error loading beheer trip data:', error);
         const message = error instanceof Error ? error.message : '';
         if (message.toLowerCase().includes('toegang') || message.toLowerCase().includes('unauthorized')) {
             return <BeheerUnauthorized title="Geen Toegang" />;
@@ -110,15 +111,7 @@ export default async function AdminReisPage({ searchParams }: AdminReisPageProps
                 <Stack gap="lg">
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md" wrap="wrap">
-                            <Button
-                                component={Link}
-                                href="/beheer"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer" />
                             <Title order={1} size="h2" c="brand">
                                 Reis Beheer
                             </Title>
@@ -148,22 +141,14 @@ export default async function AdminReisPage({ searchParams }: AdminReisPageProps
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             {activeTrip.name ?? 'Reis'}
                         </Title>
                     </Group>
 
                     <Group gap="md" wrap="wrap">
-                        <Paper withBorder px="md" py="xs" radius="lg" visibleFrom="xl">
+                        <Paper withBorder px="md" py="xs" visibleFrom="xl">
                             <Group gap="md" wrap="nowrap">
                                 <StatItem label="Aanmeldingen" value={stats.total} />
                                 <Divider orientation="vertical" />
@@ -185,7 +170,6 @@ export default async function AdminReisPage({ searchParams }: AdminReisPageProps
                             <Button
                                 component={Link}
                                 href="/beheer/reis/instellingen"
-                                variant="default"
                                 size="sm"
                                 leftSection={<Settings2 size={14} />}
                             >
@@ -210,7 +194,7 @@ export default async function AdminReisPage({ searchParams }: AdminReisPageProps
 function StatItem({ label, value, color }: { label: string; value: number; color?: string }) {
     return (
         <Stack gap={2} align="center" px={4}>
-            <Text size="xs" c="dimmed" fw={700} tt="uppercase" lh={1}>
+            <Text size="xs" c="dimmed" fw={600} tt="uppercase" lh={1}>
                 {label}
             </Text>
             <Text size="sm" fw={700} lh={1} c={color} style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -223,9 +207,9 @@ function StatItem({ label, value, color }: { label: string; value: number; color
 function NoTripsView() {
     return (
         <Center py="xl">
-            <Card withBorder radius="lg" padding="xl" maw={560} w="100%" ta="center">
+            <Card withBorder padding="xl" maw={560} w="100%" ta="center">
                 <Stack align="center" gap="md" py="lg">
-                    <ThemeIcon size={64} radius="lg" variant="light" color="brand">
+                    <ThemeIcon size="xl">
                         <Plane size={32} />
                     </ThemeIcon>
                     <Title order={2} size="h3" c="brand">
@@ -237,7 +221,6 @@ function NoTripsView() {
                     <Button
                         component={Link}
                         href="/beheer/reis/instellingen"
-                        color="accent"
                         leftSection={<LayoutDashboard size={16} />}
                     >
                         Nieuwe reis aanmaken

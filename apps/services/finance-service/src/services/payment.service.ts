@@ -4,7 +4,10 @@ import {
     PaymentSuccessEventSchema,
     type MolliePaymentMetadata
 } from '@salvemundi/validations';
-import { schema, eq, sql } from '@salvemundi/db';
+import { eq, sql } from 'drizzle-orm';
+import { schema } from '@salvemundi/db';
+import { createServiceLogger } from '@salvemundi/logging';
+import { MollieService } from './mollie.service.js';
 import { RegistrationService } from './registration.service.js';
 import { CacheInvalidationService } from './cache-invalidation.js';
 
@@ -14,6 +17,42 @@ export interface FinanceMolliePaymentMetadata extends MolliePaymentMetadata {
 }
 
 export class PaymentService {
+    private static getLogger(db: FastifyInstance['db']) {
+        return createServiceLogger('finance-service', { domain: 'finance' }, db);
+    }
+
+    static async handleWebhook(fastify: FastifyInstance, paymentId: string): Promise<void> {
+        const financeLogger = this.getLogger(fastify.db);
+        let payment;
+        try {
+            payment = await MollieService.getPayment(paymentId);
+        } catch (err: unknown) {
+            fastify.log.error({ err }, `[FINANCE] Error fetching payment ${paymentId}`);
+            await financeLogger.error('finance.payment.failed', err, {
+                actorType: 'webhook',
+                actorLabel: 'Mollie Webhook',
+                resourceType: 'webhook',
+                resourceId: 'mollie',
+                resourceLabel: paymentId,
+                metadata: { payment_id: paymentId, stage: 'mollie_get_payment' },
+            });
+            throw err;
+        }
+
+        const rawMetadata: unknown = payment.metadata;
+        const metadata = typeof rawMetadata === 'object' && rawMetadata !== null
+            ? (rawMetadata as FinanceMolliePaymentMetadata)
+            : null;
+        const txRows = (await fastify.db
+            .select({ access_token: schema.transactions.access_token })
+            .from(schema.transactions)
+            .where(eq(schema.transactions.mollie_id, paymentId))
+            .limit(1)) as Array<{ access_token?: string | null }>;
+        const txResult: { access_token?: string | null } | undefined = txRows.at(0);
+        const accessToken = txResult?.access_token || '';
+
+        await this.finalizePayment(fastify, paymentId, payment.status, metadata, accessToken);
+    }
     private static getDirectusClient() {
         const directusUrl = process.env.DIRECTUS_SERVICE_URL || process.env.DIRECTUS_URL;
         const directusToken = process.env.DIRECTUS_STATIC_TOKEN;
@@ -56,6 +95,14 @@ export class PaymentService {
 
         if (!transaction) {
             fastify.log.warn(`[payment-service][payment] Attempted to finalize non-existent transaction: ${paymentId}`);
+            await this.getLogger(fastify.db).warn('finance.payment.failed', {
+                actorType: 'webhook',
+                actorLabel: 'Mollie Webhook',
+                resourceType: 'transaction',
+                resourceId: paymentId,
+                resourceLabel: paymentId,
+                errorMessage: `Onbekende transactie bij finaliseren: ${paymentId}`,
+            });
             return;
         }
 
@@ -92,6 +139,15 @@ export class PaymentService {
                         }, fastify.log);
                     } catch (regErr) {
                         fastify.log.error({ err: regErr }, `[payment-service][registration] Failed to update registration status to ${newStatus} for payment ${paymentId}`);
+                        await this.getLogger(fastify.db).error('finance.payment.failed', regErr, {
+                            resourceType: regType,
+                            resourceId: String(regId),
+                            metadata: {
+                                payment_id: paymentId,
+                                new_status: newStatus,
+                                stage: 'cancel_registration',
+                            },
+                        });
                     }
                 }
 
@@ -101,6 +157,15 @@ export class PaymentService {
                         fastify.log.info(`[payment-service][coupon] Released coupon ${transaction.coupon_code} for failed/canceled/expired payment ${paymentId}`);
                     } catch (couponErr) {
                         fastify.log.error({ err: couponErr }, `[payment-service][coupon] Failed to release coupon ${transaction.coupon_code} for payment ${paymentId}`);
+                        await this.getLogger(fastify.db).error('finance.payment.failed', couponErr, {
+                            resourceType: 'coupon',
+                            resourceId: transaction.coupon_code,
+                            resourceLabel: transaction.coupon_code,
+                            metadata: {
+                                payment_id: paymentId,
+                                stage: 'release_coupon',
+                            },
+                        });
                     }
                 }
             }
@@ -131,6 +196,11 @@ export class PaymentService {
                         manualApproval = flags[0]?.is_active ?? false;
                     } catch (authErr) {
                         fastify.log.error({ err: authErr }, `[payment-service][manual-approval] Failed to check manual_approval flag: ${authErr instanceof Error ? authErr.message : String(authErr)}`);
+                        await this.getLogger(fastify.db).error('finance.payment.failed', authErr, {
+                            resourceType: 'transaction',
+                            resourceId: paymentId,
+                            metadata: { stage: 'manual_approval_flag_lookup' },
+                        });
                     }
                 }
 
@@ -184,7 +254,9 @@ export class PaymentService {
         }
     ) {
         const { paymentId, metadata, registrationId, registrationType, userId, accessToken, isContribution, transaction } = context;
+        const financeLogger = this.getLogger(fastify.db);
 
+        let registrationUpdateFailed = false;
         if (registrationId && registrationType) {
             try {
                 await RegistrationService.updateStatus(
@@ -197,54 +269,81 @@ export class PaymentService {
                     },
                     fastify.log
                 );
-
-                // Write audit system log for this automated payment completion
-                let contextStr = '';
-                let logType = '';
-                let idPayload: Record<string, unknown> = {};
-
-                if (registrationType === 'event_signup') {
-                    contextStr = 'activiteit';
-                    logType = 'system_event_signup_payment';
-                    idPayload = { id: Number(registrationId) };
-                } else if (registrationType === 'trip_signup') {
-                    contextStr = 'reis';
-                    logType = 'system_trip_signup_payment';
-                    idPayload = { signup_id: Number(registrationId) };
-                } else if (registrationType === 'webshop_preorder') {
-                    contextStr = 'webshop';
-                    logType = 'system_webshop_preorder_payment';
-                    idPayload = { preorder_id: Number(registrationId) };
-                } else if (registrationType === 'pub_crawl_signup') {
-                    contextStr = 'kroegentocht';
-                    logType = 'system_pub_crawl_signup_payment';
-                    idPayload = { signup_id: Number(registrationId) };
-                }
-
-                if (logType) {
-                    const environment = process.env.ENV_NAME;
-
-                    await fastify.db.insert(schema.system_logs).values({
-                        type: logType,
-                        status: 'SUCCESS',
-                        payload: {
-                            context: contextStr,
-                            payment_id: paymentId,
-                            email: transaction.email || metadata?.email || null,
-                            naam: `${transaction.first_name || metadata?.firstName || ''} ${transaction.last_name || metadata?.lastName || ''}`.trim() || 'Onbekend',
-                            product: transaction.product_name || null,
-                            amount: transaction.amount ? Number(transaction.amount) : null,
-                            ...idPayload,
-                            details: `Betaling ontvangen via Mollie. Inschrijving status bijgewerkt.`,
-                            admin_name: 'Systeem',
-                            environment
-                        }
-                    });
-                    fastify.log.info(`[payment-service][audit-log] Logged success payment event ${logType} for ${paymentId}`);
-                }
             } catch (regErr) {
+                registrationUpdateFailed = true;
                 fastify.log.error({ err: regErr }, `[payment-service][registration] Failed to update registration for ${paymentId}`);
+                await financeLogger.error('finance.payment.failed', regErr, {
+                    resource: {
+                        type: 'payment',
+                        id: paymentId,
+                        label: transaction.product_name || paymentId,
+                    },
+                    metadata: {
+                        payment_id: paymentId,
+                        registration_type: registrationType,
+                        registration_id: registrationId,
+                    },
+                });
             }
+        }
+
+        if (!registrationUpdateFailed) {
+            let contextStr = isContribution ? 'lidmaatschap' : 'betaling';
+            let logType = isContribution ? 'system_membership_payment' : 'system_payment_succeeded';
+            let idPayload: Record<string, unknown> = {};
+
+            if (registrationId && registrationType === 'event_signup') {
+                contextStr = 'activiteit';
+                logType = 'system_event_signup_payment';
+                idPayload = { id: Number(registrationId) };
+            } else if (registrationId && registrationType === 'trip_signup') {
+                contextStr = 'reis';
+                logType = 'system_trip_signup_payment';
+                idPayload = { signup_id: Number(registrationId) };
+            } else if (registrationId && registrationType === 'webshop_preorder') {
+                contextStr = 'webshop';
+                logType = 'system_webshop_preorder_payment';
+                idPayload = { preorder_id: Number(registrationId) };
+            } else if (registrationId && registrationType === 'pub_crawl_signup') {
+                contextStr = 'kroegentocht';
+                logType = 'system_pub_crawl_signup_payment';
+                idPayload = { signup_id: Number(registrationId) };
+            } else if (registrationId && registrationType) {
+                contextStr = registrationType;
+                idPayload = { registration_id: Number(registrationId) };
+            }
+
+            const payerName = `${transaction.first_name || metadata?.firstName || ''} ${transaction.last_name || metadata?.lastName || ''}`.trim() || 'Onbekend';
+            const effectiveResourceType = registrationType || (isContribution ? 'membership' : 'transaction');
+            const effectiveResourceId = registrationId !== undefined && registrationId !== null ? String(registrationId) : paymentId;
+            const resourceLabel = transaction.product_name
+                ? `${transaction.product_name} — ${payerName}`
+                : registrationId
+                    ? `${contextStr} #${registrationId}`
+                    : `${contextStr} ${paymentId}`;
+
+            await financeLogger.logEvent({
+                action: 'finance.payment.succeeded',
+                legacyType: logType,
+                actorType: paymentId.startsWith('free_') ? 'system' : 'webhook',
+                actorLabel: paymentId.startsWith('free_') ? 'Systeem' : 'Mollie Webhook',
+                resource: {
+                    type: effectiveResourceType,
+                    id: effectiveResourceId,
+                    label: resourceLabel,
+                },
+                metadata: {
+                    context: contextStr,
+                    payment_id: paymentId,
+                    email: transaction.email || metadata?.email || null,
+                    naam: payerName,
+                    product: transaction.product_name || null,
+                    amount: transaction.amount !== null && transaction.amount !== undefined ? Number(transaction.amount) : null,
+                    ...idPayload,
+                    details: 'Betaling ontvangen via Mollie. Status bijgewerkt.',
+                },
+            });
+            fastify.log.info(`[payment-service][audit-log] Logged success payment event ${logType} for ${paymentId}`);
         }
 
         let qrToken: string | undefined = undefined;
@@ -259,7 +358,17 @@ export class PaymentService {
                 qrToken = qrResult?.qr_token || undefined;
             } catch (qrErr) {
                 fastify.log.error({ err: qrErr }, `[payment-service][qr] Failed to fetch QR token for registration ${registrationId}`);
+                await financeLogger.error('finance.payment.failed', qrErr, {
+                    resourceType: 'event_signup',
+                    resourceId: String(registrationId),
+                    metadata: { payment_id: paymentId, stage: 'fetch_qr_token' },
+                });
             }
+        }
+
+        if (registrationType === 'webshop_preorder') {
+            fastify.log.info(`[payment-service][event] Skipping PAYMENT_SUCCESS stream publish for webshop_preorder ${paymentId}`);
+            return;
         }
 
         const eventData = {
@@ -282,10 +391,21 @@ export class PaymentService {
 
         try {
             const validatedEvent = PaymentSuccessEventSchema.parse(eventData);
-            await fastify.redis.xadd('v7:events', '*', 'payload', JSON.stringify(validatedEvent));
+            await fastify.redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(validatedEvent));
             fastify.log.info(`[payment-service][event] Published PAYMENT_SUCCESS event for ${paymentId}`);
         } catch (eventErr) {
             fastify.log.error({ err: eventErr }, `[payment-service][event] Event validation failed for ${paymentId}`);
+            await financeLogger.error('finance.payment.failed', eventErr, {
+                resource: {
+                    type: 'payment',
+                    id: paymentId,
+                    label: transaction.product_name || paymentId,
+                },
+                metadata: {
+                    payment_id: paymentId,
+                    phase: 'event_validation',
+                },
+            });
         }
     }
 }

@@ -1,4 +1,4 @@
-import { safeConsoleError } from '../utils/logger.js';
+import { financeLogger, safeConsoleError } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -17,7 +17,31 @@ type AzureUpdateTask = z.infer<typeof AzureUpdateTaskSchema>;
 
 export class AzureRetryService {
     private static readonly QUEUE_KEY = 'azure_update_retry_queue';
+    private static readonly IDLE_POLL_MS = 15000;
     private static shouldStop = false;
+    private static wakeResolver: (() => void) | null = null;
+
+    private static wakeWorker() {
+        if (this.wakeResolver) {
+            const resolve = this.wakeResolver;
+            this.wakeResolver = null;
+            resolve();
+        }
+    }
+
+    private static waitForNextPoll(ms: number): Promise<void> {
+        return new Promise((resolve) => {
+            const finish = () => {
+                clearTimeout(timer);
+                if (this.wakeResolver === finish) {
+                    this.wakeResolver = null;
+                }
+                resolve();
+            };
+            const timer = setTimeout(finish, ms);
+            this.wakeResolver = finish;
+        });
+    }
 
     private static getConfig() {
         const azureMgmtUrl = process.env.AZURE_MANAGEMENT_SERVICE_URL;
@@ -38,11 +62,12 @@ export class AzureRetryService {
         };
 
         await redis.zadd(this.QUEUE_KEY, Date.now(), JSON.stringify(task));
-        safeConsoleError('[azure-retry.service.ts][queueUpdate] ', `Queued Azure update for Entra ID ${entraId}`);
+        this.wakeWorker();
+        financeLogger.logInfo(`[azure-retry.service.ts][queueUpdate] Queued Azure update for Entra ID ${entraId}`);
     }
 
     static async startWorker(redis: Redis) {
-        safeConsoleError('[azure-retry.service.ts][startWorker] ', 'Starting Azure Update Worker Loop...');
+        financeLogger.logInfo('[azure-retry.service.ts][startWorker] Starting Azure Update Worker Loop...');
 
         while (!this.shouldStop) {
             try {
@@ -50,7 +75,7 @@ export class AzureRetryService {
                 const taskStrings = await redis.zrangebyscore(this.QUEUE_KEY, 0, now);
 
                 if (taskStrings.length === 0) {
-                    await new Promise(resolve => setTimeout(resolve, 5000));
+                    await this.waitForNextPoll(this.IDLE_POLL_MS);
                     continue;
                 }
 
@@ -75,7 +100,7 @@ export class AzureRetryService {
                             }
 
                             await redis.zrem(this.QUEUE_KEY, taskStr);
-                            safeConsoleError('[azure-retry.service.ts][startWorker] ', `Successfully updated Azure user ${task.entraId}`);
+                            financeLogger.logInfo(`[azure-retry.service.ts][startWorker] Successfully updated Azure user ${task.entraId}`);
                         } catch (error: unknown) {
                             const typedError = error instanceof Error ? error : new Error(String(error));
                             safeConsoleError('[azure-retry.service.ts][startWorker] ', `Failed attempt ${task.retries + 1} for ${task.entraId}: ${typedError.message}`);
@@ -105,6 +130,7 @@ export class AzureRetryService {
 
     static stopWorker() {
         this.shouldStop = true;
+        this.wakeWorker();
     }
 
     private static async processUpdate(task: AzureUpdateTask, config: ReturnType<typeof AzureRetryService.getConfig>) {

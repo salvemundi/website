@@ -1,7 +1,7 @@
-import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ChevronLeft } from 'lucide-react';
-import { Button, Card, Center, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { CheckCircle2 } from 'lucide-react';
+import { Card, Center, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PaymentStatusIsland from '@/components/islands/activiteiten/PaymentStatusIsland';
 import { getPaymentStatusAction } from '@/server/actions/events/reis/reis-payment.actions';
 import { KroegentochtClaimTicketsPopup } from '@/components/islands/kroegentocht/KroegentochtTicketLinks';
@@ -30,15 +30,7 @@ export default async function KroegentochtConfirmationPage({ searchParams }: Pag
                                 <Text c="dimmed">
                                     We kunnen de status van je betaling niet verifiëren zonder een geldige transactie.
                                 </Text>
-                                <Button
-                                    component={Link}
-                                    href="/kroegentocht"
-                                    variant="default"
-                                    size="sm"
-                                    leftSection={<ChevronLeft size={16} />}
-                                >
-                                    Terug naar Kroegentocht
-                                </Button>
+                                <BackButton href="/kroegentocht" label="Terug naar Kroegentocht" />
                             </Stack>
                         </Card>
                     </Center>
@@ -55,15 +47,13 @@ export default async function KroegentochtConfirmationPage({ searchParams }: Pag
     return (
         <PublicPageShell
             title="Bevestiging Betaling"
-            backgroundImage="/img/backgrounds/Kroto2025.jpg"
-            imageFilter="brightness(0.55)"
         >
             <Container size="sm" py="xl">
                 <Center mih="75vh">
                     {isPaid ? (
                         <Card w="100%" padding="xl">
                             <Stack align="center" ta="center" gap="lg">
-                                <ThemeIcon size={80} radius="xl" variant="light" color="success">
+                                <ThemeIcon size="xl" color="success">
                                     <CheckCircle2 size={44} />
                                 </ThemeIcon>
                                 <Title order={2} c="brand">
@@ -72,15 +62,7 @@ export default async function KroegentochtConfirmationPage({ searchParams }: Pag
                                 <Text c="dimmed" maw={380}>
                                     Je betaling voor de kroegentocht is succesvol verwerkt. Je ontvangt binnen enkele minuten een bevestiging en je tickets in je e-mail.
                                 </Text>
-                                <Button
-                                    component={Link}
-                                    href="/kroegentocht"
-                                    variant="default"
-                                    size="md"
-                                    leftSection={<ChevronLeft size={16} />}
-                                >
-                                    Terug naar Kroegentocht
-                                </Button>
+                                <BackButton href="/kroegentocht" size="md" label="Terug naar Kroegentocht" />
                             </Stack>
                         </Card>
                     ) : (

@@ -134,10 +134,11 @@ export default function SignupList({
         group_name: string | null;
     }) => {
         const res = await createManualPubCrawlSignup(Number(eventId), data);
-        if (res.success) {
-            onRefresh?.();
-            router.refresh();
+        if (!res.success) {
+            throw new Error(res.error || 'Handmatig toevoegen mislukt');
         }
+        onRefresh?.();
+        router.refresh();
     };
 
     const handleOpenDistributionPreview = () => {
@@ -225,6 +226,8 @@ export default function SignupList({
                     setIsPreviewOpen(false);
                     onRefresh?.();
                     router.refresh();
+                } else {
+                    alert('Fout bij opslaan indeling: ' + (res.error || 'Onbekende fout'));
                 }
             } catch (error) {
                 alert('Fout bij opslaan indeling: ' + String(error));
@@ -249,7 +252,11 @@ export default function SignupList({
                     groupObj.leaders = [...groupObj.leaders, newLeader];
                 }
 
-                await updatePubCrawlEventGroups(Number(eventId), currentGroups);
+                const res = await updatePubCrawlEventGroups(Number(eventId), currentGroups);
+                if (!res.success) {
+                    alert('Fout bij toevoegen leider: ' + (res.error || 'Onbekende fout'));
+                    return;
+                }
                 onRefresh?.();
                 router.refresh();
             } catch (error) {
@@ -277,7 +284,11 @@ export default function SignupList({
                     );
                 }
 
-                await updatePubCrawlEventGroups(Number(eventId), currentGroups);
+                const res = await updatePubCrawlEventGroups(Number(eventId), currentGroups);
+                if (!res.success) {
+                    alert('Fout bij verwijderen leider: ' + (res.error || 'Onbekende fout'));
+                    return;
+                }
                 onRefresh?.();
                 router.refresh();
             } catch (error) {

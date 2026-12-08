@@ -21,14 +21,18 @@ export class SyncCache {
     static async getUsers() {
         const allLeden = await DbService.getAllUsers();
         const userCacheByEntra = new Map<string, typeof allLeden[0]>();
+        const userCacheByEmail = new Map<string, typeof allLeden[0]>();
 
         for (const u of allLeden) {
             if (u.entra_id) {
                 userCacheByEntra.set(u.entra_id, u);
             }
+            if (u.email) {
+                userCacheByEmail.set(u.email.toLowerCase(), u);
+            }
         }
 
-        return { allLeden, userCacheByEntra };
+        return { allLeden, userCacheByEntra, userCacheByEmail };
     }
 
     static async getMemberships() {

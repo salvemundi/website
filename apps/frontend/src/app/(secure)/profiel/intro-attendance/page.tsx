@@ -1,8 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
 import { redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Group, Stack, Text, Title } from '@mantine/core';
 import { getIntroAttendanceAccess, getAttendanceGroupsForUser } from '@/server/actions/public/intro-attendance.actions';
 import IntroAttendanceIsland from '@/components/islands/account/intro/IntroAttendanceIsland';
 
@@ -32,15 +31,7 @@ export default async function IntroAttendancePage({ searchParams }: Props) {
             <Stack gap="xl">
                 <Stack component="header" gap="md">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/profiel"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/profiel" />
                     </Group>
                     <Title order={1}>Groepje Aanwezigheid</Title>
                     <Text size="lg" c="dimmed" maw={720}>

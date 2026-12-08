@@ -36,6 +36,10 @@ def validate(payload):
     if not re.fullmatch(r'[0-9a-f]{40}', payload.get('commit', '')):
         raise ValueError('Invalid source revision')
     shared = payload.get('shared_database_pilot_ack') is True
+    if not isinstance(payload.get('testflight_pilot', False), bool):
+        raise ValueError('Invalid TestFlight pilot choice')
+    if payload.get('testflight_pilot') is True and not shared:
+        raise ValueError('TestFlight pilot requires the single-account shared pilot')
     if shared and (payload['action'] == 'migrate' or not payload.get('test_user_email') or payload.get('test_user_ids', '').strip()):
         raise ValueError('Shared pilot requires the single approved email and never permits migrations')
     if shared and payload.get('confirm_isolation') is True:
@@ -64,7 +68,7 @@ def run(command, **kwargs):
 
 
 DATABASE_KEYS = {'DATABASE_URL', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'}
-MOBILE_KEYS = {'ENV_NAME', 'MOBILE_API_ENABLED', 'MOBILE_NOTIFICATIONS_ENABLED', 'MOBILE_NOTIFICATION_ALLOWED_USER_IDS', 'MOBILE_APNS_ALLOW_PRODUCTION', 'APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_TOPIC', 'APNS_PRIVATE_KEY', 'MOBILE_NOTIFICATION_SHARED_DB_PILOT', 'MOBILE_NOTIFICATION_SHARED_DB_EXPECTED_NAME', 'MOBILE_NOTIFICATION_SHARED_DB_USER_ID'}
+MOBILE_KEYS = {'ENV_NAME', 'MOBILE_API_ENABLED', 'MOBILE_NOTIFICATIONS_ENABLED', 'MOBILE_NOTIFICATION_ALLOWED_USER_IDS', 'MOBILE_APNS_ALLOW_PRODUCTION', 'MOBILE_NOTIFICATION_TESTFLIGHT_PILOT', 'APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_TOPIC', 'APNS_PRIVATE_KEY', 'MOBILE_NOTIFICATION_SHARED_DB_PILOT', 'MOBILE_NOTIFICATION_SHARED_DB_EXPECTED_NAME', 'MOBILE_NOTIFICATION_SHARED_DB_USER_ID'}
 # Android (FCM) worker settings. Delivery stays off unless MOBILE_FCM_ENABLED=true is set by an
 # operator in .env.mobile-acc. Test-only endpoint overrides are deliberately never forwarded.
 FCM_KEYS = {'MOBILE_FCM_ENABLED', 'FCM_PROJECT_ID', 'FCM_SERVICE_ACCOUNT_JSON', 'FCM_CLIENT_EMAIL', 'FCM_PRIVATE_KEY'}
@@ -126,7 +130,9 @@ def configure(payload):
         raise ValueError('Invalid private-key envelope')
     values = {'ENV_NAME': 'acc', 'MOBILE_API_ENABLED': 'true', 'MOBILE_NOTIFICATIONS_ENABLED': 'false',
               'MOBILE_NOTIFICATION_ALLOWED_USER_IDS': ','.join(u.strip() for u in payload['test_user_ids'].split(',')),
-              'MOBILE_APNS_ALLOW_PRODUCTION': 'false', 'APNS_KEY_ID': payload['key_id'],
+              'MOBILE_APNS_ALLOW_PRODUCTION': 'true' if payload.get('testflight_pilot') is True else 'false',
+              'MOBILE_NOTIFICATION_TESTFLIGHT_PILOT': 'true' if payload.get('testflight_pilot') is True else 'false',
+              'APNS_KEY_ID': payload['key_id'],
               'APNS_TEAM_ID': payload['team_id'], 'APNS_TOPIC': 'nl.salvemundi.ios',
               'APNS_PRIVATE_KEY': key.replace('\n', '\\n')}
     shared = payload.get('shared_database_pilot_ack') is True
@@ -170,6 +176,10 @@ def execute(payload, scope, image, environment_file):
     production = database_name(ROOT / '.env.prod')
     acceptance = database_name(ROOT / '.env.acc')
     shared = payload.get('shared_database_pilot_ack') is True
+    if not isinstance(payload.get('testflight_pilot', False), bool):
+        raise ValueError('Invalid TestFlight pilot choice')
+    if payload.get('testflight_pilot') is True and not shared:
+        raise ValueError('TestFlight pilot requires the single-account shared pilot')
     if shared and action == 'migrate':
         raise ValueError('Shared pilot requires the single approved email and never permits migrations')
     if shared and production != acceptance:
@@ -205,8 +215,8 @@ def execute(payload, scope, image, environment_file):
             payload = dict(payload, _shared_user_id=resolved, _shared_database_name=acceptance)
             if action != 'configure':
                 configured = read_selected_environment(Path(environment_file), MOBILE_KEYS)
-                if configured.get('MOBILE_NOTIFICATION_SHARED_DB_PILOT') != 'true' or configured.get('MOBILE_NOTIFICATION_SHARED_DB_USER_ID') != resolved or configured.get('MOBILE_NOTIFICATION_ALLOWED_USER_IDS') != resolved or configured.get('MOBILE_NOTIFICATION_SHARED_DB_EXPECTED_NAME') != acceptance or configured.get('MOBILE_APNS_ALLOW_PRODUCTION') != 'false':
-                    raise ValueError('Shared pilot configuration must match the single approved account and sandbox')
+                if configured.get('MOBILE_NOTIFICATION_SHARED_DB_PILOT') != 'true' or configured.get('MOBILE_NOTIFICATION_SHARED_DB_USER_ID') != resolved or configured.get('MOBILE_NOTIFICATION_ALLOWED_USER_IDS') != resolved or configured.get('MOBILE_NOTIFICATION_SHARED_DB_EXPECTED_NAME') != acceptance or configured.get('MOBILE_APNS_ALLOW_PRODUCTION') != ('true' if payload.get('testflight_pilot') is True else 'false') or (configured.get('MOBILE_NOTIFICATION_TESTFLIGHT_PILOT') == 'true') != (payload.get('testflight_pilot') is True):
+                    raise ValueError('Shared pilot configuration must match the single approved account and APNs choice')
     if action == 'configure':
         # Validate the key cryptographically before persisting secrets.
         run(['docker', 'run', '--rm', '--network=none', '-i', image, 'node', '--input-type=module', '-e',
@@ -237,7 +247,7 @@ def execute(payload, scope, image, environment_file):
     if action == 'test':
         output = run(command + ['node', 'src/test-delivery.mjs'])
         # Entrypoint owns fixed status-only output; don't expose driver responses.
-        print('PASS controlled sandbox test request completed; check the approved iPhone for receipt')
+        print('PASS controlled APNs test request completed; check the approved iPhone for receipt')
         return
     # Explicit start touches only the isolated acceptance worker container.
     subprocess.run(['docker', 'rm', '-f', WORKER_NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -256,7 +266,7 @@ if __name__ == '__main__':
     try:
         main(json.load(sys.stdin))
     except ValueError as error:
-        safe = {'Acceptance and production database are shared; migration and startup refused', 'Explicit database-isolation confirmation required', 'Required database identifier missing', 'Test member could not be resolved', 'Shared pilot requires the single approved email and never permits migrations', 'Shared pilot must not claim database isolation', 'Shared pilot requires an explicitly verified shared database', 'Shared pilot configuration must match the single approved account and sandbox'}
+        safe = {'Acceptance and production database are shared; migration and startup refused', 'Explicit database-isolation confirmation required', 'Required database identifier missing', 'Test member could not be resolved', 'Shared pilot requires the single approved email and never permits migrations', 'Shared pilot must not claim database isolation', 'Shared pilot requires an explicitly verified shared database', 'Shared pilot configuration must match the single approved account and APNs choice'}
         print('FAIL ' + (str(error) if str(error) in safe else 'Setup configuration is invalid or incomplete'))
         sys.exit(1)
     except Exception:

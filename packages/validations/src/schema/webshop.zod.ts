@@ -1,13 +1,14 @@
 import { z } from 'zod';
-import { phoneNumberSchema } from './shared.zod.js';
-import {
-    selectWebshopProductsSchema,
-    selectWebshopProductVariantsSchema,
-    selectWebshopProductMediaSchema,
-    selectWebshopDropWindowsSchema,
-    selectWebshopPreordersSchema,
-    selectWebshopPreorderLinesSchema,
-} from './db.zod.js';
+import { phoneNumberSchema } from './shared.zod';
+import { createSelectSchema } from 'drizzle-zod';
+import { webshop_products as webshop_productsTable, webshop_product_variants as webshop_product_variantsTable, webshop_product_media as webshop_product_mediaTable, webshop_drop_windows as webshop_drop_windowsTable, webshop_preorders as webshop_preordersTable, webshop_preorder_lines as webshop_preorder_linesTable } from '@salvemundi/db/schema';
+
+const selectWebshopProductsSchema = createSelectSchema(webshop_productsTable);
+const selectWebshopProductVariantsSchema = createSelectSchema(webshop_product_variantsTable);
+const selectWebshopProductMediaSchema = createSelectSchema(webshop_product_mediaTable);
+const selectWebshopDropWindowsSchema = createSelectSchema(webshop_drop_windowsTable);
+const selectWebshopPreordersSchema = createSelectSchema(webshop_preordersTable);
+const selectWebshopPreorderLinesSchema = createSelectSchema(webshop_preorder_linesTable);
 
 export const webshopProductTypeSchema = z.enum(['clothing', 'item']);
 export type WebshopProductType = z.infer<typeof webshopProductTypeSchema>;
@@ -18,7 +19,7 @@ export type WebshopDropWindowStatus = z.infer<typeof webshopDropWindowStatusSche
 export const webshopPreorderStatusSchema = z.enum(['awaiting_deposit', 'completed', 'cancelled']);
 export type WebshopPreorderStatus = z.infer<typeof webshopPreorderStatusSchema>;
 
-// Admin-defined extra input a customer fills in per order (e.g. "Naam op shirt", max 20 chars).
+// Beheer-defined extra input a customer fills in per order (e.g. "Naam op shirt", max 20 chars).
 export const webshopCustomFieldDefSchema = z.object({
     label: z.string().trim().min(1, 'Elk veld heeft een naam nodig').max(100),
     max_length: z.coerce.number().int().min(1, 'Max tekens moet minimaal 1 zijn').max(500, 'Max tekens is 500'),

@@ -12,6 +12,7 @@ import {
     Award,
     User as UserIcon,
     Layers,
+    Gamepad2,
 } from 'lucide-react';
 import {
     ActionIcon,
@@ -36,7 +37,7 @@ import {
     EmptyState,
     cleanName,
 } from './LedenSharedComponents';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 
@@ -49,6 +50,7 @@ interface Member {
     membership_expiry?: string | null;
     phone_number?: string | null;
     entra_id?: string | null;
+    minecraft_username?: string | null;
 }
 
 interface CommitteeMembership {
@@ -89,7 +91,7 @@ export default function MemberProfileTab({
     hasAccess,
     onUpdateProfile,
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isEditing, setIsEditing] = useState(false);
     const [editData, setEditData] = useState<Partial<Member>>({
         first_name: member.first_name || '',
@@ -139,8 +141,6 @@ export default function MemberProfileTab({
                             {hasAccess && !isEditing && (
                                 <ActionIcon
                                     type="button"
-                                    variant="subtle"
-                                    color="brand"
                                     onClick={() => setIsEditing(true)}
                                     aria-label="Gegevens bewerken"
                                 >
@@ -212,7 +212,6 @@ export default function MemberProfileTab({
                                     </Button>
                                     <Button
                                         type="button"
-                                        variant="default"
                                         onClick={() => setIsEditing(false)}
                                     >
                                         Annuleren
@@ -230,6 +229,11 @@ export default function MemberProfileTab({
                                     icon={Phone}
                                     label="Telefoonnummer"
                                     value={member.phone_number || 'Geen'}
+                                />
+                                <InfoRow
+                                    icon={Gamepad2}
+                                    label="Minecraft username"
+                                    value={member.minecraft_username || 'Geen'}
                                 />
                                 <InfoRow
                                     icon={Clock}
@@ -259,7 +263,7 @@ export default function MemberProfileTab({
                     <Card p="xl" shadow="sm">
                         <Stack gap="lg">
                             <Group gap="md">
-                                <ThemeIcon size={48} radius="md" variant="light" color="accent">
+                                <ThemeIcon size="lg" color="accent">
                                     <Award size={22} />
                                 </ThemeIcon>
                                 <Box>
@@ -294,7 +298,7 @@ export default function MemberProfileTab({
                     <Card p="xl" shadow="sm">
                         <Stack gap="lg">
                             <Group gap="md">
-                                <ThemeIcon size={48} radius="md" variant="light" color="brand">
+                                <ThemeIcon size="lg">
                                     <Layers size={22} />
                                 </ThemeIcon>
                                 <Box>

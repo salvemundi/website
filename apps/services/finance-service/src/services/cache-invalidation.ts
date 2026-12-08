@@ -1,4 +1,4 @@
-import { safeConsoleError } from '../utils/logger.js';
+import { financeLogger, safeConsoleError } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -13,7 +13,31 @@ type InvalidationTask = z.infer<typeof InvalidationTaskSchema>;
 
 export class CacheInvalidationService {
     private static readonly QUEUE_KEY = 'cache_invalidation_queue';
+    private static readonly IDLE_POLL_MS = 10000;
     private static shouldStop = false;
+    private static wakeResolver: (() => void) | null = null;
+
+    private static wakeWorker() {
+        if (this.wakeResolver) {
+            const resolve = this.wakeResolver;
+            this.wakeResolver = null;
+            resolve();
+        }
+    }
+
+    private static waitForNextPoll(ms: number): Promise<void> {
+        return new Promise((resolve) => {
+            const finish = () => {
+                clearTimeout(timer);
+                if (this.wakeResolver === finish) {
+                    this.wakeResolver = null;
+                }
+                resolve();
+            };
+            const timer = setTimeout(finish, ms);
+            this.wakeResolver = finish;
+        });
+    }
 
     private static getConfig() {
         const nextAppUrl = process.env.NEXT_APP_INTERNAL_URL || 'http://v7-acc-frontend-1:3000';
@@ -31,11 +55,12 @@ export class CacheInvalidationService {
         };
 
         await redis.zadd(this.QUEUE_KEY, Date.now(), JSON.stringify(task));
-        safeConsoleError('[cache-invalidation.ts][queueInvalidation] ', `Queued task for user ${userId} in Sorted Set`);
+        this.wakeWorker();
+        financeLogger.logInfo(`[cache-invalidation.ts][queueInvalidation] Queued task for user ${userId} in Sorted Set`);
     }
 
     static async startWorker(redis: Redis) {
-        safeConsoleError('[cache-invalidation.ts][startWorker] ', 'Starting Retry Worker Loop...');
+        financeLogger.logInfo('[cache-invalidation.ts][startWorker] Starting Retry Worker Loop...');
 
         while (!this.shouldStop) {
             try {
@@ -43,7 +68,7 @@ export class CacheInvalidationService {
                 const taskStrings = await redis.zrangebyscore(this.QUEUE_KEY, 0, now);
 
                 if (taskStrings.length === 0) {
-                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    await this.waitForNextPoll(this.IDLE_POLL_MS);
                     continue;
                 }
 
@@ -106,6 +131,7 @@ export class CacheInvalidationService {
 
     static stopWorker() {
         this.shouldStop = true;
+        this.wakeWorker();
     }
 
     private static async processInvalidation(task: InvalidationTask) {

@@ -1,9 +1,13 @@
 import { z } from 'zod';
-import { selectEventsSchema, insertEventsSchema, selectEventSignupsSchema } from './db.zod.js';
-import { phoneNumberSchema } from './shared.zod.js';
-import { userBasicSchema } from './members.zod.js';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { events as eventsTable, event_signups as event_signupsTable } from '@salvemundi/db/schema';
+import { phoneNumberSchema } from './shared.zod';
+import { userBasicSchema } from './members.zod';
 
-export type EventSignup = z.infer<typeof selectEventSignupsSchema>;
+const selectEventsSchema = createSelectSchema(eventsTable);
+const insertEventsSchema = createInsertSchema(eventsTable);
+
+export type EventSignup = typeof event_signupsTable.$inferSelect;
 
 const phoneRegex = /(?:\+31|0)[1-9][0-9\s-]{7,12}/;
 const noPhoneMessage = "Om privacyredenen (AVG) mogen er geen telefoonnummers in de tekst staan.";
@@ -49,7 +53,7 @@ export const attendanceSchema = z.object({
     status: z.boolean(),
 });
 
-export const activityAdminSchema = insertEventsSchema.extend({
+export const activityBeheerSchema = insertEventsSchema.extend({
     name: z.string().min(1, 'Naam is verplicht'),
     description: z.string()
         .min(1, 'Beschrijving is verplicht')
@@ -116,7 +120,7 @@ export const activityAdminSchema = insertEventsSchema.extend({
     path: ["registration_deadline"]
 });
 
-export type ActivityAdmin = z.infer<typeof activityAdminSchema>;
+export type ActivityBeheer = z.infer<typeof activityBeheerSchema>;
 
 export const deleteSignupSchema = z.object({
     signupId: z.number(),

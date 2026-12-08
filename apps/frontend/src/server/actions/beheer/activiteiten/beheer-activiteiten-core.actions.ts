@@ -1,11 +1,11 @@
 'use server';
 
-import { enforceFeatureAccess } from '@/server/actions/beheer/beheer-utils.actions';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { getActivitySignupsInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import { safeConsoleError } from '@/server/utils/logger';
 
 export async function getActivitySignups(eventId: string) {
-    await enforceFeatureAccess('activiteiten');
+    await requireBeheerFeature('activiteiten');
 
     try {
         return await getActivitySignupsInternal(eventId);

@@ -3,12 +3,11 @@
 import {
     useState, useTransition, useMemo
 } from 'react';
-import Link from 'next/link';
 import {
-    Ticket, Plus, CheckCircle, Clock, ToggleLeft, ToggleRight, ChevronLeft
+    Ticket, Plus, CheckCircle, Clock, ToggleLeft, ToggleRight
 } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
-    ActionIcon,
     Badge,
     Button,
     Card,
@@ -29,7 +28,7 @@ import { getComputedCouponStatus } from '@/lib/coupons';
 import { createCoupon, deleteCoupon, toggleCouponActive } from '@/server/actions/beheer/coupons/beheer-coupons.actions';
 import CouponRow from './CouponRow';
 import CouponForm from './CouponForm';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface Props {
     initialCoupons?: Coupon[];
@@ -38,7 +37,7 @@ interface Props {
 export default function CouponManagementIsland({
     initialCoupons = []
 }: Props) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [coupons, setCoupons] = useState<Coupon[]>(initialCoupons);
     const [isAdding, setIsAdding] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
@@ -130,7 +129,7 @@ export default function CouponManagementIsland({
         setTogglingId(null);
     };
 
-    const adminStats = [
+    const beheerStats = [
         { label: 'Totaal', value: coupons.length, icon: Ticket },
         { label: 'Nu Actief', value: coupons.filter(c => getComputedCouponStatus(c).type === 'active').length, icon: CheckCircle },
         { label: 'Verlopen', value: coupons.filter(c => getComputedCouponStatus(c).type === 'expired').length, icon: Clock },
@@ -142,15 +141,7 @@ export default function CouponManagementIsland({
             <Stack gap="xl">
                 <Group justify="space-between" align="center" wrap="wrap" gap="md">
                     <Group gap="md" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            variant="default"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             Coupons Beheer
                         </Title>
@@ -181,8 +172,8 @@ export default function CouponManagementIsland({
                 </Modal>
 
                 <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
-                    {adminStats.map((stat) => (
-                        <Paper key={stat.label} withBorder p="md" radius="lg">
+                    {beheerStats.map((stat) => (
+                        <Paper key={stat.label} withBorder p="md">
                             <Group justify="space-between" align="center" wrap="nowrap">
                                 <Stack gap={2}>
                                     <Text size="xs" c="dimmed" fw={600}>
@@ -192,7 +183,7 @@ export default function CouponManagementIsland({
                                         {stat.value}
                                     </Text>
                                 </Stack>
-                                <ThemeIcon variant="light" color="brand" size="lg" radius="md">
+                                <ThemeIcon size="lg">
                                     <stat.icon size={18} />
                                 </ThemeIcon>
                             </Group>
@@ -203,7 +194,7 @@ export default function CouponManagementIsland({
                 <Stack gap="md">
                     <Group gap="sm">
                         <Title order={2} size="h4">Coupons</Title>
-                        <Badge color="success" variant="light">{validCoupons.length}</Badge>
+                        <Badge color="success">{validCoupons.length}</Badge>
                     </Group>
 
                     <Card withBorder padding={0} style={{ overflow: 'hidden' }}>
@@ -247,11 +238,9 @@ export default function CouponManagementIsland({
                     <Group>
                         <Button
                             type="button"
-                            variant="subtle"
-                            color="brand"
                             onClick={() => setShowExpired(!showExpired)}
                             leftSection={showExpired ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
-                            rightSection={<Badge variant="default" size="sm">{inactiveCoupons.length}</Badge>}
+                            rightSection={<Badge size="sm">{inactiveCoupons.length}</Badge>}
                         >
                             Verlopen Coupons
                         </Button>

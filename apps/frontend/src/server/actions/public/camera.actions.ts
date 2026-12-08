@@ -8,6 +8,7 @@ import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import {
     createCameraRequestSchema,
+    isActiveMember,
     type CameraCommitteeOption,
     type CameraEventOption,
     type CameraPhotographerOption,
@@ -23,6 +24,11 @@ import {
     getUserMailInfo,
     sendCameraMail,
 } from '@/server/utils/camera-mail';
+import {
+    getCameraPhotographersDb,
+    getCameraTeamMemberByUserIdDb,
+    getUserNamesByIdsDb,
+} from '@/server/queries/camera/beheer-camera.queries';
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -42,7 +48,7 @@ async function requireActiveMember() {
     if (!session?.user) {
         return { ok: false as const, error: 'Je moet ingelogd zijn om de camera aan te vragen.' };
     }
-    if (session.user.membership_status !== 'active') {
+    if (!isActiveMember(session.user)) {
         return { ok: false as const, error: 'De camera aanvragen is alleen voor actieve leden van Salve Mundi.' };
     }
     return { ok: true as const, userId: session.user.id };
@@ -57,9 +63,6 @@ async function limit(key: string, max: number): Promise<string | null> {
         return e instanceof Error && e.message === RATE_LIMIT_ERROR ? RATE_LIMIT_ERROR : GENERIC_ERROR;
     }
 }
-
-const fullName = (first?: string | null, last?: string | null) =>
-    `${first ?? ''} ${last ?? ''}`.trim() || 'Onbekend';
 
 type Period = CameraPeriod;
 
@@ -146,15 +149,7 @@ export async function getCameraPageData(): Promise<{
                 .select({ committee_id: schema.committee_members.committee_id })
                 .from(schema.committee_members)
                 .where(eq(schema.committee_members.user_id, member.userId)),
-            db
-                .select({
-                    id: schema.camera_photographers.id,
-                    first_name: schema.directus_users.first_name,
-                    last_name: schema.directus_users.last_name,
-                })
-                .from(schema.camera_photographers)
-                .leftJoin(schema.directus_users, eq(schema.camera_photographers.user_id, schema.directus_users.id))
-                .orderBy(asc(schema.directus_users.first_name)),
+            getCameraPhotographersDb(),
             db
                 .select()
                 .from(schema.camera_requests)
@@ -163,11 +158,14 @@ export async function getCameraPageData(): Promise<{
                 .limit(50),
         ]);
 
-        const photographers = photographerRows.map((p) => ({
+        const photographers: CameraPhotographerOption[] = photographerRows.map((p) => ({
             id: p.id,
-            name: fullName(p.first_name, p.last_name),
+            name: p.name,
         }));
-        const nameById = new Map(photographers.map((p) => [p.id, p.name]));
+        const photographerIds = requestRows.flatMap((r) =>
+            [r.proposed_photographer_user_id, r.assigned_photographer_user_id].filter((id): id is string => Boolean(id)),
+        );
+        const nameById = await getUserNamesByIdsDb(photographerIds);
 
         const usedCommitteeIds = new Set(eventRows.map((e) => e.committee_id));
 
@@ -197,11 +195,11 @@ export async function getCameraPageData(): Promise<{
                 end_time: hhmm(r.end_time),
                 status: r.status as CameraRequestStatus,
                 photo_status: r.photo_status as CameraPhotoStatus,
-                proposed_photographer_name: r.proposed_photographer_id
-                    ? (nameById.get(r.proposed_photographer_id) ?? null)
+                proposed_photographer_name: r.proposed_photographer_user_id
+                    ? (nameById.get(r.proposed_photographer_user_id) ?? null)
                     : null,
-                assigned_photographer_name: r.assigned_photographer_id
-                    ? (nameById.get(r.assigned_photographer_id) ?? null)
+                assigned_photographer_name: r.assigned_photographer_user_id
+                    ? (nameById.get(r.assigned_photographer_user_id) ?? null)
                     : null,
                 note_admin: r.note_admin,
             })),
@@ -241,13 +239,13 @@ async function notifyNewRequest(
             await sendCameraMail(requester.email, 'camera-request-received', { name: requester.name, ...common });
         }
         const photographers = await getCameraPhotographerRecipients();
-        const adminUrl = `${await getSiteUrl()}/beheer/camera`;
+        const beheerUrl = `${await getSiteUrl()}/beheer/camera`;
         await Promise.all(
             photographers.map((p) =>
                 sendCameraMail(p.email, 'camera-photographer-new-request', {
                     name: p.name,
                     requesterName: requester?.name ?? 'Een lid',
-                    adminUrl,
+                    beheerUrl,
                     ...common,
                 }),
             ),
@@ -277,15 +275,10 @@ export async function createCameraRequest(input: unknown): Promise<Result> {
 
     try {
         let photographerName: string | null = null;
-        if (data.proposed_photographer_id) {
-            const found = await db
-                .select({ id: schema.camera_photographers.id, first_name: schema.directus_users.first_name, last_name: schema.directus_users.last_name })
-                .from(schema.camera_photographers)
-                .leftJoin(schema.directus_users, eq(schema.camera_photographers.user_id, schema.directus_users.id))
-                .where(eq(schema.camera_photographers.id, data.proposed_photographer_id))
-                .limit(1);
-            if (found.length > 0) photographerName = fullName(found[0].first_name, found[0].last_name);
-            if (found.length === 0) return { success: false, error: 'Deze fotograaf is niet toegelaten.' };
+        if (data.proposed_photographer_user_id) {
+            const found = await getCameraTeamMemberByUserIdDb(data.proposed_photographer_user_id);
+            if (!found) return { success: false, error: 'Deze fotograaf is geen lid van het Camera-team.' };
+            photographerName = found.name;
         }
 
         let eventId: number | null = null;
@@ -298,11 +291,6 @@ export async function createCameraRequest(input: unknown): Promise<Result> {
             eventId = evRows.length > 0 ? evRows[0].id : null;
         }
 
-        const overlaps = await findOverlaps(data);
-        if (overlaps.some((r) => r.status === 'approved')) {
-            return { success: false, error: 'De camera is in deze periode al gereserveerd. Kies een andere periode.' };
-        }
-
         await db.insert(schema.camera_requests).values({
             requester_id: member.userId,
             event_id: eventId,
@@ -311,7 +299,7 @@ export async function createCameraRequest(input: unknown): Promise<Result> {
             start_time: data.start_time,
             end_date: data.end_date,
             end_time: data.end_time,
-            proposed_photographer_id: data.proposed_photographer_id,
+            proposed_photographer_user_id: data.proposed_photographer_user_id,
             note: data.note,
         });
 

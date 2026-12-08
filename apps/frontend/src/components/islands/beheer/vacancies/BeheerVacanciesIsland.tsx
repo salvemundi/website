@@ -1,20 +1,10 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import {
-    Plus,
-    Pencil,
-    Trash2,
-    Check,
-    X,
-    Mail,
-    ShieldCheck,
-    Clock,
-    Link2,
-    ChevronLeft,
-} from 'lucide-react';
+import { Plus, Pencil, Trash2, Check, X, Mail, ShieldCheck, Clock, Link2 } from 'lucide-react';
 import {
     ActionIcon,
     Badge,
@@ -31,16 +21,16 @@ import {
     Textarea,
     Title,
 } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import {
     deleteVacancyAction,
     approveSubmissionAction,
     rejectSubmissionAction,
     deleteSubmissionAction,
-} from '@/server/actions/vacancies/vacancies-admin.actions';
+} from '@/server/actions/vacancies/vacancies-beheer.actions';
 import type { VacancySubmissionDTO } from '@salvemundi/validations';
 
-interface AdminVacancyRow {
+interface BeheerVacancyRow {
     id: number;
     title: string;
     company: string;
@@ -49,8 +39,8 @@ interface AdminVacancyRow {
     published_at: string;
 }
 
-interface AdminVacanciesIslandProps {
-    vacancies: AdminVacancyRow[];
+interface BeheerVacanciesIslandProps {
+    vacancies: BeheerVacancyRow[];
     submissions: VacancySubmissionDTO[];
 }
 
@@ -71,9 +61,9 @@ function getSubmissionStatusMeta(status: string): { label: string; color?: strin
     }
 }
 
-export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVacanciesIslandProps) {
+export default function BeheerVacanciesIsland({ vacancies, submissions }: BeheerVacanciesIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [tab, setTab] = useState<Tab>('vacatures');
     const [isPending, startTransition] = useTransition();
     const [rejectTarget, setRejectTarget] = useState<VacancySubmissionDTO | null>(null);
@@ -145,19 +135,11 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
 
     return (
         <Box w="100%">
-            <Paper radius={0} shadow="xs" py="md">
+            <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md">
-                            <Button
-                                component={Link}
-                                href="/beheer"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer" />
                             <Title order={1} size="h3" c="brand">
                                 Bijbanenbank Beheer
                             </Title>
@@ -165,7 +147,6 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                         <Group gap="xs" wrap="wrap">
                             <Button
                                 type="button"
-                                variant="default"
                                 size="sm"
                                 leftSection={<Link2 size={16} />}
                                 onClick={() => {
@@ -191,7 +172,6 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                 <Tabs
                     value={tab}
                     onChange={(val) => setTab((val as Tab | null) ?? 'vacatures')}
-                    variant="pills"
                 >
                     <Tabs.List mb="lg">
                         <Tabs.Tab value="vacatures">
@@ -216,13 +196,12 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                                                 <Group gap="xs" mb={4}>
                                                     <Badge
                                                         color={vacancy.type === 'internship' ? 'brand' : 'success'}
-                                                        variant="filled"
                                                         size="xs"
                                                     >
                                                         {vacancy.type === 'internship' ? 'Stage' : 'Bijbaan'}
                                                     </Badge>
                                                     {!vacancy.is_visible && (
-                                                        <Badge variant="default" size="xs">
+                                                        <Badge size="xs">
                                                             Verborgen
                                                         </Badge>
                                                     )}
@@ -238,7 +217,6 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                                                 <ActionIcon
                                                     component={Link}
                                                     href={`/beheer/bijbanenbank/${vacancy.id}/bewerken`}
-                                                    variant="default"
                                                     size="lg"
                                                     title="Bewerken"
                                                     aria-label="Bewerken"
@@ -247,7 +225,6 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                                                 </ActionIcon>
                                                 <ActionIcon
                                                     type="button"
-                                                    variant="light"
                                                     color="error"
                                                     size="lg"
                                                     disabled={isPending}
@@ -282,7 +259,6 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                                                         <Group gap="xs" mb={4}>
                                                             <Badge
                                                                 color={submission.type === 'internship' ? 'brand' : 'success'}
-                                                                variant="filled"
                                                                 size="xs"
                                                             >
                                                                 {submission.type === 'internship' ? 'Stage' : 'Bijbaan'}
@@ -398,7 +374,6 @@ export default function AdminVacanciesIsland({ vacancies, submissions }: AdminVa
                     <Group justify="flex-end" gap="xs">
                         <Button
                             type="button"
-                            variant="default"
                             onClick={() => setRejectTarget(null)}
                         >
                             Annuleren

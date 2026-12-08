@@ -1,10 +1,10 @@
 import { Pool } from "pg";
-import { getRedis } from "@/server/auth/redis-client";
+import { getReadyRedis, markRedisUnavailable } from "@/server/auth/redis-client";
 import { getPermissions, type Committee } from "@/shared/lib/permissions";
 import { type AuthContext, type ExtendedSession } from "./types";
-import { extractHeadersSafely } from "./utils";
+import { extractHeadersSafely, extractSessionTokenFromHeaders } from "./utils";
 import { getImpersonatedUser } from "./impersonation";
-import { safeConsoleError } from '@/server/utils/logger';
+import { logWarn, safeConsoleError } from '@/server/utils/logger';
 
 type ReturnedSessionLike = {
     response?: unknown;
@@ -27,35 +27,14 @@ export async function beforeHandler(ctx: AuthContext) {
         const requestHeaders = extractHeadersSafely(ctx);
         if (!requestHeaders) return;
 
-        const authHeader = requestHeaders.get("authorization");
         const cookieHeader = requestHeaders.get("cookie");
-
-        let token: string | undefined = undefined;
-        if (authHeader) {
-            token = authHeader.split(" ")[1];
-        }
-        if (!token && cookieHeader) {
-            const parts = cookieHeader.split("better-auth.session-token=");
-            if (parts.length > 1) {
-                const part = parts[1];
-                if (part) {
-                    token = part.split(";")[0];
-                }
-            }
-        }
-        if (!token && cookieHeader) {
-            const parts = cookieHeader.split("better-auth.session_token=");
-            if (parts.length > 1) {
-                const part = parts[1];
-                if (part) {
-                    token = part.split(";")[0];
-                }
-            }
-        }
+        const token = extractSessionTokenFromHeaders(requestHeaders);
 
         if (!token || (cookieHeader && cookieHeader.includes("directus_impersonation_token="))) return;
 
-        const redis = await getRedis();
+        const redis = getReadyRedis();
+        if (!redis) return;
+
         const cached = await redis.get(`session:${token}`);
         if (cached) {
             let parsed: unknown;
@@ -63,7 +42,7 @@ export async function beforeHandler(ctx: AuthContext) {
                 parsed = JSON.parse(cached);
             } catch (error: unknown) {
                 const typedError = error instanceof Error ? error : new Error(String(error));
-                safeConsoleError('[handlers.ts][beforeHandler] ', `JSON Parse Error: ${typedError.message}`);
+                logWarn(`[handlers.ts][beforeHandler] JSON Parse Error: ${typedError.message}`);
                 return;
             }
 
@@ -77,7 +56,7 @@ export async function beforeHandler(ctx: AuthContext) {
         }
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
-        safeConsoleError('[handlers.ts][beforeHandler] ', `Critical Error: ${typedError.message}`);
+        markRedisUnavailable(typedError.message, '[handlers.ts][beforeHandler]');
         return;
     }
 }
@@ -130,6 +109,7 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
             id: schema.committees.id,
             name: schema.committees.name,
             azure_group_id: schema.committees.azure_group_id,
+            is_visible: schema.committees.is_visible,
             is_leader: schema.committee_members.is_leader
         })
         .from(schema.committee_members)
@@ -165,44 +145,23 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
                         id: sessionWithUser.user.id,
                         name: sessionWithUser.user.name || sessionWithUser.user.email,
                         email: sessionWithUser.user.email,
-                        isNormallyAdmin: canImpersonate
+                        canImpersonate
                     };
                     sessionWithUser.user = { ...targetUser, emailVerified: true, createdAt: new Date(), updatedAt: new Date() };
                 }
             }
 
-            let token: string | undefined = undefined;
-            const authHeader = requestHeaders.get("authorization");
-            if (authHeader) {
-                token = authHeader.split(" ")[1];
-            }
-            const cookieHeader = requestHeaders.get("cookie");
-            if (!token && cookieHeader) {
-                const parts = cookieHeader.split("better-auth.session-token=");
-                if (parts.length > 1) {
-                    const part = parts[1];
-                    if (part) {
-                        token = part.split(";")[0];
-                    }
-                }
-            }
-            if (!token && cookieHeader) {
-                const parts = cookieHeader.split("better-auth.session_token=");
-                if (parts.length > 1) {
-                    const part = parts[1];
-                    if (part) {
-                        token = part.split(";")[0];
-                    }
-                }
-            }
+            const token = extractSessionTokenFromHeaders(requestHeaders);
 
             if (token && !sessionWithUser.impersonatedBy) {
-                try {
-                    const redis = await getRedis();
-                    await redis.set(`session:${token}`, JSON.stringify(sessionWithUser), 'EX', 300);
-                } catch (error: unknown) {
-                    const typedError = error instanceof Error ? error : new Error(String(error));
-                    safeConsoleError('[handlers.ts][afterHandler] ', `Redis Cache Error: ${typedError.message}`);
+                const redis = getReadyRedis();
+                if (redis) {
+                    try {
+                        await redis.set(`session:${token}`, JSON.stringify(sessionWithUser), 'EX', 300);
+                    } catch (error: unknown) {
+                        const typedError = error instanceof Error ? error : new Error(String(error));
+                        markRedisUnavailable(typedError.message, '[handlers.ts][afterHandler]');
+                    }
                 }
             }
         }

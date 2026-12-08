@@ -1,6 +1,7 @@
 import { request } from 'node:http';
-import { describe, expect, it } from 'vitest';
-import { callTool, makeApp, page, rpc, sourceOf } from './helpers.js';
+import { describe, expect, it } from 'bun:test';
+import { fragmentStart } from '../src/tools/index.js';
+import { callTool, makeApp, page, rpc, sourceOf, token } from './helpers.js';
 
 type R = { pagina_id: string; titel: string; bron_url: string; gewijzigd: string; inhoud: string; sectie: { nummer: number } };
 const P = page();
@@ -123,12 +124,52 @@ describe('tools', () => {
     });
 });
 
+describe('kwaliteit van antwoorden', () => {
+    it('een treffer op een kop toont ook de tekst eronder', async () => {
+        const kop = page({ secties: [{ nummer: 1, titel: 'Begroting', tekst: 'Begroting\nElke commissie stuurt per semester een begroting.' }] });
+        const app = await makeApp(sourceOf([kop]));
+        const { data } = await callTool(app, 'zoek_in_bijbel', { query: 'begroting' });
+        const r = (data?.resultaten as { inhoud: string }[])[0]!;
+        expect(r.inhoud).toBe('Begroting\nElke commissie stuurt per semester een begroting.');
+    });
+    it('bij meerdere zoekwoorden begint het fragment bij de regel met de meeste woorden', async () => {
+        const lang = 'x'.repeat(480);
+        const p = page({ secties: [{ nummer: 1, titel: null, tekst: `a. Commissies\n${lang}\nvi. Een commissie heeft recht op 1 commissie uitje per schooljaar,\nhiervoor is 30 euro per commissielid beschikbaar gesteld.` }] });
+        const app = await makeApp(sourceOf([p]));
+        const r = ((await callTool(app, 'zoek_in_bijbel', { query: 'commissie uitje' })).data?.resultaten as { inhoud: string }[])[0]!;
+        expect(r.inhoud).toBe('vi. Een commissie heeft recht op 1 commissie uitje per schooljaar,\nhiervoor is 30 euro per commissielid beschikbaar gesteld.');
+    });
+    it('telt woorden die over twee regels lopen mee en begint niet midden in een zin', () => {
+        // "nuchter" en "rooster" staan pas samen als de volgende regel meetelt.
+        expect(fragmentStart(['Inleiding over nuchter zijn.', 'Er komt een nuchter', 'rooster per avond.'], ['nuchter', 'rooster'])).toBe(1);
+        // Regel 2 begint met een kleine letter (vervolg van een zin): één regel eerder beginnen.
+        expect(fragmentStart(['Artikel 5', '4. Het lid is geschorst. Een geschorst lid', 'heeft geen stemrecht.'], ['stemrecht'])).toBe(1);
+        // Lijstnummers met kleine letters ("vi.", "b.") zijn geen vervolg van een zin.
+        expect(fragmentStart(['Kop', 'vi. Een commissie heeft recht op een uitje.'], ['uitje'])).toBe(1);
+        expect(fragmentStart(['Kop', 'b. Alcohol en drugs'], ['alcohol'])).toBe(1);
+        // Eén zoekwoord: eerste regel met een treffer, zoals voorheen; geen treffer in de tekst: het begin.
+        expect(fragmentStart(['Begroting', 'Elke begroting.'], ['begroting'])).toBe(0);
+        expect(fragmentStart(['Alleen titel'], ['iets'])).toBe(0);
+    });
+    it('een pagina zonder leesbare tekst geeft een duidelijke melding met bronlink (niet "sectie bestaat niet")', async () => {
+        const leeg = page({ secties: [] });
+        const app = await makeApp(sourceOf([leeg]));
+        const { data } = await callTool(app, 'lees_bijbel_pagina', { pagina_id: leeg.id });
+        expect(data?.status).toBe('niet_gevonden');
+        expect(String(data?.melding)).toContain('geen leesbare tekst');
+        expect(data?.bron_url).toBe(leeg.url);
+        const app2 = await makeApp(sourceOf([P]));
+        const { data: d2 } = await callTool(app2, 'lees_bijbel_pagina', { pagina_id: P.id, sectie: 9 });
+        expect(String(d2?.melding)).toContain('1 t/m 2');
+    });
+});
+
 describe('limieten', () => {
     it('begrenst gelijktijdige verzoeken (503) en rate limit (429)', async () => {
         let release!: () => void;
         const gate = new Promise<void>((r) => (release = r));
         const slow = { ...sourceOf([P]), searchSet: async (m: number) => { await gate; return sourceOf([P]).searchSet(m); } };
-        const app = await makeApp(slow, { MCP_MAX_CONCURRENT: '1', MCP_RATE_LIMIT_PER_MINUTE: '3' });
+        const app = await makeApp(slow, { MCP_MAX_CONCURRENT: '1', MCP_RATE_LIMIT_PER_MINUTE: '3', MCP_QUEUE_WAIT_MS: '0' });
         await app.listen({ port: 0, host: '127.0.0.1' });
         const addr = app.server.address() as { port: number };
         const { token: mk } = await import('./helpers.js');
@@ -151,5 +192,101 @@ describe('limieten', () => {
         expect(await send()).toBe(429);
         await app.close();
     });
+
+    it('telt de rate limit per gebruiker, niet per IP (Claude/ChatGPT delen egress-IP\'s)', async () => {
+        const app = await makeApp(sourceOf([P]), { MCP_RATE_LIMIT_PER_MINUTE: '2' });
+        const a = await token({ oid: 'oid-a' });
+        const b = await token({ oid: 'oid-b' });
+        const status = async (tok: string) => (await rpc(app, 'tools/list', {}, { tok })).statusCode;
+        expect(await status(a)).toBe(200);
+        expect(await status(a)).toBe(200);
+        expect(await status(a)).toBe(429);
+        // Zelfde IP, andere gebruiker: eigen budget.
+        expect(await status(b)).toBe(200);
+        // Zonder geldig token geen 429 maar 401: de gebruikerslimiet hangt alleen aan gevalideerde tokens.
+        expect((await rpc(app, 'tools/list', {}, { tok: 'garbage' })).statusCode).toBe(401);
+    });
+
+    it('begrenst per IP met een ruime vangrail', async () => {
+        const app = await makeApp(sourceOf([P]), { MCP_IP_RATE_LIMIT_PER_MINUTE: '2', MCP_RATE_LIMIT_PER_MINUTE: '100' });
+        const a = await token({ oid: 'oid-a' });
+        const b = await token({ oid: 'oid-b' });
+        expect((await rpc(app, 'tools/list', {}, { tok: a })).statusCode).toBe(200);
+        expect((await rpc(app, 'tools/list', {}, { tok: b })).statusCode).toBe(200);
+        expect((await rpc(app, 'tools/list', {}, { tok: b })).statusCode).toBe(429);
+    });
+
+    it('lekt geen plek als de client afbreekt tijdens de tokencontrole (anders na N keer permanent 503)', async () => {
+        const { buildApp } = await import('../src/app.js');
+        const { createVerifier } = await import('../src/auth/jwt.js');
+        const { audienceOf, loadConfig } = await import('../src/config.js');
+        const { baseEnv, getKeys, token: mk } = await import('./helpers.js');
+        const cfg = loadConfig({ ...baseEnv, MCP_MAX_CONCURRENT: '1', MCP_QUEUE_WAIT_MS: '0' });
+        const { publicKey } = await getKeys();
+        const real = createVerifier({ tenantId: cfg.MCP_ENTRA_TENANT_ID, audience: audienceOf(cfg), requiredScope: cfg.MCP_REQUIRED_SCOPE, keyResolver: () => Promise.resolve(publicKey) });
+        const slow = { verify: async (t: string) => { await new Promise((r) => setTimeout(r, 150)); return real.verify(t); } };
+        const app = await buildApp({ config: cfg, verifier: slow, sourceFor: () => sourceOf([P]), logger: false });
+        await app.listen({ port: 0, host: '127.0.0.1' });
+        const { port } = app.server.address() as { port: number };
+        const tok = await mk();
+        const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
+        const opts = { port, host: '127.0.0.1', method: 'POST', path: '/mcp', headers: { host: 'mcp.acc.example.nl', 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${tok}` } };
+        for (let i = 0; i < 3; i++) {
+            const req = request(opts);
+            req.on('error', () => undefined);
+            req.end(body);
+            await new Promise((r) => setTimeout(r, 50));
+            req.destroy();
+        }
+        await new Promise((r) => setTimeout(r, 400));
+        const status = await new Promise<number>((resolve, reject) => {
+            const req = request(opts, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode ?? 0)); });
+            req.on('error', reject);
+            req.end(body);
+        });
+        expect(status).toBe(200);
+        await app.close();
+    });
+
+    it('begrenst gelijktijdige verzoeken per gebruiker; een andere gebruiker kan gewoon door', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        const slow = { ...sourceOf([P]), searchSet: async (m: number) => { await gate; return sourceOf([P]).searchSet(m); } };
+        const app = await makeApp(slow, { MCP_MAX_CONCURRENT_PER_USER: '1', MCP_QUEUE_WAIT_MS: '0' });
+        const a = await token({ oid: 'oid-a' });
+        const b = await token({ oid: 'oid-b' });
+        const first = callToolAs(app, a);
+        await new Promise((r) => setTimeout(r, 50));
+        expect((await rpc(app, 'tools/list', {}, { tok: a })).statusCode).toBe(503);
+        expect((await rpc(app, 'tools/list', {}, { tok: b })).statusCode).toBe(200);
+        release();
+        expect((await first).statusCode).toBe(200);
+        expect((await rpc(app, 'tools/list', {}, { tok: a })).statusCode).toBe(200);
+    });
 });
 
+describe('wachtrij', () => {
+    it('laat parallelle verzoeken boven de limiet wachten op een plek i.p.v. direct 503', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        const slow = { ...sourceOf([P]), searchSet: async (m: number) => { await gate; return sourceOf([P]).searchSet(m); } };
+        const app = await makeApp(slow, { MCP_MAX_CONCURRENT_PER_USER: '1', MCP_QUEUE_WAIT_MS: '2000' });
+        const tok = await token();
+        const first = callToolAs(app, tok);
+        const second = callToolAs(app, tok);
+        await new Promise((r) => setTimeout(r, 50));
+        release();
+        expect((await first).statusCode).toBe(200);
+        expect((await second).statusCode).toBe(200);
+    });
+    it('geeft na de wachttijd alsnog 503', async () => {
+        const app = await makeApp({ ...sourceOf([P]), searchSet: () => new Promise(() => undefined) }, { MCP_MAX_CONCURRENT_PER_USER: '1', MCP_QUEUE_WAIT_MS: '100' });
+        const tok = await token();
+        void callToolAs(app, tok);
+        await new Promise((r) => setTimeout(r, 20));
+        expect((await rpc(app, 'tools/list', {}, { tok })).statusCode).toBe(503);
+    });
+});
+
+const callToolAs = (app: Awaited<ReturnType<typeof makeApp>>, tok: string) =>
+    rpc(app, 'tools/call', { name: 'zoek_in_bijbel', arguments: { query: 'alcohol' } }, { tok });

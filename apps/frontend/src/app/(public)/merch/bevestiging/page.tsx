@@ -1,7 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { CheckCircle2, ChevronLeft, Clock, XCircle } from 'lucide-react';
-import { Button, Card, Center, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { Card, Center, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { getPreorderStatus, syncPreorderPaymentStatus } from '@/server/actions/public/webshop.actions';
 
@@ -18,22 +18,14 @@ function ErrorCard({ title, message }: { title: string; message: string }) {
         <Center mih="70vh">
             <Card w="100%" maw={440} padding="xl">
                 <Stack align="center" ta="center" gap="lg">
-                    <ThemeIcon size={64} radius="xl" variant="light" color="error">
+                    <ThemeIcon size="xl" color="error">
                         <XCircle size={32} />
                     </ThemeIcon>
                     <Title order={1} size="h2" c="brand">
                         {title}
                     </Title>
                     <Text c="dimmed">{message}</Text>
-                    <Button
-                        component={Link}
-                        href="/merch"
-                        variant="default"
-                        size="sm"
-                        leftSection={<ChevronLeft size={16} />}
-                    >
-                        Terug naar merch
-                    </Button>
+                    <BackButton href="/merch" label="Terug naar merch" />
                 </Stack>
             </Card>
         </Center>
@@ -118,9 +110,7 @@ export default async function WebshopBevestigingPage({ searchParams }: PageProps
                     <Stack gap="xl">
                         <Stack align="center" ta="center" gap="sm">
                             <ThemeIcon
-                                size={64}
-                                radius="xl"
-                                variant="light"
+                                size="xl"
                                 color={isCancelled ? 'error' : isCompleted ? 'success' : 'brand'}
                             >
                                 {isCancelled ? (
@@ -173,15 +163,7 @@ export default async function WebshopBevestigingPage({ searchParams }: PageProps
                         </Text>
 
                         <Center>
-                            <Button
-                                component={Link}
-                                href="/merch"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug naar merch
-                            </Button>
+                            <BackButton href="/merch" label="Terug naar merch" />
                         </Center>
                     </Stack>
                 </Card>

@@ -5,11 +5,10 @@ import { Stack } from '@mantine/core';
 import { downloadCSV } from '@/lib/utils/export';
 import { sendMembershipReminderAction } from '@/server/actions/beheer/leden/beheer-leden-membership.actions';
 import LedenFilters from './LedenFilters';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import LedenTable from './LedenTable';
-import { type BeheerMember } from '@salvemundi/validations';
+import { isActiveMember, type BeheerMember } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
-import { isMembershipActive } from '@/lib/leden/leden-utils';
 
 export type Member = BeheerMember;
 
@@ -36,7 +35,7 @@ const formatDate = (dateString: string | null | undefined) => {
 export default function LedenOverzichtIsland({
     initialMembers = [],
 }: LedenOverzichtIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending] = useTransition();
     const [searchQuery, setSearchQuery] = useState('');
     const [isSendingReminder, setIsSendingReminder] = useState(false);
@@ -46,7 +45,7 @@ export default function LedenOverzichtIsland({
 
     const filteredMembers = useMemo(() => {
         return members.filter((m) => {
-            const active = isMembershipActive(m);
+            const active = isActiveMember(m);
             const matchesTab = activeTab === 'active' ? active : !active;
 
             if (!searchQuery) return matchesTab;
@@ -91,7 +90,7 @@ export default function LedenOverzichtIsland({
             Naam: `${m.first_name} ${m.last_name}`,
             Email: m.email,
             'Lidmaatschap Tot': formatDate(m.membership_expiry),
-            Status: isMembershipActive(m) ? 'Actief' : 'Niet Actief',
+            Status: isActiveMember(m) ? 'Actief' : 'Niet Actief',
         }));
         downloadCSV(data, `Leden_${dateStr}.csv`);
     };
@@ -112,7 +111,7 @@ export default function LedenOverzichtIsland({
             <LedenTable
                 members={filteredMembers}
                 formatDate={formatDate}
-                isMembershipActive={isMembershipActive}
+                isMembershipActive={isActiveMember}
             />
         </Stack>
     );

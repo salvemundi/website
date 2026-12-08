@@ -3,13 +3,13 @@
 import { useState, useEffect, useTransition } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Divider, Group, InputWrapper, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Button, Divider, Group, InputWrapper, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { validateCouponAction, initiateMembershipPaymentAction } from '@/server/actions/profile/membership.actions';
 import { signupSchema, type SignupFormData } from '@salvemundi/validations/schema/membership.zod';
 import { calculateDiscountedPrice } from '@/shared/lib/price-utils';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface MembershipFormIslandProps {
     baseAmount: number;
@@ -26,7 +26,7 @@ const parseNlDate = (input: string): string | null => {
 };
 
 export default function MembershipFormIsland({ baseAmount }: MembershipFormIslandProps) {
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const [couponStatus, setCouponStatus] = useState<{ valid: boolean; message: string; discount?: number; type?: string } | null>(null);
 
@@ -89,7 +89,8 @@ export default function MembershipFormIsland({ baseAmount }: MembershipFormIslan
     const total = calculateDiscountedPrice(baseAmount, couponStatus);
 
     return (
-        <form
+        <Box
+            component="form"
             onSubmit={(e) => { void handleSubmit(onSubmit)(e); }}
             autoComplete="off"
             suppressHydrationWarning
@@ -197,7 +198,7 @@ export default function MembershipFormIsland({ baseAmount }: MembershipFormIslan
                         </Text>
                     )}
 
-                    <Paper p="lg" radius="lg" withBorder mt="md">
+                    <Paper p="lg" withBorder mt="md">
                         <Group justify="space-between" align="center">
                             <Text size="xl" fw={700} c="dimmed">
                                 Totaal:
@@ -213,6 +214,6 @@ export default function MembershipFormIsland({ baseAmount }: MembershipFormIslan
                     {isPending ? 'Verwerken...' : `Betalen en Inschrijven (€${total.toFixed(2).replace('.', ',')})`}
                 </Button>
             </Stack>
-        </form>
+        </Box>
     );
 }

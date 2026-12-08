@@ -1,384 +1,344 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, AlertTriangle, ClipboardList, Shield } from 'lucide-react';
+import { Badge, Stack, Tabs } from '@mantine/core';
+import type { AlertGroup, LogEnvironmentFilter, LogFilterInput, LoggingStats, PendingSignup, SystemLog } from '@salvemundi/validations';
 import {
-    Clock, Server, RefreshCw, Shield
-} from 'lucide-react';
-import { Button, Group, Paper, Stack, Switch, Tabs, Text } from '@mantine/core';
-import {
-    approveSignupAction,
-    rejectSignupAction,
-    updateAuditSettingsAction,
-    getSystemLogsAction,
-    getQueueStatusAction,
-    bulkApproveSignupsAction,
-    bulkRejectSignupsAction
+    getAlertGroupsAction,
+    getLogByIdAction,
+    getLogCorrelationsAction,
+    getLoggingOverviewAction,
+    getStructuredLogsAction,
 } from '@/server/actions/infrastructure/audit.actions';
-import { type PendingSignup, type QueueInfo, type SystemLog } from '@salvemundi/validations';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
+import AlertsTab from './audit/AlertsTab';
+import HealthAndQueuesTab from './audit/HealthAndQueuesTab';
+import LogDetailDrawer from './audit/LogDetailDrawer';
+import LoggingStatsHeader, { type OverviewRange } from './audit/LoggingStatsHeader';
+import LogsTab, { type LoadLogsResult } from './audit/LogsTab';
 
-import PendingTab from './audit/PendingTab';
-import LogsTab from './audit/LogsTab';
-import QueuesTab from './audit/QueuesTab';
+type TabId = 'alerts' | 'audit' | 'health' | 'telemetry';
+type LogsInput = SystemLog[] | { logs: SystemLog[]; total: number } | undefined;
 
+const LOGGING_PREFS_STORAGE_KEY = 'sm_beheer_logging_prefs_v1';
 
-interface QueueDataMap {
-    new_users?: QueueInfo;
-    sync_existing?: QueueInfo;
+interface StoredLoggingPrefs {
+    range?: unknown;
+    environment?: unknown;
+    activeTab?: unknown;
+}
+
+function isOverviewRange(value: unknown): value is OverviewRange {
+    return value === '24h' || value === '7d' || value === '14d' || value === '30d';
+}
+
+function isLogEnvironmentFilter(value: unknown): value is LogEnvironmentFilter {
+    return value === 'prod' || value === 'acc' || value === 'all';
+}
+
+function persistLoggingPrefs(next: {
+    range: OverviewRange;
+    environment: LogEnvironmentFilter;
+    activeTab: TabId;
+}): void {
+    try {
+        localStorage.setItem(LOGGING_PREFS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+        // Ignore storage/privacy mode errors
+    }
+}
+
+interface AuditLogIslandInitialData {
+    stats?: LoggingStats | null;
+    overview?: LoggingStats | null;
+    alerts?: { groups: AlertGroup[]; openCount: number };
+    alertGroups?: AlertGroup[];
+    openAlertsCount?: number;
+    auditLogs?: LogsInput;
+    auditTotal?: number;
+    healthLogs?: LogsInput;
+    healthTotal?: number;
+    telemetryLogs?: LogsInput;
+    telemetryTotal?: number;
+    signups?: PendingSignup[];
+    manualApproval?: boolean;
 }
 
 interface AuditLogIslandProps {
-    initialData: {
-        signups: PendingSignup[];
-        manualApproval: boolean;
-        adminLogs: SystemLog[];
-        adminLogsTotal: number;
-        systemLogs: SystemLog[];
-        systemLogsTotal: number;
-        idNameLookup: Record<string, string>;
-    };
+    initialData: AuditLogIslandInitialData;
+}
+
+function isTabId(value: string | null): value is TabId {
+    return value === 'alerts' || value === 'audit' || value === 'health' || value === 'telemetry';
+}
+
+function normalizeLogsSlice(
+    input: LogsInput,
+    fallbackTotal?: number,
+): { logs: SystemLog[]; total: number } {
+    if (Array.isArray(input)) {
+        return { logs: input, total: fallbackTotal ?? input.length };
+    }
+    if (input && Array.isArray(input.logs)) {
+        return { logs: input.logs, total: input.total };
+    }
+    return { logs: [], total: fallbackTotal ?? 0 };
 }
 
 export default function AuditLogIsland({ initialData }: AuditLogIslandProps) {
-    const { showToast } = useAdminToast();
-    const [activeTab, setActiveTab] = useState<'pending' | 'admin_logs' | 'system_logs' | 'queues'>('admin_logs');
-    
-    const [idNameLookup, setIdNameLookup] = useState<Record<string, string>>(initialData.idNameLookup);
+    const { showToast } = useBeheerToast();
+    const initialStats = initialData.stats ?? initialData.overview ?? null;
+    const initialAlertGroups = useMemo(
+        (): AlertGroup[] => initialData.alerts?.groups ?? initialData.alertGroups ?? [],
+        [initialData.alerts?.groups, initialData.alertGroups],
+    );
+    const initialOpenAlertsCount =
+        initialData.alerts?.openCount ??
+        initialData.openAlertsCount ??
+        initialStats?.openAlertsCount ??
+        initialAlertGroups.filter((g) => !g.acknowledgedAt && !g.resolvedAt).length;
+    const initialAudit = normalizeLogsSlice(initialData.auditLogs, initialData.auditTotal);
+    const initialHealth = normalizeLogsSlice(initialData.healthLogs, initialData.healthTotal);
+    const hasInitialTelemetry = initialData.telemetryLogs !== undefined;
+    const initialTelemetry = normalizeLogsSlice(initialData.telemetryLogs, initialData.telemetryTotal);
+    const initialSignups = initialData.signups ?? [];
+    const initialManualApproval = Boolean(initialData.manualApproval);
 
-    const [signups, setSignups] = useState<PendingSignup[]>(initialData.signups);
-    const [adminLogs, setAdminLogs] = useState<SystemLog[]>(initialData.adminLogs);
-    const [systemLogs, setSystemLogs] = useState<SystemLog[]>(initialData.systemLogs);
-    const [adminLogsTotalCount, setAdminLogsTotalCount] = useState(initialData.adminLogsTotal);
-    const [systemLogsTotalCount, setSystemLogsTotalCount] = useState(initialData.systemLogsTotal);
+    const [activeTab, setActiveTab] = useState<TabId>(initialOpenAlertsCount > 0 ? 'alerts' : 'audit');
+    const [range, setRange] = useState<OverviewRange>('14d');
+    const [environment, setEnvironment] = useState<LogEnvironmentFilter>('prod');
+    const [stats, setStats] = useState<LoggingStats | null>(initialStats);
+    const [alertGroups, setAlertGroups] = useState<AlertGroup[]>(initialAlertGroups);
+    const [openCount, setOpenCount] = useState<number>(initialOpenAlertsCount);
+    const [pendingCount, setPendingCount] = useState<number>(initialSignups.length);
+    const [selectedLog, setSelectedLog] = useState<SystemLog | null>(null);
+    const [correlations, setCorrelations] = useState<SystemLog[]>([]);
+    const [loadingCorrelations, setLoadingCorrelations] = useState<boolean>(false);
+    const didRestorePrefsRef = useRef(false);
 
-    const [queueData, setQueueData] = useState<QueueDataMap | null>(null);
-    const [isLoadingQueues, setIsLoadingQueues] = useState(false);
-    const [queueError, setQueueError] = useState<string | null>(null);
-    const [hasFetchedQueues, setHasFetchedQueues] = useState(false);
-
-    const fetchQueueData = async () => {
-        setIsLoadingQueues(true);
-        setQueueError(null);
-        try {
-            const res = await getQueueStatusAction();
-            if (res.success) {
-                setQueueData(res.data.queues);
-            } else {
-                setQueueData(null);
-                setQueueError(res.error || 'Wachtrij status niet beschikbaar');
-            }
-        } catch {
-            setQueueData(null);
-            setQueueError('Fout bij ophalen wachtrij status');
-        } finally {
-            setIsLoadingQueues(false);
-            setHasFetchedQueues(true);
+    const availableDomains = useMemo((): string[] => {
+        const set = new Set<string>();
+        for (const item of stats?.domainBreakdown ?? []) {
+            if (item.domain) set.add(item.domain);
         }
+        for (const group of alertGroups) {
+            if (group.domain) set.add(group.domain);
+        }
+        for (const log of initialAudit.logs) {
+            if (log.domain) set.add(log.domain);
+        }
+        for (const log of initialHealth.logs) {
+            if (log.domain) set.add(log.domain);
+        }
+        return Array.from(set);
+    }, [stats, alertGroups, initialAudit.logs, initialHealth.logs]);
+
+    const refreshStats = useCallback(async (
+        targetRange: OverviewRange = range,
+        targetEnv: LogEnvironmentFilter = environment
+    ): Promise<void> => {
+        const res = await getLoggingOverviewAction(targetRange, targetEnv);
+        if (res.success) setStats(res.data);
+    }, [range, environment]);
+
+    const handleRangeChange = async (nextRange: OverviewRange): Promise<void> => {
+        setRange(nextRange);
+        persistLoggingPrefs({ range: nextRange, environment, activeTab });
+        const res = await getLoggingOverviewAction(nextRange, environment);
+        if (res.success) setStats(res.data);
+        else showToast(res.error, 'error');
     };
 
-    const handleTabChange = (tabId: 'pending' | 'admin_logs' | 'system_logs' | 'queues') => {
-        setActiveTab(tabId);
-        if (tabId === 'queues' && !hasFetchedQueues && !isLoadingQueues) {
-            void fetchQueueData();
-        }
-    };
-
-    const [isProcessing, setIsProcessing] = useState<string | null>(null);
-    const [isBulkProcessing, setIsBulkProcessing] = useState<'approve' | 'reject' | null>(null);
-    const [manualApproval, setManualApproval] = useState(initialData.manualApproval);
-
-    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-    const [adminLogsLimit, setAdminLogsLimit] = useState(50);
-    const [systemLogsLimit, setSystemLogsLimit] = useState(50);
-    const [adminSearch, setAdminSearch] = useState('');
-    const [systemSearch, setSystemSearch] = useState('');
-
-    const refreshLogs = async () => {
-        const [adminLogsRes, systemLogsRes] = await Promise.all([
-            getSystemLogsAction(adminLogsLimit, 'admin', adminSearch),
-            getSystemLogsAction(systemLogsLimit, 'system', systemSearch)
+    const handleEnvironmentChange = async (nextEnv: LogEnvironmentFilter): Promise<void> => {
+        setEnvironment(nextEnv);
+        persistLoggingPrefs({ range, environment: nextEnv, activeTab });
+        const [overviewRes, alertsRes] = await Promise.all([
+            getLoggingOverviewAction(range, nextEnv),
+            getAlertGroupsAction({ environment: nextEnv, includeResolved: false }),
         ]);
-
-        if (adminLogsRes.success) {
-            setAdminLogs(adminLogsRes.data);
-            setAdminLogsTotalCount(adminLogsRes.totalCount);
-            setIdNameLookup(prev => ({ ...prev, ...(adminLogsRes.resolvedNames || {}) }));
-        }
-        if (systemLogsRes.success) {
-            setSystemLogs(systemLogsRes.data);
-            setSystemLogsTotalCount(systemLogsRes.totalCount);
-            setIdNameLookup(prev => ({ ...prev, ...(systemLogsRes.resolvedNames || {}) }));
+        if (overviewRes.success) setStats(overviewRes.data);
+        else showToast(overviewRes.error, 'error');
+        if (alertsRes.success) {
+            setAlertGroups(alertsRes.data.groups);
+            setOpenCount(alertsRes.data.openCount);
         }
     };
 
-    const loadMoreAdminLogs = async () => {
-        const newLimit = adminLogsLimit + 50;
-        setAdminLogsLimit(newLimit);
-        const res = await getSystemLogsAction(newLimit, 'admin', adminSearch);
-        if (res.success) {
-            setAdminLogs(res.data);
-            setAdminLogsTotalCount(res.totalCount);
-            setIdNameLookup(prev => ({ ...prev, ...(res.resolvedNames || {}) }));
-        }
+    const handleTabChange = (val: string | null): void => {
+        if (!isTabId(val)) return;
+        setActiveTab(val);
+        persistLoggingPrefs({ range, environment, activeTab: val });
     };
 
-    const loadMoreSystemLogs = async () => {
-        const newLimit = systemLogsLimit + 50;
-        setSystemLogsLimit(newLimit);
-        const res = await getSystemLogsAction(newLimit, 'system', systemSearch);
-        if (res.success) {
-            setSystemLogs(res.data);
-            setSystemLogsTotalCount(res.totalCount);
-            setIdNameLookup(prev => ({ ...prev, ...(res.resolvedNames || {}) }));
-        }
-    };
+    useEffect(() => {
+        if (didRestorePrefsRef.current) return;
+        didRestorePrefsRef.current = true;
 
-    const handleAdminSearch = async (query: string) => {
-        setAdminSearch(query);
-        const res = await getSystemLogsAction(adminLogsLimit, 'admin', query);
-        if (res.success) {
-            setAdminLogs(res.data);
-            setAdminLogsTotalCount(res.totalCount);
-            setIdNameLookup(prev => ({ ...prev, ...(res.resolvedNames || {}) }));
-        }
-    };
-
-    const handleSystemSearch = async (query: string) => {
-        setSystemSearch(query);
-        const res = await getSystemLogsAction(systemLogsLimit, 'system', query);
-        if (res.success) {
-            setSystemLogs(res.data);
-            setSystemLogsTotalCount(res.totalCount);
-            setIdNameLookup(prev => ({ ...prev, ...(res.resolvedNames || {}) }));
-        }
-    };
-
-    const filteredSignups = signups;
-
-    const handleApprove = async (id: string, type: string) => {
-        setIsProcessing(id);
         try {
-            const res = await approveSignupAction(id, type);
-            if (res.success) {
-                setSignups(prev => prev.filter(s => s.id !== id));
-                showToast(type === 'membership_renewal' ? 'Verlenging goedgekeurd' : 'Inschrijving goedgekeurd', 'success');
-                const adminLogsRes = await getSystemLogsAction(50, 'admin');
-                if (adminLogsRes.success) {
-                    setAdminLogs(adminLogsRes.data);
-                    setAdminLogsTotalCount(adminLogsRes.totalCount);
-                    setIdNameLookup(prev => ({ ...prev, ...(adminLogsRes.resolvedNames || {}) }));
-                }
-            } else {
-                showToast(res.error || 'Goedkeuren mislukt', 'error');
+            const raw = localStorage.getItem(LOGGING_PREFS_STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw) as StoredLoggingPrefs;
+            const restoredRange = isOverviewRange(parsed.range) ? parsed.range : '14d';
+            const restoredEnv = isLogEnvironmentFilter(parsed.environment) ? parsed.environment : 'prod';
+            const restoredTab = typeof parsed.activeTab === 'string' && isTabId(parsed.activeTab)
+                ? parsed.activeTab
+                : null;
+
+            if (restoredRange !== '14d') setRange(restoredRange);
+            if (restoredEnv !== 'prod') setEnvironment(restoredEnv);
+            if (restoredTab) setActiveTab(restoredTab);
+
+            if (restoredRange !== '14d' || restoredEnv !== 'prod') {
+                void Promise.all([
+                    getLoggingOverviewAction(restoredRange, restoredEnv),
+                    restoredEnv !== 'prod'
+                        ? getAlertGroupsAction({ environment: restoredEnv, includeResolved: false })
+                        : Promise.resolve(null),
+                ]).then(([overviewRes, alertsRes]) => {
+                    if (overviewRes.success) setStats(overviewRes.data);
+                    if (alertsRes && alertsRes.success) {
+                        setAlertGroups(alertsRes.data.groups);
+                        setOpenCount(alertsRes.data.openCount);
+                    }
+                });
             }
         } catch {
-            showToast('Er is een fout opgetreden', 'error');
-        } finally {
-            setIsProcessing(null);
+            // Ignore corrupt or blocked localStorage
         }
-    };
+    }, []);
 
-    const handleReject = async (id: string, type: string) => {
-        if (!confirm(`Weet je zeker dat je deze ${type === 'membership_renewal' ? 'verlenging' : 'inschrijving'} wilt afwijzen?`)) return;
-        setIsProcessing(id);
-        try {
-            const res = await rejectSignupAction(id, type);
-            if (res.success) {
-                setSignups(prev => prev.filter(s => s.id !== id));
-                showToast(type === 'membership_renewal' ? 'Verlenging afgewezen' : 'Inschrijving afgewezen', 'info');
-                const adminLogsRes = await getSystemLogsAction(50, 'admin');
-                if (adminLogsRes.success) {
-                    setAdminLogs(adminLogsRes.data);
-                    setAdminLogsTotalCount(adminLogsRes.totalCount);
-                    setIdNameLookup(prev => ({ ...prev, ...(adminLogsRes.resolvedNames || {}) }));
-                }
-            } else {
-                showToast(res.error || 'Afwijzen mislukt', 'error');
-            }
-        } catch {
-            showToast('Er is een fout opgetreden', 'error');
-        } finally {
-            setIsProcessing(null);
-        }
-    };
-
-    const handleBulkApprove = async () => {
-        if (selectedIds.size === 0) return;
-        setIsBulkProcessing('approve');
-        try {
-            const itemsToProcess = filteredSignups
-                .filter(s => selectedIds.has(s.id))
-                .map(s => ({ id: s.id, type: s.type }));
-
-            const res = await bulkApproveSignupsAction(itemsToProcess);
-            if (res.success) {
-                setSignups(prev => prev.filter(s => !selectedIds.has(s.id)));
-                setSelectedIds(new Set());
-                showToast(`${itemsToProcess.length} inschrijvingen goedgekeurd`, 'success');
-                await refreshLogs();
-            } else {
-                showToast(res.error || 'Bulk goedkeuren mislukt', 'error');
-            }
-        } catch {
-            showToast('Er is een fout opgetreden', 'error');
-        } finally {
-            setIsBulkProcessing(null);
-        }
-    };
-
-    const handleBulkReject = async () => {
-        if (selectedIds.size === 0) return;
-        if (!confirm(`Weet je zeker dat je ${selectedIds.size} inschrijvingen wilt afwijzen?`)) return;
-        setIsBulkProcessing('reject');
-        try {
-            const itemsToProcess = filteredSignups
-                .filter(s => selectedIds.has(s.id))
-                .map(s => ({ id: s.id, type: s.type }));
-
-            const res = await bulkRejectSignupsAction(itemsToProcess);
-            if (res.success) {
-                setSignups(prev => prev.filter(s => !selectedIds.has(s.id)));
-                setSelectedIds(new Set());
-                showToast(`${itemsToProcess.length} inschrijvingen afgewezen`, 'info');
-                await refreshLogs();
-            } else {
-                showToast(res.error || 'Bulk afwijzen mislukt', 'error');
-            }
-        } catch {
-            showToast('Er is een fout opgetreden', 'error');
-        } finally {
-            setIsBulkProcessing(null);
-        }
-    };
-
-    const toggleManualApproval = async () => {
-        const newValue = !manualApproval;
-        setManualApproval(newValue);
-        const res = await updateAuditSettingsAction(newValue);
+    const openLogDetails = async (log: SystemLog): Promise<void> => {
+        setSelectedLog(log);
+        setCorrelations([]);
+        setLoadingCorrelations(true);
+        const res = await getLogCorrelationsAction(log.id, log.fingerprint);
         if (res.success) {
-            showToast(`Automatische goedkeuring ${newValue ? 'uitgeschakeld' : 'ingeschakeld'}`, 'success');
-            await refreshLogs();
+            setCorrelations(res.data.filter((item) => item.id !== log.id));
         } else {
-            showToast(res.error || 'Fout bij bijwerken instellingen', 'error');
-            setManualApproval(!newValue);
+            showToast(res.error, 'error');
         }
+        setLoadingCorrelations(false);
     };
 
-    const toggleSelectAll = () => {
-        if (selectedIds.size === filteredSignups.length) {
-            setSelectedIds(new Set());
+    const closeLogDetails = (): void => {
+        setSelectedLog(null);
+        setCorrelations([]);
+        setLoadingCorrelations(false);
+    };
+
+    const openGroup = async (group: AlertGroup): Promise<void> => {
+        const res = await getLogByIdAction(group.sampleLogId);
+        if (res.success && res.data) {
+            await openLogDetails(res.data);
         } else {
-            setSelectedIds(new Set(filteredSignups.map(s => s.id)));
+            showToast('Kon details van deze melding niet laden', 'error');
         }
     };
 
-    const toggleSelectOne = (id: string) => {
-        const newSet = new Set(selectedIds);
-        if (newSet.has(id)) newSet.delete(id);
-        else newSet.add(id);
-        setSelectedIds(newSet);
-    };
+    const handleLoadLogs = useCallback((query: LogFilterInput): Promise<LoadLogsResult> => {
+        return getStructuredLogsAction({ ...query, environment });
+    }, [environment]);
 
-
+    const isDefaultProdEnv = environment === 'prod';
 
     return (
         <Stack gap="lg" w="100%">
-            <Group justify="space-between" align="center" wrap="wrap" gap="md">
-                <Tabs
-                    value={activeTab}
-                    onChange={(val) => {
-                        if (val === 'pending' || val === 'admin_logs' || val === 'system_logs' || val === 'queues') {
-                            handleTabChange(val);
-                        }
-                    }}
-                    variant="pills"
-                >
-                    <Tabs.List>
-                        <Tabs.Tab value="pending" leftSection={<Clock size={14} />}>Wachtrij</Tabs.Tab>
-                        <Tabs.Tab value="admin_logs" leftSection={<Shield size={14} />}>Commissie</Tabs.Tab>
-                        <Tabs.Tab value="system_logs" leftSection={<Server size={14} />}>Systeem</Tabs.Tab>
-                        <Tabs.Tab value="queues" leftSection={<RefreshCw size={14} />}>Wachtrijen</Tabs.Tab>
-                    </Tabs.List>
-                </Tabs>
+            <LoggingStatsHeader
+                stats={stats}
+                range={range}
+                onRangeChange={(nextRange): void => { void handleRangeChange(nextRange); }}
+                environment={environment}
+                onEnvironmentChange={(nextEnv): void => { void handleEnvironmentChange(nextEnv); }}
+            />
 
-                <Paper withBorder px="md" py="xs" radius="md">
-                    <Group gap="md" wrap="nowrap">
-                        <Group gap="xs" wrap="nowrap">
-                            <Text span c={manualApproval ? 'accent' : 'success'} lh={1}>
-                                <Shield size={14} />
-                            </Text>
-                            <Text size="xs" fw={600}>
-                                {manualApproval
-                                    ? 'Handmatige goedkeuring is ACTIEF. Alle aanmeldingen moeten worden goedgekeurd.'
-                                    : 'Automatische goedkeuring is ACTIEF. Aanmeldingen worden direct verwerkt.'}
-                            </Text>
-                        </Group>
-                        <Switch
-                            checked={manualApproval}
-                            onChange={() => { void toggleManualApproval(); }}
-                            color={manualApproval ? 'accent' : 'success'}
-                            aria-label="Toggle handmatige goedkeuring"
-                        />
-                    </Group>
-                </Paper>
-            </Group>
+            <Tabs value={activeTab} onChange={handleTabChange}>
+                <Tabs.List mb="md">
+                    <Tabs.Tab
+                        value="alerts"
+                        leftSection={<AlertTriangle size={14} />}
+                        rightSection={openCount > 0 ? <Badge size="xs" color="error">{openCount}</Badge> : null}
+                    >
+                        Alerts
+                    </Tabs.Tab>
+                    <Tabs.Tab value="audit" leftSection={<Shield size={14} />}>Audit</Tabs.Tab>
+                    <Tabs.Tab
+                        value="health"
+                        leftSection={<Activity size={14} />}
+                        rightSection={pendingCount > 0 ? <Badge size="xs" color="accent">{pendingCount}</Badge> : null}
+                    >
+                        {'Health & Wachtrijen'}
+                    </Tabs.Tab>
+                    <Tabs.Tab value="telemetry" leftSection={<ClipboardList size={14} />}>Alles / Telemetrie</Tabs.Tab>
+                </Tabs.List>
 
-            {activeTab === 'pending' && (
-                <PendingTab
-                    isProcessing={isProcessing}
-                    isBulkProcessing={isBulkProcessing}
-                    filteredSignups={filteredSignups}
-                    selectedIds={selectedIds}
-                    onToggleSelectAll={toggleSelectAll}
-                    onToggleSelectOne={toggleSelectOne}
-                    onApprove={(id, type) => { void handleApprove(id, type); }}
-                    onReject={(id, type) => { void handleReject(id, type); }}
-                    onBulkApprove={() => { void handleBulkApprove(); }}
-                    onBulkReject={() => { void handleBulkReject(); }}
-                    onRefresh={() => { void refreshLogs(); }}
-                />
-            )}
+                <Tabs.Panel value="alerts">
+                    <AlertsTab
+                        key={`alerts-${environment}`}
+                        environment={environment}
+                        initialGroups={alertGroups}
+                        initialOpenCount={openCount}
+                        availableDomains={availableDomains}
+                        onSelect={(group): void => { void openGroup(group); }}
+                        onChanged={(count): void => {
+                            setOpenCount(count);
+                            void refreshStats();
+                        }}
+                    />
+                </Tabs.Panel>
 
-            {activeTab === 'admin_logs' && (
-                <LogsTab
-                    logs={adminLogs}
-                    totalCount={adminLogsTotalCount}
-                    onRefresh={() => { void refreshLogs(); }}
-                    onLoadMore={() => { void loadMoreAdminLogs(); }}
-                    onSearch={(q) => { void handleAdminSearch(q); }}
-                    searchQuery={adminSearch}
-                    title="Commissie Acties"
-                    idNameLookup={idNameLookup}
-                />
-            )}
+                <Tabs.Panel value="audit">
+                    <LogsTab
+                        key={`audit-${environment}`}
+                        title="Beheeracties"
+                        stream="audit"
+                        initialLogs={isDefaultProdEnv ? initialAudit.logs : undefined}
+                        initialTotal={isDefaultProdEnv ? initialAudit.total : 0}
+                        availableDomains={availableDomains}
+                        onSelect={(log): void => { void openLogDetails(log); }}
+                        onLoadLogs={handleLoadLogs}
+                    />
+                </Tabs.Panel>
 
-            {activeTab === 'system_logs' && (
-                <LogsTab
-                    logs={systemLogs}
-                    totalCount={systemLogsTotalCount}
-                    onRefresh={() => { void refreshLogs(); }}
-                    onLoadMore={() => { void loadMoreSystemLogs(); }}
-                    onSearch={(q) => { void handleSystemSearch(q); }}
-                    searchQuery={systemSearch}
-                    title="Systeem Events"
-                    idNameLookup={idNameLookup}
-                    actions={
-                        <Button component={Link} href="/beheer/sync" variant="light" color="accent" size="xs">
-                            Sync Beheren
-                        </Button>
-                    }
-                />
-            )}
+                <Tabs.Panel value="health">
+                    <HealthAndQueuesTab
+                        key={`health-${environment}`}
+                        stats={stats}
+                        initialSignups={initialSignups}
+                        manualApproval={initialManualApproval}
+                        initialHealthLogs={isDefaultProdEnv ? initialHealth.logs : undefined}
+                        initialHealthTotal={isDefaultProdEnv ? initialHealth.total : 0}
+                        availableDomains={availableDomains}
+                        onSelectLog={(log): void => { void openLogDetails(log); }}
+                        onLoadLogs={handleLoadLogs}
+                        onPendingChanged={(count): void => {
+                            setPendingCount(count);
+                            void refreshStats();
+                        }}
+                    />
+                </Tabs.Panel>
 
-            {activeTab === 'queues' && (
-                <QueuesTab
-                    queueData={queueData}
-                    isLoading={isLoadingQueues}
-                    error={queueError}
-                    onRefresh={() => { void fetchQueueData(); }}
-                />
-            )}
+                <Tabs.Panel value="telemetry">
+                    <LogsTab
+                        key={`telemetry-${environment}`}
+                        title="Alle gebeurtenissen"
+                        initialLogs={isDefaultProdEnv && hasInitialTelemetry ? initialTelemetry.logs : undefined}
+                        initialTotal={isDefaultProdEnv && hasInitialTelemetry ? initialTelemetry.total : 0}
+                        availableDomains={availableDomains}
+                        onSelect={(log): void => { void openLogDetails(log); }}
+                        onLoadLogs={handleLoadLogs}
+                        showStreamBadge
+                    />
+                </Tabs.Panel>
+            </Tabs>
+
+            <LogDetailDrawer
+                opened={selectedLog !== null}
+                log={selectedLog}
+                correlations={correlations}
+                loadingCorrelations={loadingCorrelations}
+                onClose={closeLogDetails}
+            />
         </Stack>
     );
 }

@@ -1,7 +1,7 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { CheckCircle2, ChevronLeft, XCircle } from 'lucide-react';
-import { Button, Card, Center, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { CheckCircle2, XCircle } from 'lucide-react';
+import { Card, Center, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PaymentStatusIsland from '@/components/islands/activiteiten/PaymentStatusIsland';
 import { getPaymentStatusAction } from '@/server/actions/events/reis/reis-payment.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
@@ -25,7 +25,7 @@ export default async function TripConfirmationPage({ searchParams }: PageProps) 
                     <Center mih="70vh">
                         <Card w="100%" padding="xl">
                             <Stack align="center" ta="center" gap="md">
-                                <ThemeIcon size={64} radius="xl" variant="light" color="error">
+                                <ThemeIcon size="xl" color="error">
                                     <XCircle size={32} />
                                 </ThemeIcon>
                                 <Title order={1} size="h2" c="brand">
@@ -34,15 +34,7 @@ export default async function TripConfirmationPage({ searchParams }: PageProps) 
                                 <Text c="dimmed">
                                     We kunnen de status van je betaling niet verifiëren zonder een geldige transactie- of token-ID.
                                 </Text>
-                                <Button
-                                    component={Link}
-                                    href="/reis"
-                                    variant="default"
-                                    size="sm"
-                                    leftSection={<ChevronLeft size={16} />}
-                                >
-                                    Terug naar Reizen
-                                </Button>
+                                <BackButton href="/reis" label="Terug naar Reizen" />
                             </Stack>
                         </Card>
                     </Center>
@@ -63,7 +55,7 @@ export default async function TripConfirmationPage({ searchParams }: PageProps) 
                     {isPaid ? (
                         <Card w="100%" padding="xl">
                             <Stack align="center" ta="center" gap="lg">
-                                <ThemeIcon size={80} radius="xl" variant="light" color="success">
+                                <ThemeIcon size="xl" color="success">
                                     <CheckCircle2 size={44} />
                                 </ThemeIcon>
                                 <Title order={2} c="brand">
@@ -72,15 +64,7 @@ export default async function TripConfirmationPage({ searchParams }: PageProps) 
                                 <Text c="dimmed" maw={380}>
                                     Je betaling is succesvol verwerkt. Je ontvangt binnen enkele minuten een bevestiging in je e-mail.
                                 </Text>
-                                <Button
-                                    component={Link}
-                                    href="/reis"
-                                    variant="default"
-                                    size="md"
-                                    leftSection={<ChevronLeft size={16} />}
-                                >
-                                    Terug naar Reizen
-                                </Button>
+                                <BackButton href="/reis" size="md" label="Terug naar Reizen" />
                             </Stack>
                         </Card>
                     ) : (

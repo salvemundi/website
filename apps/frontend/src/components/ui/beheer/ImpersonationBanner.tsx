@@ -7,11 +7,11 @@ import { clearImpersonateToken } from '@/server/actions/beheer/impersonation/beh
 
 interface Props {
     targetName: string;
-    adminName: string;
+    impersonatorName: string;
     committees: string[];
 }
 
-export default function ImpersonationBanner({ targetName, adminName, committees }: Props) {
+export default function ImpersonationBanner({ targetName, impersonatorName, committees }: Props) {
     const [isPending, startTransition] = useTransition();
 
     const handleStop = () => {
@@ -41,15 +41,13 @@ export default function ImpersonationBanner({ targetName, adminName, committees 
                             </Text>
                             <Badge
                                 color="darkBase"
-                                variant="filled"
                                 size="md"
-                                radius="sm"
                                 leftSection={<User size={12} />}
                             >
                                 {targetName}
                             </Badge>
                             <Text size="sm" fs="italic" visibleFrom="lg">
-                                (Geïmiteerd door {adminName})
+                                (Geïmiteerd door {impersonatorName})
                             </Text>
                             {committees.length > 0 && (
                                 <Text size="sm" truncate="end" visibleFrom="md">
@@ -62,8 +60,6 @@ export default function ImpersonationBanner({ targetName, adminName, committees 
                     <Button
                         type="button"
                         size="xs"
-                        variant="white"
-                        color="darkBase"
                         onClick={handleStop}
                         loading={isPending}
                         leftSection={<X size={12} />}
@@ -73,13 +69,6 @@ export default function ImpersonationBanner({ targetName, adminName, committees 
                     </Button>
                 </Group>
             </Container>
-
-            {/* Standardize the height variable for layout header offsets */}
-            <style jsx global>{`
-                :root {
-                    --impersonation-banner-height: 40px;
-                }
-            `}</style>
         </Box>
     );
 }

@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Button, Card, Container, Group, Stack, Text, Title } from '@mantine/core';
 import { useAuth } from '@/features/auth/providers/auth-provider';
+import { isActiveMember } from '@salvemundi/validations';
 import type { EnrichedUser } from '@/types/auth';
 
 interface JoinSectionIslandProps {
@@ -13,12 +14,12 @@ interface JoinSectionIslandProps {
 export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
     serverUser = null
 }) => {
-    const { user: clientUser } = useAuth();
-    const user = clientUser ?? serverUser;
+    const { user: clientUser, isPending } = useAuth();
+    const user = isPending ? serverUser : clientUser;
 
-    if (user?.membership_status === 'active') return null;
+    if (isActiveMember(user)) return null;
 
-    const isRenewal = !!user && !!user.membership_expiry && user.membership_status !== 'active';
+    const isRenewal = !!user && !!user.membership_expiry && !isActiveMember(user);
 
     const title = isRenewal ? 'Lidmaatschap verlopen?' : 'Klaar om lid te worden?';
     const buttonText = isRenewal ? 'Verlengen' : 'Word nu lid';
@@ -28,19 +29,19 @@ export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
 
     return (
         <Container component="section" size="md">
-            <Card padding="xl">
+            <Card p={{ base: 'md', sm: 'xl' }}>
                 <Stack align="center" gap="lg">
                     <Title order={2} ta="center" fz={{ base: '1.75rem', md: '2.5rem' }}>
                         {title}
                     </Title>
-                    <Text size="lg" c="dimmed" ta="center" maw={600}>
+                    <Text fz={{ base: 'md', sm: 'lg' }} c="dimmed" ta="center" maw={600}>
                         {description}
                     </Text>
-                    <Group justify="center" gap="md">
+                    <Group justify="center" gap="md" wrap="wrap">
                         <Button component={Link} href="/lidmaatschap" size="lg">
                             {buttonText}
                         </Button>
-                        <Button component={Link} href="/contact" variant="default" size="lg">
+                        <Button component={Link} href="/contact" size="lg">
                             Neem contact op
                         </Button>
                     </Group>

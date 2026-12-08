@@ -1,7 +1,6 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Center, Container, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Center, Container, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import ReisActivitiesIsland from '@/components/islands/beheer/reis/ReisActivitiesIsland';
 import type { Signup } from '@/components/islands/beheer/reis/ReisActivitySignupsModal';
 import { getTrips, getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
@@ -50,22 +49,14 @@ export default async function ReisActiviteitenPage({ searchParams }: PageProps) 
                 <Stack gap="lg">
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md" wrap="wrap">
-                            <Button
-                                component={Link}
-                                href="/beheer/reis"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer/reis" />
                             <Title order={1} size="h2" c="brand">
                                 Reis Activiteiten
                             </Title>
                         </Group>
                     </Group>
 
-                    <Paper withBorder p="xl" radius="lg">
+                    <Paper withBorder p="xl">
                         <Center py="xl">
                             <Text fw={700} c="dimmed">
                                 Geen reizen gevonden.

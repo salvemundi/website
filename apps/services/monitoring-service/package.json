@@ -4,17 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc",
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
     "lint": "eslint src",
-    "provision": "node dist/index.js"
+    "provision": "bun src/index.ts"
   },
   "dependencies": {
     "socket.io-client": "^4.8.1",
-    "zod": "^4.6.6"
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
-    "typescript": "6.0.3"
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
   }
 }

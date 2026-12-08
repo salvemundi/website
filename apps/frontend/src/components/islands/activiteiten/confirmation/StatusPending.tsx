@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { RefreshCw, CreditCard } from 'lucide-react';
 import { Button, Group, Loader, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { type SignupData } from '../ConfirmationIsland';
 
 interface StatusPendingProps {
@@ -14,7 +14,7 @@ interface StatusPendingProps {
 
 export default function StatusPending({ signupData, initialId, isLoggedIn }: StatusPendingProps) {
     const isTimeout = signupData?.errorType === 'timeout';
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const handleRetry = async () => {
         try {
@@ -37,8 +37,8 @@ export default function StatusPending({ signupData, initialId, isLoggedIn }: Sta
 
     return (
         <Stack align="center" gap="xl" py="xl" ta="center">
-            <ThemeIcon size={96} radius="xl" variant="light" color="accent">
-                {isTimeout ? <RefreshCw size={44} /> : <Loader size="lg" color="accent" />}
+            <ThemeIcon size="xl" color="accent">
+                {isTimeout ? <RefreshCw size={44} /> : <Loader size="lg" />}
             </ThemeIcon>
 
             <Stack gap="xs" align="center">
@@ -55,7 +55,6 @@ export default function StatusPending({ signupData, initialId, isLoggedIn }: Sta
             <Group justify="center" gap="md" wrap="wrap">
                 <Button
                     type="button"
-                    variant="default"
                     size="lg"
                     onClick={() => window.location.reload()}
                     leftSection={<RefreshCw size={16} />}
@@ -74,7 +73,6 @@ export default function StatusPending({ signupData, initialId, isLoggedIn }: Sta
                     <Button
                         component={Link}
                         href="/profiel/tickets"
-                        variant="default"
                         size="lg"
                     >
                         Mijn tickets

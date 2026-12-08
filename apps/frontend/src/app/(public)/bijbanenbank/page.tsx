@@ -1,6 +1,5 @@
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
+import { Container, Group, Stack, Text, Title } from '@mantine/core';
 import type { VacancyDTO } from '@salvemundi/validations';
 import { getVacancies } from '@/server/actions/vacancies/vacancies-public.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
@@ -44,15 +43,7 @@ export default async function BijbanenbankPage() {
         <Container size="xl" py="xl">
             <Stack gap="xl">
                 <Group>
-                    <Button
-                        component={Link}
-                        href={isLoggedIn ? '/profiel' : '/'}
-                        variant="default"
-                        size="sm"
-                        leftSection={<ChevronLeft size={16} />}
-                    >
-                        Terug
-                    </Button>
+                    <BackButton href={isLoggedIn ? '/profiel' : '/'} />
                 </Group>
 
                 <Stack gap="xs">

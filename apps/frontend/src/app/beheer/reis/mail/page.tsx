@@ -1,9 +1,10 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import ReisMailIsland from '@/components/islands/beheer/reis/ReisMailIsland';
 import { notFound } from 'next/navigation';
 import { type Trip, type TripSignup } from '@salvemundi/validations';
 import Link from '@/components/ui/Link';
-import { ChevronLeft, Ticket } from 'lucide-react';
+import { Ticket } from 'lucide-react';
 import { Button, Center, Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { getTripsForMail, getTripSignupsForMail } from '@/server/queries/reis/beheer-reis.queries';
 
@@ -28,22 +29,14 @@ export default async function ReisMailPage({ searchParams }: PageProps) {
                 <Stack gap="lg">
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md" wrap="wrap">
-                            <Button
-                                component={Link}
-                                href="/beheer/reis"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer/reis" />
                             <Title order={1} size="h2" c="brand">
                                 Reis Mail
                             </Title>
                         </Group>
                     </Group>
 
-                    <Paper withBorder p="xl" radius="lg">
+                    <Paper withBorder p="xl">
                         <Center py="xl">
                             <Text fw={700} c="dimmed" fs="italic">
                                 Geen reizen gevonden.
@@ -73,15 +66,7 @@ export default async function ReisMailPage({ searchParams }: PageProps) {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer/reis"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/reis" />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
                                 Reis Mail — {activeTrip.name}
@@ -93,7 +78,7 @@ export default async function ReisMailPage({ searchParams }: PageProps) {
                     </Group>
 
                     <Group gap="md" wrap="wrap">
-                        <Paper withBorder px="md" py="xs" radius="lg" visibleFrom="md">
+                        <Paper withBorder px="md" py="xs" visibleFrom="md">
                             <Group gap="md" wrap="nowrap">
                                 <Stack gap={2} align="center" px={4}>
                                     <Text size="xs" c="dimmed" fw={600} lh={1}>Bevestigde Reizigers</Text>
@@ -109,7 +94,6 @@ export default async function ReisMailPage({ searchParams }: PageProps) {
                         <Button
                             component={Link}
                             href={`/beheer/reis?tripId=${activeTripId}`}
-                            variant="default"
                             size="sm"
                             leftSection={<Ticket size={14} />}
                         >

@@ -6,8 +6,8 @@ import {
     Settings,
     AlertCircle,
     RefreshCw,
-    ChevronLeft,
 } from 'lucide-react';
+import BackButton from '@/components/ui/BackButton';
 import {
     ActionIcon,
     Alert,
@@ -21,7 +21,7 @@ import {
     Title,
 } from '@mantine/core';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -54,7 +54,7 @@ export default function KroegentochtManagementIsland({
     initialSignups = []
 }: KroegentochtManagementIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const events = initialEvents;
     const [selectedEvent, setSelectedEvent] = useState<PubCrawlEvent | null>(
         selectPubCrawlEvent(initialEvents)
@@ -134,7 +134,11 @@ export default function KroegentochtManagementIsland({
         if (!confirm('Weet je zeker dat je deze inschrijving wilt verwijderen?')) return;
 
         try {
-            await deletePubCrawlSignup(Number(id), Number(selectedEvent.id));
+            const res = await deletePubCrawlSignup(Number(id), Number(selectedEvent.id));
+            if (!res.success) {
+                showToast(res.error || 'Fout bij verwijderen', 'error');
+                return;
+            }
             setSignups(prev => prev.filter(s => s.id !== id));
             showToast('Inschrijving succesvol verwijderd', 'success');
         } catch (error) {
@@ -145,7 +149,11 @@ export default function KroegentochtManagementIsland({
 
     const handleUpdateGroup = async (signupId: number, newGroupName: string | null) => {
         try {
-            await updatePubCrawlSignup(signupId, Number(selectedEvent?.id), { group_name: newGroupName });
+            const res = await updatePubCrawlSignup(signupId, Number(selectedEvent?.id), { group_name: newGroupName });
+            if (!res.success) {
+                showToast(res.error || 'Fout bij bijwerken groep', 'error');
+                return;
+            }
             setSignups(prev => prev.map(s => s.id === signupId ? { ...s, group_name: newGroupName } : s));
             showToast('Groep succesvol bijgewerkt', 'success');
         } catch (error) {
@@ -158,15 +166,7 @@ export default function KroegentochtManagementIsland({
             <Stack gap="xl">
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
                     <Group gap="md" align="center">
-                        <ActionIcon
-                            component={Link}
-                            href="/beheer"
-                            variant="default"
-                            size="lg"
-                            aria-label="Terug"
-                        >
-                            <ChevronLeft size={18} />
-                        </ActionIcon>
+                        <BackButton href="/beheer" />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
                                 Kroegentocht
@@ -188,7 +188,6 @@ export default function KroegentochtManagementIsland({
                             <Button
                                 component={Link}
                                 href={`/beheer/kroegentocht/bewerk/${selectedEvent.id}`}
-                                variant="default"
                                 leftSection={<Settings size={16} />}
                                 title="Event Details"
                             >
@@ -198,14 +197,13 @@ export default function KroegentochtManagementIsland({
 
                         <ActionIcon
                             type="button"
-                            variant="default"
                             size="lg"
                             onClick={handleRefresh}
                             disabled={isPending}
                             aria-label="Vernieuwen"
                             title="Vernieuwen"
                         >
-                            <RefreshCw size={16} className={isPending ? 'animate-spin' : undefined} />
+                            <RefreshCw size={16} style={{ animation: isPending ? 'spin 1s linear infinite' : undefined }} />
                         </ActionIcon>
 
                         <BeheerVisibilityToggle
@@ -217,7 +215,6 @@ export default function KroegentochtManagementIsland({
                         <Button
                             component={Link}
                             href="/beheer/kroegentocht/nieuw"
-                            color="accent"
                             leftSection={<Plus size={16} />}
                         >
                             Nieuw Event
@@ -231,7 +228,6 @@ export default function KroegentochtManagementIsland({
                             <Text size="sm" fw={600}>{error}</Text>
                             <Button
                                 type="button"
-                                variant="subtle"
                                 color="error"
                                 size="xs"
                                 onClick={handleRefresh}

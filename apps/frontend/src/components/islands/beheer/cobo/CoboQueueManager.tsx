@@ -45,8 +45,8 @@ export default function CoboQueueManager({
     const handleSubTabChange = (tab: TabType) => {
         setActiveTab(tab);
         try {
-            document.cookie = `cobo_admin_queue_subtab=${tab}; path=/; max-age=31536000; SameSite=Lax`;
-            localStorage.setItem('sm_admin_cobo_queue_subtab', tab);
+            document.cookie = `cobo_beheer_queue_subtab=${tab}; path=/; max-age=31536000; SameSite=Lax`;
+            localStorage.setItem('sm_beheer_cobo_queue_subtab', tab);
         } catch {
         }
     };

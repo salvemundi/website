@@ -7,8 +7,8 @@
     "strict": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["node"],
-    "outDir": "dist",
-    "declaration": true},
-  "include": ["src/**/*", "drizzle/**/*"]
+    "types": ["node", "bun"],
+    "noEmit": true
+  },
+  "include": ["src/**/*", "drizzle/**/*", "test/**/*"]
 }

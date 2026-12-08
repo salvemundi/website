@@ -1,4 +1,4 @@
-import type { VacancyAdminForm, VacancyDTO, VacancySubmissionDTO, VacancyType } from '@salvemundi/validations';
+import type { VacancyBeheerForm, VacancyDTO, VacancySubmissionDTO, VacancyType } from '@salvemundi/validations';
 
 export type { VacancyDTO, VacancySubmissionDTO, VacancyType };
 
@@ -56,7 +56,7 @@ export interface VacancySubmissionSourceRow {
     vacancy_submission_direction_links: readonly VacancyDirectionLinkRecord[];
 }
 
-export interface AdminVacancyListItemDTO {
+export interface BeheerVacancyListItemDTO {
     id: number;
     title: string | null;
     company: string | null;
@@ -65,12 +65,12 @@ export interface AdminVacancyListItemDTO {
     published_at: string | null;
 }
 
-export interface AdminVacancyDetailDTO {
+export interface BeheerVacancyDetailDTO {
     id: number;
     title: string;
     company: string;
     description: string;
-    type: VacancyAdminForm['type'];
+    type: VacancyBeheerForm['type'];
     contact_email: string;
     contact_phone: string;
     contact_website: string;
@@ -133,14 +133,14 @@ export function toVacancyDTO(row: VacancySourceRow): VacancyDTO {
     };
 }
 
-export function toAdminVacancyListItemDTO(row: {
+export function toBeheerVacancyListItemDTO(row: {
     id: number;
     title: string | null;
     company: string | null;
     type: string | null;
     is_visible: boolean | null;
     published_at: string | null;
-}): AdminVacancyListItemDTO {
+}): BeheerVacancyListItemDTO {
     return {
         id: row.id,
         title: row.title,
@@ -151,7 +151,7 @@ export function toAdminVacancyListItemDTO(row: {
     };
 }
 
-export function toAdminVacancyDetailDTO(row: VacancySourceRow): AdminVacancyDetailDTO {
+export function toBeheerVacancyDetailDTO(row: VacancySourceRow): BeheerVacancyDetailDTO {
     return {
         id: row.id,
         title: row.title ?? '',

@@ -1,15 +1,21 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
-import { Box, Button, Container, Group, Stack } from '@mantine/core';
+import { Box, Container, Group, Stack } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { CommitteeDetail } from '@/components/ui/commissies/CommitteeDetail';
 import { getCommitteeBySlug } from '@/server/actions/public/committees.actions';
 
+const getCachedCommitteeBySlug = (slug: string) => unstable_cache(
+    async () => getCommitteeBySlug(slug),
+    ['public:committee-by-slug', slug],
+    { revalidate: 300 }
+)();
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await params;
-    const committee = await getCommitteeBySlug(slug);
+    const committee = await getCachedCommitteeBySlug(slug);
 
     if (!committee) {
         return {
@@ -26,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function CommitteePage(props: { params: Promise<{ slug: string }> }) {
     const { slug } = await props.params;
 
-    const committee = await getCommitteeBySlug(slug);
+    const committee = await getCachedCommitteeBySlug(slug);
 
     if (!committee) {
         notFound();
@@ -37,18 +43,9 @@ export default async function CommitteePage(props: { params: Promise<{ slug: str
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Group>
-                        <Button
-                            component={Link}
-                            href="/commissies"
-                            title="Terug naar overzicht"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/commissies" title="Terug naar overzicht" />
                     </Group>
-                    <Box component="main">
+                    <Box>
                         <CommitteeDetail committee={committee} />
                     </Box>
                 </Stack>

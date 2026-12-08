@@ -1,4 +1,4 @@
-import { Box, Container, Grid, GridCol, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Box, Container, Grid, GridCol, SimpleGrid, Stack, Title } from '@mantine/core';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import {
     DashboardHub,
@@ -14,7 +14,7 @@ import {
     getRecentActivities,
     getTopStickers
 } from '@/server/actions/public/dashboard.actions';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { isBoardMember, isIctMember } from '@/shared/lib/permissions';
 
 export const metadata = {
     title: 'Beheer Dashboard | SV Salve Mundi'
@@ -61,21 +61,14 @@ export default async function BeheerPage() {
     const visibleCount = allPermissions.filter(Boolean).length;
     const isLimitedAccess = visibleCount <= 2;
 
-    const isIct = permissions.includes('ict');
-    const isBestuur = access.user.committees.some(c => c.azure_group_id === COMMITTEES.BESTUUR);
-    const hideStickers = isIct || isBestuur;
+    const hideStickers = isIctMember(access.user.committees) || isBoardMember(access.user.committees);
 
     return (
         <Container>
             <Stack gap="xl">
-                <Stack gap={4} align="center" ta="center">
-                    <Title order={1} c="brand">
-                        Beheer Dashboard
-                    </Title>
-                    <Text size="sm" c="dimmed">
-                        Welkom terug, {access.user.first_name || 'Admin'}.
-                    </Text>
-                </Stack>
+                <Title order={1} c="brand" ta="center">
+                    Beheer Dashboard
+                </Title>
 
                 {isLimitedAccess ? (
                     <Stack gap="xl" w="100%">

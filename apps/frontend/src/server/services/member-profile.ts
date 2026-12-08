@@ -7,7 +7,8 @@ import { revalidatePath } from 'next/cache';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import { clearSessionCache } from '@/server/auth/session-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { sendWhitelistWebhook } from '@/server/actions/infrastructure/mcwhitelist.actions';
+import { isActiveMember } from '@salvemundi/validations';
+import { sendWhitelistWebhook } from '@/server/actions/infrastructure/mc-whitelist.actions';
 interface AzureErrorResponse { details?: string; error?: { code?: string; message?: string }; code?: string; message?: string }
 export async function updateUserProfileForUser(data: z.infer<typeof updateProfileSchema>, user: { id: string; entra_id?: string | null }) {
 
@@ -29,6 +30,21 @@ export async function updateUserProfileForUser(data: z.infer<typeof updateProfil
 
     try {
         const entraId = user.entra_id;
+
+        let previousMinecraftUsername: string | null = null;
+        if (parsed.data.minecraft_username !== undefined) {
+            const existing = await db.query.directus_users.findFirst({
+                columns: { minecraft_username: true, membership_expiry: true, membership_status: true },
+                where: eq(schema.directus_users.id, user.id),
+            });
+            previousMinecraftUsername = existing?.minecraft_username || null;
+
+            // Clearing or keeping the current name is always allowed; setting a new one requires a valid membership
+            const newUsername = parsed.data.minecraft_username || null;
+            if (newUsername && newUsername !== previousMinecraftUsername && !isActiveMember(existing)) {
+                return { success: false, error: 'Je hebt een geldig lidmaatschap nodig om je Minecraft-naam in te stellen.' };
+            }
+        }
 
         if (parsed.data.phone_number && entraId) {
             const azureRes = await fetch(`${AZURE_MGMT_URL}/api/users/${entraId}`, {
@@ -66,10 +82,6 @@ export async function updateUserProfileForUser(data: z.infer<typeof updateProfil
         const directusData: { minecraft_username?: string | null; phone_number?: string | null } = {};
         if (parsed.data.minecraft_username !== undefined) {
             directusData.minecraft_username = parsed.data.minecraft_username;
-            parsed.data.minecraft_username &&
-                await sendWhitelistWebhook(user.id, parsed.data.minecraft_username).catch((error: unknown) => {
-                    safeConsoleError(`[profiel-update.actions.ts][updateUserProfile] Error sending whitelist webhook:`, error);
-                });
         }
 
         // Always write the phone number to Directus to ensure it's saved locally immediately
@@ -81,6 +93,17 @@ export async function updateUserProfileForUser(data: z.infer<typeof updateProfil
             await db.update(schema.directus_users)
                 .set(directusData)
                 .where(eq(schema.directus_users.id, user.id));
+        }
+
+        // Only touch the whitelist once the database update has succeeded
+        if (parsed.data.minecraft_username !== undefined) {
+            const newUsername = parsed.data.minecraft_username || null;
+            if (previousMinecraftUsername && previousMinecraftUsername !== newUsername) {
+                await sendWhitelistWebhook('remove', user.id, previousMinecraftUsername);
+            }
+            if (newUsername && newUsername !== previousMinecraftUsername) {
+                await sendWhitelistWebhook('add', user.id, newUsername);
+            }
         }
 
         await clearSessionCache();

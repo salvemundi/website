@@ -1,8 +1,8 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useMemo, useState, useTransition } from 'react';
-import Link from 'next/link';
-import { ClipboardCheck, CheckCircle2, ChevronLeft, Package, Search } from 'lucide-react';
+import { ClipboardCheck, CheckCircle2, Package, Search } from 'lucide-react';
 import {
     Badge,
     Box,
@@ -22,18 +22,18 @@ import {
     Title,
     UnstyledButton,
 } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { toggleOrderPickedUp } from '@/server/actions/beheer/webshop/beheer-webshop-preorders.actions';
 import { formatDate } from '@/shared/lib/utils/date';
-import { formatCustomFieldValues, type AdminPickupOrder, type AdminPreorderLine } from './webshop-admin-types';
+import { formatCustomFieldValues, type BeheerPickupOrder, type BeheerPreorderLine } from './webshop-beheer-types';
 
 interface Props {
-    initialPreorders: AdminPickupOrder[];
+    initialPreorders: BeheerPickupOrder[];
 }
 
 interface PickupRow {
-    order: AdminPickupOrder;
-    line: AdminPreorderLine;
+    order: BeheerPickupOrder;
+    line: BeheerPreorderLine;
 }
 
 interface VariantTally {
@@ -53,14 +53,14 @@ interface ProductGroup {
 
 const NO_VARIANT = 'Geen maat';
 
-const lineKey = (line: AdminPreorderLine) =>
+const lineKey = (line: BeheerPreorderLine) =>
     line.product_id !== null && line.product_id !== undefined
         ? `id:${line.product_id}`
         : `name:${line.product_name_snapshot ?? ''}`;
 
 // Splits orders per item (an order with several lines shows up under each of its items), and
 // tallies units per size/variant so the board can see at a glance what still has to be handed out.
-function groupByProduct(preorders: AdminPickupOrder[]): ProductGroup[] {
+function groupByProduct(preorders: BeheerPickupOrder[]): ProductGroup[] {
     const groups = new Map<string, ProductGroup>();
 
     for (const order of preorders) {
@@ -109,8 +109,8 @@ function groupByProduct(preorders: AdminPickupOrder[]): ProductGroup[] {
     return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
-export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
-    const { showToast } = useAdminToast();
+export default function BeheerWebshopPickupIsland({ initialPreorders }: Props) {
+    const { showToast } = useBeheerToast();
     const [preorders, setPreorders] = useState(initialPreorders);
     const [isPending, startTransition] = useTransition();
     const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -192,18 +192,10 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
 
     return (
         <>
-            <Paper radius={0} shadow="xs" py="md">
+            <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group gap="md">
-                        <Button
-                            component={Link}
-                            href="/beheer/webshop"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/webshop" />
                         <Title order={1} size="h3" c="brand">
                             Afhaallijst
                         </Title>
@@ -260,8 +252,8 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                                                     <Button
                                                         key={v.label}
                                                         size="compact-xs"
-                                                        variant={isVariantActive ? 'filled' : 'light'}
-                                                        color={isVariantActive ? 'brand' : done ? 'success' : 'gray'}
+                                                        variant={isVariantActive ? 'filled' : done ? 'light' : 'default'}
+                                                        color={isVariantActive ? 'brand' : done ? 'success' : undefined}
                                                         onClick={() => selectVariant(group.key, v.label)}
                                                         title={`${v.pickedUp} van ${v.total} opgehaald`}
                                                     >
@@ -281,7 +273,7 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                             <Box visibleFrom="sm">{renderSearch(320)}</Box>
                             <Group gap="md">
                                 {(productFilter || variantFilter) && (
-                                    <Button size="xs" variant="subtle" onClick={() => selectProduct(null)}>
+                                    <Button size="xs" onClick={() => selectProduct(null)}>
                                         Filter wissen
                                     </Button>
                                 )}
@@ -319,7 +311,7 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                                     <Title order={2} size="h5">
                                         {group.name}
                                     </Title>
-                                    <Badge variant="light" size="sm">
+                                    <Badge size="sm">
                                         {group.rows.length} {group.rows.length === 1 ? 'bestelling' : 'bestellingen'}
                                     </Badge>
                                 </Group>
@@ -346,7 +338,7 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                                                     </Box>
                                                     <Group gap={6} wrap="nowrap">
                                                         {line.variant_label_snapshot && (
-                                                            <Badge variant="light" tt="none">
+                                                            <Badge>
                                                                 {line.variant_label_snapshot}
                                                             </Badge>
                                                         )}
@@ -370,7 +362,6 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                                                     size="xs"
                                                     mt="sm"
                                                     fullWidth
-                                                    variant="light"
                                                     color={order.picked_up ? 'success' : 'brand'}
                                                     disabled={isPending && updatingId === order.id}
                                                     onClick={() => handleToggle(order.id, !order.picked_up)}
@@ -419,7 +410,7 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                                                             </Table.Td>
                                                             <Table.Td>
                                                                 {line.variant_label_snapshot ? (
-                                                                    <Badge variant="light" tt="none">
+                                                                    <Badge>
                                                                         {line.variant_label_snapshot}
                                                                     </Badge>
                                                                 ) : (
@@ -450,7 +441,6 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                                                                     <Button
                                                                         type="button"
                                                                         size="xs"
-                                                                        variant="light"
                                                                         color={order.picked_up ? 'success' : 'brand'}
                                                                         disabled={isPending && updatingId === order.id}
                                                                         onClick={() => handleToggle(order.id, !order.picked_up)}
@@ -478,7 +468,6 @@ export default function AdminWebshopPickupIsland({ initialPreorders }: Props) {
                 <Paper
                     hiddenFrom="sm"
                     shadow="lg"
-                    radius={0}
                     p="sm"
                     withBorder
                     style={{

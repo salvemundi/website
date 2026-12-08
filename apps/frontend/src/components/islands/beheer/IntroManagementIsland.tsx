@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import type { IntroPlanningItem, IntroConfidant, IntroGroup, IntroGroupWithDetails } from '@salvemundi/validations/schema/intro.zod';
+import type { IntroPlanningItem, IntroConfidant, IntroGalleryItem, IntroGroup, IntroGroupWithDetails } from '@salvemundi/validations/schema/intro.zod';
 import {
     deleteIntroSignup,
     deleteIntroParentSignup,
@@ -13,6 +13,11 @@ import {
     getIntroConfidants,
     upsertIntroConfidant,
     deleteIntroConfidant,
+    getIntroGallery,
+    uploadIntroGalleryImage,
+    updateIntroGalleryItem,
+    reorderIntroGalleryItems,
+    deleteIntroGalleryItem,
     getIntroGroupsForBeheer,
     createGroup,
     updateGroup,
@@ -22,12 +27,13 @@ import {
 } from '@/server/actions/beheer/intro/beheer-intro-core.actions';
 import { type IntroSignup as IntroSignupRow, type IntroParentSignup as IntroParentRow } from '@salvemundi/validations/schema/intro.zod';
 import { Stack } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { downloadCSV } from '@/lib/utils/export';
 import IntroSignupsTab from './intro/IntroSignupsTab';
 import IntroParentsTab from './intro/IntroParentsTab';
 import IntroPlanningTab from './intro/IntroPlanningTab';
 import IntroConfidantsTab from './intro/IntroConfidantsTab';
+import IntroGalleryTab from './intro/IntroGalleryTab';
 import IntroGroupsTab from './intro/IntroGroupsTab';
 import IntroFilters, { type TabType } from './intro/IntroFilters';
 
@@ -43,6 +49,7 @@ interface Props {
     initialParents: IntroParentRow[];
     initialPlanning: IntroPlanningItem[];
     initialConfidants: IntroConfidant[];
+    initialGallery: IntroGalleryItem[];
     initialGroups: IntroGroupWithDetails[];
     initialApprovedOuders: ApprovedOuder[];
     initialIntroVisible: boolean;
@@ -52,9 +59,9 @@ interface Props {
     initialParentSignupsOpen: boolean;
 }
 
-export default function IntroManagementIsland({ initialSignups, initialParents, initialPlanning, initialConfidants, initialGroups, initialApprovedOuders, initialPlanningImage, initialInfoBooklet, initialStudentSignupsOpen, initialParentSignupsOpen }: Props) {
+export default function IntroManagementIsland({ initialSignups, initialParents, initialPlanning, initialConfidants, initialGallery, initialGroups, initialApprovedOuders, initialPlanningImage, initialInfoBooklet, initialStudentSignupsOpen, initialParentSignupsOpen }: Props) {
 
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
 
     const [activeTab, setActiveTab] = useState<TabType>('signups');
 
@@ -62,21 +69,27 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
     const [parents, setParents] = useState(initialParents);
     const [planning, setPlanning] = useState(initialPlanning);
     const [confidants, setConfidants] = useState(initialConfidants);
+    const [gallery, setGallery] = useState(initialGallery);
     const [groups, setGroups] = useState(initialGroups);
     const [approvedOuders] = useState(initialApprovedOuders);
 
     const [savingPlanning, setSavingPlanning] = useState(false);
     const [savingConfidant, setSavingConfidant] = useState(false);
+    const [uploadingGallery, setUploadingGallery] = useState(false);
+    const [reorderingGallery, setReorderingGallery] = useState(false);
+    const [savingGalleryId, setSavingGalleryId] = useState<number | null>(null);
     const [savingGroup, setSavingGroup] = useState(false);
 
     const [deletingSignupId, setDeletingSignupId] = useState<number | null>(null);
     const [deletingParentId, setDeletingParentId] = useState<number | null>(null);
     const [deletingPlanningId, setDeletingPlanningId] = useState<number | null>(null);
     const [deletingConfidantId, setDeletingConfidantId] = useState<number | null>(null);
+    const [deletingGalleryId, setDeletingGalleryId] = useState<number | null>(null);
     const [deletingGroupId, setDeletingGroupId] = useState<number | null>(null);
 
     const reloadPlanning = useCallback(async () => setPlanning(await getIntroPlanning()), []);
     const reloadConfidants = useCallback(async () => setConfidants(await getIntroConfidants()), []);
+    const reloadGallery = useCallback(async () => setGallery(await getIntroGallery()), []);
     const reloadGroups = useCallback(async () => setGroups(await getIntroGroupsForBeheer()), []);
 
     const handleDeleteSignup = async (id: number) => {
@@ -177,6 +190,69 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
         setDeletingConfidantId(null);
     };
 
+    const handleUploadGalleryImage = async (file: File, alt: string): Promise<boolean> => {
+        setUploadingGallery(true);
+        const formData = new FormData();
+        formData.append('image', file);
+        if (alt) formData.append('alt', alt);
+        const res = await uploadIntroGalleryImage(formData);
+        setUploadingGallery(false);
+        if (res.success) {
+            await reloadGallery();
+            showToast('Sfeerfoto toegevoegd', 'success');
+            return true;
+        }
+        showToast(res.error || 'Uploaden mislukt', 'error');
+        return false;
+    };
+
+    const handleUpdateGalleryAlt = async (id: number, alt: string): Promise<boolean> => {
+        setSavingGalleryId(id);
+        const res = await updateIntroGalleryItem(id, { alt: alt || null });
+        setSavingGalleryId(null);
+        if (res.success) {
+            setGallery(prev => prev.map(item => item.id === id ? { ...item, alt: alt || null } : item));
+            showToast('Omschrijving opgeslagen', 'success');
+            return true;
+        }
+        showToast(res.error || 'Opslaan mislukt', 'error');
+        return false;
+    };
+
+    const handleReorderGallery = async (orderedIds: number[]) => {
+        const previous = gallery;
+        const itemMap = new Map(gallery.map(item => [item.id, item]));
+        const optimistic = orderedIds
+            .map((id, idx) => {
+                const found = itemMap.get(id);
+                return found ? { ...found, sort_order: idx } : null;
+            })
+            .filter((item): item is IntroGalleryItem => item !== null);
+        setGallery(optimistic);
+        setReorderingGallery(true);
+        const res = await reorderIntroGalleryItems(orderedIds);
+        setReorderingGallery(false);
+        if (res.success) {
+            showToast('Volgorde bijgewerkt', 'success');
+        } else {
+            setGallery(previous);
+            showToast(res.error || 'Volgorde bijwerken mislukt', 'error');
+        }
+    };
+
+    const handleDeleteGalleryItem = async (id: number) => {
+        if (!id || !confirm('Weet je zeker dat je deze sfeerfoto wilt verwijderen?')) return;
+        setDeletingGalleryId(id);
+        const res = await deleteIntroGalleryItem(id);
+        if (res.success) {
+            setGallery(prev => prev.filter(item => item.id !== id));
+            showToast('Sfeerfoto verwijderd', 'success');
+        } else {
+            showToast(res.error || 'Verwijderen mislukt', 'error');
+        }
+        setDeletingGalleryId(null);
+    };
+
     const handleCreateGroup = async (data: Partial<IntroGroup>) => {
         setSavingGroup(true);
         const res = await createGroup(data);
@@ -269,6 +345,7 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
                     parents: parents.length,
                     planning: planning.length,
                     confidants: confidants.length,
+                    gallery: gallery.length,
                     groups: groups.length
                 }}
                 studentSignupsOpen={initialStudentSignupsOpen}
@@ -313,6 +390,19 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
                         onDelete={handleDeleteConfidant}
                         saving={savingConfidant}
                         deletingId={deletingConfidantId}
+                    />
+                )}
+                {activeTab === 'gallery' && (
+                    <IntroGalleryTab
+                        items={gallery}
+                        onUpload={handleUploadGalleryImage}
+                        onUpdateAlt={handleUpdateGalleryAlt}
+                        onReorder={handleReorderGallery}
+                        onDelete={handleDeleteGalleryItem}
+                        uploading={uploadingGallery}
+                        reordering={reorderingGallery}
+                        savingId={savingGalleryId}
+                        deletingId={deletingGalleryId}
                     />
                 )}
                 {activeTab === 'groups' && (

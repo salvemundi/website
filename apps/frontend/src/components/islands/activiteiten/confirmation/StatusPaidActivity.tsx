@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { CheckCircle2, Save, QrCode, ChevronLeft } from 'lucide-react';
+import { CheckCircle2, Save, QrCode } from 'lucide-react';
 import { ActionIcon, Box, Button, Card, Container, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
 import QRDisplay from '@/shared/ui/QRDisplay';
 import { type SignupData } from '../ConfirmationIsland';
 
@@ -24,7 +25,7 @@ export default function StatusPaidActivity({
     return (
         <Stack gap="xl">
             <Stack align="center" gap="md" ta="center">
-                <ThemeIcon size={96} radius="xl" variant="light" color="success">
+                <ThemeIcon size="xl" color="success">
                     <CheckCircle2 size={48} />
                 </ThemeIcon>
                 <Title order={1} fz={{ base: '2.25rem', md: '3.75rem' }} lh={1}>
@@ -48,14 +49,12 @@ export default function StatusPaidActivity({
                             id={`ticket-card-${i}`}
                             pos="relative"
                             padding="xl"
-                            radius="xl"
                             withBorder
                             shadow="lg"
                         >
                             <ActionIcon
                                 type="button"
                                 onClick={() => downloadTicket(`ticket-card-${i}`, eventName)}
-                                variant="default"
                                 size="lg"
                                 pos="absolute"
                                 top={16}
@@ -70,7 +69,7 @@ export default function StatusPaidActivity({
                                 <Text size="md" fw={600} c="brand">
                                     Ticket {i + 1} / {amount}
                                 </Text>
-                                <Box p="md" bg="#FFFFFF" style={{ borderRadius: 'var(--mantine-radius-lg)', boxShadow: 'var(--mantine-shadow-md)' }}>
+                                <Box p="md" bg="var(--mantine-color-white)" style={{ borderRadius: 'var(--mantine-radius-lg)', boxShadow: 'var(--mantine-shadow-md)' }}>
                                     <QRDisplay
                                         qrToken={(() => {
                                             const tickets = signupData?.tickets || [];
@@ -95,19 +94,11 @@ export default function StatusPaidActivity({
             </Container>
 
             <Group justify="center" gap="md" wrap="wrap" pt="sm">
-                <Button
-                    component={Link}
-                    href="/activiteiten"
-                    size="lg"
-                    leftSection={<ChevronLeft size={18} />}
-                >
-                    Terug naar overzicht
-                </Button>
+                <BackButton href="/activiteiten" size="lg" label="Terug naar overzicht" />
                 {isLoggedIn && (
                     <Button
                         component={Link}
                         href="/profiel/tickets"
-                        variant="default"
                         size="lg"
                         leftSection={<QrCode size={18} />}
                     >

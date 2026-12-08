@@ -1,14 +1,8 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { Fragment, useState, useTransition } from 'react';
-import Link from 'next/link';
-import {
-    ClipboardList,
-    Copy,
-    ChevronDown,
-    ChevronUp,
-    ChevronLeft,
-} from 'lucide-react';
+import { ClipboardList, Copy, ChevronDown, ChevronUp } from 'lucide-react';
 import {
     ActionIcon,
     Button,
@@ -24,16 +18,16 @@ import {
     Text,
     Title,
 } from '@mantine/core';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import {
     updatePreorderStatus,
     getPreorderPaymentLink,
 } from '@/server/actions/beheer/webshop/beheer-webshop-preorders.actions';
 import { formatDate } from '@/shared/lib/utils/date';
-import { formatCustomFieldValues, type AdminPreorder } from './webshop-admin-types';
+import { formatCustomFieldValues, type BeheerPreorder } from './webshop-beheer-types';
 
 interface Props {
-    initialPreorders: AdminPreorder[];
+    initialPreorders: BeheerPreorder[];
 }
 
 const STATUS_OPTIONS = [
@@ -42,8 +36,8 @@ const STATUS_OPTIONS = [
     { value: 'cancelled', label: 'Geannuleerd' },
 ];
 
-export default function AdminWebshopPreordersIsland({ initialPreorders }: Props) {
-    const { showToast } = useAdminToast();
+export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props) {
+    const { showToast } = useBeheerToast();
     const [preorders, setPreorders] = useState(initialPreorders);
     const [expandedId, setExpandedId] = useState<number | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -77,18 +71,10 @@ export default function AdminWebshopPreordersIsland({ initialPreorders }: Props)
 
     return (
         <>
-            <Paper radius={0} shadow="xs" py="md">
+            <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group gap="md">
-                        <Button
-                            component={Link}
-                            href="/beheer/webshop"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/webshop" />
                         <Title order={1} size="h3" c="brand">
                             Webshop Bestellingen
                         </Title>
@@ -128,9 +114,7 @@ export default function AdminWebshopPreordersIsland({ initialPreorders }: Props)
                                                 <Table.Td>
                                                     <Button
                                                         type="button"
-                                                        variant="subtle"
                                                         size="xs"
-                                                        px={0}
                                                         onClick={() =>
                                                             setExpandedId(
                                                                 expandedId === preorder.id ? null : preorder.id
@@ -178,8 +162,6 @@ export default function AdminWebshopPreordersIsland({ initialPreorders }: Props)
                                                         {!preorder.deposit_paid && (
                                                             <ActionIcon
                                                                 type="button"
-                                                                variant="subtle"
-                                                                color="brand"
                                                                 onClick={() => handleCopyLink(preorder.id)}
                                                                 title="Kopieer betaallink"
                                                                 aria-label="Kopieer betaallink"
@@ -193,7 +175,7 @@ export default function AdminWebshopPreordersIsland({ initialPreorders }: Props)
                                             {expandedId === preorder.id && (
                                                 <Table.Tr>
                                                     <Table.Td colSpan={5}>
-                                                        <Paper withBorder p="md" radius="md">
+                                                        <Paper withBorder p="md">
                                                             <Stack gap="xs">
                                                                 {preorder.lines.map((line) => (
                                                                     <Group

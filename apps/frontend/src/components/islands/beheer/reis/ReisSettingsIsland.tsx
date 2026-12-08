@@ -1,9 +1,9 @@
 'use client';
 
+import BackButton from '@/components/ui/BackButton';
 import { useState, useEffect, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Info, ChevronLeft } from 'lucide-react';
+import { Plus, Info } from 'lucide-react';
 import {
     Button,
     Center,
@@ -21,10 +21,10 @@ import {
 } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
 import type { Trip } from '@salvemundi/validations';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
-import ReisCard from '@/components/admin/reis/ReisCard';
-import ReisForm from '@/components/admin/reis/ReisForm';
+import ReisCard from '@/components/beheer/reis/ReisCard';
+import ReisForm from '@/components/beheer/reis/ReisForm';
 
 interface ReisSettingsIslandProps {
     initialTrips: Trip[];
@@ -37,7 +37,7 @@ export default function ReisSettingsIsland({
 }: ReisSettingsIslandProps) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [trips, setTrips] = useState<Trip[]>(initialTrips);
     const [settings, setSettings] = useState(initialSettings);
     const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
@@ -120,19 +120,11 @@ export default function ReisSettingsIsland({
 
     return (
         <>
-            <Paper radius={0} shadow="xs" py="md">
+            <Paper shadow="xs" py="md">
                 <Container size="xl" py={0}>
                     <Group justify="space-between" wrap="wrap" gap="md">
                         <Group gap="md">
-                            <Button
-                                component={Link}
-                                href="/beheer/reis"
-                                variant="default"
-                                size="sm"
-                                leftSection={<ChevronLeft size={16} />}
-                            >
-                                Terug
-                            </Button>
+                            <BackButton href="/beheer/reis" />
                             <Title order={1} size="h3" c="brand">
                                 Reis Instellingen
                             </Title>

@@ -1,21 +1,23 @@
-import { cookies } from 'next/headers';
-import { getRedis } from './redis-client';
-import { safeConsoleError } from '@/server/utils/logger';
+import { headers } from 'next/headers';
+import { getReadyRedis, markRedisUnavailable } from './redis-client';
+import { extractSessionTokenFromHeaders } from './redis-session/utils';
 
-export async function clearSessionCache() {
+export async function clearSessionCache(): Promise<boolean> {
     try {
-        const cookieStore = await cookies();
-        const sessionToken = cookieStore.get('better-auth.session-token')?.value ||
-            cookieStore.get('__Secure-better-auth.session-token')?.value;
+        const requestHeaders = await headers();
+        const sessionToken = extractSessionTokenFromHeaders(requestHeaders);
 
         if (sessionToken) {
-            const redis = await getRedis();
+            const redis = getReadyRedis();
+            if (!redis) {
+                return false;
+            }
             await redis.del(`session:${sessionToken}`);
             return true;
         }
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
-        safeConsoleError('[session-utils.ts][clearSessionCache] ', `Failed to clear session cache: ${typedError.message}`);
+        markRedisUnavailable(typedError.message, '[session-utils.ts][clearSessionCache]');
     }
     return false;
 }

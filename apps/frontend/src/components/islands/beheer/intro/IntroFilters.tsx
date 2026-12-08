@@ -1,9 +1,9 @@
-import { Download, Users, Heart, Calendar, ShieldCheck, Users2 } from 'lucide-react';
+import { Download, Users, Heart, Calendar, ShieldCheck, Users2, Images } from 'lucide-react';
 import { Badge, Box, Button, Group, Select, Stack, Tabs } from '@mantine/core';
 import IntroStudentSignupToggleIsland from './IntroStudentSignupToggleIsland';
 import IntroParentSignupToggleIsland from './IntroParentSignupToggleIsland';
 
-export type TabType = 'signups' | 'parents' | 'planning' | 'confidants' | 'groups';
+export type TabType = 'signups' | 'parents' | 'planning' | 'confidants' | 'gallery' | 'groups';
 
 interface IntroFiltersProps {
     activeTab: TabType;
@@ -27,6 +27,7 @@ export default function IntroFilters({
         { id: 'parents', label: 'Ouders', count: counts.parents, icon: Heart },
         { id: 'planning', label: 'Planning', count: counts.planning, icon: Calendar },
         { id: 'confidants', label: 'Vertrouwenspersonen', count: counts.confidants, icon: ShieldCheck },
+        { id: 'gallery', label: "Sfeerfoto's", count: counts.gallery, icon: Images },
         { id: 'groups', label: 'Groepen', count: counts.groups, icon: Users2 }
     ] as const;
 
@@ -44,7 +45,6 @@ export default function IntroFilters({
                 {(activeTab === 'signups' || activeTab === 'parents') && (
                     <Button
                         type="button"
-                        variant="default"
                         size="sm"
                         onClick={onExport}
                         leftSection={<Download size={16} />}
@@ -76,8 +76,6 @@ export default function IntroFilters({
                     onChange={(val) => {
                         if (val) onTabChange(val as TabType);
                     }}
-                    variant="pills"
-                    color="accent"
                 >
                     <Tabs.List>
                         {tabs.map((tab) => (

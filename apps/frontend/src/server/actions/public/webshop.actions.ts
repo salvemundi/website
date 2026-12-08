@@ -3,8 +3,8 @@
 import { unstable_noStore as noStore } from 'next/cache';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getCatalogProductsInternal, getProductBySlugInternal } from '@/server/queries/webshop/webshop.queries';
-import { fetchPreorderWithLinesDb, type PreorderWithLines } from '@/server/internal/webshop/webshop-preorder-db.utils';;
-import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
+import { fetchPreorderWithLinesDb, type PreorderWithLines } from '@/server/internal/webshop/webshop-preorder-db.utils';
+import { fetchFinancePaymentStatus } from '@/server/integrations/FinanceApiClient';
 import { type WebshopCatalogProduct } from '@salvemundi/validations/schema/webshop.zod';
 import { safeConsoleError } from '@/server/utils/logger';
 import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
@@ -29,13 +29,8 @@ export async function getProductBySlug(slug: string): Promise<WebshopCatalogProd
 
 export async function syncPreorderPaymentStatus(transactionToken: string): Promise<void> {
     try {
-        const FINANCE_SERVICE_URL = getFinanceServiceUrl();
-        if (!FINANCE_SERVICE_URL || !transactionToken) return;
-
-        await fetchWithTimeout(`${FINANCE_SERVICE_URL}/api/finance/status/${transactionToken}`, {
-            headers: getInternalHeaders(),
-            cache: 'no-store'
-        });
+        if (!transactionToken) return;
+        await fetchFinancePaymentStatus(transactionToken);
     } catch (error) {
         safeConsoleError('[webshop.actions.ts][syncPreorderPaymentStatus]', error);
     }

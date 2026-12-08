@@ -2,21 +2,18 @@
   "name": "@salvemundi/db",
   "version": "1.0.0",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./schema": {
-      "types": "./dist/schema.d.ts",
-      "default": "./dist/schema.js"
-    }
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./relations": "./src/relations.ts"
   },
   "scripts": {
-    "build": "tsup",
-    "type-check": "tsc --noEmit",
+    "type-check": "bun check",
+    "lint": "eslint src test",
+    "test": "bun test",
+    "migrate": "bun src/migrate.ts",
     "generate": "drizzle-kit generate",
     "pull": "drizzle-kit pull",
     "dev:init": "node dev/init-local-db.mjs",
@@ -29,10 +26,10 @@
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "catalog:",
     "drizzle-kit": "^0.31.10",
-    "drizzle-orm": "^0.45.2",
-    "tsup": "^8.5.1",
-    "typescript": "^5.4.5"
+    "drizzle-orm": "catalog:",
+    "typescript": "catalog:"
   }
 }

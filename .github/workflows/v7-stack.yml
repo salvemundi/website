@@ -13,7 +13,11 @@ on:
         type: boolean
         default: false
       mobile_shared_database_pilot_ack:
-        description: 'Explicit shared-DB single-account sandbox pilot; never migrate or claim isolation'
+        description: 'Explicit shared-DB single-account pilot; never migrate or claim isolation'
+        type: boolean
+        default: false
+      mobile_testflight_pilot:
+        description: 'Explicit single-account TestFlight APNs pilot (requires shared-DB acknowledgment)'
         type: boolean
         default: false
       mobile_test_user_ids:
@@ -46,15 +50,11 @@ on:
       - "apps/services/mail-service/**"
       - "apps/services/azure-management-service/**"
       - "apps/services/mcp-service/**"
-      - "apps/wieisdemol/**"
       - "packages/**"
-      - "docker-compose.yml"
-      - ".dockerignore"
-      - ".npmrc"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "patches/**"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "docker-compose.yml"
       - ".github/workflows/v7-stack.yml"
       - "infrastructure/dev-server/docker-compose.yml"
   pull_request:
@@ -68,24 +68,19 @@ on:
       - "apps/services/mail-service/**"
       - "apps/services/azure-management-service/**"
       - "apps/services/mcp-service/**"
-      - "apps/wieisdemol/**"
       - "packages/**"
-      - "docker-compose.yml"
-      - ".dockerignore"
-      - ".npmrc"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "patches/**"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "docker-compose.yml"
       - ".github/workflows/v7-stack.yml"
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (inputs.mobile_setup_action == 'none' && inputs.dev_notifications_action == 'none' && inputs.dev_wrapped_testdata == 'none')) && github.ref || github.run_id }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.mobile_setup_action || 'stack' }}-${{ inputs.dev_notifications_action || 'none' }}-${{ inputs.dev_wrapped_testdata || 'none' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_OPTIONS: "--no-deprecation"
@@ -94,159 +89,245 @@ jobs:
   prepare:
     if: github.event_name != 'workflow_dispatch' || (inputs.mobile_setup_action == 'none' && inputs.dev_notifications_action == 'none' && inputs.dev_wrapped_testdata == 'none')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
-      images: ${{ steps.plan.outputs.images }}
-      compose_override: ${{ steps.plan.outputs.compose_override }}
+      build_frontend: ${{ steps.plan.outputs.build_frontend }}
+      has_services: ${{ steps.plan.outputs.has_services }}
+      services: ${{ steps.plan.outputs.services }}
     steps:
-      - uses: actions/checkout@v4
       - id: plan
+        name: Determine tag and affected build targets
         env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
-          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
         run: |
-          if [ "$REF" = refs/heads/dev ]; then
-            git ls-tree -rz HEAD > "$RUNNER_TEMP/deploy-tree"
-          fi
-          node <<'NODE' >> "$GITHUB_OUTPUT"
-          const { createHash } = require('node:crypto');
-          const { readFileSync } = require('node:fs');
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
 
-          const components = [
-            ['frontend', 'frontend', 'apps/frontend', 'v7-app'],
-            ['finance', 'finance-service', 'apps/services/finance-service', 'v7-finance'],
-            ['azure-sync', 'sync-service', 'apps/services/azure-sync-service', 'v7-sync'],
-            ['mail', 'mail-service', 'apps/services/mail-service', 'v7-mail'],
-            ['azure-management', 'management-service', 'apps/services/azure-management-service', 'v7-management'],
-            ['mcp', 'mcp-service', 'apps/services/mcp-service', 'v7-mcp'],
-            ['wieisdemol', 'wieisdemol', 'apps/wieisdemol', 'v7-wieisdemol'],
-          ];
-          const tag = process.env.REF_NAME.replaceAll('/', '-');
-          const selective = process.env.REF === 'refs/heads/dev';
-          const sharedInputs = [
-            '.dockerignore', '.npmrc', 'package.json', 'pnpm-lock.yaml',
-            'pnpm-workspace.yaml', 'patches', 'packages',
-            ...components.filter(([name]) => name !== 'wieisdemol')
-              .map(([, , directory]) => directory + '/package.json'),
-          ];
-          const tree = selective
-            ? readFileSync(process.env.RUNNER_TEMP + '/deploy-tree', 'utf8').split('\0').filter(Boolean)
-            : [];
-          const services = {};
-          const include = [];
-          for (const [name, service, directory, image] of components) {
-            if (selective && name === 'wieisdemol') continue;
+          tag = os.environ["REF_NAME"].replace("/", "-")
+          event_name = os.environ["EVENT_NAME"]
+          repo = os.environ["REPO"]
 
-            let imageTag = tag;
-            if (selective) {
-              // Git tree entries cover edits, additions, removals and executable-bit changes.
-              const paths = [directory, ...sharedInputs];
-              const inputs = tree.filter(entry => {
-                const path = entry.slice(entry.indexOf('\t') + 1);
-                return paths.some(input => path === input || path.startsWith(input + '/'));
-              });
-              const hash = createHash('sha256').update(inputs.join('\0')).digest('hex');
-              // Bump the tag version to refresh unchanged builds against newer base images.
-              imageTag = 'dev-v1-' + hash;
-            }
-            const imageRef = 'ghcr.io/salvemundi/' + image + ':' + imageTag;
-            include.push({ name, file: directory + '/Dockerfile', image: imageRef });
-            services[service] = { image: imageRef };
+          all_services = [
+              {"service": "finance", "file": "apps/services/finance-service/Dockerfile", "image": "v7-finance", "prefix": "apps/services/finance-service/"},
+              {"service": "azure-sync", "file": "apps/services/azure-sync-service/Dockerfile", "image": "v7-sync", "prefix": "apps/services/azure-sync-service/"},
+              {"service": "mail", "file": "apps/services/mail-service/Dockerfile", "image": "v7-mail", "prefix": "apps/services/mail-service/"},
+              {"service": "azure-management", "file": "apps/services/azure-management-service/Dockerfile", "image": "v7-management", "prefix": "apps/services/azure-management-service/"},
+              {"service": "mcp", "file": "apps/services/mcp-service/Dockerfile", "image": "v7-mcp", "prefix": "apps/services/mcp-service/"},
+          ]
+
+          shared_exact = {
+              "package.json",
+              "bun.lock",
+              "bunfig.toml",
+              ".github/workflows/v7-stack.yml",
           }
-          console.log('tag=' + tag);
-          console.log('images=' + JSON.stringify({ include }));
-          console.log('compose_override=' + JSON.stringify({ services }));
-          NODE
+
+          def get_changed_files():
+              if event_name == "workflow_dispatch":
+                  return None, "workflow_dispatch forces full rebuild"
+              if event_name == "pull_request":
+                  pr_number = os.environ.get("PR_NUMBER", "").strip()
+                  if not pr_number:
+                      return None, "missing PR number"
+                  proc = subprocess.run(
+                      ["gh", "api", "--paginate", f"repos/{repo}/pulls/{pr_number}/files", "--jq", ".[].filename"],
+                      capture_output=True,
+                      text=True,
+                  )
+                  if proc.returncode != 0:
+                      return None, f"PR files API failed ({proc.returncode})"
+                  files = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+                  return (files, "PR diff") if files else (None, "empty PR diff")
+              if event_name == "push":
+                  before = os.environ.get("BEFORE_SHA", "").strip()
+                  current = os.environ.get("CURRENT_SHA", "").strip()
+                  if not before or before == "0" * 40 or not current:
+                      return None, "initial or force push"
+                  proc = subprocess.run(
+                      ["gh", "api", f"repos/{repo}/compare/{before}...{current}"],
+                      capture_output=True,
+                      text=True,
+                  )
+                  if proc.returncode != 0:
+                      return None, f"compare API failed ({proc.returncode})"
+                  data = json.loads(proc.stdout)
+                  files = [entry["filename"] for entry in data.get("files", []) if entry.get("filename")]
+                  if not files or len(files) >= 300:
+                      return None, "empty or truncated compare diff"
+                  return files, "push compare diff"
+              return None, f"unsupported event {event_name}"
+
+          changed_files, reason = get_changed_files()
+
+          build_all = changed_files is None
+          if not build_all:
+              for path in changed_files:
+                  if path.startswith("packages/") or path in shared_exact:
+                      build_all = True
+                      reason = f"shared dependency touched ({path})"
+                      break
+
+          if build_all:
+              build_frontend = True
+              selected_services = all_services
+          else:
+              build_frontend = any(path.startswith("apps/frontend/") for path in changed_files)
+              selected_services = [
+                  svc for svc in all_services
+                  if any(path.startswith(svc["prefix"]) for path in changed_files)
+              ]
+
+          matrix_services = [
+              {"service": svc["service"], "file": svc["file"], "image": svc["image"]}
+              for svc in selected_services
+          ]
+
+          print(f"Tag: {tag}")
+          print(f"Reason: {reason}")
+          print(f"Build frontend: {build_frontend}")
+          print(f"Build services: {[s['service'] for s in matrix_services]}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"tag={tag}\n")
+              fh.write(f"build_frontend={'true' if build_frontend else 'false'}\n")
+              fh.write(f"has_services={'true' if matrix_services else 'false'}\n")
+              fh.write(f"services={json.dumps(matrix_services, separators=(',', ':'))}\n")
+          PY
 
   lint:
     needs: prepare
     name: Lint & Type Check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - run: npm install -g pnpm@11.8.0
-      - name: Locate pnpm store
-        if: github.ref == 'refs/heads/dev'
-        id: pnpm-store
-        run: |
-          store_path=$(pnpm store path)
-          echo "path=$store_path" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
-        if: github.ref == 'refs/heads/dev'
         with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-11-${{ runner.os }}-${{ runner.arch }}-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter=@salvemundi/db build
-      - run: pnpm --filter=@salvemundi/validations build
-      - name: Verify mobile activity administration and widget permissions
-        run: node --experimental-vm-modules --test apps/mobile/tests/mobile-admin*.test.mjs apps/mobile/tests/mobile-notification-preferences.test.mjs
-      - run: pnpm type-check
-      - run: pnpm -r lint
-      - run: pnpm --filter=@salvemundi/mcp-service test
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - run: bun install --frozen-lockfile
+      - name: Verify mobile auth, pilot/production policy, administration and widget permissions
+        run: bun test apps/mobile/tests/*.test.mjs
+      - name: Production mobile setup summary
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: |
+          {
+            echo "### Mobile app on production after merge"
+            echo "- Mobile API on by default (Production environment variable \`MOBILE_API_ENABLED=false\` turns it off)"
+            echo "- Sign-in: every active account on https://salvemundi.nl (no pilot allowlist)"
+            echo "- Push notifications: off (acceptance pilot only)"
+            echo "- Acceptance keeps its pilot allowlist unchanged"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify notification pilot isolation and TestFlight gates
+        run: |
+          node --test apps/services/mobile-notification-service/test/*.test.mjs
+          python3 -m unittest discover -s apps/mobile/deployment -p test_setup.py
+      - run: bun run type-check
+      - run: bun run lint
+      - run: bun run knip
+      - run: bun run --filter=@salvemundi/db test
+      - run: bun run --filter=@salvemundi/mcp-service test
+      - run: bun run --filter=@salvemundi/logging test
+      - run: bun run --filter=@salvemundi/azure-sync-service test
 
-  build-images:
-    needs: [prepare, lint]
-    name: Build image (${{ matrix.name }})
+  build-frontend:
+    needs: prepare
+    if: needs.prepare.outputs.build_frontend == 'true'
+    name: Build Frontend
     runs-on: ubuntu-latest
-    strategy:
-      matrix: ${{ fromJSON(needs.prepare.outputs.images) }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
         if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Check for an existing dev image
-        if: github.ref == 'refs/heads/dev'
-        id: lookup
-        env:
-          IMAGE: ${{ matrix.image }}
-        run: |
-          if docker buildx imagetools inspect "$IMAGE" >/dev/null; then
-            echo "Reusing $IMAGE"
-            echo "hit=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@v4
-        if: steps.lookup.outputs.hit != 'true'
-      - uses: docker/setup-buildx-action@v3
-        if: steps.lookup.outputs.hit != 'true'
-      - uses: docker/build-push-action@v6
-        if: steps.lookup.outputs.hit != 'true'
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: .
-          file: ${{ matrix.file }}
+          file: apps/frontend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ matrix.image }}
-          cache-from: type=gha,scope=${{ github.workflow }}-${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ github.workflow }}-${{ matrix.name }}
+          tags: ghcr.io/salvemundi/v7-app:${{ needs.prepare.outputs.tag }}
+          cache-from: type=gha,scope=${{ github.workflow }}-frontend
+          # PR caches cannot be reused by other branches; only push/dispatch writes cache.
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}-frontend', github.workflow) || '' }}
           labels: |
             environment=${{ needs.prepare.outputs.tag }}
-      - name: Report image result
-        env:
-          IMAGE: ${{ matrix.image }}
-          REUSED: ${{ steps.lookup.outputs.hit }}
-        run: |
-          result=Built
-          if [ "$REUSED" = true ]; then
-            result=Reused
-          fi
-          printf '%s — `%s`\n' "$result" "$IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  build-services:
+    needs: prepare
+    if: needs.prepare.outputs.has_services == 'true'
+    name: Build Microservices (${{ matrix.target.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.prepare.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.target.file }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ghcr.io/salvemundi/${{ matrix.target.image }}:${{ needs.prepare.outputs.tag }}
+          cache-from: type=gha,scope=${{ github.workflow }}-${{ matrix.target.service }}
+          # PR caches cannot be reused by other branches; only push/dispatch writes cache.
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}-{1}', github.workflow, matrix.target.service) || '' }}
+          labels: |
+            environment=${{ needs.prepare.outputs.tag }}
 
   deploy:
     name: Deploy to VPS
     runs-on: ubuntu-latest
-    needs: [prepare, build-images]
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.mobile_setup_action == 'none' && inputs.dev_notifications_action == 'none' && inputs.dev_wrapped_testdata == 'none'))
+    timeout-minutes: 15
+    needs: [prepare, lint, build-frontend, build-services]
+    if: >-
+      always() &&
+      !cancelled() &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mobile_setup_action == 'none' && inputs.dev_notifications_action == 'none' && inputs.dev_wrapped_testdata == 'none')) &&
+      needs.prepare.result == 'success' &&
+      needs.lint.result == 'success' &&
+      (needs.build-frontend.result == 'success' || needs.build-frontend.result == 'skipped') &&
+      (needs.build-services.result == 'success' || needs.build-services.result == 'skipped')
     environment:
       name: ${{ github.ref_name == 'main' && 'Production' || (github.ref_name == 'dev' && 'Development' || 'Acceptance') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Connect to NetBird VPN
         uses: Alemiz112/netbird-connect@v1
@@ -255,10 +336,13 @@ jobs:
           management-url: ${{ secrets.NETBIRD_MANAGEMENT_URL }}
 
       - name: Wait for VPN routing to be ready
+        env:
+          VPN_IP: ${{ secrets.VPN_IP }}
         run: |
-          echo "Waiting for SSH port on ${{ secrets.VPN_IP }} to be reachable..."
+          set -euo pipefail
+          echo "Waiting for SSH port on ${VPN_IP} to be reachable..."
           for i in {1..30}; do
-            if timeout 1 bash -c 'cat < /dev/null > /dev/tcp/${{ secrets.VPN_IP }}/22' >/dev/null 2>&1; then
+            if nc -z -w 1 "${VPN_IP}" 22; then
               echo "VPS SSH port is reachable!"
               exit 0
             fi
@@ -269,33 +353,29 @@ jobs:
           exit 1
 
       - name: Setup SSH key
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
-
-      - name: Upload dev Docker Compose
-        if: github.ref == 'refs/heads/dev'
         env:
-          COMPOSE_OVERRIDE: ${{ needs.prepare.outputs.compose_override }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
-          cp docker-compose.yml docker-compose.dev.yml
-          printf '%s\n' "$COMPOSE_OVERRIDE" > docker-compose.dev-images.yml
-          scp -i ~/.ssh/deploy_key docker-compose.dev.yml docker-compose.dev-images.yml ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}:/opt/salve-mundi-v7/
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Upload Docker Compose
-        if: github.ref != 'refs/heads/dev'
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          VPN_IP: ${{ secrets.VPN_IP }}
         run: |
-          scp -i ~/.ssh/deploy_key docker-compose.yml ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}:/opt/salve-mundi-v7/docker-compose.yml
+          scp -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key docker-compose.yml "${SSH_USER}@${VPN_IP}:/opt/salve-mundi-v7/docker-compose.yml"
 
       # The dev environment has its own Postgres/Redis/Directus ("dev core"), separate from v7-core-*.
       - name: Start dev core (dev branch only)
         if: github.ref_name == 'dev'
         run: |
-          ssh -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }} "mkdir -p /opt/salve-mundi-v7/dev-core"
-          scp -i ~/.ssh/deploy_key infrastructure/dev-server/docker-compose.yml ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}:/opt/salve-mundi-v7/dev-core/docker-compose.yml
-          ssh -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }} bash << 'ENDSSH'
+          ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }} "mkdir -p /opt/salve-mundi-v7/dev-core"
+          scp -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key infrastructure/dev-server/docker-compose.yml ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}:/opt/salve-mundi-v7/dev-core/docker-compose.yml
+          ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }} bash << 'ENDSSH'
           set -e
           cd /opt/salve-mundi-v7/dev-core
           umask 077
@@ -319,14 +399,12 @@ jobs:
           ENDSSH
 
       - name: Execute Deployment
-        shell: bash
         run: |
-          deploy_log="$RUNNER_TEMP/deploy.log"
-          ssh -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }} bash << 'ENDSSH' | tee "$deploy_log"
-          set -e
+          ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.VPN_IP }}" bash << 'ENDSSH'
+          set -euo pipefail
           cd /opt/salve-mundi-v7
 
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          printf '%s\n' "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
           ENV_NAME="acc"
           FRONTEND_PORT="3000"
@@ -335,7 +413,6 @@ jobs:
           MAIL_PORT="13003"
           MANAGEMENT_PORT="13004"
           MONITORING_PORT="13006"
-          WIEISDEMOL_URL="https://acc-mol.salvemundi.nl"
           if [ "${{ needs.prepare.outputs.tag }}" = "dev" ]; then
             ENV_NAME="dev"
             FRONTEND_PORT="5000"
@@ -344,7 +421,6 @@ jobs:
             MAIL_PORT="23003"
             MANAGEMENT_PORT="23004"
             MONITORING_PORT="23006"
-            WIEISDEMOL_URL="https://dev.salvemundi.nl"
           fi
           if [ "${{ needs.prepare.outputs.tag }}" = "main" ]; then
             ENV_NAME="prod"
@@ -354,12 +430,12 @@ jobs:
             MAIL_PORT="3003"
             MANAGEMENT_PORT="3004"
             MONITORING_PORT="3006"
-            WIEISDEMOL_URL="https://mol.salvemundi.nl"
           fi
 
-          echo "# Auto-generated V7 App Environment" > .env.${ENV_NAME}
+          umask 077
+          echo "# Auto-generated V7 App Environment" > ".env.${ENV_NAME}"
 
-          cat >> .env.${ENV_NAME} << 'EOF'
+          cat >> ".env.${ENV_NAME}" << 'EOF'
           MOLLIE_API_KEY="${{ secrets.MOLLIE_API_KEY }}"
           MOLLIE_WEBHOOK_SECRET="${{ secrets.MOLLIE_WEBHOOK_SECRET }}"
           DB_USER="${{ secrets.DB_USER }}"
@@ -394,138 +470,144 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY="${{ secrets.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY }}"
           EOF
 
-          echo "IMAGE_TAG=${{ needs.prepare.outputs.tag }}" >> .env.${ENV_NAME}
-          echo "PUBLIC_URL=${{ vars.PUBLIC_URL }}" >> .env.${ENV_NAME}
-          echo "BETTER_AUTH_URL=${{ vars.BETTER_AUTH_URL }}" >> .env.${ENV_NAME}
+          echo "IMAGE_TAG=${{ needs.prepare.outputs.tag }}" >> ".env.${ENV_NAME}"
+          echo "PUBLIC_URL=${{ vars.PUBLIC_URL }}" >> ".env.${ENV_NAME}"
+          echo "BETTER_AUTH_URL=${{ vars.BETTER_AUTH_URL }}" >> ".env.${ENV_NAME}"
           if [ "${ENV_NAME}" = "prod" ]; then
-            echo "BETTER_AUTH_TRUSTED_ORIGINS=https://salvemundi.nl,https://preprod.salvemundi.nl" >> .env.${ENV_NAME}
+            echo "BETTER_AUTH_TRUSTED_ORIGINS=https://salvemundi.nl,https://preprod.salvemundi.nl" >> ".env.${ENV_NAME}"
           elif [ "${ENV_NAME}" = "dev" ]; then
-            echo "BETTER_AUTH_TRUSTED_ORIGINS=https://dev.salvemundi.nl" >> .env.${ENV_NAME}
+            echo "BETTER_AUTH_TRUSTED_ORIGINS=https://dev.salvemundi.nl" >> ".env.${ENV_NAME}"
           else
-            echo "BETTER_AUTH_TRUSTED_ORIGINS=https://acc.salvemundi.nl" >> .env.${ENV_NAME}
+            echo "BETTER_AUTH_TRUSTED_ORIGINS=https://acc.salvemundi.nl" >> ".env.${ENV_NAME}"
           fi
           echo "FRONTEND_PORT=${FRONTEND_PORT}" >> .env.${ENV_NAME}
           echo "FINANCE_PORT=${FINANCE_PORT}" >> .env.${ENV_NAME}
           echo "MONITORING_PORT=${MONITORING_PORT}" >> .env.${ENV_NAME}
           echo "ENV_NAME=${ENV_NAME}" >> .env.${ENV_NAME}
-          # The native app backend runs only in acceptance and dev, even if a production variable is set.
+          # Native app backend.
+          # - acc:  pilot. Only MOBILE_PILOT_ALLOWED_USER_IDS (directus_users UUIDs) may sign in; empty = nobody.
+          # - dev:  isolated dev environment (own database); same pilot allowlist rules as acc.
+          # - prod: open to every active account. On by default; set the Production variable
+          #         MOBILE_API_ENABLED=false as a kill switch. No pilot list and no push notifications.
           if [ "$ENV_NAME" = "acc" ] || [ "$ENV_NAME" = "dev" ]; then
             echo "MOBILE_API_ENABLED=${{ vars.MOBILE_API_ENABLED || 'false' }}" >> .env.${ENV_NAME}
             echo "MOBILE_APNS_ALLOW_PRODUCTION=${{ vars.MOBILE_APNS_ALLOW_PRODUCTION || 'false' }}" >> .env.${ENV_NAME}
             echo "MOBILE_APPLE_TEAM_ID=${{ vars.MOBILE_APPLE_TEAM_ID }}" >> .env.${ENV_NAME}
+            echo "MOBILE_PILOT_ALLOWED_USER_IDS=${{ vars.MOBILE_PILOT_ALLOWED_USER_IDS }}" >> .env.${ENV_NAME}
             # Android App Links (/.well-known/assetlinks.json); public signing-cert fingerprints, not secrets.
             echo "MOBILE_ANDROID_PACKAGE_NAME=${{ vars.MOBILE_ANDROID_PACKAGE_NAME || 'nl.salvemundi.android' }}" >> .env.${ENV_NAME}
             echo "MOBILE_ANDROID_SHA256_CERT_FINGERPRINTS=${{ vars.MOBILE_ANDROID_SHA256_CERT_FINGERPRINTS }}" >> .env.${ENV_NAME}
           else
-            echo "MOBILE_API_ENABLED=false" >> .env.${ENV_NAME}
+            echo "MOBILE_API_ENABLED=${{ vars.MOBILE_API_ENABLED || 'true' }}" >> .env.${ENV_NAME}
+            echo "MOBILE_APNS_ALLOW_PRODUCTION=false" >> .env.${ENV_NAME}
+            # The Apple Team ID is public (it ships in the app's entitlements); same team as acceptance unless overridden.
+            echo "MOBILE_APPLE_TEAM_ID=${{ vars.MOBILE_APPLE_TEAM_ID || '66D4U5WW46' }}" >> .env.${ENV_NAME}
           fi
-          echo "WIEISDEMOL_URL=${WIEISDEMOL_URL}" >> .env.${ENV_NAME}
 
-          echo "HOSTNAME=0.0.0.0" >> .env.${ENV_NAME}
+          echo "HOSTNAME=0.0.0.0" >> ".env.${ENV_NAME}"
 
           if [ "$ENV_NAME" = "acc" ] || [ "$ENV_NAME" = "dev" ]; then
-            echo "MOLLIE_TEST_ISSUER=lsvb_test" >> .env.${ENV_NAME}
+            echo "MOLLIE_TEST_ISSUER=lsvb_test" >> ".env.${ENV_NAME}"
             echo "[DEPLOY] Mollie Test Simulator ingeschakeld voor Acceptance"
           fi
 
-          echo "SYNC_PORT=${SYNC_PORT}" >> .env.${ENV_NAME}
-          echo "MAIL_PORT=${MAIL_PORT}" >> .env.${ENV_NAME}
-          echo "MANAGEMENT_PORT=${MANAGEMENT_PORT}" >> .env.${ENV_NAME}
-          echo "COMPOSE_PROJECT_NAME=v7-${ENV_NAME}" >> .env.${ENV_NAME}
-          echo "TRUST_PROXY=true" >> .env.${ENV_NAME}
+          echo "SYNC_PORT=${SYNC_PORT}" >> ".env.${ENV_NAME}"
+          echo "MAIL_PORT=${MAIL_PORT}" >> ".env.${ENV_NAME}"
+          echo "MANAGEMENT_PORT=${MANAGEMENT_PORT}" >> ".env.${ENV_NAME}"
+          echo "COMPOSE_PROJECT_NAME=v7-${ENV_NAME}" >> ".env.${ENV_NAME}"
+          echo "TRUST_PROXY=true" >> ".env.${ENV_NAME}"
           CORE_PREFIX="v7-core"
           if [ "$ENV_NAME" = "dev" ]; then
             CORE_PREFIX="v7-dev"
           fi
-          echo "INTERNAL_DIRECTUS_URL=http://${CORE_PREFIX}-directus:8055" >> .env.${ENV_NAME}
-          echo "AZURE_SYNC_SERVICE_URL=http://v7-${ENV_NAME}-sync:3002" >> .env.${ENV_NAME}
-          echo "AZURE_MANAGEMENT_SERVICE_URL=http://v7-${ENV_NAME}-management:3004" >> .env.${ENV_NAME}
-          echo "MAIL_SERVICE_URL=http://v7-${ENV_NAME}-mail:3003" >> .env.${ENV_NAME}
-          echo "NEXT_APP_INTERNAL_URL=http://v7-${ENV_NAME}-app:3000" >> .env.${ENV_NAME}
-          echo "FRONTEND_SERVICE_URL=http://v7-${ENV_NAME}-app:3000" >> .env.${ENV_NAME}
-          echo "FINANCE_SERVICE_URL=http://v7-${ENV_NAME}-finance:3001" >> .env.${ENV_NAME}
-          echo "KUMA_URL=http://127.0.0.1:${MONITORING_PORT}" >> .env.${ENV_NAME}
-          echo "DB_HOST=${CORE_PREFIX}-db" >> .env.${ENV_NAME}
-          echo "REDIS_HOST=${CORE_PREFIX}-redis" >> .env.${ENV_NAME}
+          echo "INTERNAL_DIRECTUS_URL=http://${CORE_PREFIX}-directus:8055" >> ".env.${ENV_NAME}"
+          echo "AZURE_SYNC_SERVICE_URL=http://v7-${ENV_NAME}-sync:3002" >> ".env.${ENV_NAME}"
+          echo "AZURE_MANAGEMENT_SERVICE_URL=http://v7-${ENV_NAME}-management:3004" >> ".env.${ENV_NAME}"
+          echo "MAIL_SERVICE_URL=http://v7-${ENV_NAME}-mail:3003" >> ".env.${ENV_NAME}"
+          echo "NEXT_APP_INTERNAL_URL=http://v7-${ENV_NAME}-app:3000" >> ".env.${ENV_NAME}"
+          echo "FRONTEND_SERVICE_URL=http://v7-${ENV_NAME}-app:3000" >> ".env.${ENV_NAME}"
+          echo "FINANCE_SERVICE_URL=http://v7-${ENV_NAME}-finance:3001" >> ".env.${ENV_NAME}"
+          echo "KUMA_URL=http://127.0.0.1:${MONITORING_PORT}" >> ".env.${ENV_NAME}"
+          echo "DB_HOST=${CORE_PREFIX}-db" >> ".env.${ENV_NAME}"
+          echo "REDIS_HOST=${CORE_PREFIX}-redis" >> ".env.${ENV_NAME}"
           if [ "$ENV_NAME" = "dev" ]; then
             # Inside the shared Docker network the dev database listens on the default port.
-            sed -i 's/^DB_PORT=.*/DB_PORT="5432"/' .env.${ENV_NAME}
+            sed -i 's/^DB_PORT=.*/DB_PORT="5432"/' ".env.${ENV_NAME}"
           fi
-          echo "REDIS_PORT=6379" >> .env.${ENV_NAME}
+          echo "REDIS_PORT=6379" >> ".env.${ENV_NAME}"
 
           REDIS_DB_SUFFIX=""
           if [ "$ENV_NAME" = "acc" ]; then
             REDIS_DB_SUFFIX="/1"
           fi
 
-          if [ ! -z "${{ secrets.REDIS_PASSWORD }}" ]; then
-            echo "REDIS_URL=redis://default:${{ secrets.REDIS_PASSWORD }}@${CORE_PREFIX}-redis:6379${REDIS_DB_SUFFIX}" >> .env.${ENV_NAME}
+          if [ -n "${{ secrets.REDIS_PASSWORD }}" ]; then
+            echo "REDIS_URL=redis://default:${{ secrets.REDIS_PASSWORD }}@${CORE_PREFIX}-redis:6379${REDIS_DB_SUFFIX}" >> ".env.${ENV_NAME}"
           else
-            echo "REDIS_URL=redis://${CORE_PREFIX}-redis:6379${REDIS_DB_SUFFIX}" >> .env.${ENV_NAME}
+            echo "REDIS_URL=redis://${CORE_PREFIX}-redis:6379${REDIS_DB_SUFFIX}" >> ".env.${ENV_NAME}"
+          fi
+
+          if [ "${ENV_NAME}" = "prod" ]; then
+            echo "FRONTEND_MEM_LIMIT=1536m" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_CPUS=2.0" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_PIDS_LIMIT=256" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_MAX_OLD_SPACE_SIZE=1152" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_POOL_MAX=8" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_AUTH_POOL_MAX=8" >> ".env.${ENV_NAME}"
+            echo "SERVICE_MEM_LIMIT=384m" >> ".env.${ENV_NAME}"
+            echo "SERVICE_CPUS=0.5" >> ".env.${ENV_NAME}"
+            echo "SERVICE_PIDS_LIMIT=128" >> ".env.${ENV_NAME}"
+            echo "SERVICE_DB_POOL_MAX=4" >> ".env.${ENV_NAME}"
+          else
+            echo "FRONTEND_MEM_LIMIT=768m" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_CPUS=1.0" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_PIDS_LIMIT=192" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_MAX_OLD_SPACE_SIZE=576" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_POOL_MAX=4" >> ".env.${ENV_NAME}"
+            echo "FRONTEND_DB_AUTH_POOL_MAX=4" >> ".env.${ENV_NAME}"
+            echo "SERVICE_MEM_LIMIT=256m" >> ".env.${ENV_NAME}"
+            echo "SERVICE_CPUS=0.25" >> ".env.${ENV_NAME}"
+            echo "SERVICE_PIDS_LIMIT=96" >> ".env.${ENV_NAME}"
+            echo "SERVICE_DB_POOL_MAX=2" >> ".env.${ENV_NAME}"
+          fi
+
+          # Compose profielen: centrale Uptime Kuma draait alleen op prod; MCP is opt-in per Environment.
+          PROFILES=""
+          if [ "${ENV_NAME}" = "prod" ]; then
+            PROFILES="monitoring"
           fi
 
           # MCP-server (alleen-lezen Samu Bijbel) is opt-in per GitHub Environment (vars.MCP_ENABLED=true).
           # Alle MCP_* waarden komen uit de Environment-eigen secrets/vars; er zijn bewust geen defaults,
           # zodat Acceptance nooit productiecredentials of de productie-SharePointsite gebruikt.
           if [ "${{ vars.MCP_ENABLED }}" = "true" ]; then
-            echo "COMPOSE_PROFILES=mcp" >> .env.${ENV_NAME}
-            echo "MCP_PUBLIC_URL=${{ vars.MCP_PUBLIC_URL }}" >> .env.${ENV_NAME}
-            echo "MCP_ENTRA_TENANT_ID=${{ secrets.AZURE_WEBSITEV7_TENANT_ID }}" >> .env.${ENV_NAME}
-            echo "MCP_ENTRA_CLIENT_ID=${{ vars.MCP_ENTRA_CLIENT_ID }}" >> .env.${ENV_NAME}
-            echo "MCP_ENTRA_CLIENT_SECRET=${{ secrets.MCP_ENTRA_CLIENT_SECRET }}" >> .env.${ENV_NAME}
-            echo "MCP_SHAREPOINT_SITE_ID=${{ vars.MCP_SHAREPOINT_SITE_ID }}" >> .env.${ENV_NAME}
-            echo "MCP_ALLOWED_PATH_PREFIX=${{ vars.MCP_ALLOWED_PATH_PREFIX || '/' }}" >> .env.${ENV_NAME}
-            echo "MCP_ALLOWED_ORIGINS=${{ vars.MCP_ALLOWED_ORIGINS }}" >> .env.${ENV_NAME}
-            echo "MCP_FILES_PATH=${{ vars.MCP_FILES_PATH || '/Sjablonen' }}" >> .env.${ENV_NAME}
-            echo "MCP_MAX_DOWNLOAD_BYTES=${{ vars.MCP_MAX_DOWNLOAD_BYTES || '262144' }}" >> .env.${ENV_NAME}
+            PROFILES="${PROFILES:+${PROFILES},}mcp"
+            echo "MCP_PUBLIC_URL=${{ vars.MCP_PUBLIC_URL }}" >> ".env.${ENV_NAME}"
+            echo "MCP_ENTRA_TENANT_ID=${{ secrets.AZURE_WEBSITEV7_TENANT_ID }}" >> ".env.${ENV_NAME}"
+            echo "MCP_ENTRA_CLIENT_ID=${{ vars.MCP_ENTRA_CLIENT_ID }}" >> ".env.${ENV_NAME}"
+            echo "MCP_ENTRA_CLIENT_SECRET=${{ secrets.MCP_ENTRA_CLIENT_SECRET }}" >> ".env.${ENV_NAME}"
+            echo "MCP_SHAREPOINT_SITE_ID=${{ vars.MCP_SHAREPOINT_SITE_ID }}" >> ".env.${ENV_NAME}"
+            echo "MCP_ALLOWED_PATH_PREFIX=${{ vars.MCP_ALLOWED_PATH_PREFIX || '/' }}" >> ".env.${ENV_NAME}"
+            echo "MCP_ALLOWED_ORIGINS=${{ vars.MCP_ALLOWED_ORIGINS }}" >> ".env.${ENV_NAME}"
+            echo "MCP_FILES_PATH=${{ vars.MCP_FILES_PATH || '/Sjablonen' }}" >> ".env.${ENV_NAME}"
+            echo "MCP_MAX_DOWNLOAD_BYTES=${{ vars.MCP_MAX_DOWNLOAD_BYTES || '262144' }}" >> ".env.${ENV_NAME}"
+            echo "MCP_SEARCH_FILE_PATHS=${{ vars.MCP_SEARCH_FILE_PATHS }}" >> ".env.${ENV_NAME}"
+            echo "MCP_MAX_SEARCH_FILES=${{ vars.MCP_MAX_SEARCH_FILES || '5' }}" >> ".env.${ENV_NAME}"
+          fi
+          if [ -n "${PROFILES}" ]; then
+            echo "COMPOSE_PROFILES=${PROFILES}" >> ".env.${ENV_NAME}"
           fi
 
-          compose=(docker compose --env-file ".env.${ENV_NAME}")
-          if [ "$ENV_NAME" = "dev" ]; then
-            compose+=(-f docker-compose.dev.yml -f docker-compose.dev-images.yml)
-          fi
-          ACTIVE_SERVICES=$("${compose[@]}" config --services)
-          if [ "$ENV_NAME" = "dev" ]; then
-            ACTIVE_SERVICES=$(printf '%s\n' "$ACTIVE_SERVICES" | grep -vxF wieisdemol)
-          fi
-          mapfile -t services <<< "$ACTIVE_SERVICES"
+          docker compose --env-file ".env.${ENV_NAME}" pull
+          echo "Running database migrations..."
+          # -T and </dev/null prevent docker compose run from consuming the rest of the SSH heredoc stdin.
+          docker compose --env-file ".env.${ENV_NAME}" run --rm -T --no-deps --entrypoint bun sync-service db/dist/migrate.js < /dev/null
+          echo "Starting updated containers..."
+          docker compose --env-file ".env.${ENV_NAME}" up -d
+          docker compose --env-file ".env.${ENV_NAME}" ps
 
-          container_ids() {
-            docker ps -aq --filter "label=com.docker.compose.project=v7-${ENV_NAME}" \
-              --filter "label=com.docker.compose.service=$1" \
-              --filter "label=com.docker.compose.oneoff=False" | sort
-          }
-
-          set -o pipefail
-          declare -A previous_ids
-          for service in "${services[@]}"; do
-            previous_ids[$service]=$(container_ids "$service")
-          done
-
-          if [ "$ENV_NAME" = "dev" ]; then
-            # Monitoring uses a mutable upstream tag and still checks for updates.
-            "${compose[@]}" pull monitoring-service
-            "${compose[@]}" pull --policy missing "${services[@]}"
-            "${compose[@]}" up -d --pull never "${services[@]}"
-          else
-            "${compose[@]}" pull
-            "${compose[@]}" up -d
-          fi
-
-          for service in "${services[@]}"; do
-            current_ids=$(container_ids "$service")
-            if [ -z "$current_ids" ]; then
-              result="No container"
-            elif [ -z "${previous_ids[$service]}" ]; then
-              result="Created"
-            elif [ "$current_ids" = "${previous_ids[$service]}" ]; then
-              result="Reused"
-            else
-              result="Recreated"
-            fi
-            printf 'Container result: %s | %s\n' "$service" "$result"
-          done
           # Clean up removed services, preserving the independently maintained production game.
+          ACTIVE_SERVICES=$(docker compose --env-file ".env.${ENV_NAME}" config --services)
           for CONTAINER_ID in $(docker ps -aq --filter "label=com.docker.compose.project=v7-${ENV_NAME}"); do
             CONTAINER_NAME=$(docker inspect --format '{{.Name}}' "$CONTAINER_ID")
             if [ "$CONTAINER_NAME" = "/v7-prod-wieisdemol" ]; then
@@ -538,11 +620,13 @@ jobs:
             fi
           done
           docker image prune -af
+          docker builder prune -af --filter "until=168h"
+          echo "--- V7 Stack (${ENV_NAME}) Deployed ---"
           ENDSSH
-          {
-            printf '### Deployed containers\n\n| Service | Result |\n| --- | --- |\n'
-            sed -n 's/^Container result: \([a-zA-Z0-9_-]*\) | \(Created\|Reused\|Recreated\|No container\)$/| `\1` | \2 |/p' "$deploy_log"
-          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup runner SSH material
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
 
   mobile-notifications-setup:
     if: github.event_name == 'workflow_dispatch' && inputs.mobile_setup_action != 'none' && inputs.dev_notifications_action == 'none' && github.ref == 'refs/heads/acceptance'
@@ -552,6 +636,7 @@ jobs:
       confirm_isolation: ${{ inputs.mobile_confirm_isolation }}
       test_user_ids: ${{ inputs.mobile_test_user_ids }}
       shared_database_pilot_ack: ${{ inputs.mobile_shared_database_pilot_ack }}
+      testflight_pilot: ${{ inputs.mobile_testflight_pilot }}
     secrets: inherit
 
   dev-wrapped-testdata:

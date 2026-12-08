@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { Building2, MapPin, Calendar, Banknote, Clock, Briefcase, Mail, Globe, Phone, ChevronLeft } from 'lucide-react';
+import { Building2, MapPin, Calendar, Banknote, Clock, Briefcase, Mail, Globe, Phone } from 'lucide-react';
 import { Anchor, AspectRatio, Badge, Box, Button, Card, Container, Divider, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import BackButton from '@/components/ui/BackButton';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import DocumentAsset from '@/components/ui/media/DocumentAsset';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
@@ -23,20 +23,15 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
         <Container size="md" p={0}>
             <Stack gap="lg">
                 <Box>
-                    <Button
-                        component={Link}
-                        href="/bijbanenbank"
-                        variant="default"
-                        leftSection={<ChevronLeft size={18} />}
-                    >
-                        Terug
-                    </Button>
+                    <BackButton href="/bijbanenbank" />
                 </Box>
 
-                <Card padding={0} radius="xl" shadow="lg" withBorder style={{ overflow: 'hidden' }}>
+                <Card padding={0} shadow="lg" withBorder style={{ overflow: 'hidden' }}>
                     {vacancy.image && (
-                        <AspectRatio ratio={16 / 9} w="100%">
-                            <MediaAsset asset={vacancy.image} alt={vacancy.title} fill objectFit="cover" priority />
+                        <AspectRatio ratio={16 / 9} w="100%" pos="relative">
+                            <Box pos="relative" w="100%" h="100%">
+                                <MediaAsset asset={vacancy.image} alt={vacancy.title} fill objectFit="cover" priority />
+                            </Box>
                         </AspectRatio>
                     )}
 
@@ -120,7 +115,7 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
                                 <Title order={2} size="h6">ICT-richtingen</Title>
                                 <Group gap="xs" wrap="wrap">
                                     {vacancy.directions.map((direction) => (
-                                        <Badge key={direction} size="md" variant="outline" color="brand">
+                                        <Badge key={direction} size="md">
                                             {direction}
                                         </Badge>
                                     ))}
@@ -133,7 +128,7 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
                                 <Title order={2} size="h6">Gewenste vaardigheden</Title>
                                 <Group gap="xs" wrap="wrap">
                                     {vacancy.skills.map((skill) => (
-                                        <Badge key={skill} size="md" variant="light" color="brand">
+                                        <Badge key={skill} size="md">
                                             {skill}
                                         </Badge>
                                     ))}

@@ -3,6 +3,7 @@
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
 import { eq, isNull } from 'drizzle-orm';
+import { isActiveMember } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export interface BorrelBarClaimStatus {
@@ -44,7 +45,7 @@ export async function getBorrelBarClaimStatus(): Promise<BorrelBarClaimStatus> {
         }
 
         const userId = session?.user.id;
-        if (session?.user.membership_status !== 'active') {
+        if (!isActiveMember(session?.user)) {
             return { hasClaimed: false, claimedAt: null, isActive: false, logoImageId, passUrl: null };
         }
         if (!userId) {
@@ -82,7 +83,7 @@ export async function claimBorrelBarLink(): Promise<BorrelBarClaimResult> {
 
         const userId = user.id;
 
-        if (user.membership_status !== 'active') {
+        if (!isActiveMember(user)) {
             return { success: false, error: 'Je hebt een actief lidmaatschap nodig om de borrelbar pas te claimen.' };
         }
 

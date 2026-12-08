@@ -1,53 +1,51 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { type AzureSyncField, type AzureSyncRunOptions } from '@salvemundi/validations';
 import { triggerFullSyncAction, triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import { getSyncStatusAction, stopSyncAction, resetSyncStatusAction } from '@/server/actions/infrastructure/azure-sync/sync-monitoring.actions';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
-
-export interface SyncStatus {
-    status?: string;
-    active?: boolean;
-    successCount?: number;
-    errorCount?: number;
-    warningCount?: number;
-    createdCount?: number;
-    missingDataCount?: number;
-    movedExpiredCount?: number;
-    excludedCount?: number;
-    processed?: number;
-    total?: number;
-    fatalError?: { message: string; stack?: string };
-    abortRequested?: boolean;
-    error?: string;
-}
+import {
+    DEFAULT_SYNC_FIELDS,
+    EMPTY_SYNC_STATUS,
+    type SyncMode,
+    type SyncResultFilter,
+    type SyncStatus,
+} from '@/shared/types/sync';
 
 interface SyncContextType {
-    status: SyncStatus | null;
-    isLoading: boolean;
+    status: SyncStatus;
+    connectionError: string | null;
     isStartingSync: boolean;
     isStopping: boolean;
     isResetting: boolean;
     isUserSyncLoading: boolean;
-    userId: string;
-    setUserId: (id: string) => void;
+    syncMode: SyncMode;
+    setSyncMode: (mode: SyncMode) => void;
+    entraId: string;
+    setEntraId: (id: string) => void;
     lastUpdated: Date | null;
-    selectedSyncFields: string[];
-    toggleField: (id: string) => void;
+    selectedSyncFields: AzureSyncField[];
+    setSelectedSyncFields: (fields: AzureSyncField[]) => void;
+    selectAllFields: () => void;
+    clearAllFields: () => void;
     forceLink: boolean;
     setForceLink: (val: boolean) => void;
     activeOnly: boolean;
     setActiveOnly: (val: boolean) => void;
+    forceSyncPhotos: boolean;
+    setForceSyncPhotos: (val: boolean) => void;
     sendExpiryEmails: boolean;
     setSendExpiryEmails: (val: boolean) => void;
     convertUpn: boolean;
     setConvertUpn: (val: boolean) => void;
     ignoreGracePeriod: boolean;
     setIgnoreGracePeriod: (val: boolean) => void;
-    resultFilter: string;
-    setResultFilter: (filter: string) => void;
-    syncFieldOptions: { id: string; label: string }[];
+    resultFilter: SyncResultFilter;
+    setResultFilter: (filter: SyncResultFilter) => void;
+    searchQuery: string;
+    setSearchQuery: (query: string) => void;
     fetchStatus: () => Promise<void>;
     handleFullSync: () => Promise<void>;
     handleStopSync: () => Promise<void>;
@@ -57,112 +55,122 @@ interface SyncContextType {
 
 const SyncContext = createContext<SyncContextType | undefined>(undefined);
 
-export function SyncProvider({ children, initialStatus }: { children: ReactNode; initialStatus: SyncStatus | null }) {
-    const { showToast } = useAdminToast();
+interface SyncProviderProps {
+    children: ReactNode;
+    initialStatus: SyncStatus | null;
+    initialError: string | null;
+}
 
-    const [status, setStatus] = useState<SyncStatus | null>(initialStatus);
+export function SyncProvider({ children, initialStatus, initialError }: SyncProviderProps) {
+    const { showToast } = useBeheerToast();
+
+    const [status, setStatus] = useState<SyncStatus>(initialStatus ?? EMPTY_SYNC_STATUS);
+    const [connectionError, setConnectionError] = useState<string | null>(initialError);
     const [isStartingSync, setIsStartingSync] = useState(false);
     const [isStopping, setIsStopping] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
     const [isUserSyncLoading, setIsUserSyncLoading] = useState(false);
-    const [userId, setUserId] = useState('');
-    const [lastUpdated, setLastUpdated] = useState<Date | null>(
-        initialStatus && !initialStatus.error ? new Date() : null
-    );
+    const [syncMode, setSyncMode] = useState<SyncMode>('full');
+    const [entraId, setEntraId] = useState('');
+    const [lastUpdated, setLastUpdated] = useState<Date | null>(initialStatus ? new Date() : null);
 
-    const [selectedSyncFields, setSelectedSyncFields] = useState<string[]>([]);
+    const [selectedSyncFields, setSelectedSyncFields] = useState<AzureSyncField[]>(DEFAULT_SYNC_FIELDS);
     const [forceLink, setForceLink] = useState(false);
     const [activeOnly, setActiveOnly] = useState(false);
+    const [forceSyncPhotos, setForceSyncPhotos] = useState(false);
     const [sendExpiryEmails, setSendExpiryEmails] = useState(false);
     const [convertUpn, setConvertUpn] = useState(true);
     const [ignoreGracePeriod, setIgnoreGracePeriod] = useState(false);
-    const [resultFilter, setResultFilter] = useState<string>('all');
+    const [resultFilter, setResultFilter] = useState<SyncResultFilter>('all');
+    const [searchQuery, setSearchQuery] = useState('');
 
-    const syncFieldOptions = [
-        { id: 'membership_expiry', label: 'Lidmaatschap Expiry' },
-        { id: 'originele_betaaldatum', label: 'Originele Betaaldatum' },
-        { id: 'geboortedatum', label: 'Geboortedatum' },
-        { id: 'phone_number', label: 'Telefoonnummer' },
-        { id: 'committees', label: 'Commissies' },
-        { id: 'profile_photo', label: 'Profielfoto' },
-    ];
+    const buildRunOptions = useCallback((): AzureSyncRunOptions => {
+        const hasPhotoField = selectedSyncFields.includes('profile_photo');
+        const hasLifecycleField =
+            selectedSyncFields.includes('membership_status') ||
+            selectedSyncFields.includes('membership_expiry');
+
+        return {
+            fields: selectedSyncFields,
+            forceLink,
+            activeOnly,
+            forceSyncPhotos: hasPhotoField ? forceSyncPhotos : false,
+            sendExpiryEmails: hasLifecycleField ? sendExpiryEmails : false,
+            convertUpn,
+            ignoreGracePeriod: hasLifecycleField ? ignoreGracePeriod : false,
+        };
+    }, [selectedSyncFields, forceLink, activeOnly, forceSyncPhotos, sendExpiryEmails, convertUpn, ignoreGracePeriod]);
 
     const fetchStatus = useCallback(async () => {
         try {
-            const data = await getSyncStatusAction();
-            setStatus(data);
-            if (!('success' in data)) {
+            const result = await getSyncStatusAction();
+            if (result.success) {
+                setStatus(result.status);
+                setConnectionError(null);
                 setLastUpdated(new Date());
+            } else {
+                setConnectionError(result.error);
             }
         } catch (error) {
-            safeConsoleError('[SyncContext.tsx][SyncProvider] ', error);
+            safeConsoleError('[SyncContext.tsx][fetchStatus]', error);
+            setConnectionError('Kon geen verbinding maken met de sync service.');
         }
     }, []);
 
     useEffect(() => {
-        if (!initialStatus) {
+        if (!initialStatus && !initialError) {
             void fetchStatus();
         }
-    }, [initialStatus, fetchStatus]);
+    }, [initialStatus, initialError, fetchStatus]);
 
     useEffect(() => {
-        let timeout: ReturnType<typeof setTimeout>;
-        const isRunning = status?.active || status?.status === 'running' || status?.status === 'starting';
-        const shouldPoll = isRunning || isStartingSync;
+        const isRunning = status.active || status.status === 'running' || status.status === 'starting';
+        if (!isRunning && !isStartingSync) return;
+
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        const controller = new AbortController();
 
         const poll = async () => {
-            if (!shouldPoll) return;
             await fetchStatus();
-            timeout = setTimeout(() => { void poll(); }, 5000);
+            if (!controller.signal.aborted) {
+                timeout = setTimeout(() => { void poll(); }, 4000);
+            }
         };
 
-        if (shouldPoll) {
-            void poll();
-        }
+        timeout = setTimeout(() => { void poll(); }, 2000);
 
-        return () => clearTimeout(timeout);
-    }, [status?.active, status?.status, isStartingSync, fetchStatus]);
+        return () => {
+            controller.abort();
+            if (timeout) clearTimeout(timeout);
+        };
+    }, [status.active, status.status, isStartingSync, fetchStatus]);
 
     const handleFullSync = async () => {
+        if (selectedSyncFields.length === 0) {
+            showToast('Selecteer minimaal één veld om te synchroniseren.', 'error');
+            return;
+        }
+        const previousStatus = status;
         setIsStartingSync(true);
-        setStatus(prev => prev ? {
-            ...prev,
+        setStatus({
+            ...EMPTY_SYNC_STATUS,
             status: 'starting',
             active: true,
-            processed: 0,
-            total: 0,
-            successCount: 0,
-            errorCount: 0,
-            warningCount: 0,
-            createdCount: 0,
-            missingDataCount: 0,
-            movedExpiredCount: 0,
-            excludedCount: 0,
-            successfulUsers: [],
-            createdUsers: [],
-            warnings: [],
-            missingData: [],
-            errors: [],
-            excludedUsers: []
-        } : null);
+        });
         try {
-            const result = await triggerFullSyncAction({
-                fields: selectedSyncFields,
-                forceLink,
-                activeOnly,
-                sendExpiryEmails,
-                convertUpn,
-                ignoreGracePeriod
-            });
+            const result = await triggerFullSyncAction(buildRunOptions());
             if (!result.success) {
-                showToast(result.error || 'Kon sync niet starten', 'error');
+                showToast(result.error, 'error');
+                setStatus(previousStatus);
+                await fetchStatus();
             } else {
-                showToast('Azure synchronisatie gestart', 'success');
-                void fetchStatus();
+                showToast('Azure synchronisatie gestart.', 'success');
+                await fetchStatus();
             }
         } catch (error) {
-            safeConsoleError('[SyncContext.tsx][SyncProvider] ', error);
-            showToast('Netwerkfout bij het starten van de sync.', 'error');
+            safeConsoleError('[SyncContext.tsx][handleFullSync]', error);
+            setStatus(previousStatus);
+            showToast('Netwerkfout bij het starten van de synchronisatie.', 'error');
         } finally {
             setIsStartingSync(false);
         }
@@ -173,14 +181,14 @@ export function SyncProvider({ children, initialStatus }: { children: ReactNode;
         try {
             const result = await stopSyncAction();
             if (!result.success) {
-                showToast(result.error || 'Kon sync niet stoppen', 'error');
+                showToast(result.error, 'error');
             } else {
-                showToast('Synchronisatie afgebroken', 'info');
-                void fetchStatus();
+                showToast('Afbreken van synchronisatie aangevraagd.', 'info');
+                await fetchStatus();
             }
         } catch (error) {
-            safeConsoleError('[SyncContext.tsx][SyncProvider] ', error);
-            showToast('Netwerkfout bij het stoppen van de sync.', 'error');
+            safeConsoleError('[SyncContext.tsx][handleStopSync]', error);
+            showToast('Netwerkfout bij het stoppen van de synchronisatie.', 'error');
         } finally {
             setIsStopping(false);
         }
@@ -191,14 +199,14 @@ export function SyncProvider({ children, initialStatus }: { children: ReactNode;
         try {
             const result = await resetSyncStatusAction();
             if (!result.success) {
-                showToast(result.error || 'Kon sync niet resetten', 'error');
+                showToast(result.error, 'error');
             } else {
-                showToast('Synchronisatie status gereset naar Idle', 'success');
-                void fetchStatus();
+                showToast('Synchronisatiestatus gereset.', 'success');
+                await fetchStatus();
             }
         } catch (error) {
-            safeConsoleError('[SyncContext.tsx][SyncProvider] ', error);
-            showToast('Netwerkfout bij het resetten van de sync.', 'error');
+            safeConsoleError('[SyncContext.tsx][handleResetSync]', error);
+            showToast('Netwerkfout bij het resetten van de synchronisatie.', 'error');
         } finally {
             setIsResetting(false);
         }
@@ -206,46 +214,78 @@ export function SyncProvider({ children, initialStatus }: { children: ReactNode;
 
     const handleUserSync = async (e: React.SyntheticEvent) => {
         e.preventDefault();
-        if (!userId.trim()) return;
+        const trimmed = entraId.trim();
+        if (!trimmed) return;
+        if (selectedSyncFields.length === 0) {
+            showToast('Selecteer minimaal één veld om te synchroniseren.', 'error');
+            return;
+        }
         setIsUserSyncLoading(true);
         try {
-            const result = await triggerUserSyncAction(userId.trim());
+            const result = await triggerUserSyncAction(trimmed, buildRunOptions());
             if (!result.success) {
-                showToast(result.error || 'Fout bij individuele sync', 'error');
+                showToast(result.error, 'error');
             } else {
-                showToast(`Gebruiker ${userId} succesvol gesynchroniseerd`, 'success');
-                setUserId('');
-                void fetchStatus();
+                showToast(`Gebruiker ${trimmed} succesvol gesynchroniseerd.`, 'success');
+                setEntraId('');
+                await fetchStatus();
             }
         } catch (error) {
-            safeConsoleError('[SyncContext.tsx][SyncProvider] ', error);
+            safeConsoleError('[SyncContext.tsx][handleUserSync]', error);
             showToast('Netwerkfout bij het synchroniseren van de gebruiker.', 'error');
         } finally {
             setIsUserSyncLoading(false);
         }
     };
 
-    const toggleField = (id: string) => {
-        setSelectedSyncFields(prev =>
-            prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id]
-        );
-    };
+    const selectAllFields = () => setSelectedSyncFields(DEFAULT_SYNC_FIELDS);
+    const clearAllFields = () => setSelectedSyncFields([]);
 
     return (
         <SyncContext.Provider value={{
-            status, isLoading: false, isStartingSync, isStopping, isResetting, isUserSyncLoading,
-            userId, setUserId, lastUpdated, selectedSyncFields, toggleField,
-            forceLink, setForceLink, activeOnly, setActiveOnly, sendExpiryEmails, setSendExpiryEmails,
-            convertUpn, setConvertUpn, ignoreGracePeriod, setIgnoreGracePeriod,
-            resultFilter, setResultFilter, syncFieldOptions, fetchStatus,
-            handleFullSync, handleStopSync, handleResetSync, handleUserSync
+            status,
+            connectionError,
+            isStartingSync,
+            isStopping,
+            isResetting,
+            isUserSyncLoading,
+            syncMode,
+            setSyncMode,
+            entraId,
+            setEntraId,
+            lastUpdated,
+            selectedSyncFields,
+            setSelectedSyncFields,
+            selectAllFields,
+            clearAllFields,
+            forceLink,
+            setForceLink,
+            activeOnly,
+            setActiveOnly,
+            forceSyncPhotos,
+            setForceSyncPhotos,
+            sendExpiryEmails,
+            setSendExpiryEmails,
+            convertUpn,
+            setConvertUpn,
+            ignoreGracePeriod,
+            setIgnoreGracePeriod,
+            resultFilter,
+            setResultFilter,
+            searchQuery,
+            setSearchQuery,
+            fetchStatus,
+            handleFullSync,
+            handleStopSync,
+            handleResetSync,
+            handleUserSync,
         }}>
             {children}
         </SyncContext.Provider>
     );
 }
 
-export function useSync() {
+export function useSync(): SyncContextType {
     const context = useContext(SyncContext);
     if (context === undefined) {
         throw new Error('useSync must be used within a SyncProvider');

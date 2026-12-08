@@ -1,7 +1,6 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ChevronLeft } from 'lucide-react';
-import { Button, Container, Group, Stack, Title } from '@mantine/core';
+import { Container, Group, Stack, Title } from '@mantine/core';
 import { getCoboBeheerSettings } from '@/server/actions/beheer/cobo/beheer-cobo.actions';
 import {
     getCoboEventsDb,
@@ -22,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title, description: 'Beheer de Constitutieborrel (CoBo) instellingen, voorkeuren en gasten.' };
 }
 
-export default async function AdminCoboPage() {
+export default async function BeheerCoboPage() {
     await connection();
 
     const [events, settings, cookieStore] = await Promise.all([
@@ -35,14 +34,14 @@ export default async function AdminCoboPage() {
         cookies()
     ]);
 
-    const cookieSelectedId = cookieStore.get('cobo_admin_selected_id')?.value;
+    const cookieSelectedId = cookieStore.get('cobo_beheer_selected_id')?.value;
     const selectedId = cookieSelectedId ? Number(cookieSelectedId) : undefined;
     const activeEvent = (selectedId ? events.find(e => e.id === selectedId) : events[0]) as CoboEvent | undefined;
 
-    const cookieTab = cookieStore.get('cobo_admin_tab')?.value;
+    const cookieTab = cookieStore.get('cobo_beheer_tab')?.value;
     const initialTab = cookieTab === 'preferences' ? 'preferences' : 'queue';
 
-    const cookieQueueSubtab = cookieStore.get('cobo_admin_queue_subtab')?.value;
+    const cookieQueueSubtab = cookieStore.get('cobo_beheer_queue_subtab')?.value;
     const initialQueueSubtab = (cookieQueueSubtab === 'completed' || cookieQueueSubtab === 'late') ? cookieQueueSubtab : 'queue';
 
     const boardPreferences = activeEvent ? await getActiveBoardMembersDb(activeEvent.id) : [];
@@ -54,15 +53,7 @@ export default async function AdminCoboPage() {
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer" />
                         <Title order={1} size="h2" c="brand">
                             {pageTitle}
                         </Title>

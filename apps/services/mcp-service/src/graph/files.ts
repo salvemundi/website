@@ -1,10 +1,17 @@
 import { z } from 'zod';
 import type { UserContext } from '../auth/jwt.js';
-import { AccessDeniedError, FileTooLargeError, type FileDownloader, type GraphReader, SourceUnavailableError, type TokenExchanger } from './client.js';
+import { AccessDeniedError, FILE_FIELDS_EXPAND, FileTooLargeError, type FileDownloader, type GraphReader, SourceUnavailableError, type TokenExchanger } from './client.js';
 import { extractText, extensionOf, FileUnreadableError, isReadable } from './extract.js';
 import type { Freshness } from './source.js';
 
-export interface FileMeta { id: string; naam: string; pad: string; type: string; grootte: number; gewijzigd: string | null; url: string | null; leesbaar: boolean }
+export interface FileMeta {
+    id: string; naam: string; pad: string; type: string; grootte: number; gewijzigd: string | null; url: string | null; leesbaar: boolean;
+    /** Kolommen "Beschrijving" en "Trefwoorden" van de documentbibliotheek (door beheerders ingevuld); null als leeg of afwezig. */
+    beschrijving: string | null;
+    trefwoorden: string | null;
+    /** De ingestelde map waar het bestand onder valt (bv. "Statuten en reglementen"); `pad` is daaraan relatief. Alleen voor zoeken. */
+    map: string;
+}
 export interface FileSource {
     /** Alle bestanden onder de geconfigureerde map (recursief, beperkt in diepte en aantal). */
     list(): Promise<{ files: FileMeta[]; truncated: boolean } & Freshness>;
@@ -20,9 +27,22 @@ export class FolderNotFoundError extends Error {}
 
 const MAX_DEPTH = 3;
 const MAX_ITEMS = 300;
-const MAX_USERS = 20;
+// Gebruikers met een eigen cache (LRU: oudste eruit). Begrensd door geheugen (mem_limit in compose): per gebruiker tot ~2 MB.
+const MAX_USERS = 50;
 const MAX_TEXTS = 10;
+const META_MAX = 500;
 const SELECT = '$select=id,name,size,lastModifiedDateTime,webUrl,file,folder&$top=200';
+const SELECT_WITH_FIELDS = `${SELECT}&${FILE_FIELDS_EXPAND}`;
+
+/** Kolomwaarde als korte platte tekst: tekst, of een lijst (keuze/meerdere waarden, beheerde metadata met Label). */
+function columnText(v: unknown): string | null {
+    const parts = (Array.isArray(v) ? v : [v])
+        .map((x) => (typeof x === 'string' ? x : x && typeof x === 'object' && typeof (x as { Label?: unknown }).Label === 'string' ? (x as { Label: string }).Label : ''))
+        .map((s) => s.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+    const s = parts.join(', ');
+    return s ? s.slice(0, META_MAX) : null;
+}
 
 const listsSchema = z.object({
     value: z.array(z.object({ id: z.uuid(), displayName: z.string().nullish(), name: z.string().nullish(), list: z.object({ template: z.string().nullish() }).loose().nullish() })),
@@ -37,6 +57,7 @@ const itemSchema = z.object({
     webUrl: z.url().nullish(),
     file: z.object({}).loose().nullish(),
     folder: z.object({}).loose().nullish(),
+    listItem: z.object({ fields: z.record(z.string(), z.unknown()).nullish() }).loose().nullish(),
 });
 const childrenSchema = z.object({ value: z.array(itemSchema), '@odata.nextLink': z.string().optional() });
 
@@ -63,6 +84,7 @@ export function createGraphFileSources(graph: GraphReader, opts: FileSourceOptio
     const now = opts.now ?? Date.now;
     const caches = new Map<string, UserCache>();
     const rootSegments = opts.rootPath.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+    const rootLabel = opts.rootPath.split('/').filter(Boolean).join(' / ');
 
     const cacheFor = (key: string): UserCache => {
         let c = caches.get(key);
@@ -110,11 +132,24 @@ export function createGraphFileSources(graph: GraphReader, opts: FileSourceOptio
             const files: FileMeta[] = [];
             let truncated = false;
             const queue: { id: string; path: string; depth: number }[] = [{ id: root.id, path: '', depth: 0 }];
+            // Kolommen meelezen; weigert Graph dat (bv. oudere bibliotheek), dan zonder kolommen verder.
+            let withFields = true;
+            const children = async (url: string, first: boolean): Promise<z.infer<typeof childrenSchema>> => {
+                try {
+                    return childrenSchema.parse(await get(first ? `${url}?${withFields ? SELECT_WITH_FIELDS : SELECT}` : url));
+                } catch (e) {
+                    if (!first || !withFields || !(e instanceof SourceUnavailableError)) throw e;
+                    withFields = false;
+                    return childrenSchema.parse(await get(`${url}?${SELECT}`));
+                }
+            };
             for (const dir of queue) {
                 if (truncated) break;
-                let next: string | undefined = `${base}/items/${dir.id}/children?${SELECT}`;
+                let next: string | undefined = `${base}/items/${dir.id}/children`;
+                let first = true;
                 while (next && !truncated) {
-                    const page: z.infer<typeof childrenSchema> = childrenSchema.parse(await get(next));
+                    const page: z.infer<typeof childrenSchema> = await children(next, first);
+                    first = false;
                     for (const it of page.value) {
                         const pad = dir.path ? `${dir.path}/${it.name}` : it.name;
                         if (it.folder) {
@@ -125,6 +160,8 @@ export function createGraphFileSources(graph: GraphReader, opts: FileSourceOptio
                             files.push({
                                 id: it.id, naam: it.name, pad, type: extensionOf(it.name), grootte: it.size ?? 0,
                                 gewijzigd: it.lastModifiedDateTime ?? null, url: it.webUrl ?? null, leesbaar: isReadable(it.name),
+                                beschrijving: columnText(it.listItem?.fields?.Beschrijving), trefwoorden: columnText(it.listItem?.fields?.Trefwoorden),
+                                map: rootLabel,
                             });
                         }
                     }
@@ -199,5 +236,53 @@ export function createGraphFileSources(graph: GraphReader, opts: FileSourceOptio
                 return { file, tekst, fetchedAt: new Date(now()), stale: false };
             },
         };
+    };
+}
+
+/**
+ * Eerste niet-null resultaat uit de bronnen, in volgorde. Een bron die faalt (bv. map ontbreekt of geen toegang) houdt
+ * de andere niet tegen; elke bron leest alleen uit zijn eigen map. Is nergens iets gevonden en faalde er een bron,
+ * dan wordt de eerste fout doorgegeven in plaats van "niet gevonden" te melden.
+ */
+export async function firstAvailable<T>(sources: FileSource[], fn: (s: FileSource) => Promise<T | null>): Promise<T | null> {
+    let error: unknown;
+    let failed = false;
+    for (const s of sources) {
+        try {
+            const r = await fn(s);
+            if (r) return r;
+        } catch (e) {
+            if (!failed) error = e;
+            failed = true;
+        }
+    }
+    if (failed) throw error;
+    return null;
+}
+
+/**
+ * Meerdere mappen als één bron (de doorzoekbare documentmappen). Een ID is alleen leesbaar uit de map waarin het
+ * staat; dubbele ID's (zelfde bestand via twee paden) tellen één keer. Een ontbrekende map laat de andere werken
+ * (lijst gemarkeerd als afgekapt); falen alle mappen, dan faalt de lijst.
+ */
+export function combineFileSources(sources: FileSource[]): FileSource {
+    if (sources.length === 1) return sources[0];
+    return {
+        async list() {
+            const settled = await Promise.allSettled(sources.map((s) => s.list()));
+            const snaps = settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+            const rejected = settled.find((r) => r.status === 'rejected');
+            if (snaps.length === 0 && rejected) throw rejected.reason;
+            const seen = new Set<string>();
+            const files = snaps.flatMap((s) => s.files).filter((f) => !seen.has(f.id) && Boolean(seen.add(f.id)));
+            return {
+                files,
+                truncated: Boolean(rejected) || snaps.some((s) => s.truncated),
+                fetchedAt: new Date(Math.min(...snaps.map((s) => s.fetchedAt.getTime()))),
+                stale: snaps.some((s) => s.stale),
+            };
+        },
+        read: (id) => firstAvailable(sources, (s) => s.read(id)),
+        bytes: (id) => firstAvailable(sources, (s) => s.bytes(id)),
     };
 }

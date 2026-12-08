@@ -3,12 +3,24 @@ import { type MolliePaymentMetadata } from '@salvemundi/validations';
 import { timingSafeCompare } from '@salvemundi/validations/security';
 import { getMollieClient } from '../services/mollie.service.js';
 import { PaymentService } from '../services/payment.service.js';
+import { getFinanceLogger } from '../utils/logger.js';
 import { schema, eq } from '@salvemundi/db';
 
 async function verifyMollieWebhook(request: FastifyRequest<{ Querystring: { token?: string } }>, reply: FastifyReply) {
     const webhookSecret = process.env.MOLLIE_WEBHOOK_SECRET;
     if (!webhookSecret) {
         request.server.log.error('[FINANCE] MOLLIE_WEBHOOK_SECRET is NOT SET. Webhook processing disabled for security.');
+        await getFinanceLogger(request.server.db).logEvent({
+            action: 'finance.webhook.failed',
+            severity: 'critical',
+            outcome: 'failure',
+            error: new Error('MOLLIE_WEBHOOK_SECRET is not configured'),
+            actorType: 'webhook',
+            actorLabel: 'Mollie Webhook',
+            resourceType: 'webhook',
+            resourceId: 'mollie',
+            resourceLabel: 'mollie'
+        });
         return reply.status(500).send({ error: 'Webhook secret not configured' });
     }
 
@@ -18,7 +30,8 @@ async function verifyMollieWebhook(request: FastifyRequest<{ Querystring: { toke
 
     const authHeader = request.headers.authorization;
     const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
-    const hasValidBearer = !!(internalToken && authHeader === `Bearer ${internalToken}`);
+    const providedBearer = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+    const hasValidBearer = Boolean(internalToken && providedBearer && timingSafeCompare(providedBearer, internalToken));
 
     const isAuthorized = hasValidBearer ||
         timingSafeCompare(headerSecret || '', webhookSecret) ||
@@ -70,6 +83,14 @@ export default async function mollieRoutes(fastify: FastifyInstance) {
             return { success: true };
         } catch (error: unknown) {
             fastify.log.error(error as Error, `[FINANCE] Error processing webhook ${id}`);
+            await getFinanceLogger(fastify.db).error('finance.webhook.failed', error, {
+                actorType: 'webhook',
+                actorLabel: 'Mollie Webhook',
+                resourceType: 'payment',
+                resourceId: id,
+                resourceLabel: id,
+                metadata: { payment_id: id }
+            });
             return reply.status(500).send({ error: 'Internal processing error' });
         }
     });

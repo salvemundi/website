@@ -74,6 +74,10 @@ export default function NdaOverviewIsland({
         setCheckResult(null);
         const result = await checkExpiredAndRenewNdas();
         setChecking(false);
+        if (!result.success) {
+            setCheckResult(result.error);
+            return;
+        }
         setCheckResult(
             `${result.expiredCount} NDA('s) verlopen gezet, ${result.renewalsSent} verlenging(en) verstuurd.`
         );
@@ -108,7 +112,6 @@ export default function NdaOverviewIsland({
                             }}
                             disabled={togglingActive}
                             aria-label="NDA-systeem actief"
-                            size="md"
                         />
                     </Group>
 
@@ -136,7 +139,6 @@ export default function NdaOverviewIsland({
                         <Stack gap={6} align="flex-end">
                             <Button
                                 type="button"
-                                variant="default"
                                 loading={checking}
                                 leftSection={<RefreshCw size={16} />}
                                 onClick={() => {
@@ -167,7 +169,7 @@ export default function NdaOverviewIsland({
                     >
                         <Stack gap="md">
                             <Group gap="sm" wrap="nowrap">
-                                <ThemeIcon size={40} radius="xl" variant="light" color="brand">
+                                <ThemeIcon size="lg">
                                     <FileSignature size={20} />
                                 </ThemeIcon>
                                 <Box miw={0} flex={1}>

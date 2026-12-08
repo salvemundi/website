@@ -1,11 +1,11 @@
+import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { ChevronLeft } from 'lucide-react';
 import { Button, Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { notFound } from 'next/navigation';
 import Link from '@/components/ui/Link';
-import ActiviteitAanmeldingenIsland, { type Signup, type AdminEvent } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
+import ActiviteitAanmeldingenIsland, { type Signup, type BeheerEvent } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
 import {
     getActivityByIdInternal,
     getActivitySignupsInternal
@@ -38,7 +38,7 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
         );
     }
 
-    const event: AdminEvent = {
+    const event: BeheerEvent = {
         id: eventData.id,
         name: eventData.name,
         price_members: Number(eventData.price_members),
@@ -69,15 +69,7 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
             <Stack gap="lg">
                 <Group justify="space-between" wrap="wrap" gap="md">
                     <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer/activiteiten"
-                            variant="default"
-                            size="sm"
-                            leftSection={<ChevronLeft size={16} />}
-                        >
-                            Terug
-                        </Button>
+                        <BackButton href="/beheer/activiteiten" />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
                                 Aanmeldingen
@@ -97,7 +89,7 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
                         >
                             Scanner
                         </Button>
-                        <Paper withBorder px="md" py="xs" radius="lg" visibleFrom="md">
+                        <Paper withBorder px="md" py="xs" visibleFrom="md">
                             <Group gap="md" wrap="nowrap">
                                 <Stack gap={2} align="center" px={4}>
                                     <Text size="xs" c="dimmed" fw={600} lh={1}>Totaal</Text>

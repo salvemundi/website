@@ -12,7 +12,7 @@ const source = resolve(dirname(fileURLToPath(import.meta.url)), '../../frontend/
 const require = createRequire(resolve(source, '../package.json'));
 const ts = require('typescript');
 const { z } = require('zod');
-const { activityAdminSchema } = await import(pathToFileURL(require.resolve('@salvemundi/validations/schema/activity.zod')));
+const { activityBeheerSchema } = await import(pathToFileURL(require.resolve('@salvemundi/validations/schema/activity.zod')));
 const userID='11111111-1111-4111-8111-111111111111';
 const memberID='22222222-2222-4222-8222-222222222222';
 const native=`smi_${'A'.repeat(43)}`;
@@ -52,12 +52,13 @@ async function harness() {
   const result=query.run(params);return {rows:[],rowCount:Number(result.changes)};
  },async connect(){return {...pool,release(){}};}};
  const synthetic=(id,exports)=>modules.set(id,new SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context,identifier:id}));
- synthetic('server-only',{});synthetic('node:crypto',crypto);synthetic('zod',{z});synthetic('@salvemundi/validations',{activityAdminSchema});
+ synthetic('server-only',{});synthetic('node:crypto',crypto);synthetic('zod',{z});synthetic('@salvemundi/validations',{activityBeheerSchema});
  synthetic('next/cache',{revalidateTag(){},revalidatePath(){}});
  synthetic(resolve(source,'lib/database/db.ts'),{pool});
  synthetic(resolve(source,'server/utils/logger.ts'),{safeConsoleError(){}});
  synthetic(resolve(source,'server/auth/redis-client.ts'),{getRedis:async()=>({eval:async()=>1})});
  synthetic(resolve(source,'server/queries/audit/audit.queries.ts'),{insertSystemLogInternal:async entry=>state.audit.push(entry)});
+ synthetic(resolve(source,'server/utils/audit-logger.ts'),{logFrontendAction:async entry=>state.audit.push(entry)});
  synthetic(resolve(source,'server/utils/media.ts'),{uploadToDirectus:async file=>file.size>10*1024*1024?{success:false,error:'too large'}:{success:true,id:'fixture-image-id'}});
  synthetic(resolve(source,'server/internal/activiteiten/activiteiten.utils.ts'),{getInternalHeaders:()=>({'Content-Type':'application/json'}),fetchWithTimeout:async(url,options)=>{state.mail.push({url,body:JSON.parse(options.body)});return new Response('{}',{status:200});}});
  synthetic(resolve(source,'server/internal/leden/leden-db.utils.ts'),{fetchUserCommitteesDb:async()=>{state.reads++;return state.committees;}});
@@ -87,7 +88,7 @@ async function harness() {
 
 test('fresh website role matrix filters private activities and read-only versus edit capabilities',async()=>{
  const h=await harness();
- for(const [key,leader,expected,canCreate]of [['MEDIA',false,0,false],['FEEST',false,1,false],['FEEST',true,1,true],['BESTUUR',false,2,true],['KANDI',false,2,false],['ICT',false,2,true]]){
+ for(const [key,leader,expected,canCreate]of [['MEDIA',false,0,false],['FEEST',false,1,false],['FEEST',true,1,true],['BESTUUR',false,2,true],['KANDI',false,2,true],['ICT',false,2,true]]){
   h.state.committees=[h.committee(1,key,leader)];const response=await h.call('activityAdminList');assert.equal(response.status,expected?200:403,key);
   if(expected){const {data}=await response.json();assert.equal(data.activities.length,expected);assert.equal(data.canCreate,canCreate);assert.equal(data.activities[0].canEdit,canCreate);}
  }
@@ -124,7 +125,7 @@ test('event creation/edit validates destination, prices, dates and scheduled pub
  h.state.failWrite=true;assert.equal((await h.call('activityAdminUpdate',[id],h.form({title:'Failed rename'}),'PATCH')).status,503);
  assert.equal(h.db.prepare('SELECT COUNT(*) AS n FROM events WHERE name=?').get('Failed rename').n,0);
  const updated=await h.call('activityAdminUpdate',[id],h.form({title:'Published rename',status:'published'}),'PATCH');assert.equal(updated.status,200);assert.equal((await updated.json()).data.form.publishAt,null);
- assert.ok(h.state.audit.every(entry=>entry.payload.admin_id===userID));
+ assert.ok(h.state.audit.every(entry=>(entry.actor?.id??entry.payload?.admin_id)===userID));
 });
 test('manual member fields are canonical, paid/no charge, duplicates blocked; scoped cancellation only',async()=>{
  const h=await harness();const tx=h.db.prepare('SELECT COUNT(*) AS n FROM transactions').get().n;
@@ -163,6 +164,6 @@ test('audit source follows the allowlisted client platform header and defaults t
  for(const [headers,expected] of [[{},'ios'],[{'X-Client-Platform':'android'},'android'],[{'X-Client-Platform':'ANDROID'},'android'],[{'X-Client-Platform':'web'},'ios'],[{'X-Client-Platform':'ios'},'ios']]){
   h.state.audit.length=0;
   const response=await h.call('activityAdminCheckIn',['event:1','10'],{checkedIn:true},'PATCH',native,headers);assert.equal(response.status,200);
-  assert.equal(h.state.audit.length,1);assert.equal(h.state.audit[0].payload.source,expected,JSON.stringify(headers));
+  assert.equal(h.state.audit.length,1);assert.equal((h.state.audit[0].metadata?.source??h.state.audit[0].payload?.source),expected,JSON.stringify(headers));
  }
 });

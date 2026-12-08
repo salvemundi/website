@@ -37,9 +37,15 @@ function when(value) {
     if (!value || Number.isNaN(date.getTime())) return '';
     return new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(date).replace(',', '');
 }
+const ACTIVITY_FALLBACK_BODIES = new Map([
+    ['activityAnnouncements', 'Er is een nieuwe activiteit. Bekijk deze in de app.'],
+    ['organizerAlmostFull', 'Een activiteit die je beheert is bijna vol.'],
+    ['organizerSignups', 'Een activiteit die je beheert heeft een aanmeldingsmijlpaal bereikt.'],
+]);
+
 export function activityPayload(kind,eventID,info={}) {
     const name = info.name ? String(info.name).slice(0,100) : undefined;
-    const fallback = {activityAnnouncements:'Er is een nieuwe activiteit. Bekijk deze in de app.',organizerAlmostFull:'Een activiteit die je beheert is bijna vol.',organizerSignups:'Een activiteit die je beheert heeft een aanmeldingsmijlpaal bereikt.'}[kind];
+    const fallback = ACTIVITY_FALLBACK_BODIES.get(kind);
     let body = fallback, title = 'Salve Mundi';
     if (name) {
         if (kind === 'activityAnnouncements') {

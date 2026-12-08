@@ -1,6 +1,6 @@
 'use client';
 
-import { Box, Image, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Box, Image, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import Link from '@/components/ui/Link';
 import { toBlob } from 'html-to-image';
@@ -57,7 +57,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
 
     const lastIndex = slides.length - 1;
     const isLast = index === lastIndex;
-    const current = slides[index];
+    const current = slides.at(index) ?? slides[0];
 
     /** Naar een slide gaan, met een kleurveeg in de richting van de navigatie. */
     const go = useCallback((target: number) => {
@@ -105,13 +105,22 @@ export default function SamuWrappedIsland({ stats }: Props) {
     // Toetsenbord (desktop)
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
-            else if (e.key === 'ArrowLeft') prev();
-            else if (e.key === 'p') setPaused((p) => !p);
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                if (intro) {
+                    setIntro(false);
+                    return;
+                }
+                next();
+            } else if (e.key === 'ArrowLeft') {
+                if (!intro) prev();
+            } else if (e.key === 'p') {
+                setPaused((p) => !p);
+            }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [next, prev]);
+    }, [intro, next, prev]);
 
     // Pauzeren als de app naar de achtergrond gaat
     useEffect(() => {
@@ -120,9 +129,9 @@ export default function SamuWrappedIsland({ stats }: Props) {
         return () => document.removeEventListener('visibilitychange', onVisibility);
     }, []);
 
-    /** Tikken op een quizknop is geen navigatie. */
+    /** Tikken op een actieve knop of link is geen navigatie (uitgeschakelde quizknoppen wel). */
     const isControl = (e: ReactPointerEvent<HTMLDivElement>) =>
-        e.target instanceof Element && e.target.closest('button, a') !== null;
+        e.target instanceof Element && e.target.closest('button:not(:disabled), a') !== null;
 
     const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
         if (isControl(e)) return;
@@ -153,8 +162,8 @@ export default function SamuWrappedIsland({ stats }: Props) {
             return;
         }
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
-            const width = e.currentTarget.getBoundingClientRect().width;
-            if (e.clientX < width * 0.3) prev(); else next();
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (e.clientX - rect.left < rect.width * 0.3) prev(); else next();
         }
     };
 
@@ -285,9 +294,9 @@ export default function SamuWrappedIsland({ stats }: Props) {
                                 <Image src={BEELDMERK.brand} alt="" fit="contain" h="100%" w="auto" />
                             </Box>
                             <Box mod={{ 'wrapped-intro-words': true }}>
-                                <Box component="span">Samu</Box>
-                                <Box component="span">Wrapped</Box>
-                                <Box component="span" mod={{ 'wrapped-intro-year': true }}>{stats.year}</Box>
+                                <Text span inherit>Samu</Text>
+                                <Text span inherit>Wrapped</Text>
+                                <Text span inherit mod={{ 'wrapped-intro-year': true }}>{stats.year}</Text>
                             </Box>
                         </Box>
                     </Box>
@@ -318,7 +327,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                             <Box mod={{ 'wrapped-brand-mark': true }}>
                                 <Image src={BEELDMERK[current.theme]} alt="" fit="contain" h="100%" w="auto" />
                             </Box>
-                            <Box component="span">Salve Mundi</Box>
+                            <Text span inherit>Salve Mundi</Text>
                         </Box>
                         <Box mod={{ 'wrapped-header-actions': true }}>
                             {paused && <Pause size={16} aria-label="Gepauzeerd" />}
@@ -351,7 +360,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                                 <Download size={18} /> Opslaan
                             </UnstyledButton>
                         </Box>
-                        {shareError && <Box component="p" mod={{ 'wrapped-error': true }} role="alert">{shareError}</Box>}
+                        {shareError && <Text inherit mod={{ 'wrapped-error': true }} role="alert">{shareError}</Text>}
                         <Box mod={{ 'wrapped-links': true }}>
                             <UnstyledButton mod={{ 'wrapped-link': true }} onClick={prev}>
                                 <ChevronLeft size={14} /> Vorige
@@ -388,8 +397,8 @@ export default function SamuWrappedIsland({ stats }: Props) {
 
                 {/* Voettekst zoals in de brandguide (niet op de laatste slide: daar moet alles zonder scrollen passen) */}
                 {!isLast && <Box mod={{ 'wrapped-footer': true }}>
-                    <Box component="span">{index + 1}.0 {current.section}</Box>
-                    <Box component="span">{pageNumber} / {pageTotal}</Box>
+                    <Text span inherit>{index + 1}.0 {current.section}</Text>
+                    <Text span inherit>{pageNumber} / {pageTotal}</Text>
                 </Box>}
 
                 {/* Toegankelijke navigatieknoppen voor toetsenbord/screenreaders */}

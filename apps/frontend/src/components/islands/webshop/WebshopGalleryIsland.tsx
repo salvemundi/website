@@ -17,13 +17,13 @@ export default function WebshopGalleryIsland({ media, productName }: WebshopGall
 
     if (media.length === 0) {
         return (
-            <AspectRatio ratio={1}>
+            <AspectRatio ratio={1} pos="relative">
                 <Center
                     w="100%"
                     h="100%"
                     style={{
-                        borderRadius: 'var(--mantine-radius-xl)',
-                        backgroundColor: 'color-mix(in srgb, var(--primary) 8%, transparent)',
+                        borderRadius: 'var(--mantine-radius-md)',
+                        backgroundColor: 'var(--surface-subtle)',
                     }}
                 >
                     <Text span c="brand" opacity={0.3} lh={1}>
@@ -47,13 +47,13 @@ export default function WebshopGalleryIsland({ media, productName }: WebshopGall
             >
                 <AspectRatio
                     ratio={1}
+                    pos="relative"
                     style={{
-                        borderRadius: 'var(--mantine-radius-xl)',
+                        borderRadius: 'var(--mantine-radius-md)',
                         overflow: 'hidden',
-                        backgroundColor: 'color-mix(in srgb, var(--primary) 8%, transparent)',
+                        backgroundColor: 'var(--surface-subtle)',
                     }}
                 >
-                    {/* AspectRatio is niet gepositioneerd; zonder deze Box positioneert de `fill`-afbeelding zich t.o.v. de pagina */}
                     <Box pos="relative" w="100%" h="100%">
                         <MediaAsset
                             asset={{ id: active.asset, type: active.asset_type }}
@@ -80,11 +80,12 @@ export default function WebshopGalleryIsland({ media, productName }: WebshopGall
                         >
                             <AspectRatio
                                 ratio={1}
+                                pos="relative"
                                 style={{
                                     borderRadius: 'var(--mantine-radius-md)',
                                     overflow: 'hidden',
                                     border: idx === activeIndex
-                                        ? '2px solid var(--primary)'
+                                        ? '2px solid var(--mantine-color-brand-filled)'
                                         : '2px solid transparent',
                                 }}
                             >
@@ -108,7 +109,6 @@ export default function WebshopGalleryIsland({ media, productName }: WebshopGall
                 onClose={() => setLightboxOpen(false)}
                 size="xl"
                 centered
-                radius="lg"
                 padding="xs"
                 aria-label={`${productName} - vergrote weergave`}
             >

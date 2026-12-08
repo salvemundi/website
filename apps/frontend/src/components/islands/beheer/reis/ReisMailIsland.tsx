@@ -8,9 +8,9 @@ import {
     sendBulkPaymentEmails,
 } from '@/server/actions/beheer/reis/beheer-reis-mail.actions';
 import type { Trip, TripSignup } from '@salvemundi/validations';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
-import MailFilters from '@/components/admin/reis/MailFilters';
-import MailEditor from '@/components/admin/reis/MailEditor';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
+import MailFilters from '@/components/beheer/reis/MailFilters';
+import MailEditor from '@/components/beheer/reis/MailEditor';
 
 interface ReisMailIslandProps {
     trips: Trip[];
@@ -24,7 +24,7 @@ export default function ReisMailIsland({
     initialSelectedTripId,
 }: ReisMailIslandProps) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [selectedTripId, setSelectedTripId] = useState<number>(initialSelectedTripId);
     const [signups, setSignups] = useState<TripSignup[]>(initialSignups);
     const [sending, setSending] = useState(false);
@@ -116,12 +116,14 @@ export default function ReisMailIsland({
                         'success'
                     );
                 } else {
+                    const errors = res.errors ?? [];
                     const errorMsg =
-                        res.errors.length > 0
-                            ? res.errors.length === 1
-                                ? res.errors[0]
-                                : `${res.errors.length} verzoeken mislukt. Eerste fout: ${res.errors[0]}`
-                            : `Verzenden voltooid: ${res.successCount || 0} gelukt, ${res.failCount || 0} mislukt.`;
+                        errors.length > 0
+                            ? errors.length === 1
+                                ? errors[0]
+                                : `${errors.length} verzoeken mislukt. Eerste fout: ${errors[0]}`
+                            : res.error ||
+                              `Verzenden voltooid: ${res.successCount || 0} gelukt, ${res.failCount || 0} mislukt.`;
                     showToast(errorMsg, 'error');
                 }
             }
@@ -140,7 +142,6 @@ export default function ReisMailIsland({
                     onChange={(val) =>
                         setEmailType((val as typeof emailType | null) ?? 'custom')
                     }
-                    variant="pills"
                 >
                     <Tabs.List>
                         <Tabs.Tab value="custom">Eigen bericht</Tabs.Tab>

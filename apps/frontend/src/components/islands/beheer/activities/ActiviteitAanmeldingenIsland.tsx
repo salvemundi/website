@@ -18,10 +18,10 @@ import { deleteSignupAction, toggleCheckInAction } from '@/server/actions/beheer
 import ManualSignupModal from './ManualSignupModal';
 import EventMailModal from './EventMailModal';
 import { useRouter } from 'next/navigation';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { getSignupName, getSignupEmail, getSignupPhone } from '@/lib/activities/activity-signup.utils';
 import { exportSignupsToCSV } from '@/lib/activities/activity-export';
-import ActivitySignupTable from '@/components/admin/activities/ActivitySignupTable';
+import ActivitySignupTable from '@/components/beheer/activities/ActivitySignupTable';
 
 export interface Signup {
     id: number;
@@ -43,7 +43,7 @@ export interface Signup {
     } | null;
 }
 
-export interface AdminEvent {
+export interface BeheerEvent {
     id: number | string;
     name: string;
     price_members?: number | null;
@@ -68,12 +68,12 @@ export default function ActiviteitAanmeldingenIsland({
     initialSignups = [],
     canAccessEdit = false
 }: {
-    event: AdminEvent;
+    event: BeheerEvent;
     initialSignups: Signup[];
     canAccessEdit?: boolean;
 }) {
     const router = useRouter();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [, startTransition] = useTransition();
     const [searchQuery, setSearchQuery] = useState('');
     const [paymentFilter, setPaymentFilter] = useState<'all' | 'paid' | 'open'>('all');
@@ -173,7 +173,6 @@ export default function ActiviteitAanmeldingenIsland({
                     </Button>
                     <Button
                         type="button"
-                        variant="default"
                         onClick={() => exportSignupsToCSV(filteredSignups, event.name)}
                         disabled={filteredSignups.length === 0}
                         leftSection={<Download size={15} />}
@@ -183,7 +182,6 @@ export default function ActiviteitAanmeldingenIsland({
                     {canAccessEdit && (
                         <Button
                             type="button"
-                            color="accent"
                             onClick={() => setIsManualModalOpen(true)}
                             leftSection={<UserPlus size={15} />}
                         >
@@ -193,7 +191,6 @@ export default function ActiviteitAanmeldingenIsland({
                     {canAccessEdit && (
                         <Button
                             type="button"
-                            variant="default"
                             onClick={() => setIsMailModalOpen(true)}
                             disabled={optimisticSignups.length === 0}
                             leftSection={<Mail size={15} />}
@@ -254,10 +251,10 @@ export default function ActiviteitAanmeldingenIsland({
                 signups={optimisticSignups}
             />
 
-            <Card withBorder padding={0} radius="lg" style={{ overflow: 'hidden' }}>
+            <Card withBorder padding={0} style={{ overflow: 'hidden' }}>
                 {filteredSignups.length === 0 ? (
                     <Stack align="center" gap="sm" p="xl" py={64} ta="center">
-                        <ThemeIcon size={64} radius="xl" variant="light" color="brand">
+                        <ThemeIcon size="xl">
                             <Search size={28} />
                         </ThemeIcon>
                         <Title order={3} size="h4">Geen resultaten</Title>

@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import type { VacancyAdminForm, VacancySubmissionForm } from '@salvemundi/validations';
+import type { VacancyBeheerForm, VacancySubmissionForm } from '@salvemundi/validations';
 import type {
-    AdminVacancyDetailDTO,
-    AdminVacancyListItemDTO,
+    BeheerVacancyDetailDTO,
+    BeheerVacancyListItemDTO,
     VacancyDTO,
     VacancySubmissionDTO,
 } from '@/server/dto/vacancy.dto';
@@ -22,8 +22,8 @@ const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 export interface VacancyRepositoryPort {
     findVisibleVacancies(): Promise<VacancyDTO[]>;
     findVisibleVacancyById(id: number): Promise<VacancyDTO | null>;
-    findAllAdminVacancies(): Promise<AdminVacancyListItemDTO[]>;
-    findAdminVacancyById(id: number): Promise<AdminVacancyDetailDTO | null>;
+    findAllBeheerVacancies(): Promise<BeheerVacancyListItemDTO[]>;
+    findBeheerVacancyById(id: number): Promise<BeheerVacancyDetailDTO | null>;
     findAllSubmissions(): Promise<VacancySubmissionDTO[]>;
     createVacancy(input: CreateVacancyRecordInput): Promise<number>;
     updateVacancy(id: number, input: UpdateVacancyRecordInput): Promise<void>;
@@ -68,7 +68,7 @@ export interface VacancyMailPayload {
     title?: string;
     company?: string;
     confirmationUrl?: string;
-    adminUrl?: string;
+    beheerUrl?: string;
     reason?: string;
 }
 
@@ -85,7 +85,7 @@ export interface VacancyMailerPort {
 export type BackgroundTaskScheduler = (task: () => Promise<void>) => void;
 
 export interface CreateVacancyCommand {
-    data: VacancyAdminForm;
+    data: VacancyBeheerForm;
     imageFile: File | null;
     documentFile: File | null;
     createdBy: string;
@@ -93,7 +93,7 @@ export interface CreateVacancyCommand {
 
 export interface UpdateVacancyCommand {
     id: number;
-    data: VacancyAdminForm;
+    data: VacancyBeheerForm;
     imageFile: File | null;
     documentFile: File | null;
     removeImage: boolean;
@@ -144,12 +144,12 @@ export class VacancyService {
         return this.vacancies.findVisibleVacancyById(id);
     }
 
-    async getAdminVacancies(): Promise<AdminVacancyListItemDTO[]> {
-        return this.vacancies.findAllAdminVacancies();
+    async getBeheerVacancies(): Promise<BeheerVacancyListItemDTO[]> {
+        return this.vacancies.findAllBeheerVacancies();
     }
 
-    async getAdminVacancyById(id: number): Promise<AdminVacancyDetailDTO | null> {
-        return this.vacancies.findAdminVacancyById(id);
+    async getBeheerVacancyById(id: number): Promise<BeheerVacancyDetailDTO | null> {
+        return this.vacancies.findBeheerVacancyById(id);
     }
 
     async getPendingSubmissions(): Promise<VacancySubmissionDTO[]> {
@@ -399,15 +399,15 @@ export class VacancyService {
             const mailRecipients = await this.vacancies.findBoardNotificationRecipients();
             if (mailRecipients.length === 0) return;
 
-            const adminUrl = `${options.baseUrl}/beheer/bijbanenbank`;
+            const beheerUrl = `${options.baseUrl}/beheer/bijbanenbank`;
             await this.mailer.sendBulkMail(
                 mailRecipients,
                 'Nieuwe Vacature ter Beoordeling',
-                'vacancy_admin_notification',
+                'vacancy_beheer_notification',
                 {
                     title: row.title ?? '',
                     company: row.company ?? '',
-                    adminUrl,
+                    beheerUrl,
                 }
             );
         };

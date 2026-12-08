@@ -1,10 +1,11 @@
 'use client';
 
-import { ShieldAlert, ArrowLeft, Home } from 'lucide-react';
-import Link from 'next/link';
+import { ShieldAlert, Home } from 'lucide-react';
+import Link from '@/components/ui/Link';
+import BackButton from '@/components/ui/BackButton';
 import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
-interface AdminUnauthorizedProps {
+interface BeheerUnauthorizedProps {
     title?: string;
     description?: string;
     backHref?: string;
@@ -14,12 +15,12 @@ export default function BeheerUnauthorized({
     title = 'Geen toegang',
     description = 'Je hebt geen rechten om deze sectie te bekijken. Neem contact op met de ICT-commissie als je denkt dat dit een fout is.',
     backHref,
-}: AdminUnauthorizedProps) {
+}: BeheerUnauthorizedProps) {
     return (
         <Container size="sm" py="xl">
             <Center mih="70vh">
                 <Stack align="center" ta="center" gap="lg">
-                    <ThemeIcon size={72} radius="xl" variant="light" color="brand">
+                    <ThemeIcon size="xl">
                         <ShieldAlert size={36} />
                     </ThemeIcon>
 
@@ -45,27 +46,7 @@ export default function BeheerUnauthorized({
                             Terug naar Home
                         </Button>
 
-                        {backHref ? (
-                            <Button
-                                component={Link}
-                                href={backHref}
-                                variant="default"
-                                size="md"
-                                leftSection={<ArrowLeft size={16} />}
-                            >
-                                Vorige Pagina
-                            </Button>
-                        ) : (
-                            <Button
-                                type="button"
-                                variant="default"
-                                size="md"
-                                onClick={() => window.history.back()}
-                                leftSection={<ArrowLeft size={16} />}
-                            >
-                                Vorige Pagina
-                            </Button>
-                        )}
+                        <BackButton href={backHref} size="md" label="Vorige Pagina" />
                     </Group>
                 </Stack>
             </Center>

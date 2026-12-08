@@ -5,9 +5,9 @@ import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
 import { eq, or, type SQL } from 'drizzle-orm';
 import { fetchEventSignupByIdDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
-import { fetchPubCrawlSignupByIdDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';;
-import { fetchTripSignupByIdDb } from '@/server/internal/reis/reis-signup-db.utils';;
-import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
+import { fetchPubCrawlSignupByIdDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
+import { fetchTripSignupByIdDb } from '@/server/internal/reis/reis-signup-db.utils';
+import { fetchFinancePaymentStatus, isValidFinanceStatusId } from '@/server/integrations/FinanceApiClient';
 import { type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { type PaymentStatus, type SignupStatusResult } from './types';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -31,23 +31,19 @@ export async function getSignupStatus(
     try {
         const financeId = transactionId || id;
 
-        if (financeId && !/^[a-zA-Z0-9\-_.]+$/.test(String(financeId))) {
+        if (financeId && !isValidFinanceStatusId(String(financeId))) {
             return { status: 'error', errorType: 'INVALID_ID' };
         }
 
         let paymentStatus: PaymentStatus = 'open';
+        let financeStatusData: FinanceStatusResponse | null = null;
 
         if (financeId) {
-            const FINANCE_SERVICE_URL = getFinanceServiceUrl() || process.env.INTERNAL_FINANCE_URL || 'http://finance-service:3001';
-            const finRes = await fetch(`${FINANCE_SERVICE_URL}/api/finance/status/${financeId}`, {
-                headers: getInternalHeaders(),
-                cache: 'no-store',
-                signal: AbortSignal.timeout(5000)
-            });
+            const finRes = await fetchFinancePaymentStatus(String(financeId), { timeout: 5000 });
 
-            if (finRes.ok) {
-                const finData = await finRes.json() as FinanceStatusResponse;
-                paymentStatus = finData.payment_status || 'open';
+            if (finRes?.ok) {
+                financeStatusData = (await finRes.json()) as FinanceStatusResponse;
+                paymentStatus = financeStatusData.payment_status || 'open';
             }
         }
 
@@ -78,17 +74,11 @@ export async function getSignupStatus(
         }
 
         if (financeId) {
-            const financeUrl = `${getFinanceServiceUrl()}/api/finance/status/${financeId}`;
-            const financeRes = await fetchWithTimeout(financeUrl, {
-                headers: getInternalHeaders()
-            });
-
-            if (financeRes.ok) {
-                const trans = await financeRes.json() as FinanceStatusResponse;
+            if (financeStatusData) {
                 return {
-                    status: (trans.payment_status || 'open') as PaymentStatus,
-                    isMembership: trans.product_type === 'membership',
-                    signup: { id: trans.signup_id || trans.registration || trans.trip_signup || trans.pub_crawl_signup || null }
+                    status: (financeStatusData.payment_status || 'open') as PaymentStatus,
+                    isMembership: financeStatusData.product_type === 'membership',
+                    signup: { id: financeStatusData.signup_id || financeStatusData.registration || financeStatusData.trip_signup || financeStatusData.pub_crawl_signup || null }
                 };
             }
 
@@ -135,12 +125,12 @@ export async function getSignupStatus(
             const signupId = parseInt(id);
             const session = await getEnrichedSession();
             const user = session?.user;
-            const isCommitteeAdmin = canAccess(user?.committees, 'commissies');
+            const canManageCommittees = canAccess(user?.committees, 'commissies');
 
             const signup = await fetchEventSignupByIdDb(signupId);
             if (signup) {
                 const isOwner = user?.id && signup.directus_relations === user.id;
-                if (isCommitteeAdmin || isOwner) {
+                if (canManageCommittees || isOwner) {
                     return { status: (signup.payment_status as PaymentStatus), signup };
                 }
                 return { status: 'unauthorized' };
@@ -149,7 +139,7 @@ export async function getSignupStatus(
             const krotoSignup = await fetchPubCrawlSignupByIdDb(signupId);
             if (krotoSignup) {
                 const isOwner = user?.id && krotoSignup.directus_relations === user.id;
-                if (isCommitteeAdmin || isOwner) {
+                if (canManageCommittees || isOwner) {
                     return { status: (krotoSignup.payment_status as PaymentStatus), signup: krotoSignup as unknown as PubCrawlSignup };
                 }
                 return { status: 'unauthorized' };
@@ -158,7 +148,7 @@ export async function getSignupStatus(
             const tripSignup = await fetchTripSignupByIdDb(signupId);
             if (tripSignup) {
                 const isOwner = user?.id && tripSignup.directus_relations === user.id;
-                if (isCommitteeAdmin || isOwner) {
+                if (canManageCommittees || isOwner) {
                     const status = (tripSignup.deposit_paid || tripSignup.full_payment_paid) ? 'paid' : paymentStatus;
                     return { status: status as PaymentStatus, signup: tripSignup, isTrip: true };
                 }

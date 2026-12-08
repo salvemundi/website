@@ -20,7 +20,7 @@ import {
     Textarea,
     TextInput,
 } from '@mantine/core';
-import { DateInput, TimeInput } from '@mantine/dates';
+import { DateInput, TimePicker } from '@mantine/dates';
 import {
     CAMERA_PHOTO_STATUS_LABEL,
     createCameraRequestSchema,
@@ -32,7 +32,7 @@ import {
     type CreateCameraRequestInput,
 } from '@salvemundi/validations';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
-import { useAdminToast } from '@/hooks/use-beheer-toast';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
     cancelCameraRequest,
@@ -86,7 +86,7 @@ function formatPeriod(r: { start_date: string; start_time: string | null; end_da
 export function CameraRequestIsland({ events, committees, myCommitteeIds, photographers, mine }: Props) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const { showToast } = useAdminToast();
+    const { showToast } = useBeheerToast();
     const [selected, setSelected] = useState<string>(events.length > 0 ? '' : OTHER);
     // Standaard filteren op de commissies van het lid, tenzij daar geen activiteiten bij zijn.
     const hasMine = events.some((e) => e.committee_id !== null && myCommitteeIds.includes(e.committee_id));
@@ -117,7 +117,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
             start_time: '',
             end_date: '',
             end_time: '',
-            proposed_photographer_id: '',
+            proposed_photographer_user_id: '',
             note: '',
         },
     });
@@ -202,7 +202,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
         });
     };
 
-    const blocked = (availability?.approved.length ?? 0) > 0;
+    const reserved = (availability?.approved.length ?? 0) > 0;
 
     const filterOptions = useMemo(() => {
         const opts: { value: string; label: string }[] = [];
@@ -238,8 +238,8 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
 
     return (
         <Stack gap="xl">
-            <Tile title="Camera aanvragen" icon={<Camera size={22} />}>
-                <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate>
+            <Tile title="Fotograaf aanvraag" icon={<Camera size={22} />}>
+                <Box component="form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate>
                     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
                         {events.length > 0 && (
                             <Box style={{ gridColumn: '1 / -1' }}>
@@ -296,10 +296,19 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                             )}
                         />
 
-                        <TimeInput
-                            label="Starttijd (optioneel)"
-                            error={errors.start_time?.message}
-                            {...register('start_time')}
+                        <Controller
+                            name="start_time"
+                            control={control}
+                            render={({ field }) => (
+                                <TimePicker
+                                    label="Starttijd (optioneel)"
+                                    format="24h"
+                                    clearable
+                                    value={field.value ?? ''}
+                                    onChange={field.onChange}
+                                    error={errors.start_time?.message}
+                                />
+                            )}
                         />
 
                         <Controller
@@ -320,28 +329,36 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                             )}
                         />
 
-                        <TimeInput
-                            label="Eindtijd (optioneel)"
-                            minTime={sameDay && startTime ? startTime : undefined}
-                            error={errors.end_time?.message}
-                            {...register('end_time')}
+                        <Controller
+                            name="end_time"
+                            control={control}
+                            render={({ field }) => (
+                                <TimePicker
+                                    label="Eindtijd (optioneel)"
+                                    format="24h"
+                                    clearable
+                                    min={sameDay && startTime ? startTime : undefined}
+                                    value={field.value ?? ''}
+                                    onChange={field.onChange}
+                                    error={errors.end_time?.message}
+                                />
+                            )}
                         />
 
                         {availability && (
                             <Box style={{ gridColumn: '1 / -1' }} role="status">
-                                {blocked ? (
-                                    <Alert color="error" variant="light" icon={<AlertTriangle size={16} />}>
-                                        De camera is in deze periode al gereserveerd
-                                        {availability.approved.length > 0 &&
-                                            ` (${availability.approved.map((a) => a.event_name).join(', ')})`}
-                                        . Kies een andere periode.
+                                {reserved ? (
+                                    <Alert color="accent" icon={<AlertTriangle size={16} />}>
+                                        De camera is in deze periode al gereserveerd (
+                                        {availability.approved.map((a) => a.event_name).join(', ')}). Je kunt wel een
+                                        aanvraag indienen; het beheer kijkt of het past.
                                     </Alert>
                                 ) : availability.requested > 0 ? (
-                                    <Alert color="accent" variant="light" icon={<AlertTriangle size={16} />}>
+                                    <Alert color="accent" icon={<AlertTriangle size={16} />}>
                                         Voor deze periode is al een andere aanvraag ingediend die nog niet is beoordeeld. Je kunt wel aanvragen.
                                     </Alert>
                                 ) : (
-                                    <Alert color="success" variant="light" icon={<CheckCircle2 size={16} />}>
+                                    <Alert color="success" icon={<CheckCircle2 size={16} />}>
                                         De camera is in deze periode beschikbaar.
                                     </Alert>
                                 )}
@@ -351,7 +368,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                         {photographers.length > 0 && (
                             <Box style={{ gridColumn: '1 / -1' }}>
                                 <Controller
-                                    name="proposed_photographer_id"
+                                    name="proposed_photographer_user_id"
                                     control={control}
                                     render={({ field }) => (
                                         <Select
@@ -359,7 +376,7 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                                             data={photographerOptions}
                                             value={field.value ?? ''}
                                             onChange={(val) => field.onChange(val ?? '')}
-                                            error={errors.proposed_photographer_id?.message}
+                                            error={errors.proposed_photographer_user_id?.message}
                                             allowDeselect={false}
                                         />
                                     )}
@@ -380,7 +397,6 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                         <Box style={{ gridColumn: '1 / -1' }}>
                             <Button
                                 type="submit"
-                                disabled={blocked}
                                 loading={isPending}
                                 leftSection={<Camera size={16} />}
                                 w={{ base: '100%', sm: 'auto' }}
@@ -389,12 +405,12 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                             </Button>
                         </Box>
                     </SimpleGrid>
-                </form>
+                </Box>
             </Tile>
 
             <Tile title="Mijn aanvragen" icon={<CalendarClock size={22} />}>
                 {mine.length === 0 ? (
-                    <Paper p="xl" radius="lg" withBorder ta="center" style={{ borderStyle: 'dashed' }}>
+                    <Paper p="xl" withBorder ta="center" style={{ borderStyle: 'dashed' }}>
                         <Text size="sm" fw={700} c="dimmed">
                             Je hebt nog geen aanvragen gedaan.
                         </Text>
@@ -437,7 +453,6 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                                                 <Button
                                                     type="button"
                                                     size="compact-xs"
-                                                    variant="subtle"
                                                     color="error"
                                                     onClick={() => onCancel(r.id)}
                                                     disabled={isPending}
