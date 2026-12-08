@@ -56,4 +56,24 @@ describe('Camera beheer rechten (canAccess & canManageCamera)', () => {
         expect(canAccess([], 'camera')).toBe(false);
         expect(canManageCamera(undefined)).toBe(false);
     });
+
+    test('Gecombineerde lidmaatschappen: regulier Camera-lid + Bestuur of ICT behoudt bewerkrechten', () => {
+        const cameraAndBoard = [
+            makeCommittee(COMMITTEES.CAMERA, { is_leader: false }),
+            makeCommittee(COMMITTEES.BESTUUR, { is_visible: true, is_leader: false }),
+        ];
+        const cameraAndIct = [
+            makeCommittee(COMMITTEES.CAMERA, { is_leader: false }),
+            makeCommittee(COMMITTEES.ICT, { is_visible: true, is_leader: false }),
+        ];
+        const cameraAndOtherLeader = [
+            makeCommittee(COMMITTEES.CAMERA, { is_leader: false }),
+            makeCommittee(COMMITTEES.FEEST, { is_visible: true, is_leader: true }),
+        ];
+
+        expect(canManageCamera(cameraAndBoard)).toBe(true);
+        expect(canManageCamera(cameraAndIct)).toBe(true);
+        expect(canAccess(cameraAndOtherLeader, 'camera')).toBe(true);
+        expect(canManageCamera(cameraAndOtherLeader)).toBe(false);
+    });
 });

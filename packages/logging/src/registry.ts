@@ -886,6 +886,24 @@ export const EVENT_REGISTRY = {
     'client_console_error',
     'Client console-fout opgetreden'
   ),
+  'camera.request.scheduled': defineEvent(
+    'camera.request.scheduled',
+    'audit',
+    'camera',
+    'info',
+    'success',
+    'beheer_camera_request_scheduled',
+    'Camera-aanvraag handmatig ingepland'
+  ),
+  'camera.request.schedule_failed': defineEvent(
+    'camera.request.schedule_failed',
+    'alert',
+    'camera',
+    'error',
+    'failure',
+    'beheer_camera_request_schedule_failed',
+    'Handmatig inplannen van camera-aanvraag mislukt'
+  ),
   'camera.request.updated': defineEvent(
     'camera.request.updated',
     'audit',

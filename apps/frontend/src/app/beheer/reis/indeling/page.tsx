@@ -1,7 +1,7 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Center, Container, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Center, Container, Paper, Stack, Text } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getBeheerTripById, getBeheerTrips } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import { getTripSignups } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
@@ -28,12 +28,7 @@ export default async function ReisIndelingPage({ searchParams }: ReisIndelingPag
         return (
             <Container size="xl" py="lg">
                 <Stack gap="lg">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/reis" />
-                        <Title order={1} size="h2" c="brand">
-                            Reis Indeling
-                        </Title>
-                    </Group>
+                    <PageHeader title="Reis Indeling" backHref="/beheer/reis" />
                     <Paper withBorder p="xl">
                         <Center py="xl">
                             <Text fw={700} c="dimmed">

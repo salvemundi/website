@@ -1,5 +1,5 @@
-import BackButton from '@/components/ui/BackButton';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import KroegentochtEventForm from '@/components/islands/beheer/kroegentocht/KroegentochtEventForm';
 
 export const metadata = {
@@ -10,19 +10,11 @@ export default async function NewKroegentochtPage() {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/kroegentocht" />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                Nieuw Event
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                Maak een nieuwe kroegentocht aan
-                            </Text>
-                        </Stack>
-                    </Group>
-                </Group>
+                <PageHeader
+                    title="Nieuw Event"
+                    subtitle="Maak een nieuwe kroegentocht aan"
+                    backHref="/beheer/kroegentocht"
+                />
 
                 <KroegentochtEventForm />
             </Stack>

@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Button, Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Button, Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { notFound } from 'next/navigation';
@@ -75,52 +75,45 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/activiteiten" />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                Aanmeldingen
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                Lijst van deelnemers voor &quot;{event.name}&quot;
-                            </Text>
-                        </Stack>
-                    </Group>
-
-                    <Group gap="md" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href={`/beheer/activiteiten/${id}/scanner`}
-                            size="sm"
-                            visibleFrom="md"
-                        >
-                            Scanner
-                        </Button>
-                        <Paper withBorder px="md" py="xs" visibleFrom="md">
-                            <Group gap="md" wrap="nowrap">
-                                <Stack gap={2} align="center" px={4}>
-                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Totaal</Text>
-                                    <Text size="sm" fw={700} lh={1}>{totalSignups}</Text>
-                                </Stack>
-                                <Divider orientation="vertical" />
-                                <Stack gap={2} align="center" px={4}>
-                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Ingecheckt</Text>
-                                    <Text size="sm" fw={700} lh={1} c="success">{checkedInCount}</Text>
-                                </Stack>
-                                {spotsLeft !== null && (
-                                    <>
-                                        <Divider orientation="vertical" />
-                                        <Stack gap={2} align="center" px={4}>
-                                            <Text size="xs" c="dimmed" fw={600} lh={1}>Plekken over</Text>
-                                            <Text size="sm" fw={700} lh={1}>{spotsLeft}</Text>
-                                        </Stack>
-                                    </>
-                                )}
-                            </Group>
-                        </Paper>
-                    </Group>
-                </Group>
+                <PageHeader
+                    title="Aanmeldingen"
+                    subtitle={`Lijst van deelnemers voor "${event.name}"`}
+                    backHref="/beheer/activiteiten"
+                    actions={
+                        <Group gap="md" wrap="wrap">
+                            <Button
+                                component={Link}
+                                href={`/beheer/activiteiten/${id}/scanner`}
+                                size="sm"
+                                visibleFrom="md"
+                            >
+                                Scanner
+                            </Button>
+                            <Paper withBorder px="md" py="xs" visibleFrom="md">
+                                <Group gap="md" wrap="nowrap">
+                                    <Stack gap={2} align="center" px={4}>
+                                        <Text size="xs" c="dimmed" fw={600} lh={1}>Totaal</Text>
+                                        <Text size="sm" fw={700} lh={1}>{totalSignups}</Text>
+                                    </Stack>
+                                    <Divider orientation="vertical" />
+                                    <Stack gap={2} align="center" px={4}>
+                                        <Text size="xs" c="dimmed" fw={600} lh={1}>Ingecheckt</Text>
+                                        <Text size="sm" fw={700} lh={1} c="success">{checkedInCount}</Text>
+                                    </Stack>
+                                    {spotsLeft !== null && (
+                                        <>
+                                            <Divider orientation="vertical" />
+                                            <Stack gap={2} align="center" px={4}>
+                                                <Text size="xs" c="dimmed" fw={600} lh={1}>Plekken over</Text>
+                                                <Text size="sm" fw={700} lh={1}>{spotsLeft}</Text>
+                                            </Stack>
+                                        </>
+                                    )}
+                                </Group>
+                            </Paper>
+                        </Group>
+                    }
+                />
 
                 <ActiviteitAanmeldingenIsland
                     event={event}

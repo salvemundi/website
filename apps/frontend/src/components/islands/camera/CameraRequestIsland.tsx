@@ -20,7 +20,6 @@ import {
     Textarea,
     TextInput,
 } from '@mantine/core';
-import { DateInput, TimePicker } from '@mantine/dates';
 import {
     CAMERA_PHOTO_STATUS_LABEL,
     createCameraRequestSchema,
@@ -32,6 +31,7 @@ import {
     type CreateCameraRequestInput,
 } from '@salvemundi/validations';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
+import BackButton from '@/components/ui/BackButton';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
@@ -40,7 +40,8 @@ import {
     getCameraAvailability,
     type CameraAvailability,
 } from '@/server/actions/public/camera.actions';
-import { STATUS_LABEL } from './camera-utils';
+import { formatCameraEventOptionLabel, STATUS_LABEL } from './camera-utils';
+import { CameraPeriodFields } from './CameraPeriodFields';
 
 interface Props {
     events: CameraEventOption[];
@@ -53,16 +54,6 @@ interface Props {
 type FormInput = z.input<typeof createCameraRequestSchema>;
 
 const OTHER = 'other';
-
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
-};
 
 function getStatusBadgeProps(status: CameraRequestStatus) {
     switch (status) {
@@ -132,8 +123,6 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
         if (endDate) void trigger('end_date');
         if (endTime) void trigger('end_time');
     }, [startDate, startTime, endDate, endTime, trigger]);
-
-    const sameDay = !!startDate && startDate === endDate;
 
     // Live "periode vrij?"-check zodra er een geldige periode is ingevuld.
     useEffect(() => {
@@ -215,13 +204,19 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
     }, [myCommitteeIds.length, committees]);
 
     const eventOptions = useMemo(() => {
-        const opts: { value: string; label: string }[] = [];
+        const opts: { value: string; label: string; disabled?: boolean }[] = [];
         if (events.length > 0) opts.push({ value: '', label: 'Kies een activiteit van de website…' });
         for (const ev of visibleEvents) {
-            const suffix = ev.status === 'draft' ? ' – concept' : ev.status === 'scheduled' ? ' – gepland' : '';
+            const requestSuffix =
+                ev.existing_request_status === 'approved'
+                    ? ' – al gereserveerd'
+                    : ev.existing_request_status === 'requested'
+                      ? ' – al aangevraagd'
+                      : '';
             opts.push({
                 value: String(ev.id),
-                label: `${ev.name} (${formatDate(ev.start_date, 'd MMM yyyy')})${suffix}`,
+                label: `${formatCameraEventOptionLabel(ev)}${requestSuffix}`,
+                disabled: Boolean(ev.existing_request_status),
             });
         }
         opts.push({ value: OTHER, label: 'Anders / activiteit staat nog niet op de website' });
@@ -238,7 +233,11 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
 
     return (
         <Stack gap="xl">
-            <Tile title="Fotograaf aanvraag" icon={<Camera size={22} />}>
+            <Tile
+                title="Fotograaf aanvraag"
+                icon={<Camera size={22} />}
+                actions={<BackButton href="/profiel" />}
+            >
                 <Box component="form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate>
                     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
                         {events.length > 0 && (
@@ -279,87 +278,37 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
                             />
                         </Box>
 
-                        <Controller
-                            name="start_date"
-                            control={control}
-                            render={({ field }) => (
-                                <DateInput
-                                    label="Startdatum"
-                                    required
-                                    value={field.value || null}
-                                    onChange={(val) => field.onChange(val ?? '')}
-                                    valueFormat="DD-MM-YYYY"
-                                    dateParser={parseNlDate}
-                                    placeholder="dd-mm-jjjj"
-                                    error={errors.start_date?.message}
-                                />
-                            )}
-                        />
-
-                        <Controller
-                            name="start_time"
-                            control={control}
-                            render={({ field }) => (
-                                <TimePicker
-                                    label="Starttijd (optioneel)"
-                                    format="24h"
-                                    clearable
-                                    value={field.value ?? ''}
-                                    onChange={field.onChange}
-                                    error={errors.start_time?.message}
-                                />
-                            )}
-                        />
-
-                        <Controller
-                            name="end_date"
-                            control={control}
-                            render={({ field }) => (
-                                <DateInput
-                                    label="Einddatum"
-                                    required
-                                    value={field.value || null}
-                                    onChange={(val) => field.onChange(val ?? '')}
-                                    minDate={startDate || undefined}
-                                    valueFormat="DD-MM-YYYY"
-                                    dateParser={parseNlDate}
-                                    placeholder="dd-mm-jjjj"
-                                    error={errors.end_date?.message}
-                                />
-                            )}
-                        />
-
-                        <Controller
-                            name="end_time"
-                            control={control}
-                            render={({ field }) => (
-                                <TimePicker
-                                    label="Eindtijd (optioneel)"
-                                    format="24h"
-                                    clearable
-                                    min={sameDay && startTime ? startTime : undefined}
-                                    value={field.value ?? ''}
-                                    onChange={field.onChange}
-                                    error={errors.end_time?.message}
-                                />
-                            )}
+                        <CameraPeriodFields
+                            startDate={startDate}
+                            startTime={startTime ?? ''}
+                            endDate={endDate}
+                            endTime={endTime ?? ''}
+                            onStartDateChange={(val) => setValue('start_date', val, { shouldValidate: true })}
+                            onStartTimeChange={(val) => setValue('start_time', val, { shouldValidate: true })}
+                            onEndDateChange={(val) => setValue('end_date', val, { shouldValidate: true })}
+                            onEndTimeChange={(val) => setValue('end_time', val, { shouldValidate: true })}
+                            errors={{
+                                start_date: errors.start_date?.message,
+                                start_time: errors.start_time?.message,
+                                end_date: errors.end_date?.message,
+                                end_time: errors.end_time?.message,
+                            }}
                         />
 
                         {availability && (
                             <Box style={{ gridColumn: '1 / -1' }} role="status">
                                 {reserved ? (
                                     <Alert color="accent" icon={<AlertTriangle size={16} />}>
-                                        De camera is in deze periode al gereserveerd (
-                                        {availability.approved.map((a) => a.event_name).join(', ')}). Je kunt wel een
-                                        aanvraag indienen; het beheer kijkt of het past.
+                                        De camera is al gereserveerd in deze periode (
+                                        {availability.approved.map((a) => a.event_name).join(', ')}).
                                     </Alert>
                                 ) : availability.requested > 0 ? (
                                     <Alert color="accent" icon={<AlertTriangle size={16} />}>
-                                        Voor deze periode is al een andere aanvraag ingediend die nog niet is beoordeeld. Je kunt wel aanvragen.
+                                        Er staat al een andere aanvraag open in deze periode.
                                     </Alert>
                                 ) : (
                                     <Alert color="success" icon={<CheckCircle2 size={16} />}>
-                                        De camera is in deze periode beschikbaar.
+                                        De camera is vrij in deze periode.
                                     </Alert>
                                 )}
                             </Box>

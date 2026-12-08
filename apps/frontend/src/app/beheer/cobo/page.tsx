@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Title } from '@mantine/core';
+import { Container, Group, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getCoboBeheerSettings } from '@/server/actions/beheer/cobo/beheer-cobo.actions';
 import {
     getCoboEventsDb,
@@ -51,25 +51,22 @@ export default async function BeheerCoboPage() {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            {pageTitle}
-                        </Title>
-                    </Group>
-
-                    <Group gap="xs" wrap="wrap">
-                        <CoboEventSwitcher
-                            events={events}
-                            activeEvent={activeEvent ?? null}
-                        />
-                        <CoboVisibilityToggle
-                            initialVisible={settings.show}
-                            canToggle={settings.canToggleVisibility}
-                        />
-                    </Group>
-                </Group>
+                <PageHeader
+                    title={pageTitle}
+                    backHref="/beheer"
+                    actions={
+                        <Group gap="xs" wrap="wrap">
+                            <CoboEventSwitcher
+                                events={events}
+                                activeEvent={activeEvent ?? null}
+                            />
+                            <CoboVisibilityToggle
+                                initialVisible={settings.show}
+                                canToggle={settings.canToggleVisibility}
+                            />
+                        </Group>
+                    }
+                />
 
                 <CoboManagementIsland
                     events={events}

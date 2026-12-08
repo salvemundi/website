@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import NdaOverviewIsland from '@/components/islands/beheer/nda/NdaOverviewIsland';
 import { getNdaOverview } from '@/server/actions/beheer/nda/beheer-nda-templates.actions';
 import { getNdaSettings, getBestuurMembersForSecretaryPicker } from '@/server/actions/beheer/nda/beheer-nda-settings.actions';
@@ -19,19 +19,11 @@ export default async function BeheerNdaPage() {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                NDA Beheer
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                Geheimhoudingsverklaringen per commissie
-                            </Text>
-                        </Stack>
-                    </Group>
-                </Group>
+                <PageHeader
+                    title="NDA Beheer"
+                    subtitle="Geheimhoudingsverklaringen per commissie"
+                    backHref="/beheer"
+                />
 
                 <NdaOverviewIsland
                     initialOverview={overview}

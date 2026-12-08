@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Center, Container, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Center, Container, Paper, Stack, Text } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import ReisActivitiesIsland from '@/components/islands/beheer/reis/ReisActivitiesIsland';
 import type { Signup } from '@/components/islands/beheer/reis/ReisActivitySignupsModal';
 import { getTrips, getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
@@ -47,14 +47,7 @@ export default async function ReisActiviteitenPage({ searchParams }: PageProps) 
         return (
             <Container size="xl" py="lg">
                 <Stack gap="lg">
-                    <Group justify="space-between" wrap="wrap" gap="md">
-                        <Group gap="md" wrap="wrap">
-                            <BackButton href="/beheer/reis" />
-                            <Title order={1} size="h2" c="brand">
-                                Reis Activiteiten
-                            </Title>
-                        </Group>
-                    </Group>
+                    <PageHeader title="Reis Activiteiten" backHref="/beheer/reis" />
 
                     <Paper withBorder p="xl">
                         <Center py="xl">

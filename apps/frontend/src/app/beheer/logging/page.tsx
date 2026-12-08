@@ -1,5 +1,5 @@
-import BackButton from '@/components/ui/BackButton';
-import { Container, Group, Stack, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerGuard from '@/components/ui/beheer/BeheerGuard';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import AuditLogIsland from '@/components/islands/beheer/AuditLogIsland';
@@ -71,12 +71,7 @@ export default async function AuditLoggingPage() {
         >
             <Container size="xl" py="lg">
                 <Stack gap="lg">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Logboek &amp; Monitoring
-                        </Title>
-                    </Group>
+                    <PageHeader title="Logboek & Monitoring" backHref="/beheer" />
 
                     <AuditLogIsland initialData={initialData} />
                 </Stack>

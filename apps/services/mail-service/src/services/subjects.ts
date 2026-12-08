@@ -18,6 +18,7 @@ export const SUBJECT_MAP = new Map<string, string>([
     ['camera-request-received', 'Camera-aanvraag ontvangen'],
     ['camera-request-decision', 'Camera-aanvraag beoordeeld'],
     ['camera-photographer-new-request', 'Nieuwe camera-aanvraag'],
+    ['camera-photographer-assigned', 'Je bent ingepland als fotograaf'],
     ['trip_grouping', 'Jouw kamer- en busindeling'],
 ]);
 

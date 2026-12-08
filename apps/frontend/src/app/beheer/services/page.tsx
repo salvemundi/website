@@ -1,5 +1,5 @@
-import BackButton from '@/components/ui/BackButton';
-import { Container, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import SystemManagementIsland from '@/components/islands/beheer/SystemManagementIsland';
 import { getServicesStatusAction } from '@/server/actions/infrastructure/services-status.actions';
 import { getSystemAutomationSettings } from '@/server/actions/beheer/services/beheer-automation.actions';
@@ -23,40 +23,37 @@ export default async function ServicesStatusPage() {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Systeem &amp; Automatisering
-                        </Title>
-                    </Group>
-
-                    <Paper withBorder px="md" py="xs">
-                        <Group gap="md" wrap="nowrap">
-                            <Stack gap={2} align="center" px={4}>
-                                <Text size="xs" c="dimmed" fw={600} lh={1}>Systemen</Text>
-                                <Text size="sm" fw={700} lh={1}>{initialStatuses.length}</Text>
-                            </Stack>
-                            <Divider orientation="vertical" />
-                            <Stack gap={2} align="center" px={4}>
-                                <Text size="xs" c="dimmed" fw={600} lh={1}>Automatisering</Text>
-                                <Text size="sm" fw={700} lh={1}>{automationCount}</Text>
-                            </Stack>
-                            <Divider orientation="vertical" />
-                            <Stack gap={2} align="center" px={4}>
-                                <Text size="xs" c="dimmed" fw={600} lh={1}>Mail Flows</Text>
-                                <Text size="sm" fw={700} lh={1}>{mailCount}</Text>
-                            </Stack>
-                            <Divider orientation="vertical" />
-                            <Stack gap={2} align="center" px={4}>
-                                <Text size="xs" c="dimmed" fw={600} lh={1}>Gezondheid</Text>
-                                <Text size="sm" fw={700} lh={1} c={issuesCount === 0 ? 'success' : 'accent'}>
-                                    {issuesCount === 0 ? '100%' : 'Check'}
-                                </Text>
-                            </Stack>
-                        </Group>
-                    </Paper>
-                </Group>
+                <PageHeader
+                    title="Systeem & Automatisering"
+                    backHref="/beheer"
+                    actions={
+                        <Paper withBorder px="md" py="xs">
+                            <Group gap="md" wrap="nowrap">
+                                <Stack gap={2} align="center" px={4}>
+                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Systemen</Text>
+                                    <Text size="sm" fw={700} lh={1}>{initialStatuses.length}</Text>
+                                </Stack>
+                                <Divider orientation="vertical" />
+                                <Stack gap={2} align="center" px={4}>
+                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Automatisering</Text>
+                                    <Text size="sm" fw={700} lh={1}>{automationCount}</Text>
+                                </Stack>
+                                <Divider orientation="vertical" />
+                                <Stack gap={2} align="center" px={4}>
+                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Mail Flows</Text>
+                                    <Text size="sm" fw={700} lh={1}>{mailCount}</Text>
+                                </Stack>
+                                <Divider orientation="vertical" />
+                                <Stack gap={2} align="center" px={4}>
+                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Gezondheid</Text>
+                                    <Text size="sm" fw={700} lh={1} c={issuesCount === 0 ? 'success' : 'accent'}>
+                                        {issuesCount === 0 ? '100%' : 'Check'}
+                                    </Text>
+                                </Stack>
+                            </Group>
+                        </Paper>
+                    }
+                />
 
                 <SystemManagementIsland
                     initialStatuses={initialStatuses}

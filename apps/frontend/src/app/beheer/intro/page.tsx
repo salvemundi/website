@@ -1,7 +1,7 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import { QrCode } from 'lucide-react';
-import { Badge, Container, Group, Stack, Title } from '@mantine/core';
+import { Badge, Container, Group, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import IntroManagementIsland from '@/components/islands/beheer/IntroManagementIsland';
 import {
     getIntroSignups,
@@ -47,25 +47,21 @@ export default async function BeheerIntroPage() {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Introductie Beheer
-                        </Title>
-                        <Badge
-                            size="lg"
-                            leftSection={<QrCode size={14} />}
-                        >
+                <PageHeader
+                    title="Introductie Beheer"
+                    backHref="/beheer"
+                    badge={
+                        <Badge size="lg" leftSection={<QrCode size={14} />}>
                             {qrScanCount.toLocaleString('nl-NL')} scans
                         </Badge>
-                    </Group>
-
-                    <Group gap="xs" wrap="wrap">
-                        <IntroVisibilityIsland initialVisible={introVisible} />
-                        <IntroAttendanceVisibilityIsland initialVisible={attendanceVisible} />
-                    </Group>
-                </Group>
+                    }
+                    actions={
+                        <Group gap="xs" wrap="wrap">
+                            <IntroVisibilityIsland initialVisible={introVisible} />
+                            <IntroAttendanceVisibilityIsland initialVisible={attendanceVisible} />
+                        </Group>
+                    }
+                />
 
                 <IntroManagementIsland
                     initialSignups={signups}
