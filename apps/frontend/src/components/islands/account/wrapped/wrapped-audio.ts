@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const MUSIC_SRC = '/audio/wrapped/silent-weave.mp3';
 const MUSIC_VOLUME = 0.45;
 const MUSIC_FADE_MS = 1200;
+const MASTER_VOLUME = 0.6;
 const STORAGE_KEY = 'samu-wrapped-muted';
 
 export type WrappedSfx = 'intro' | 'whoosh' | 'whoosh-back' | 'pop' | 'correct' | 'wrong' | 'finale' | 'click';
@@ -19,7 +20,17 @@ class WrappedSound {
     private ctx: AudioContext | null = null;
     private master: GainNode | null = null;
     private noise: AudioBuffer | null = null;
-    muted = false;
+    private mutedState = false;
+
+    get muted() {
+        return this.mutedState;
+    }
+
+    /** Dempt ook effecten die al ingepland of bezig zijn, via het hoofdvolume. */
+    set muted(value: boolean) {
+        this.mutedState = value;
+        if (this.ctx && this.master) this.master.gain.setValueAtTime(value ? 0 : MASTER_VOLUME, this.ctx.currentTime);
+    }
 
     /** Moet binnen een gebruikersactie (tik/toets) worden aangeroepen, anders blijft de audio geblokkeerd. */
     async unlock(): Promise<boolean> {
@@ -31,7 +42,7 @@ class WrappedSound {
             if (!Ctor) return false;
             this.ctx = new Ctor();
             this.master = this.ctx.createGain();
-            this.master.gain.value = 0.6;
+            this.master.gain.value = this.mutedState ? 0 : MASTER_VOLUME;
             this.master.connect(this.ctx.destination);
         }
         const ctx = this.ctx;
