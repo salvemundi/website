@@ -4,6 +4,39 @@ import { TEAM_GROUP_IDS } from '@/shared/lib/permissions-config';
 export const MIN_PARTICIPANTS_FOR_PERCENTILE = 10;
 export const BULK_MIGRATION_WINDOW_SECONDS = 10;
 export const BULK_MIGRATION_MIN_CLUSTER = 3;
+/**
+ * Aanmeldingen van vóór deze datum komen vrijwel allemaal uit de imports van 24 april en 8 juli 2026.
+ * Hun created_at is het importmoment, niet het echte aanmeldmoment; ze tellen wel mee als activiteit,
+ * maar niet voor tijdgebonden badges of snelste aanmelding.
+ */
+export const SIGNUP_TIMES_RELIABLE_FROM = '2026-07-09T00:00:00Z';
+
+const SIGNUP_TIMES_RELIABLE_FROM_MS = Date.parse(SIGNUP_TIMES_RELIABLE_FROM);
+
+/**
+ * Geeft het spiegeladres tussen @lid.salvemundi.nl en @salvemundi.nl terug (of null voor andere domeinen).
+ */
+export function getAlternateSalveMundiEmail(email: string | null | undefined): string | null {
+    const normalized = email?.trim().toLowerCase();
+    if (!normalized) return null;
+    if (normalized.endsWith('@lid.salvemundi.nl')) {
+        return `${normalized.slice(0, -'@lid.salvemundi.nl'.length)}@salvemundi.nl`;
+    }
+    if (normalized.endsWith('@salvemundi.nl')) {
+        return `${normalized.slice(0, -'@salvemundi.nl'.length)}@lid.salvemundi.nl`;
+    }
+    return null;
+}
+
+/**
+ * Controleert of een aanmeld-timestamp betrouwbaar is (niet afkomstig uit de imports van vóór 9 juli 2026).
+ */
+export function isSignupTimeReliable(createdAt: Date | string | null | undefined): boolean {
+    if (!createdAt) return false;
+    const ms = createdAt instanceof Date ? createdAt.getTime() : Date.parse(createdAt);
+    if (Number.isNaN(ms)) return false;
+    return ms >= SIGNUP_TIMES_RELIABLE_FROM_MS;
+}
 
 export const WRAPPED_SCORE_WEIGHTS = {
     activity: 1,

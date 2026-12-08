@@ -1,6 +1,6 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { and, asc, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { type SamuWrappedStats, type WrappedPersona } from '@/lib/wrapped/samu-wrapped.types';
 import { TEAM_GROUP_IDS } from '@/shared/lib/permissions-config';
 import { haversineKm } from '@/shared/lib/utils/geolocation';
@@ -23,10 +23,13 @@ import {
     computeMembershipDays,
     computeTopPercent,
     computeWrappedScore,
+    getAlternateSalveMundiEmail,
     getDefaultWrappedYear,
     getYearWindow,
+    isSignupTimeReliable,
     isWrappedCommittee,
     mergeActivityAttendance,
+    SIGNUP_TIMES_RELIABLE_FROM,
     topOf,
     WRAPPED_SCORE_WEIGHTS,
     type WrappedScoreInput
@@ -103,6 +106,24 @@ function buildLeaderSummary(entries: readonly { userId: string; value: number }[
     return { max, atMax: topUserIds.length, topUserIds };
 }
 
+function emailMatchesAny(column: AnyColumn, emails: readonly string[]): SQL {
+    return sql`LOWER(${column}) IN (${sql.join(emails.map((e) => sql`${e}`), sql`, `)})`;
+}
+
+async function getUserWrappedEmailsInternal(sessionEmail: string): Promise<string[]> {
+    const email = sessionEmail.trim().toLowerCase();
+    const alternate = getAlternateSalveMundiEmail(email);
+    if (!alternate) return [email];
+
+    const conflict = await db
+        .select({ id: schema.directus_users.id })
+        .from(schema.directus_users)
+        .where(sql`LOWER(${schema.directus_users.email}) = ${alternate}`)
+        .limit(1);
+
+    return conflict.length === 0 ? [email, alternate] : [email];
+}
+
 function getCohortCteSql(startDate: string, endDate: string, isCurrentYear: boolean) {
     const startTs = sql`(${startDate}::timestamp AT TIME ZONE 'Europe/Amsterdam')`;
     const endTs = sql`(${endDate}::timestamp AT TIME ZONE 'Europe/Amsterdam')`;
@@ -148,6 +169,27 @@ function getCohortCteSql(startDate: string, endDate: string, isCurrentYear: bool
                     ORDER BY mh2.changed_at DESC
                     LIMIT 1
                 ) = 'active'
+        ),
+        cohort_emails AS (
+            SELECT c.id, c.email
+            FROM cohort c
+            WHERE c.email IS NOT NULL
+            UNION ALL
+            SELECT alias.id, alias.email
+            FROM (
+                SELECT
+                    c.id,
+                    CASE
+                        WHEN c.email LIKE '%@lid.salvemundi.nl' THEN REPLACE(c.email, '@lid.salvemundi.nl', '@salvemundi.nl')
+                        WHEN c.email LIKE '%@salvemundi.nl' THEN REPLACE(c.email, '@salvemundi.nl', '@lid.salvemundi.nl')
+                    END AS email
+                FROM cohort c
+                WHERE c.email IS NOT NULL
+            ) alias
+            WHERE alias.email IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM directus_users own WHERE LOWER(own.email) = alias.email
+              )
         )
     `;
 }
@@ -176,7 +218,6 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
         rawYearEvents,
         samuSignups,
         samuStickers,
-        samuPubCrawls,
         samuTrips,
         samuBorrelbar,
         samuIntroMembers,
@@ -211,7 +252,7 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                     s.event_id
                 FROM event_signups s
                 JOIN events e ON e.id = s.event_id
-                LEFT JOIN cohort c_em ON c_em.email = LOWER(s.participant_email)
+                LEFT JOIN cohort_emails c_em ON c_em.email = LOWER(s.participant_email)
                 WHERE s.payment_status = 'paid'
                   AND e.status = 'published'
                   AND e.event_date >= ${win.startDate}::date
@@ -231,11 +272,6 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                 sql`${schema.Stickers.date_created} >= ${startTs}`,
                 sql`${schema.Stickers.date_created} < ${effectiveEndTs}`
             )),
-
-        db.select({ c: sql<number>`COALESCE(SUM(GREATEST(COALESCE(${schema.pub_crawl_signups.amount_tickets}, 1), 1)), 0)::int` })
-            .from(schema.pub_crawl_signups)
-            .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
-            .where(pubCrawlInWindowCondition(startTs, effectiveEndTs)),
 
         db.select({ c: sql<number>`COUNT(*)::int` })
             .from(schema.trips)
@@ -278,7 +314,8 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                 SELECT c.id AS user_id, s.event_id
                 FROM event_signups s
                 JOIN events e ON e.id = s.event_id
-                JOIN cohort c ON c.id = s.directus_relations OR (s.directus_relations IS NULL AND c.email = LOWER(s.participant_email))
+                LEFT JOIN cohort_emails ce ON s.directus_relations IS NULL AND ce.email = LOWER(s.participant_email)
+                JOIN cohort c ON c.id = COALESCE(s.directus_relations, ce.id)
                 WHERE s.payment_status = 'paid'
                   AND e.status = 'published'
                   AND e.event_date >= ${win.startDate}::date
@@ -303,7 +340,8 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                 SELECT c.id AS user_id, COUNT(DISTINCT ps.pub_crawl_event_id)::int AS cnt
                 FROM pub_crawl_signups ps
                 JOIN pub_crawl_events pe ON pe.id = ps.pub_crawl_event_id
-                JOIN cohort c ON c.id = ps.directus_relations OR (ps.directus_relations IS NULL AND c.email = LOWER(ps.email))
+                LEFT JOIN cohort_emails ce ON ps.directus_relations IS NULL AND ce.email = LOWER(ps.email)
+                JOIN cohort c ON c.id = COALESCE(ps.directus_relations, ce.id)
                 WHERE ps.payment_status = 'paid'
                   AND COALESCE((pe.date AT TIME ZONE 'Europe/Amsterdam'), ps.created_at) >= ${startTs}
                   AND COALESCE((pe.date AT TIME ZONE 'Europe/Amsterdam'), ps.created_at) < ${effectiveEndTs}
@@ -313,7 +351,8 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                 SELECT c.id AS user_id, COUNT(DISTINCT ts.trip_id)::int AS cnt
                 FROM trip_signups ts
                 JOIN trips t ON t.id = ts.trip_id
-                JOIN cohort c ON c.id = ts.directus_relations OR (ts.directus_relations IS NULL AND c.email = LOWER(ts.email))
+                LEFT JOIN cohort_emails ce ON ts.directus_relations IS NULL AND ce.email = LOWER(ts.email)
+                JOIN cohort c ON c.id = COALESCE(ts.directus_relations, ce.id)
                 WHERE t.status = 'published'
                   AND ts.status NOT IN ('cancelled', 'waitlist')
                   AND (ts.deposit_paid = true OR ts.full_payment_paid = true)
@@ -334,7 +373,8 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                 SELECT c.id AS user_id, COALESCE(SUM(wl.quantity), 0)::int AS cnt
                 FROM webshop_preorders wp
                 JOIN webshop_preorder_lines wl ON wl.preorder_id = wp.id
-                JOIN cohort c ON c.id = wp.user_id OR (wp.user_id IS NULL AND c.email = LOWER(wp.email))
+                LEFT JOIN cohort_emails ce ON wp.user_id IS NULL AND ce.email = LOWER(wp.email)
+                JOIN cohort c ON c.id = COALESCE(wp.user_id, ce.id)
                 WHERE wp.deposit_paid = true
                   AND COALESCE(wp.status, '') <> 'cancelled'
                   AND wp.created_at >= ${startTs}
@@ -379,9 +419,9 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                 ) leaders
             ),
             ip AS (
-                SELECT DISTINCT c.id AS user_id, true AS participated
+                SELECT DISTINCT ce.id AS user_id, true AS participated
                 FROM intro_signups isg
-                JOIN cohort c ON c.email = LOWER(isg.email)
+                JOIN cohort_emails ce ON ce.email = LOWER(isg.email)
                 WHERE COALESCE(isg.status, '') <> 'cancelled'
                   AND (isg.created_at AT TIME ZONE 'UTC') >= ${startTs}
                   AND (isg.created_at AT TIME ZONE 'UTC') < ${endTs}
@@ -488,7 +528,7 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
 
     const bulkMigratedEventIds = bulkMigratedRows.map((r) => Number(r.event_id));
 
-    // Snelle Jelle: eerste aanmelder per gepubliceerd, niet-gemigreerd event met echte publish_date (cohort-only, directus_relations + e-mailfallback)
+    // Snelle Jelle: eerste aanmelder per gepubliceerd, niet-gemigreerd event met echte publish_date (cohort-only, directus_relations + e-mailalias)
     const firstSignupRows = await db.execute<{ user_id: string; cnt: number }>(sql`
         WITH ${cohortCte},
         firsts AS (
@@ -497,10 +537,11 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
             FROM event_signups s
             JOIN events e ON e.id = s.event_id
             LEFT JOIN cohort c_id ON c_id.id = s.directus_relations
-            LEFT JOIN cohort c_em ON s.directus_relations IS NULL AND c_em.email = LOWER(s.participant_email)
+            LEFT JOIN cohort_emails c_em ON s.directus_relations IS NULL AND c_em.email = LOWER(s.participant_email)
             WHERE s.payment_status = 'paid'
               AND e.status = 'published'
               AND e.publish_date IS NOT NULL
+              AND s.created_at >= ${SIGNUP_TIMES_RELIABLE_FROM}::timestamptz
               AND e.event_date >= ${win.startDate}::date
               AND e.event_date <= ${win.effectiveEndDate}::date
               AND s.created_at >= (e.publish_date AT TIME ZONE 'UTC')
@@ -574,7 +615,6 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
             signups: Number(samuSignups.at(0)?.signups ?? 0),
             participants: Number(samuSignups.at(0)?.participants ?? 0),
             stickers: samuStickers[0]?.c ?? 0,
-            pubCrawlTickets: samuPubCrawls[0]?.c ?? 0,
             trips: samuTrips[0]?.c ?? 0,
             borrelbarClaims: samuBorrelbar[0]?.c ?? 0,
             introParticipants: samuIntroMembers[0]?.c ?? 0
@@ -611,7 +651,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
     const startTs = sql`(${win.startDate}::timestamp AT TIME ZONE 'Europe/Amsterdam')`;
     const endTs = sql`(${win.endDate}::timestamp AT TIME ZONE 'Europe/Amsterdam')`;
     const effectiveEndTs = sql`(${win.effectiveEndExclusive}::timestamp AT TIME ZONE 'Europe/Amsterdam')`;
-    const email = user.email.toLowerCase();
+    const emails = await getUserWrappedEmailsInternal(user.email);
 
     const [
         aggregate,
@@ -655,7 +695,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             .where(and(
                 or(
                     eq(schema.event_signups.directus_relations, user.id),
-                    sql`LOWER(${schema.event_signups.participant_email}) = ${email}`
+                    emailMatchesAny(schema.event_signups.participant_email, emails)
                 ),
                 eq(schema.event_signups.payment_status, 'paid'),
                 eq(schema.events.status, 'published'),
@@ -694,7 +734,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             .where(and(
                 or(
                     eq(schema.pub_crawl_signups.directus_relations, user.id),
-                    sql`LOWER(${schema.pub_crawl_signups.email}) = ${email}`
+                    emailMatchesAny(schema.pub_crawl_signups.email, emails)
                 ),
                 pubCrawlInWindowCondition(startTs, effectiveEndTs)
             )),
@@ -733,7 +773,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             .where(and(
                 or(
                     eq(schema.trip_signups.directus_relations, user.id),
-                    sql`LOWER(${schema.trip_signups.email}) = ${email}`
+                    emailMatchesAny(schema.trip_signups.email, emails)
                 ),
                 eq(schema.trips.status, 'published'),
                 ne(schema.trip_signups.status, 'cancelled'),
@@ -752,7 +792,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             .where(and(
                 or(
                     eq(schema.webshop_preorders.user_id, user.id),
-                    sql`LOWER(${schema.webshop_preorders.email}) = ${email}`
+                    emailMatchesAny(schema.webshop_preorders.email, emails)
                 ),
                 eq(schema.webshop_preorders.deposit_paid, true),
                 sql`COALESCE(${schema.webshop_preorders.status}, '') <> 'cancelled'`,
@@ -810,7 +850,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
         db.select({ id: schema.intro_signups.id })
             .from(schema.intro_signups)
             .where(and(
-                sql`LOWER(${schema.intro_signups.email}) = ${email}`,
+                emailMatchesAny(schema.intro_signups.email, emails),
                 sql`COALESCE(${schema.intro_signups.status}, '') <> 'cancelled'`,
                 sql`(${schema.intro_signups.created_at} AT TIME ZONE 'UTC') >= ${startTs}`,
                 sql`(${schema.intro_signups.created_at} AT TIME ZONE 'UTC') < ${endTs}`
@@ -826,7 +866,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             LEFT JOIN trip_signups ts ON ts.id = t.trip_signup
             LEFT JOIN trips tr ON tr.id = ts.trip_id
             LEFT JOIN webshop_preorders wp ON wp.id = t.webshop_preorder
-            WHERE (t.user_id = ${user.id} OR LOWER(t.email) = ${email})
+            WHERE (t.user_id = ${user.id} OR LOWER(t.email) IN (${sql.join(emails.map((e) => sql`${e}`), sql`, `)}))
               AND t.payment_status = 'paid'
               AND t.product_type NOT IN ('membership', 'Inschrijving')
               AND (t.environment IS NULL OR LOWER(t.environment) IN ('prod', 'production'))
@@ -854,7 +894,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             .where(and(
                 or(
                     eq(schema.transactions.user_id, user.id),
-                    sql`LOWER(${schema.transactions.email}) = ${email}`
+                    emailMatchesAny(schema.transactions.email, emails)
                 ),
                 inArray(schema.transactions.product_type, ['membership', 'Inschrijving']),
                 eq(schema.transactions.payment_status, 'paid'),
@@ -875,19 +915,22 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
     const bulkMigratedSet = new Set(aggregate.bulkMigratedEventIds);
     const { events: sortedEvents, photographerCount } = mergeActivityAttendance(
         user.id,
-        rawEventRows.map((r) => ({
-            eventId: r.eventId,
-            name: r.name,
-            date: r.date,
-            signupHour: r.signupHour,
-            minutesAfterPublish: r.minutesAfterPublish,
-            minutesBeforeDeadline: r.minutesBeforeDeadline,
-            checkedIn: Boolean(r.checkedIn),
-            committee: r.committee && isWrappedCommittee({
-                is_visible: r.committeeVisible,
-                azure_group_id: r.committeeAzureGroupId
-            }) ? r.committee : null
-        })),
+        rawEventRows.map((r) => {
+            const timeReliable = isSignupTimeReliable(r.createdAt);
+            return {
+                eventId: r.eventId,
+                name: r.name,
+                date: r.date,
+                signupHour: timeReliable ? r.signupHour : null,
+                minutesAfterPublish: timeReliable ? r.minutesAfterPublish : null,
+                minutesBeforeDeadline: timeReliable ? r.minutesBeforeDeadline : null,
+                checkedIn: Boolean(r.checkedIn),
+                committee: r.committee && isWrappedCommittee({
+                    is_visible: r.committeeVisible,
+                    azure_group_id: r.committeeAzureGroupId
+                }) ? r.committee : null
+            };
+        }),
         photographerRows.map((r) => ({
             eventId: r.eventId,
             name: r.name,

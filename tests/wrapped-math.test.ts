@@ -6,10 +6,12 @@ import {
     computeWrappedScore,
     detectBulkMigratedEventIds,
     formatEarlyBirdDuration,
+    getAlternateSalveMundiEmail,
     getDefaultWrappedYear,
     getYearWindow,
     hasValidLinkedSpendEntity,
     isAllowedTransactionEnvironment,
+    isSignupTimeReliable,
     isWrappedCommittee,
     mergeActivityAttendance
 } from '../apps/frontend/src/server/queries/wrapped/samu-wrapped.math';
@@ -363,6 +365,25 @@ describe('Samu Wrapped math helpers', () => {
                 hasValidTripSignup: false,
                 hasValidWebshopPreorder: false
             })).toBe(false);
+        });
+    });
+
+    describe('getAlternateSalveMundiEmail & isSignupTimeReliable', () => {
+        it('mirrors @lid.salvemundi.nl and @salvemundi.nl case-insensitively and ignores other domains', () => {
+            expect(getAlternateSalveMundiEmail('Jan.Jansen@lid.salvemundi.nl')).toBe('jan.jansen@salvemundi.nl');
+            expect(getAlternateSalveMundiEmail('jan.jansen@salvemundi.nl')).toBe('jan.jansen@lid.salvemundi.nl');
+            expect(getAlternateSalveMundiEmail('jan@gmail.com')).toBeNull();
+            expect(getAlternateSalveMundiEmail('')).toBeNull();
+            expect(getAlternateSalveMundiEmail(null)).toBeNull();
+        });
+
+        it('rejects pre-2026-07-09 imported signup timestamps and accepts timestamps from 2026-07-09 onward', () => {
+            expect(isSignupTimeReliable('2026-04-24T12:00:00Z')).toBe(false);
+            expect(isSignupTimeReliable('2026-07-08T23:59:59Z')).toBe(false);
+            expect(isSignupTimeReliable('2026-07-09T00:00:00Z')).toBe(true);
+            expect(isSignupTimeReliable(new Date('2026-09-15T18:30:00Z'))).toBe(true);
+            expect(isSignupTimeReliable(null)).toBe(false);
+            expect(isSignupTimeReliable('not-a-date')).toBe(false);
         });
     });
 });
