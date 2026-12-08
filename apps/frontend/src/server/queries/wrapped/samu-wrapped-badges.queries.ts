@@ -332,17 +332,23 @@ async function getYearEvents(ctx: BadgeContext): Promise<YearEvent[]> {
 /** Aantal betaalde aanmeldingen per persoon: alleen het maximum, hoeveel mensen dat haalden en de eigen waarde. */
 async function getSignupCountRanking(ctx: BadgeContext) {
     return rankRow(await db.execute<{ max: number; at_max: number; mine: number }>(sql`
-        WITH counts AS (
-            SELECT LOWER(s.participant_email) AS who, COUNT(DISTINCT s.event_id) AS c
+        -- Iedereen herkend aan zijn account (zoals de top-%-berekening); zonder account het e-mailadres.
+        WITH users AS (
+            SELECT id::text AS id, LOWER(email) AS email FROM directus_users WHERE email IS NOT NULL
+        ),
+        counts AS (
+            SELECT COALESCE(s.directus_relations::text, u.id, LOWER(s.participant_email)) AS who, COUNT(DISTINCT s.event_id) AS c
             FROM event_signups s
             JOIN events e ON e.id = s.event_id
-            WHERE s.payment_status = 'paid' AND s.participant_email IS NOT NULL
+            LEFT JOIN users u ON u.email = LOWER(s.participant_email)
+            WHERE s.payment_status = 'paid'
               AND e.event_date >= ${ctx.start}::date AND e.event_date < ${ctx.end}::date
-            GROUP BY LOWER(s.participant_email)
+              AND COALESCE(s.directus_relations::text, u.id, LOWER(s.participant_email)) IS NOT NULL
+            GROUP BY 1
         )
         SELECT COALESCE(MAX(c), 0)::int AS max,
                (COUNT(*) FILTER (WHERE c = (SELECT MAX(c) FROM counts)))::int AS at_max,
-               COALESCE(MAX(c) FILTER (WHERE who = ${ctx.email}), 0)::int AS mine
+               COALESCE(MAX(c) FILTER (WHERE who = ${ctx.userId} OR who = ${ctx.email}), 0)::int AS mine
         FROM counts
     `));
 }
