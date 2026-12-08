@@ -78,12 +78,9 @@ type BadgeId =
     | 'streak' | 'duizendpoot' | 'commissietijger' | 'commissie-hopper' | 'veteraan' | 'groentje';
 
 const RARITY: BadgeId[] = [
-    'alles-of-niets', 'nummer-1', 'jaarrond', 'eerste-en-laatste', 'allesvreter',
-    'stickerkoning', 'wereldreiziger', 'bestuurslid',
-    'duizendpoot', 'commissietijger',
-    'snelle-jelle', 'verste-sticker', 'buurtbaas', 'pionier',
-    'binnen-5-minuten', 'stickeren-3-uur', 'nachtbraker', 'last-minute', 'early-bird', 'direct-betaald',
-    'streak', 'commissie-hopper', 'veteraan', 'groentje'
+    'nummer-1', 'stickerkoning', 'bestuurslid', 'duizendpoot', 'commissietijger',
+    'alles-of-niets', 'jaarrond', 'eerste-en-laatste', 'allesvreter', 'wereldreiziger', 'snelle-jelle',
+    'verste-sticker', 'buurtbaas', 'pionier', 'binnen-5-minuten', 'stickeren-3-uur', 'nachtbraker', 'last-minute', 'early-bird', 'direct-betaald', 'streak', 'commissie-hopper', 'veteraan', 'groentje'
 ];
 
 function times(n: number): string {
