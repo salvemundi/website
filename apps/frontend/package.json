@@ -13,6 +13,8 @@
     "check-lint": "eslint src",
     "type-check": "bun check",
     "knip": "knip",
+    "test": "bun run test:unit",
+    "test:unit": "bun test --isolate ./src",
     "validate": "bun run type-check && bun run lint && bun run knip && bun run build",
     "audit:security": "bun audit",
     "audit:duplication": "jscpd src"
