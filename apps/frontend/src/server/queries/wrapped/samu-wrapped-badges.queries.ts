@@ -34,8 +34,6 @@ export interface BadgeUserSticker {
 }
 
 export interface BadgeUserTrip {
-    willingToDrive: boolean | null;
-    extraLuggage: boolean | null;
     minutesToDeposit: number | null;
 }
 
@@ -61,12 +59,12 @@ export interface BadgeContext {
 type BadgeId =
     | 'snelle-jelle' | 'verste-sticker' | 'buurtbaas' | 'pionier' | 'early-bird'
     | 'binnen-5-minuten' | 'stickeren-3-uur' | 'nachtbraker' | 'last-minute' | 'direct-betaald'
-    | 'streak' | 'commissie-hopper' | 'chauffeur' | 'veteraan' | 'extra-bagage' | 'groentje';
+    | 'streak' | 'commissie-hopper' | 'veteraan' | 'groentje';
 
 const RARITY: BadgeId[] = [
     'snelle-jelle', 'verste-sticker', 'buurtbaas', 'pionier',
     'binnen-5-minuten', 'stickeren-3-uur', 'nachtbraker', 'last-minute', 'early-bird', 'direct-betaald',
-    'streak', 'commissie-hopper', 'chauffeur', 'veteraan', 'extra-bagage', 'groentje'
+    'streak', 'commissie-hopper', 'veteraan', 'groentje'
 ];
 
 function times(n: number): string {
@@ -177,14 +175,8 @@ export async function getWrappedBadgesInternal(ctx: BadgeContext): Promise<{ fea
     }
 
     // ── Reizen ──────────────────────────────────────────────────────
-    if (ctx.trips.some((t) => t.willingToDrive)) {
-        add('chauffeur', '🚗', 'Chauffeur', 'Jij bood aan om te rijden. Zonder jou stonden ze nog op de parkeerplaats.');
-    }
     if (ctx.trips.some((t) => t.minutesToDeposit !== null && t.minutesToDeposit >= 0 && t.minutesToDeposit <= FAST_DEPOSIT_MINUTES)) {
         add('direct-betaald', '💸', 'Direct Betaald', 'Aangemeld en binnen een uur de aanbetaling gedaan. De penningmeester is fan.');
-    }
-    if (ctx.trips.some((t) => t.extraLuggage)) {
-        add('extra-bagage', '🧳', 'Extra Bagage', 'Licht reizen is niks voor jou: je nam extra bagage mee.');
     }
 
     // ── Lidmaatschap ────────────────────────────────────────────────
