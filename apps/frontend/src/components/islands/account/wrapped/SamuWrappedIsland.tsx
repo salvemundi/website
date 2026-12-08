@@ -4,10 +4,11 @@ import { Box, Image, Text, UnstyledButton, VisuallyHidden } from '@mantine/core'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import Link from '@/components/ui/Link';
 import { toBlob } from 'html-to-image';
-import { X, Share2, Download, RotateCcw, Pause, ChevronLeft } from 'lucide-react';
+import { X, Share2, Download, RotateCcw, Pause, ChevronLeft, Volume2, VolumeX } from 'lucide-react';
 import { type SamuWrappedStats } from '@/lib/wrapped/samu-wrapped.types';
 import { BEELDMERK, buildWrappedSlides, prefersReducedMotion, WrappedShareCard } from './wrapped-slides';
 import { safeConsoleError } from '@/server/utils/logger';
+import { playWrappedSfx, useWrappedAudio, wrappedSound } from './wrapped-audio';
 
 const SLIDE_DURATION_MS = 7000;
 const HOLD_THRESHOLD_MS = 220;
@@ -47,6 +48,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
     const [paused, setPaused] = useState(false);
     const [sharing, setSharing] = useState(false);
     const [shareError, setShareError] = useState<string | null>(null);
+    const { muted, toggleMuted } = useWrappedAudio();
 
     const cardRef = useRef<HTMLDivElement>(null);
     const pointerRef = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -71,6 +73,9 @@ export default function SamuWrappedIsland({ stats }: Props) {
         setIndex(to);
         setNavId(id);
         setTransition(prefersReducedMotion() ? null : { id, prevId, from, dir: to > from ? 'next' : 'prev' });
+        // Geluid: zwiep mee met de veeg, daarna een zachte "pop" als de nieuwe inhoud verschijnt
+        playWrappedSfx(to > from ? 'whoosh' : 'whoosh-back');
+        playWrappedSfx(to === lastIndex ? 'finale' : 'pop', ENTER_OFFSET_MS + 120);
     }, [lastIndex]);
 
     const next = useCallback(() => go(indexRef.current + 1), [go]);
@@ -90,6 +95,8 @@ export default function SamuWrappedIsland({ stats }: Props) {
             return;
         }
         const timer = setTimeout(() => setIntro(false), INTRO_MS);
+        // Openingsgeluid, als de browser geluid al toestaat (bijv. direct na de klik vanaf het profiel)
+        void wrappedSound.unlock().then((ok) => { if (ok) playWrappedSfx('intro'); });
         return () => clearTimeout(timer);
     }, []);
 
@@ -116,11 +123,13 @@ export default function SamuWrappedIsland({ stats }: Props) {
                 if (!intro) prev();
             } else if (e.key === 'p') {
                 setPaused((p) => !p);
+            } else if (e.key === 'm') {
+                toggleMuted();
             }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [intro, next, prev]);
+    }, [intro, next, prev, toggleMuted]);
 
     // Pauzeren als de app naar de achtergrond gaat
     useEffect(() => {
@@ -208,6 +217,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
     const getBlob = async (): Promise<Blob | null> => imageBlob ?? (await renderImage());
 
     const handleShare = async () => {
+        playWrappedSfx('click');
         setShareError(null);
         try {
             const blob = imageBlob;
@@ -245,6 +255,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
     };
 
     const handleDownload = async () => {
+        playWrappedSfx('click');
         setShareError(null);
         setSharing(!imageBlob);
         try {
@@ -331,6 +342,15 @@ export default function SamuWrappedIsland({ stats }: Props) {
                         </Box>
                         <Box mod={{ 'wrapped-header-actions': true }}>
                             {paused && <Pause size={16} aria-label="Gepauzeerd" />}
+                            <UnstyledButton
+                                mod={{ 'wrapped-sound': true }}
+                                onClick={toggleMuted}
+                                aria-label={muted ? 'Geluid aanzetten' : 'Geluid uitzetten'}
+                                aria-pressed={muted}
+                                title={muted ? 'Geluid aan (M)' : 'Geluid uit (M)'}
+                            >
+                                {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+                            </UnstyledButton>
                             <Link href="/profiel" aria-label="Sluiten" data-wrapped-close="">
                                 <X size={24} />
                             </Link>

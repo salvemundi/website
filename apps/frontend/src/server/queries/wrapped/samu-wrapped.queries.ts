@@ -126,8 +126,6 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
 
         db.select({
             name: schema.trips.name,
-            willingToDrive: schema.trip_signups.willing_to_drive,
-            extraLuggage: schema.trip_signups.extra_luggage,
             minutesToDeposit: sql<number | null>`(EXTRACT(EPOCH FROM (${schema.trip_signups.deposit_paid_at} AT TIME ZONE 'UTC' - ${schema.trip_signups.created_at})) / 60)::float8`
         })
             .from(schema.trip_signups)
@@ -158,6 +156,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
 
         db.select({
             name: schema.committees.name,
+            azureGroupId: schema.committees.azure_group_id,
             isLeader: schema.committee_members.is_leader
         })
             .from(schema.committee_members)
@@ -299,6 +298,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
         start,
         end,
         signups: sortedEvents.map((e) => ({
+            eventId: e.eventId,
             eventDate: e.date,
             committee: e.committee,
             signupHour: e.signupHour,
@@ -307,6 +307,8 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
         })),
         stickers: stickerRows.map((s) => ({ lat: s.lat, lng: s.lng, hour: s.hour })),
         trips: tripRows,
+        currentCommittees: committeeRows.map((c) => ({ name: c.name, azureGroupId: c.azureGroupId })),
+        stickerCountries: new Set(stickerRows.map((st) => st.country?.trim().toLowerCase()).filter(Boolean)).size,
         memberSince: membership.memberSince,
         daysMember: membership.daysMember,
         distanceKm: (lat, lng) => haversineKm(HOME_LAT, HOME_LNG, lat, lng),

@@ -811,6 +811,15 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
 [data-wrapped-brand] { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 300; }
 [data-wrapped-brand-mark] { height: 22px; }
 [data-wrapped-header-actions] { display: flex; align-items: center; gap: 0.25rem; }
+[data-wrapped-sound] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--w-ink);
+}
+[data-wrapped-sound]:focus-visible { outline: 2px solid var(--w-geel); outline-offset: 2px; }
 [data-wrapped-close] {
   display: inline-flex;
   align-items: center;
@@ -1006,6 +1015,11 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
 [data-wrapped-row="stacked"] { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
 [data-wrapped-row="stacked"] [data-wrapped-row-value] { align-self: stretch; text-align: left; }
 [data-wrapped-card-foot] { display: flex; justify-content: space-between; margin-top: clamp(0.4rem, 1.4dvh, 0.9rem); font-size: 0.75rem; font-weight: 300; }
+
+/* Middelhoge schermen: met zes regels op de deelkaart de regels iets compacter, zodat alles zonder scrollen past */
+@media (max-height: 760px) {
+  [data-wrapped-row] { padding: clamp(0.2rem, 0.6dvh, 0.4rem) 0; }
+}
 
 /* Heel lage schermen (bijv. iPhone SE met browserbalken): kop compacter, minder regels */
 @media (max-height: 600px) {
