@@ -697,10 +697,13 @@ export function WrappedShareCard({ stats: s }: { stats: SamuWrappedStats }) {
         const name = s.activities.topCommittee.name;
         rows.push({ label: 'Favoriete commissie', value: name, text: name });
     }
-    if (s.merch.items > 0) rows.push({ label: 'Webshop-items', value: s.merch.items });
-    if (s.stickers.total > 0) rows.push({ label: 'Stickers', value: s.stickers.total });
     if (s.membership.daysMember !== null && s.membership.daysMember > 0) rows.push({ label: 'Dagen lid', value: s.membership.daysMember.toLocaleString('nl-NL') });
-    if (s.committees.names.length > 0) rows.push({ label: 'Commissies', value: s.committees.names.length });
+    if (s.merch.items > 0) rows.push({ label: 'Webshop-items', value: s.merch.items });
+    // In meer dan één commissie: dat aantal in plaats van de stickers
+    const committeeCount = s.committees.names.length;
+    if (committeeCount > 1) rows.push({ label: 'Commissies', value: committeeCount });
+    else if (s.stickers.total > 0) rows.push({ label: 'Stickers', value: s.stickers.total });
+    else if (committeeCount === 1) rows.push({ label: 'Commissies', value: committeeCount });
     if (s.topPercent !== null && s.topPercent <= 50) rows.push({ label: 'Ranking', value: `top ${s.topPercent}%` });
 
     return (
