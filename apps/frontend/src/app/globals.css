@@ -811,6 +811,15 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
 [data-wrapped-brand] { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 300; }
 [data-wrapped-brand-mark] { height: 22px; }
 [data-wrapped-header-actions] { display: flex; align-items: center; gap: 0.25rem; }
+[data-wrapped-sound] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--w-ink);
+}
+[data-wrapped-sound]:focus-visible { outline: 2px solid var(--w-geel); outline-offset: 2px; }
 [data-wrapped-close] {
   display: inline-flex;
   align-items: center;

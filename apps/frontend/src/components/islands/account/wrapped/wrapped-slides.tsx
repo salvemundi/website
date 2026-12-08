@@ -3,6 +3,7 @@
 import { Box, Image, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { type SamuWrappedStats } from '@/lib/wrapped/samu-wrapped.types';
+import { playWrappedSfx } from './wrapped-audio';
 
 /**
  * Slide-thema's volgens de Brandguide Salve Mundi:
@@ -643,7 +644,10 @@ function QuizSlide({ spec }: { spec: QuizSpec }) {
                         }}
                         style={delay(300 + i * 100)}
                         disabled={answered}
-                        onClick={() => setChosen(n)}
+                        onClick={() => {
+                            setChosen(n);
+                            playWrappedSfx(n === spec.answer ? 'correct' : 'wrong');
+                        }}
                     >
                         {n.toLocaleString('nl-NL')} {spec.unit}
                     </UnstyledButton>
