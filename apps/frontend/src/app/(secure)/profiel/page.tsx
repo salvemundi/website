@@ -9,6 +9,7 @@ import { getIntroAttendanceAccess, getIntroAttendanceVisible } from '@/server/ac
 import { getMyNdas } from '@/server/actions/nda/member-nda.actions';
 import { getBorrelBarClaimStatus } from '@/server/actions/profile/borrelbar-claim.actions';
 import { getSamuWrappedVisible } from '@/server/actions/profile/samu-wrapped.actions';
+import { ROUTES } from '@/lib/config/routes';
 
 export const metadata = {
     title: 'Mijn Profiel | SV Salve Mundi',
@@ -36,7 +37,7 @@ export default async function ProfielPage() {
             <Container size="xl" py="xl">
                 <Stack gap="lg">
                     {wrappedVisible && (
-                        <Anchor component={Link} href="/profiel/wrapped" underline="never">
+                        <Anchor component={Link} href={ROUTES.WRAPPED} underline="never">
                             <Card
                                 c="white"
                                 mod={{ 'branded-surface': true }}

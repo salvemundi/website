@@ -13,6 +13,7 @@ export const ROUTES = {
     MERCH: '/merch',
     CONTACT: '/contact',
     ACCOUNT: '/profiel',
+    WRAPPED: '/profiel/wrapped',
     STICKERS: '/stickers',
     SAFE_HAVENS: '/safe-havens',
     BEHEER: '/beheer',

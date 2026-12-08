@@ -2,6 +2,7 @@
 
 import { Box, Image, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { BRAND_CONFIG } from '@/lib/config/brand';
 import { type SamuWrappedStats } from '@/lib/wrapped/samu-wrapped.types';
 import { playWrappedSfx } from './wrapped-audio';
 
@@ -35,7 +36,32 @@ const dateFmt = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long'
 const euroFmt = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 export function formatWrappedDate(date: string): string {
-    return dateFmt.format(new Date(`${date}T12:00:00`));
+    const parsed = new Date(`${date.slice(0, 10)}T12:00:00`);
+    if (Number.isNaN(parsed.getTime())) return date;
+    return dateFmt.format(parsed);
+}
+
+export const WRAPPED_DISCLAIMERS = {
+    pubCrawl: 'Alleen kroegentochten via deze website zijn bekend.',
+    trip: 'Alleen reizen via deze website zijn bekend.',
+    olderThanLogging: 'Ouder dan onze database — jij liep hier al rond voordat we het digitaal bijhielden. De exacte tel zijn we kwijt, maar respect.'
+} as const;
+
+export function getMembershipKicker(olderThanLogging: boolean): string {
+    return olderThanLogging ? 'Al minstens' : 'Je bent al';
+}
+
+export function getTopPercentSubtitle(topPercent: number, year: number): string {
+    if (topPercent <= 10) {
+        return 'Absoluut in de top! Gemeten over activiteiten, kroegentochten, reizen, intro, borrelbar, stickers, webshop en commissies.';
+    }
+    if (topPercent <= 25) {
+        return 'Eén van de actiefste leden dit jaar! Gemeten over al je stats binnen alle actieve leden.';
+    }
+    if (topPercent <= 50) {
+        return 'Stevig boven het gemiddelde! Gemeten over al je stats binnen alle actieve leden.';
+    }
+    return `Fijn dat je erbij was dit jaar! Gemeten over al je stats binnen alle actieve leden van ${year}.`;
 }
 
 export function prefersReducedMotion(): boolean {
@@ -171,7 +197,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
         content: (
             <>
                 <Box mod={{ 'wrapped-cover-logo': true, ...rise }} style={delay(0)}>
-                    <Image src="/img/Logo_Light.svg" alt="Salve Mundi" fit="contain" h="100%" w="auto" />
+                    <Image src={BRAND_CONFIG.logoDarkMode} alt="Salve Mundi" fit="contain" h="100%" w="auto" />
                 </Box>
                 <Box component="h1" mod={{ 'wrapped-cover-title': true }}>
                     <Text span inherit mod={{ 'wrapped-line': true, ...reveal }} style={delay(120)}>Samu</Text>
@@ -189,17 +215,30 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
     });
 
     if (a.total > 0) {
+        const onlyPhotographer = a.photographerCount > 0 && a.photographerCount === a.total;
+        const partlyPhotographer = a.photographerCount > 0 && a.photographerCount < a.total;
         slides.push({
             id: 'activities',
             section: 'Activiteiten',
             theme: 'dark',
             content: (
                 <>
-                    <Kicker>Dit jaar was je bij</Kicker>
+                    <Kicker>
+                        {onlyPhotographer
+                            ? 'Dit jaar fotografeerde je bij'
+                            : partlyPhotographer
+                                ? 'Dit jaar was je actief bij'
+                                : 'Dit jaar meldde je je aan voor'}
+                    </Kicker>
                     <Huge><CountUp value={a.total} /></Huge>
                     <Title at={400}>{plural(a.total, 'activiteit', 'activiteiten')}</Title>
+                    {partlyPhotographer && (
+                        <Body at={550}>
+                            Waarvan <Strong>{a.photographerCount}</Strong> als fotograaf.
+                        </Body>
+                    )}
                     {a.checkedIn > 0 && (
-                        <Body at={600}>Bij <Strong>{a.checkedIn}</Strong> daarvan ben je ook echt ingecheckt.</Body>
+                        <Body at={650}>Bij <Strong>{a.checkedIn}</Strong> daarvan ben je ook echt ingecheckt.</Body>
                     )}
                     {a.fastestSignup && a.fastestSignup.seconds <= 86_400 && (
                         <Body at={800}>
@@ -262,7 +301,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Title at={600}>{a.favoriteWeekday.name}</Title>
                     {a.favoriteWeekday.count > 1 && (
                         <Body at={750}>
-                            Op {a.favoriteWeekday.name} was je bij <Strong>{a.favoriteWeekday.count}</Strong> verschillende activiteiten.
+                            Op {a.favoriteWeekday.name} meldde je je aan voor <Strong>{a.favoriteWeekday.count}</Strong> activiteiten.
                         </Body>
                     )}
                 </>
@@ -280,7 +319,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Kicker>Jouw {s.year} in één oogopslag</Kicker>
                     <YearHeatmap year={s.year} dates={a.dates} />
                     <Body at={500}>
-                        Op <Strong>{a.dates.length}</Strong> verschillende dagen was je bij een activiteit.
+                        Op <Strong>{a.dates.length}</Strong> verschillende dagen stond er een activiteit op jouw agenda.
                     </Body>
                 </>
             )
@@ -297,14 +336,14 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Kicker>Je favoriete commissie</Kicker>
                     <Title at={100}><CommitteeName name={a.topCommittee.name} /></Title>
                     <Body at={300}>
-                        Je ging naar <Strong>{a.topCommittee.count}</Strong> {plural(a.topCommittee.count, 'activiteit', 'activiteiten')} van deze commissie.
+                        Je meldde je aan voor <Strong>{a.topCommittee.count}</Strong> {plural(a.topCommittee.count, 'activiteit', 'activiteiten')} van deze commissie.
                     </Body>
                 </>
             )
         });
     }
 
-    if (s.topPercent !== null && s.topPercent <= 50) {
+    if (s.topPercent !== null) {
         slides.push({
             id: 'top-percent',
             section: 'Ranking',
@@ -312,9 +351,9 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
             content: (
                 <>
                     <Kicker>Je hoort bij de</Kicker>
-                    <Huge><Text span inherit mod={{ 'wrapped-huge-prefix': true }}>top</Text><CountUp value={s.topPercent} />%</Huge>
+                    <Huge fitText={`top ${s.topPercent}%`}><Text span inherit mod={{ 'wrapped-huge-prefix': true }}>top</Text><CountUp value={s.topPercent} />%</Huge>
                     <Title at={400}>actiefste leden van {s.year}</Title>
-                    <Body at={600}>Gemeten over al je stats: activiteiten, kroegentochten, reizen, stickers, webshop en commissies.</Body>
+                    <Body at={600}>{getTopPercentSubtitle(s.topPercent, s.year)}</Body>
                 </>
             )
         });
@@ -327,12 +366,53 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
             theme: 'dark',
             content: (
                 <>
-                    <Kicker>Kroegentocht</Kicker>
+                    <Kicker>Aangemeld voor</Kicker>
                     <Huge><CountUp value={s.pubCrawls.total} /></Huge>
-                    <Title at={400}>{plural(s.pubCrawls.total, 'kroegentocht', 'kroegentochten')} gelopen</Title>
-                    {s.pubCrawls.tickets > s.pubCrawls.total && (
-                        <Body at={600}>Met in totaal <Strong>{s.pubCrawls.tickets}</Strong> tickets. Gezellig.</Body>
+                    <Title at={400}>{plural(s.pubCrawls.total, 'kroegentocht', 'kroegentochten')}</Title>
+                    {s.pubCrawls.tickets > 0 && (
+                        <Body at={600}>
+                            Met in totaal <Strong>{s.pubCrawls.tickets}</Strong> {plural(s.pubCrawls.tickets, 'ticket', 'tickets')}. Gezellig.
+                        </Body>
                     )}
+                    <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(800)}>
+                        {WRAPPED_DISCLAIMERS.pubCrawl}
+                    </Text>
+                </>
+            )
+        });
+    }
+
+    if (s.intro.participated) {
+        slides.push({
+            id: 'intro',
+            section: 'Intro',
+            theme: 'brand',
+            content: (
+                <>
+                    <Kicker>Intro {s.year}</Kicker>
+                    <Title at={100}>{s.intro.isLeader ? 'Intro-ouder' : 'Bij de Intro'}</Title>
+                    <Body at={350}>
+                        {s.intro.isLeader
+                            ? s.intro.groupName
+                                ? <>Jij begeleidde groepje <Strong>{s.intro.groupName}</Strong> door de Intro. Zonder jou geen onvergetelijke start!</>
+                                : 'Jij wees de nieuwe generatie de weg tijdens de Intro. Bedankt voor je inzet!'
+                            : 'Je trapte het jaar af tijdens de Intro van Salve Mundi.'}
+                    </Body>
+                </>
+            )
+        });
+    }
+
+    if (s.borrelbar.claimed) {
+        slides.push({
+            id: 'borrelbar',
+            section: 'Borrelbar',
+            theme: 'dark',
+            content: (
+                <>
+                    <Kicker>Borrelbar</Kicker>
+                    <Title at={100}>Borrelpas geclaimd</Title>
+                    <Body at={350}>Jij wist jouw Borrelbar-pas in {s.year} te bemachtigen. Proost!</Body>
                 </>
             )
         });
@@ -374,6 +454,9 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Title at={100}>{s.trips.length === 1 ? s.trips[0] : `${s.trips.length} reizen`}</Title>
                     {s.trips.length > 1 && <NameList names={s.trips} at={300} />}
                     <Body at={500}>Wat op reis gebeurt, blijft op reis. Behalve deze stat.</Body>
+                    <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(700)}>
+                        {WRAPPED_DISCLAIMERS.trip}
+                    </Text>
                 </>
             )
         });
@@ -381,6 +464,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
 
     if (s.committees.names.length > 0) {
         const n = s.committees.names.length;
+        const shownCommittees = s.committees.names.slice(0, 8);
         slides.push({
             id: 'committees',
             section: 'Commissies',
@@ -389,8 +473,11 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                 <>
                     <Kicker>Actief in</Kicker>
                     <Title at={100}>{n} {plural(n, 'commissie', 'commissies')}</Title>
-                    <NameList names={s.committees.names.slice(0, 8)} at={300} />
-                    <Body at={500}>
+                    <NameList names={shownCommittees} at={300} />
+                    {n > shownCommittees.length && (
+                        <Body at={450}>…en nog <Strong>{n - shownCommittees.length}</Strong> meer.</Body>
+                    )}
+                    <Body at={550}>
                         {s.committees.leaderOf > 0
                             ? <>Bij <Strong>{s.committees.leaderOf === 1 ? 'één' : s.committees.leaderOf}</Strong> daarvan ben je leider.</>
                             : 'Dankjewel voor je inzet.'}
@@ -418,23 +505,40 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
 
     if (s.membership.daysMember && s.membership.daysMember > 0 && s.membership.memberSince) {
         const years = Math.floor(s.membership.daysMember / 365);
+        const isExactYear = s.membership.daysMember % 365 === 0;
+        const isLegacy = s.membership.olderThanLogging;
         slides.push({
             id: 'membership',
             section: 'Lidmaatschap',
             theme: 'brand',
             content: (
                 <>
-                    <Kicker>Je bent al</Kicker>
+                    <Kicker>{getMembershipKicker(isLegacy)}</Kicker>
                     <Huge fitText={s.membership.daysMember.toLocaleString('nl-NL')}><CountUp value={s.membership.daysMember} duration={1600} /></Huge>
-                    <Title at={400}>dagen lid</Title>
-                    <Body at={600}>
-                        {s.membership.hadBreak ? 'Voor het eerst lid' : 'Lid sinds'} {formatWrappedDate(s.membership.memberSince)} {s.membership.memberSince.slice(0, 4)}
-                        {years >= 1 ? <>, in totaal ruim <Strong>{years} jaar</Strong>.</> : '. Welkom bij de vereniging.'}
-                    </Body>
-                    {s.membership.hadBreak && (
-                        <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(800)}>
-                            Periodes waarin je geen lid was, tellen niet mee.
-                        </Text>
+                    <Title at={400}>{plural(s.membership.daysMember, 'dag', 'dagen')} lid</Title>
+                    {isLegacy ? (
+                        <>
+                            <Body at={600}>
+                                {years >= 1
+                                    ? <>Al minstens <Strong>{years} jaar</Strong> bij Salve Mundi.</>
+                                    : 'Al langer bij Salve Mundi dan onze administratie.'}
+                            </Body>
+                            <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(800)}>
+                                {WRAPPED_DISCLAIMERS.olderThanLogging}
+                            </Text>
+                        </>
+                    ) : (
+                        <>
+                            <Body at={600}>
+                                {s.membership.hadBreak ? 'Voor het eerst lid' : 'Lid sinds'} {formatWrappedDate(s.membership.memberSince)} {s.membership.memberSince.slice(0, 4)}
+                                {years >= 1 ? <>, in totaal {isExactYear ? '' : 'ruim '}<Strong>{years} jaar</Strong>.</> : '. Welkom bij de vereniging.'}
+                            </Body>
+                            {s.membership.hadBreak && (
+                                <Text inherit mod={{ 'wrapped-note': true, ...rise }} style={delay(800)}>
+                                    Periodes waarin je geen lid was, tellen niet mee.
+                                </Text>
+                            )}
+                        </>
                     )}
                 </>
             )
@@ -461,13 +565,15 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
     }
 
     if (s.samu.events > 0) {
-        const share = a.total > 0 ? Math.round((a.total / s.samu.events) * 100) : 0;
+        const share = a.total > 0 ? Math.min(100, Math.round((a.total / s.samu.events) * 100)) : 0;
         const items = [
             { label: 'Activiteiten', value: s.samu.events.toLocaleString('nl-NL') },
             { label: 'Aanmeldingen', value: s.samu.signups.toLocaleString('nl-NL') },
             { label: 'Deelnemers', value: s.samu.participants.toLocaleString('nl-NL') },
             { label: 'Stickers', value: s.samu.stickers.toLocaleString('nl-NL') },
             { label: 'Kroegentocht-tickets', value: s.samu.pubCrawlTickets.toLocaleString('nl-NL') },
+            { label: 'Borrelbar-passen', value: s.samu.borrelbarClaims.toLocaleString('nl-NL') },
+            { label: 'Intro-deelnemers', value: s.samu.introParticipants.toLocaleString('nl-NL') },
             { label: 'Reizen', value: s.samu.trips.toLocaleString('nl-NL') }
         ].filter((i) => i.value !== '0');
         slides.push({
@@ -480,7 +586,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Title at={100}>Samu in {s.year}</Title>
                     <DefList items={items} at={300} />
                     {share > 0 && (
-                        <Body at={600}>Jij was bij <Strong>{share}%</Strong> van alle activiteiten.</Body>
+                        <Body at={600}>Jij meldde je aan voor <Strong>{share}%</Strong> van alle activiteiten.</Body>
                     )}
                 </>
             )
@@ -489,12 +595,14 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
 
     slides.push({
         id: 'badge-featured',
-        section: 'Badge',
+        section: s.badges.isFallback ? 'Samu-type' : 'Badge',
         theme: 'brand',
         content: (
             <>
                 <Text inherit mod={{ 'wrapped-badge-hero': true }} style={delay(0)} aria-hidden>{s.badges.featured.emoji}</Text>
-                <Kicker at={200}>Jouw meest unieke badge van {s.year}</Kicker>
+                <Kicker at={200}>
+                    {s.badges.isFallback ? `Jouw Samu-type van ${s.year}` : `Jouw meest unieke badge van ${s.year}`}
+                </Kicker>
                 <Title at={350}>{s.badges.featured.title}</Title>
                 <Body at={550}>{s.badges.featured.description}</Body>
             </>
@@ -541,8 +649,11 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
     return slides;
 }
 
-function formatDuration(seconds: number): string {
-    if (seconds < 60) return `${Math.max(1, seconds)} ${plural(seconds, 'seconde', 'seconden')}`;
+export function formatDuration(seconds: number): string {
+    if (seconds < 60) {
+        const clamped = Math.max(1, Math.round(seconds));
+        return `${clamped} ${plural(clamped, 'seconde', 'seconden')}`;
+    }
     const minutes = Math.round(seconds / 60);
     if (minutes < 60) return `${minutes} ${plural(minutes, 'minuut', 'minuten')}`;
     const hours = Math.round(minutes / 60);
@@ -595,7 +706,7 @@ const MIN_QUIZ_VALUE = 3;
 function insertQuiz(slides: WrappedSlide[], s: SamuWrappedStats) {
     const candidates: QuizSpec[] = [
         { before: 'stickers', question: `Hoeveel stickers plakte je in ${s.year}?`, answer: s.stickers.total, unit: 'stickers' },
-        { before: 'activities', question: `Bij hoeveel activiteiten was je in ${s.year}?`, answer: s.activities.total, unit: 'activiteiten' },
+        { before: 'activities', question: `Voor hoeveel activiteiten meldde je je aan in ${s.year}?`, answer: s.activities.total, unit: 'activiteiten' },
         { before: 'pub-crawls', question: 'Hoeveel kroegentocht-tickets kocht je?', answer: s.pubCrawls.tickets, unit: 'tickets' }
     ];
     const pick = candidates.find((c) => c.answer >= MIN_QUIZ_VALUE && slides.some((sl) => sl.id === c.before));
@@ -614,7 +725,7 @@ function insertQuiz(slides: WrappedSlide[], s: SamuWrappedStats) {
  * Twee foute opties naast het goede antwoord. De positie van het goede antwoord (laagste, middelste
  * of hoogste) hangt af van het antwoord zelf, zodat "kies de middelste" niet altijd werkt.
  */
-function quizOptions(answer: number): number[] {
+export function quizOptions(answer: number): number[] {
     const lower = [...new Set([Math.round(answer * 0.7), Math.round(answer * 0.45)])].filter((n) => n > 0 && n < answer);
     const higher = [...new Set([Math.round(answer * 1.4), Math.round(answer * 1.9)])].filter((n) => n > answer);
     const position = answer % 3; // 0 = laagste, 1 = midden, 2 = hoogste
@@ -693,18 +804,20 @@ export function WrappedShareCard({ stats: s }: { stats: SamuWrappedStats }) {
     const rows: ShareRow[] = [
         { label: 'Activiteiten', value: s.activities.total }
     ];
+    if (s.topPercent !== null) rows.push({ label: 'Ranking', value: `top ${s.topPercent}%` });
     if (s.activities.topCommittee) {
         const name = s.activities.topCommittee.name;
         rows.push({ label: 'Favoriete commissie', value: name, text: name });
     }
-    if (s.membership.daysMember !== null && s.membership.daysMember > 0) rows.push({ label: 'Dagen lid', value: s.membership.daysMember.toLocaleString('nl-NL') });
-    if (s.merch.items > 0) rows.push({ label: 'Webshop-items', value: s.merch.items });
-    // In meer dan één commissie: dat aantal in plaats van de stickers
+    if (s.membership.daysMember !== null && s.membership.daysMember > 0) {
+        rows.push({ label: 'Dagen lid', value: s.membership.daysMember.toLocaleString('nl-NL') });
+    }
     const committeeCount = s.committees.names.length;
-    if (committeeCount > 1) rows.push({ label: 'Commissies', value: committeeCount });
-    else if (s.stickers.total > 0) rows.push({ label: 'Stickers', value: s.stickers.total });
-    else if (committeeCount === 1) rows.push({ label: 'Commissies', value: committeeCount });
-    if (s.topPercent !== null && s.topPercent <= 50) rows.push({ label: 'Ranking', value: `top ${s.topPercent}%` });
+    if (committeeCount > 0) rows.push({ label: 'Commissies', value: committeeCount });
+    if (s.stickers.total > 0) rows.push({ label: 'Stickers', value: s.stickers.total });
+    if (s.intro.participated) rows.push({ label: 'Intro', value: s.intro.isLeader ? 'Intro-ouder' : 'Meegedaan' });
+    if (s.borrelbar.claimed) rows.push({ label: 'Borrelbar', value: 'Pas geclaimd' });
+    if (s.merch.items > 0) rows.push({ label: 'Webshop-items', value: s.merch.items });
 
     return (
         <Box mod={{ 'wrapped-card': true }}>

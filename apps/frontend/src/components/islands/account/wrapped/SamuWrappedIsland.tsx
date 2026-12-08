@@ -1,30 +1,31 @@
 'use client';
 
+import './samu-wrapped.css';
 import { Box, Image, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from '@/components/ui/Link';
+import { ROUTES } from '@/lib/config/routes';
 import { toBlob } from 'html-to-image';
 import { X, Share2, Download, RotateCcw, Pause, ChevronLeft, Volume2, VolumeX } from 'lucide-react';
 import { type SamuWrappedStats } from '@/lib/wrapped/samu-wrapped.types';
 import { BEELDMERK, buildWrappedSlides, prefersReducedMotion, WrappedShareCard } from './wrapped-slides';
-import { safeConsoleError } from '@/server/utils/logger';
 import { playWrappedSfx, useWrappedAudio, wrappedSound } from './wrapped-audio';
 
 const SLIDE_DURATION_MS = 7000;
 const HOLD_THRESHOLD_MS = 220;
 const SWIPE_THRESHOLD_PX = 50;
-/** Duur van de openingsanimatie; de eerste slide begint pas daarna met verschijnen. */
 const INTRO_MS = 1950;
 const INTRO_OFFSET_MS = 1650;
-/** Tijd die de kleurveeg nodig heeft; nieuwe inhoud verschijnt pas als het vlak bijna dicht is. */
 const WIPE_MS = 760;
 const ENTER_OFFSET_MS = 260;
+
+const FOCUSABLE_SELECTOR = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 type Direction = 'next' | 'prev';
 
 interface Transition {
     id: number;
-    /** Sleutel van de vertrekkende slide (de id van de overgang waarmee hij binnenkwam) */
     prevId: number;
     from: number;
     dir: Direction;
@@ -34,7 +35,12 @@ interface Props {
     stats: SamuWrappedStats;
 }
 
+function isInteractiveTarget(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest('button, a, input, select, textarea, [role="button"]') !== null;
+}
+
 export default function SamuWrappedIsland({ stats }: Props) {
+    const router = useRouter();
     const slides = useMemo(() => {
         const built = buildWrappedSlides(stats);
         built.push({ id: 'summary', section: 'Delen', theme: 'dark', content: null });
@@ -44,24 +50,26 @@ export default function SamuWrappedIsland({ stats }: Props) {
     const [index, setIndex] = useState(0);
     const [navId, setNavId] = useState(0);
     const [transition, setTransition] = useState<Transition | null>(null);
-    const [intro, setIntro] = useState(true);
+    const [intro, setIntro] = useState(() => !prefersReducedMotion());
     const [paused, setPaused] = useState(false);
     const [sharing, setSharing] = useState(false);
     const [shareError, setShareError] = useState<string | null>(null);
     const { muted, toggleMuted } = useWrappedAudio();
 
+    const dialogRef = useRef<HTMLDivElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
     const pointerRef = useRef<{ x: number; y: number; t: number } | null>(null);
     const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const heldRef = useRef(false);
     const indexRef = useRef(0);
     const navRef = useRef(0);
+    const sharingRef = useRef(false);
+    const renderPromiseRef = useRef<Promise<Blob | null> | null>(null);
 
     const lastIndex = slides.length - 1;
     const isLast = index === lastIndex;
     const current = slides.at(index) ?? slides[0];
 
-    /** Naar een slide gaan, met een kleurveeg in de richting van de navigatie. */
     const go = useCallback((target: number) => {
         const from = indexRef.current;
         const to = Math.max(0, Math.min(target, lastIndex));
@@ -73,7 +81,6 @@ export default function SamuWrappedIsland({ stats }: Props) {
         setIndex(to);
         setNavId(id);
         setTransition(prefersReducedMotion() ? null : { id, prevId, from, dir: to > from ? 'next' : 'prev' });
-        // Geluid: zwiep mee met de veeg, daarna een zachte "pop" als de nieuwe inhoud verschijnt
         playWrappedSfx(to > from ? 'whoosh' : 'whoosh-back');
         playWrappedSfx(to === lastIndex ? 'finale' : 'pop', ENTER_OFFSET_MS + 120);
     }, [lastIndex]);
@@ -81,38 +88,66 @@ export default function SamuWrappedIsland({ stats }: Props) {
     const next = useCallback(() => go(indexRef.current + 1), [go]);
     const prev = useCallback(() => go(indexRef.current - 1), [go]);
 
-    // Overgang opruimen zodra de veeg klaar is (timer i.p.v. animationend: werkt ook als animaties uit staan)
     useEffect(() => {
         if (!transition) return;
         const timer = setTimeout(() => setTransition(null), WIPE_MS);
         return () => clearTimeout(timer);
     }, [transition]);
 
-    // Openingsanimatie: overslaan bij "minder beweging", anders na afloop weghalen
     useEffect(() => {
         if (prefersReducedMotion()) {
             setIntro(false);
             return;
         }
         const timer = setTimeout(() => setIntro(false), INTRO_MS);
-        // Openingsgeluid, als de browser geluid al toestaat (bijv. direct na de klik vanaf het profiel)
         void wrappedSound.unlock().then((ok) => { if (ok) playWrappedSfx('intro'); });
         return () => clearTimeout(timer);
     }, []);
 
-    // Scrollen van de pagina blokkeren terwijl Wrapped open is
     useEffect(() => {
         const original = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
+        dialogRef.current?.focus();
         return () => {
             document.body.style.overflow = original;
+            if (holdTimer.current) {
+                clearTimeout(holdTimer.current);
+                holdTimer.current = null;
+            }
         };
     }, []);
 
-    // Toetsenbord (desktop)
+    // Toetsenbord + Escape-sluiting + WCAG focus trap
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'ArrowRight' || e.key === ' ') {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                router.push(ROUTES.ACCOUNT);
+                return;
+            }
+
+            if (e.key === 'Tab') {
+                const container = dialogRef.current;
+                if (!container) return;
+                const focusables = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey) {
+                    if (document.activeElement === first || !container.contains(document.activeElement)) {
+                        e.preventDefault();
+                        last.focus();
+                    }
+                } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+                    e.preventDefault();
+                    first.focus();
+                }
+                return;
+            }
+
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+            if (e.key === 'ArrowRight') {
                 e.preventDefault();
                 if (intro) {
                     setIntro(false);
@@ -120,25 +155,36 @@ export default function SamuWrappedIsland({ stats }: Props) {
                 }
                 next();
             } else if (e.key === 'ArrowLeft') {
-                if (!intro) prev();
-            } else if (e.key === 'p') {
+                if (!intro) {
+                    e.preventDefault();
+                    prev();
+                }
+            } else if (e.key === ' ') {
+                if (isInteractiveTarget(e.target)) return;
+                e.preventDefault();
+                if (intro) {
+                    setIntro(false);
+                    return;
+                }
+                next();
+            } else if (e.key.toLowerCase() === 'p') {
+                if (isInteractiveTarget(e.target)) return;
                 setPaused((p) => !p);
-            } else if (e.key === 'm') {
+            } else if (e.key.toLowerCase() === 'm') {
+                if (isInteractiveTarget(e.target)) return;
                 toggleMuted();
             }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [intro, next, prev, toggleMuted]);
+    }, [intro, next, prev, router, toggleMuted]);
 
-    // Pauzeren als de app naar de achtergrond gaat
     useEffect(() => {
         const onVisibility = () => setPaused(document.hidden);
         document.addEventListener('visibilitychange', onVisibility);
         return () => document.removeEventListener('visibilitychange', onVisibility);
     }, []);
 
-    /** Tikken op een actieve knop of link is geen navigatie (uitgeschakelde quizknoppen wel). */
     const isControl = (e: ReactPointerEvent<HTMLDivElement>) =>
         e.target instanceof Element && e.target.closest('button:not(:disabled), a') !== null;
 
@@ -146,6 +192,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
         if (isControl(e)) return;
         pointerRef.current = { x: e.clientX, y: e.clientY, t: Date.now() };
         heldRef.current = false;
+        if (holdTimer.current) clearTimeout(holdTimer.current);
         holdTimer.current = setTimeout(() => {
             heldRef.current = true;
             setPaused(true);
@@ -153,7 +200,10 @@ export default function SamuWrappedIsland({ stats }: Props) {
     };
 
     const endPointer = (e: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
-        if (holdTimer.current) clearTimeout(holdTimer.current);
+        if (holdTimer.current) {
+            clearTimeout(holdTimer.current);
+            holdTimer.current = null;
+        }
         const start = pointerRef.current;
         pointerRef.current = null;
 
@@ -179,34 +229,52 @@ export default function SamuWrappedIsland({ stats }: Props) {
     const fileName = `samu-wrapped-${stats.year}.png`;
     const [imageBlob, setImageBlob] = useState<Blob | null>(null);
 
-    /**
-     * Rendert de deelkaart naar PNG.
-     * - toBlob i.p.v. toPng + fetch(dataUrl): de CSP (connect-src) blokkeert fetch naar data:-URL's.
-     * - Safari mist bij de eerste render soms fonts; daarom twee keer renderen.
-     * - Lukt het inbedden van fonts niet, dan nog een poging zonder fonts.
-     */
-    const renderImage = useCallback(async (): Promise<Blob | null> => {
-        const node = cardRef.current;
-        if (!node) return null;
-        const options = { pixelRatio: 3, cacheBust: true };
-        try {
-            await toBlob(node, options);
-            return await toBlob(node, options);
-        } catch (error) {
-            safeConsoleError('[SamuWrappedIsland.tsx][renderImage] retry zonder fonts', error);
-            return toBlob(node, { ...options, skipFonts: true });
-        }
+    // Invalideer gecachete PNG bij resize of nieuwe stats
+    useEffect(() => {
+        setImageBlob(null);
+    }, [stats]);
+
+    useEffect(() => {
+        const onResize = () => setImageBlob(null);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
     }, []);
 
-    // Vooraf renderen zodra de laatste slide zichtbaar is (na de in-animatie), zodat "Delen"
-    // direct binnen de klik kan gebeuren; iOS weigert navigator.share na een lange await.
+    /**
+     * Singleflight PNG-render: wacht op fonts, forceert vaste export-layout (alle rijen zichtbaar)
+     * en voorkomt dubbele/parallelle toBlob-aanroepen.
+     */
+    const renderImage = useCallback(async (): Promise<Blob | null> => {
+        if (renderPromiseRef.current) return renderPromiseRef.current;
+        const wrapper = cardRef.current;
+        if (!wrapper) return null;
+
+        const task = (async (): Promise<Blob | null> => {
+            if (typeof document !== 'undefined' && 'fonts' in document) {
+                await document.fonts.ready;
+            }
+            wrapper.dataset.wrappedExporting = 'true';
+            try {
+                return await toBlob(wrapper, { pixelRatio: 3 });
+            } finally {
+                delete wrapper.dataset.wrappedExporting;
+            }
+        })().finally(() => {
+            renderPromiseRef.current = null;
+        });
+
+        renderPromiseRef.current = task;
+        return task;
+    }, []);
+
+    // Vooraf renderen zodra de laatste slide zichtbaar is (zodat iOS navigator.share direct binnen de klik blijft)
     useEffect(() => {
         if (!isLast) return;
         let cancelled = false;
         const timer = setTimeout(() => {
             renderImage()
-                .then((blob) => { if (!cancelled) setImageBlob(blob); })
-                .catch((error: unknown) => safeConsoleError('[SamuWrappedIsland.tsx][prerender]', error));
+                .then((blob) => { if (!cancelled && blob) setImageBlob(blob); })
+                .catch(() => undefined);
         }, 1200);
         return () => {
             cancelled = true;
@@ -214,79 +282,95 @@ export default function SamuWrappedIsland({ stats }: Props) {
         };
     }, [isLast, renderImage]);
 
-    const getBlob = async (): Promise<Blob | null> => imageBlob ?? (await renderImage());
+    const getBlob = async (): Promise<Blob | null> => {
+        if (imageBlob) return imageBlob;
+        const rendered = await renderImage();
+        if (rendered) setImageBlob(rendered);
+        return rendered;
+    };
 
-    const handleShare = async () => {
+    const shareOrDownload = async (blob: Blob): Promise<void> => {
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({
+                    files: [file],
+                    title: `Mijn Samu Wrapped ${stats.year}`,
+                    text: `Mijn Samu Wrapped ${stats.year}: ${stats.badges.featured.title} ${stats.badges.featured.emoji}`
+                });
+                return;
+            } catch (error) {
+                if (error instanceof DOMException && error.name === 'AbortError') return;
+                // iOS Safari verlopen user-gesture (NotAllowedError) -> val netjes terug op download
+                if (error instanceof DOMException && error.name === 'NotAllowedError') {
+                    downloadBlob(blob, fileName);
+                    return;
+                }
+                throw error;
+            }
+        }
+        downloadBlob(blob, fileName);
+    };
+
+    const handleShare = async (): Promise<void> => {
+        if (sharingRef.current) return;
+        sharingRef.current = true;
         playWrappedSfx('click');
         setShareError(null);
+        setSharing(true);
         try {
-            const blob = imageBlob;
-            if (blob) {
-                // Geen await vóór share: de klik-activatie moet behouden blijven
-                await shareOrDownload(blob);
-                return;
-            }
-            setSharing(true);
-            const rendered = await renderImage();
-            if (!rendered) throw new Error('Render mislukt');
-            setImageBlob(rendered);
-            await shareOrDownload(rendered);
+            const blob = imageBlob ?? (await getBlob());
+            if (!blob) throw new Error('Render mislukt');
+            await shareOrDownload(blob);
         } catch (error) {
-            // AbortError = gebruiker sloot het deelmenu zelf
             if (error instanceof DOMException && error.name === 'AbortError') return;
-            safeConsoleError('[SamuWrappedIsland.tsx][handleShare]', error);
             setShareError('Delen lukte niet. Probeer het nog eens of gebruik Opslaan.');
         } finally {
+            sharingRef.current = false;
             setSharing(false);
         }
     };
 
-    const shareOrDownload = async (blob: Blob) => {
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-                files: [file],
-                title: `Mijn Samu Wrapped ${stats.year}`,
-                text: `Mijn Samu Wrapped ${stats.year}: ${stats.badges.featured.title} ${stats.badges.featured.emoji}`
-            });
-        } else {
-            downloadBlob(blob, fileName);
-        }
-    };
-
-    const handleDownload = async () => {
+    const handleDownload = async (): Promise<void> => {
+        if (sharingRef.current) return;
+        sharingRef.current = true;
         playWrappedSfx('click');
         setShareError(null);
-        setSharing(!imageBlob);
+        setSharing(true);
         try {
             const blob = await getBlob();
             if (!blob) throw new Error('Render mislukt');
             downloadBlob(blob, fileName);
-        } catch (error) {
-            safeConsoleError('[SamuWrappedIsland.tsx][handleDownload]', error);
+        } catch {
             setShareError('Opslaan lukte niet. Probeer het nog eens.');
         } finally {
+            sharingRef.current = false;
             setSharing(false);
         }
     };
 
-    const leaving = transition && !isLast && slides[transition.from].id !== 'summary' ? slides[transition.from] : null;
+    const fromSlide = transition ? slides.at(transition.from) : undefined;
+    const leaving = transition && fromSlide && !isLast && fromSlide.id !== 'summary' ? fromSlide : null;
     const dir: Direction = transition?.dir ?? 'next';
-    /** Vertraging voor de in-animaties: na de opening, na een veeg, of direct */
     const enterOffset = `${navId === 0 ? (intro ? INTRO_OFFSET_MS : 0) : ENTER_OFFSET_MS}ms`;
-    const baseTheme = transition ? slides[transition.from].theme : current.theme;
+    const baseTheme = fromSlide ? fromSlide.theme : current.theme;
 
     const pageNumber = String(index + 1).padStart(2, '0');
     const pageTotal = String(slides.length).padStart(2, '0');
 
     return (
-        <Box mod={{ 'wrapped-screen': true }} role="dialog" aria-modal="true" aria-label={`Samu Wrapped ${stats.year}`}>
-            {/* Op desktop een kader op telefoonformaat, op mobiel volledig scherm */}
+        <Box
+            ref={dialogRef}
+            tabIndex={-1}
+            mod={{ 'wrapped-screen': true }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Samu Wrapped ${stats.year}`}
+        >
             <Box
                 mod={{ 'wrapped-frame': true, 'wrapped-theme': current.theme }}
                 style={{ '--w-offset': enterOffset, '--w-intro': `${INTRO_OFFSET_MS - 250}ms` } as CSSProperties}
             >
-                {/* Kleurvlakken: het vorige thema eronder, het nieuwe veegt er schuin overheen */}
                 <Box mod={{ 'wrapped-base': true, 'wrapped-theme': baseTheme }} aria-hidden />
                 {transition && (
                     <Box key={transition.id} mod={{ 'wrapped-wipe': transition.dir, 'wrapped-theme': current.theme }} aria-hidden>
@@ -295,7 +379,6 @@ export default function SamuWrappedIsland({ stats }: Props) {
                     </Box>
                 )}
 
-                {/* Openingsanimatie: geel en paars schuiven omhoog, het beeldmerk springt in beeld. Tik om over te slaan. */}
                 {intro && (
                     <Box mod={{ 'wrapped-intro': true }} onPointerDown={() => setIntro(false)} aria-hidden>
                         <Box mod={{ 'wrapped-intro-panel': 'geel' }} />
@@ -313,7 +396,6 @@ export default function SamuWrappedIsland({ stats }: Props) {
                     </Box>
                 )}
 
-                {/* Kop: voortgang, beeldmerk + "Salve Mundi", sluiten */}
                 <Box mod={{ 'wrapped-top': true }}>
                     <Box mod={{ 'wrapped-progress': true }} aria-hidden>
                         {slides.map((s, i) => (
@@ -322,7 +404,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                                 {i === index && (
                                     <Box
                                         key={`${s.id}-${index}`}
-                                        mod={{ 'wrapped-fill': true }}
+                                        mod={{ 'wrapped-fill': 'current' }}
                                         style={isLast || current.interactive ? undefined : {
                                             animation: `wrapped-progress ${SLIDE_DURATION_MS}ms linear forwards`,
                                             animationPlayState: paused || intro ? 'paused' : 'running'
@@ -341,7 +423,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                             <Text span inherit>Salve Mundi</Text>
                         </Box>
                         <Box mod={{ 'wrapped-header-actions': true }}>
-                            {paused && <Pause size={16} aria-label="Gepauzeerd" />}
+                            {paused && <Pause size={16} role="img" aria-label="Gepauzeerd" />}
                             <UnstyledButton
                                 mod={{ 'wrapped-sound': true }}
                                 onClick={toggleMuted}
@@ -351,7 +433,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                             >
                                 {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
                             </UnstyledButton>
-                            <Link href="/profiel" aria-label="Sluiten" data-wrapped-close="">
+                            <Link href={ROUTES.ACCOUNT} aria-label="Sluiten" data-wrapped-close="">
                                 <X size={24} />
                             </Link>
                         </Box>
@@ -359,15 +441,9 @@ export default function SamuWrappedIsland({ stats }: Props) {
                 </Box>
 
                 {isLast ? (
-                    <Box
-                        mod={{ 'wrapped-summary': true }}
-                        onPointerDown={onPointerDown}
-                        onPointerUp={(e) => endPointer(e)}
-                        onPointerCancel={(e) => endPointer(e, true)}
-                    >
+                    <Box mod={{ 'wrapped-summary': true }}>
                         <Box component="h2" mod={{ 'wrapped-summary-title': true, 'wrapped-reveal': true }} style={{ animationDelay: 'var(--w-offset, 0ms)' }}>Deel je Wrapped</Box>
                         <Box mod={{ 'wrapped-rise': true }} style={{ animationDelay: 'calc(var(--w-offset, 0ms) + 120ms)' }}>
-                            {/* ref op een niet-geanimeerd element: html-to-image kopieert anders de in-animatie (lege afbeelding) */}
                             <Box ref={cardRef}>
                                 <WrappedShareCard stats={stats} />
                             </Box>
@@ -388,7 +464,7 @@ export default function SamuWrappedIsland({ stats }: Props) {
                             <UnstyledButton mod={{ 'wrapped-link': true }} onClick={() => go(0)}>
                                 <RotateCcw size={14} /> Opnieuw bekijken
                             </UnstyledButton>
-                            <Link href="/profiel" data-wrapped-link="">Terug naar profiel</Link>
+                            <Link href={ROUTES.ACCOUNT} data-wrapped-link="">Terug naar profiel</Link>
                         </Box>
                     </Box>
                 ) : (
@@ -399,7 +475,6 @@ export default function SamuWrappedIsland({ stats }: Props) {
                         onPointerCancel={(e) => endPointer(e, true)}
                         onContextMenu={(e) => e.preventDefault()}
                     >
-                        {/* Vertrekkende slide blijft even staan (zelfde key = geen remount) en schuift weg onder de veeg */}
                         {leaving && transition && (
                             <Box
                                 key={`${leaving.id}-${transition.prevId}`}
@@ -409,36 +484,34 @@ export default function SamuWrappedIsland({ stats }: Props) {
                                 {leaving.content}
                             </Box>
                         )}
-                        <Box key={`${current.id}-${navId}`} mod={{ 'wrapped-slide': 'active' }} aria-live="polite">
+                        <Box key={`${current.id}-${navId}`} mod={{ 'wrapped-slide': 'active' }}>
                             {current.content}
                         </Box>
                     </Box>
                 )}
 
-                {/* Voettekst zoals in de brandguide (niet op de laatste slide: daar moet alles zonder scrollen passen) */}
-                {!isLast && <Box mod={{ 'wrapped-footer': true }}>
-                    <Text span inherit>{index + 1}.0 {current.section}</Text>
-                    <Text span inherit>{pageNumber} / {pageTotal}</Text>
-                </Box>}
+                {!isLast && (
+                    <Box mod={{ 'wrapped-footer': true }}>
+                        <Text span inherit>{index + 1}.0 {current.section}</Text>
+                        <Text span inherit>{pageNumber} / {pageTotal}</Text>
+                    </Box>
+                )}
 
-                {/* Toegankelijke navigatieknoppen voor toetsenbord/screenreaders */}
-                <VisuallyHidden>
-                    <UnstyledButton onClick={prev} disabled={index === 0}>Vorige</UnstyledButton>
-                    <UnstyledButton onClick={next} disabled={isLast}>Volgende</UnstyledButton>
-                    <UnstyledButton onClick={() => setPaused((p) => !p)}>{paused ? 'Afspelen' : 'Pauzeren'}</UnstyledButton>
+                {/* Stabiele aria-live regio (unmount nooit) voor screenreader-aankondigingen */}
+                <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
+                    Slide {index + 1} van {slides.length}: {current.section}
                 </VisuallyHidden>
             </Box>
         </Box>
     );
 }
 
-function downloadBlob(blob: Blob, filename: string) {
+function downloadBlob(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
     link.rel = 'noopener';
-    // Firefox vereist dat de link in het document staat
     document.body.appendChild(link);
     link.click();
     link.remove();
