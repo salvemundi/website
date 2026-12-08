@@ -323,7 +323,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const cleanPathname = sanitizePathname(data.pathname);
         const normalizedRoute = normalizeRouteForGrouping(cleanPathname);
-        const chunkFailure = isChunkLoadError({ name: errorName, message: data.message, stack: data.stack }, data.filename);
+        const chunkFailure = isChunkLoadError({ name: errorName, message: data.message, stack: data.stack });
 
         const action = chunkFailure
             ? 'frontend.client_error.chunk_load'

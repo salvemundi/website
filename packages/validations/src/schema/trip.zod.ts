@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateOfBirthSchema, phoneNumberSchema } from './shared.zod';
+import { TRIP_GROUP_TYPES } from './beheer-trip.zod';
 import { createSelectSchema } from 'drizzle-zod';
 import { trip_signups as trip_signupsTable, trip_signup_activities as trip_signup_activitiesTable } from '@salvemundi/db/schema';
 
@@ -112,5 +113,13 @@ export const reisPaymentEnrichmentSchema = z.object({
     }
 });
 
+export const selectParticipantTripGroupSchema = z.object({
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    type: z.enum(TRIP_GROUP_TYPES),
+    groupId: z.coerce.number().int().positive('Ongeldige groep').nullable(),
+    token: z.string().trim().min(1).max(255).optional(),
+});
+
 export type ReisSignupForm = z.infer<typeof reisSignupFormSchema>;
 export type ReisPaymentEnrichment = z.infer<typeof reisPaymentEnrichmentSchema>;
+export type SelectParticipantTripGroupInput = z.infer<typeof selectParticipantTripGroupSchema>;

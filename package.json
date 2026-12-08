@@ -46,6 +46,9 @@
     "build": "bun run --filter '*' build",
     "lint": "bun run --parallel --if-present --filter '*' lint",
     "knip": "knip",
+    "test": "bun run test:unit && bun run test:node",
+    "test:unit": "bun run --filter @salvemundi/db --filter @salvemundi/logging --filter @salvemundi/validations --filter @salvemundi/azure-sync-service --filter @salvemundi/mcp-service --filter @salvemundi/frontend test && bun test --isolate ./tests/*.test.ts ./tests/redis-session.test.mjs ./apps/mobile/tests",
+    "test:node": "bun run --filter @salvemundi/mobile-notification-service test && node --experimental-vm-modules --test tests/client-error-logging.test.mjs",
     "type-check": "bun run --if-present --filter '*' type-check",
     "validate": "bun run type-check && bun run lint && bun run knip && bun run build",
     "setup": "bun install && bun run validate",
@@ -85,7 +88,9 @@
     "deepmerge-ts": "^8.0.0",
     "@fastify/busboy": "^3.2.2",
     "source-map-js": "^1.2.2",
-    "@azure/msal-node": "^7.1.0"
+    "@azure/msal-node": "^7.1.0",
+    "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+    "ws@>=8.0.0 <8.23.0": "^8.23.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

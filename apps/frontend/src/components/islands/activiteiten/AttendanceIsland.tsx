@@ -1,25 +1,40 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type { Html5Qrcode } from 'html5-qrcode';
 import { getActivitySignups } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-core.actions';
-import { toggleCheckInAction } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-signups.actions';
-import { Search, UserCheck, UserX, QrCode, RefreshCw } from 'lucide-react';
 import {
+    scanActivityTicketAction,
+    toggleCheckInAction,
+} from '@/server/actions/beheer/activiteiten/beheer-activiteiten-signups.actions';
+import { type ScannedSignupInfo } from '@/server/internal/activiteiten/activiteiten-checkin';
+import {
+    AlertTriangle,
+    FlipHorizontal2,
+    QrCode,
+    RefreshCw,
+    Search,
+    UserCheck,
+    UserX,
+} from 'lucide-react';
+import {
+    ActionIcon,
     Alert,
     Badge,
     Box,
     Button,
     Card,
     Center,
+    Group,
     Loader,
     Modal,
-    ScrollArea,
     SimpleGrid,
     Stack,
     Table,
     Text,
     TextInput,
 } from '@mantine/core';
+import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { safeConsoleError } from '@/server/utils/logger';
 
 interface AttendanceSignup {
@@ -31,20 +46,40 @@ interface AttendanceSignup {
     checked_in_at?: string | null;
 }
 
+interface ScanBannerState {
+    tone: 'success' | 'warning' | 'error';
+    title: string;
+    message: string;
+}
+
 interface AttendanceIslandProps {
     eventId: string;
     eventName: string;
     initialSignups?: AttendanceSignup[];
 }
 
+const SCAN_DEBOUNCE_MS = 3000;
+
+function formatCameraError(error: unknown): string {
+    const name = error instanceof Error ? error.name : String(error);
+    if (/NotAllowed|Permission|permission/i.test(name)) return 'Geef je browser toegang tot de camera en probeer opnieuw.';
+    if (/NotFound|DevicesNotFound/i.test(name)) return 'Geen camera gevonden op dit apparaat.';
+    if (/NotReadable|TrackStart/i.test(name)) return 'De camera is al in gebruik. Sluit andere camera-apps en probeer opnieuw.';
+    return 'De camera kon niet starten. Controleer de cameratoestemming of wissel van camera.';
+}
+
 export default function AttendanceIsland({ eventId, initialSignups = [] }: AttendanceIslandProps) {
+    const { showToast } = useBeheerToast();
     const [signups, setSignups] = useState<AttendanceSignup[]>(initialSignups);
     const [loading, setLoading] = useState(initialSignups.length === 0);
+    const [pendingSignupId, setPendingSignupId] = useState<number | null>(null);
     const [search, setSearch] = useState('');
     const [scanning, setScanning] = useState(false);
-    const [scanResult, setScanResult] = useState<{ success: boolean; message: string } | null>(null);
-    const scannerRef = useRef<{ clear: () => Promise<void> } | null>(null);
-    const scannerBootingRef = useRef(false);
+    const [scannerReady, setScannerReady] = useState(false);
+    const [cameraError, setCameraError] = useState('');
+    const [facing, setFacing] = useState<'environment' | 'user'>('environment');
+    const [scanResult, setScanResult] = useState<ScanBannerState | null>(null);
+    const cameraQueueRef = useRef<Promise<void>>(Promise.resolve());
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -72,93 +107,191 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
         }
     }, [fetchData, initialSignups.length]);
 
-    const handleToggleCheckIn = useCallback(async (signupId: number, currentStatus: boolean) => {
-        try {
-            const result = await toggleCheckInAction(signupId, Number(eventId), !currentStatus);
-            if (result.success) {
-                setSignups(prev => prev.map(s =>
-                    s.id === signupId ? { ...s, checked_in: !currentStatus, checked_in_at: !currentStatus ? new Date().toISOString() : null } : s
-                ));
-            }
-        } catch (error) {
-            safeConsoleError('[AttendanceIsland.tsx][AttendanceIsland] ', error);
-        }
-    }, [eventId]);
-
-    const handleScan = useCallback(async (qrToken: string) => {
-        const signup = signups.find(s => s.qr_token === qrToken);
-        if (signup) {
-            if (signup.checked_in) {
-                setScanResult({ success: false, message: `${signup.participant_name} is al ingecheckt!` });
-            } else {
-                await handleToggleCheckIn(signup.id, false);
-                setScanResult({ success: true, message: `${signup.participant_name} succesvol ingecheckt!` });
-            }
-        } else {
-            setScanResult({ success: false, message: 'Ongeldige QR code / Deelnemer niet gevonden' });
-        }
-    }, [signups, handleToggleCheckIn]);
-
-    const cleanupScanner = useCallback(async () => {
-        scannerBootingRef.current = false;
-
-        const scanner = scannerRef.current;
-        scannerRef.current = null;
-
-        if (!scanner) return;
-
-        try {
-            await scanner.clear();
-        } catch (error) {
-            safeConsoleError('[AttendanceIsland.tsx][AttendanceIsland] cleanupScanner', error);
-        }
+    const upsertScannedSignup = useCallback((scanned: ScannedSignupInfo) => {
+        setSignups(prev => {
+            const nextItem: AttendanceSignup = {
+                id: scanned.id,
+                participant_name: scanned.participant_name,
+                participant_email: scanned.participant_email,
+                checked_in: scanned.checked_in,
+                checked_in_at: scanned.checked_in_at,
+                qr_token: scanned.qr_token ?? undefined,
+            };
+            const exists = prev.some(s => s.id === scanned.id);
+            return exists
+                ? prev.map(s => (s.id === scanned.id ? nextItem : s))
+                : [nextItem, ...prev];
+        });
     }, []);
 
-    useEffect(() => { return () => void cleanupScanner(); }, [cleanupScanner]);
+    const handleToggleCheckIn = useCallback(async (
+        signupId: number,
+        currentStatus: boolean
+    ): Promise<{ success: boolean; error?: string }> => {
+        const nextStatus = !currentStatus;
+        setPendingSignupId(signupId);
+        try {
+            const result = await toggleCheckInAction(signupId, Number(eventId), nextStatus);
+            if (result.success) {
+                setSignups(prev => prev.map(s =>
+                    s.id === signupId
+                        ? { ...s, checked_in: result.checkedIn, checked_in_at: result.checkedInAt }
+                        : s
+                ));
+                showToast(nextStatus ? 'Deelnemer ingecheckt' : 'Check-in ongedaan gemaakt', 'success');
+                return { success: true };
+            }
+            const errorMessage = result.error || 'Inchecken mislukt. Probeer het opnieuw.';
+            showToast(errorMessage, 'error');
+            return { success: false, error: errorMessage };
+        } catch (error) {
+            safeConsoleError('[AttendanceIsland.tsx][AttendanceIsland] ', error);
+            const errorMessage = 'Er ging iets mis bij het bijwerken van de aanwezigheid.';
+            showToast(errorMessage, 'error');
+            return { success: false, error: errorMessage };
+        } finally {
+            setPendingSignupId(prev => (prev === signupId ? null : prev));
+        }
+    }, [eventId, showToast]);
 
-    const handleCancelScanner = useCallback(() => {
-        setScanning(false);
-        void cleanupScanner();
-    }, [cleanupScanner]);
+    const handleLiveScan = useCallback(async (rawToken: string) => {
+        try {
+            const res = await scanActivityTicketAction(Number(eventId), rawToken);
+            if (res.success) {
+                upsertScannedSignup(res.signup);
+                if (res.status === 'already_checked_in') {
+                    setScanResult({
+                        tone: 'warning',
+                        title: 'Al ingecheckt',
+                        message: res.message,
+                    });
+                } else {
+                    setScanResult({
+                        tone: 'success',
+                        title: 'Ingecheckt!',
+                        message: res.message,
+                    });
+                }
+                return;
+            }
 
-    const startScanner = () => {
-        if (scannerRef.current || scannerBootingRef.current) return;
+            if (res.signup) {
+                upsertScannedSignup(res.signup);
+            }
+            setScanResult({
+                tone: 'error',
+                title: res.status === 'unpaid' ? 'Nog niet betaald' : 'Niet toegelaten',
+                message: res.error,
+            });
+        } catch (error) {
+            safeConsoleError('[AttendanceIsland.tsx][handleLiveScan] ', error);
+            setScanResult({
+                tone: 'error',
+                title: 'Scanfout',
+                message: 'Scannen mislukt. Controleer je verbinding en probeer opnieuw.',
+            });
+        }
+    }, [eventId, upsertScannedSignup]);
 
-        scannerBootingRef.current = true;
-        setScanning(true);
-        setScanResult(null);
+    useEffect(() => {
+        if (!scanning) return;
 
-        void (async () => {
-            try {
-                const { Html5QrcodeScanner } = await import('html5-qrcode');
+        let disposed = false;
+        const isDisposed = () => disposed;
+        let scanner: Html5Qrcode | undefined;
+        let busy = false;
+        let lastToken = '';
+        let lastSeen = 0;
 
-                setTimeout(() => {
-                    const scanner = new Html5QrcodeScanner('reader', { fps: 10, qrbox: { width: 250, height: 250 } }, false);
-                    scannerRef.current = scanner;
-                    scannerBootingRef.current = false;
+        const boot = cameraQueueRef.current.then(async () => {
+            await new Promise(resolve => setTimeout(resolve, 150));
+            if (isDisposed()) return;
 
-                    scanner.render((decodedText) => {
-                        void (async () => {
-                            try {
-                                await cleanupScanner();
-                                setScanning(false);
-                                await handleScan(decodedText);
-                            } catch (error) {
-                                safeConsoleError('[AttendanceIsland.tsx][AttendanceIsland] 1', error);
-                            }
-                        })();
-                    }, (errorMessage) => {
-                        if (!errorMessage.includes('NotFoundException')) {
-                            safeConsoleError('[AttendanceIsland.tsx][AttendanceIsland] 2', errorMessage);
+            if (!window.isSecureContext || typeof navigator.mediaDevices === 'undefined' || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                throw new Error('HTTPS vereist voor cameratoegang.');
+            }
+
+            const { Html5Qrcode: Scanner, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+            if (isDisposed()) return;
+
+            scanner = new Scanner('reader', {
+                formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+                verbose: false,
+            });
+
+            await scanner.start(
+                { facingMode: facing },
+                {
+                    fps: 10,
+                    qrbox: { width: 240, height: 240 },
+                },
+                (decodedText) => {
+                    const now = Date.now();
+                    if (isDisposed()) return;
+                    if (decodedText === lastToken && now - lastSeen < SCAN_DEBOUNCE_MS) {
+                        lastSeen = now;
+                        return;
+                    }
+                    if (busy) return;
+                    lastToken = decodedText;
+                    lastSeen = now;
+                    busy = true;
+                    void handleLiveScan(decodedText).finally(() => {
+                        if (!isDisposed()) {
+                            busy = false;
                         }
                     });
-                }, 200);
-            } catch (error) {
-                scannerBootingRef.current = false;
-                setScanning(false);
-                safeConsoleError('[AttendanceIsland.tsx][AttendanceIsland] 3', error);
+                },
+                () => { }
+            );
+
+            if (!isDisposed()) {
+                setScannerReady(true);
             }
-        })();
+        });
+
+        const handledBoot = boot.catch((reason: unknown) => {
+            if (isDisposed()) return;
+            setCameraError(
+                !window.isSecureContext
+                    ? 'Open deze pagina via HTTPS om de camera te gebruiken.'
+                    : formatCameraError(reason)
+            );
+            setScannerReady(false);
+        });
+
+        cameraQueueRef.current = handledBoot;
+
+        return () => {
+            disposed = true;
+            cameraQueueRef.current = handledBoot
+                .then(async () => {
+                    if (!scanner) return;
+                    if (scanner.isScanning) {
+                        await scanner.stop();
+                    }
+                    scanner.clear();
+                })
+                .catch(() => { });
+        };
+    }, [scanning, facing, handleLiveScan]);
+
+    const openScanner = () => {
+        setCameraError('');
+        setScannerReady(false);
+        setScanResult(null);
+        setScanning(true);
+    };
+
+    const closeScanner = () => {
+        setScanning(false);
+        setScannerReady(false);
+    };
+
+    const switchCamera = () => {
+        setCameraError('');
+        setScannerReady(false);
+        setFacing(prev => (prev === 'environment' ? 'user' : 'environment'));
     };
 
     const filteredSignups = signups.filter(s =>
@@ -170,6 +303,18 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
         total: signups.length,
         checkedIn: signups.filter(s => s.checked_in).length
     };
+
+    const bannerColor = scanResult?.tone === 'success'
+        ? 'success'
+        : scanResult?.tone === 'warning'
+            ? 'accent'
+            : 'error';
+
+    const bannerIcon = scanResult?.tone === 'success'
+        ? <UserCheck size={20} />
+        : scanResult?.tone === 'warning'
+            ? <AlertTriangle size={20} />
+            : <UserX size={20} />;
 
     return (
         <Stack gap="lg">
@@ -199,7 +344,7 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
                 <Box>
                     <Button
                         type="button"
-                        onClick={startScanner}
+                        onClick={openScanner}
                         size="md"
                         w={{ base: '100%', sm: 'auto' }}
                         leftSection={<QrCode size={18} />}
@@ -211,23 +356,68 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
 
             <Modal
                 opened={scanning}
-                onClose={handleCancelScanner}
-                title="QR-code scannen"
+                onClose={closeScanner}
+                title="QR-codes scannen (continue modus)"
                 centered
                 size="md"
             >
-                <Stack gap="md" align="center">
-                    <Box id="reader" w="100%" style={{ overflow: 'hidden', borderRadius: 'var(--mantine-radius-md)' }} />
-                    <Button type="button" fullWidth onClick={handleCancelScanner}>
-                        Annuleren
-                    </Button>
+                <Stack gap="md">
+                    {scanResult && (
+                        <Alert
+                            color={bannerColor}
+                            icon={bannerIcon}
+                            title={scanResult.title}
+                            withCloseButton
+                            onClose={() => setScanResult(null)}
+                        >
+                            <Text size="sm" fw={600}>{scanResult.message}</Text>
+                        </Alert>
+                    )}
+
+                    {cameraError && (
+                        <Alert color="error" title="Camerafout">
+                            <Text size="sm">{cameraError}</Text>
+                        </Alert>
+                    )}
+
+                    <Box
+                        id="reader"
+                        w="100%"
+                        mih={260}
+                        style={{ overflow: 'hidden', borderRadius: 'var(--mantine-radius-md)' }}
+                    />
+
+                    {!scannerReady && !cameraError && (
+                        <Center>
+                            <Group gap="xs">
+                                <Loader size="sm" />
+                                <Text size="sm" c="dimmed">Camera starten...</Text>
+                            </Group>
+                        </Center>
+                    )}
+
+                    <Group gap="sm" wrap="nowrap">
+                        <Button type="button" style={{ flex: 1 }} onClick={closeScanner}>
+                            Sluiten
+                        </Button>
+                        <ActionIcon
+                            type="button"
+                            size="lg"
+                            onClick={switchCamera}
+                            aria-label="Wissel camera"
+                            title="Camera wisselen"
+                        >
+                            <FlipHorizontal2 size={18} />
+                        </ActionIcon>
+                    </Group>
                 </Stack>
             </Modal>
 
-            {scanResult && (
+            {scanResult && !scanning && (
                 <Alert
-                    color={scanResult.success ? 'success' : 'error'}
-                    icon={scanResult.success ? <UserCheck size={20} /> : <UserX size={20} />}
+                    color={bannerColor}
+                    icon={bannerIcon}
+                    title={scanResult.title}
                     withCloseButton
                     onClose={() => setScanResult(null)}
                 >
@@ -236,7 +426,7 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
             )}
 
             <Card padding={0} withBorder shadow="lg" style={{ overflow: 'hidden' }}>
-                <ScrollArea>
+                <Table.ScrollContainer minWidth={560}>
                     <Table verticalSpacing="md" horizontalSpacing="lg" highlightOnHover>
                         <Table.Thead>
                             <Table.Tr>
@@ -285,23 +475,30 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
                                     <Table.Td visibleFrom="md">
                                         <Text size="sm" fw={500} c="dimmed">{s.participant_email}</Text>
                                     </Table.Td>
-                                    <Table.Td>
+                                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
                                         {s.checked_in ? (
-                                            <Badge color="success" leftSection={<UserCheck size={12} />}>
+                                            <Badge
+                                                color="success"
+                                                leftSection={<UserCheck size={12} />}
+                                                style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                                            >
                                                 Aanwezig
                                             </Badge>
                                         ) : (
-                                            <Badge>
+                                            <Badge style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                                                 Niet ingecheckt
                                             </Badge>
                                         )}
                                     </Table.Td>
-                                    <Table.Td ta="right">
+                                    <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
                                         <Button
                                             type="button"
                                             size="xs"
                                             color={s.checked_in ? 'error' : 'success'}
+                                            loading={pendingSignupId === s.id}
+                                            disabled={pendingSignupId !== null && pendingSignupId !== s.id}
                                             onClick={() => void handleToggleCheckIn(s.id, s.checked_in)}
+                                            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                                         >
                                             {s.checked_in ? 'Afmelden' : 'Inchecken'}
                                         </Button>
@@ -310,7 +507,7 @@ export default function AttendanceIsland({ eventId, initialSignups = [] }: Atten
                             ))}
                         </Table.Tbody>
                     </Table>
-                </ScrollArea>
+                </Table.ScrollContainer>
             </Card>
 
             <Center>

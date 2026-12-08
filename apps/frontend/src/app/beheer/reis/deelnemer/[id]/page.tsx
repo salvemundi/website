@@ -4,6 +4,7 @@ import { Box } from '@mantine/core';
 import ReisParticipantDetailIsland from '@/components/islands/beheer/reis/ReisParticipantDetailIsland';
 import { getTrips, getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { getTripSignup, getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
+import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from "@salvemundi/db";
 import { eq } from "drizzle-orm";
@@ -45,11 +46,19 @@ export default async function ReisParticipantPage({ params }: PageProps) {
 
     const tripId = Number(signup.trip_id);
 
-    const [trips, activities, signupActivities] = await Promise.all([
+    const [trips, activities, signupActivities, tripGroups] = await Promise.all([
         getTrips(),
         getTripActivities(tripId),
-        getTripSignupActivitiesAction(tripId)
+        getTripSignupActivitiesAction(tripId),
+        getTripGroupsAction(tripId)
     ]);
+
+    const assignedRoom = signup.room_id
+        ? tripGroups.find((g) => g.id === signup.room_id && g.type === 'room') ?? null
+        : null;
+    const assignedBus = signup.bus_id
+        ? tripGroups.find((g) => g.id === signup.bus_id && g.type === 'bus') ?? null
+        : null;
 
     const participantActivities = signupActivities
         .filter((sa) => sa.trip_signup_id === signupId && sa.trip_activity_id !== null)
@@ -62,6 +71,8 @@ export default async function ReisParticipantPage({ params }: PageProps) {
                 trips={trips}
                 allActivities={activities}
                 initialSelectedActivities={participantActivities}
+                assignedRoomName={assignedRoom?.name ?? null}
+                assignedBusName={assignedBus?.name ?? null}
             />
         </Box>
     );

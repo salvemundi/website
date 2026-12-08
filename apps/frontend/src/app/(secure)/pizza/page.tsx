@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import { redirect } from 'next/navigation';
-import { Container, Group, Stack } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getPizzaOverview } from '@/server/actions/public/pizza.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
@@ -23,11 +23,9 @@ export default async function PizzaPage() {
 
     return (
         <PublicPageShell title="Pizza-rondes">
-            <Container size="xl" py="xl">
-                <Stack gap="xl">
-                    <Group>
-                        <BackButton href="/profiel" />
-                    </Group>
+            <Container size="xl" py="lg">
+                <Stack gap="lg">
+                    <PageHeader title="Pizza-rondes" backHref="/profiel" />
                     <PizzaOverviewIsland open={overview.open} mine={overview.mine} />
                 </Stack>
             </Container>

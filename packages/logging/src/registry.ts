@@ -576,6 +576,51 @@ export const EVENT_REGISTRY = {
     'admin_trip_deleted',
     'Reis verwijderd'
   ),
+  'reis.group.created': defineEvent(
+    'reis.group.created',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_created',
+    'Reisgroep (kamer/bus) aangemaakt'
+  ),
+  'reis.group.updated': defineEvent(
+    'reis.group.updated',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_updated',
+    'Reisgroep (kamer/bus) bijgewerkt'
+  ),
+  'reis.group.deleted': defineEvent(
+    'reis.group.deleted',
+    'audit',
+    'reis',
+    'warning',
+    'success',
+    'reis_group_deleted',
+    'Reisgroep (kamer/bus) verwijderd'
+  ),
+  'reis.group.assigned': defineEvent(
+    'reis.group.assigned',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_assigned',
+    'Deelnemer aan kamer/bus toegewezen'
+  ),
+  'reis.group.mail_sent': defineEvent(
+    'reis.group.mail_sent',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'reis_group_mail_sent',
+    'Persoonlijke kamer-/busindeling gemaild naar reisdeelnemers'
+  ),
   'reis.mail.failed': defineEvent(
     'reis.mail.failed',
     'alert',
@@ -840,6 +885,24 @@ export const EVENT_REGISTRY = {
     'failure',
     'client_console_error',
     'Client console-fout opgetreden'
+  ),
+  'camera.request.scheduled': defineEvent(
+    'camera.request.scheduled',
+    'audit',
+    'camera',
+    'info',
+    'success',
+    'beheer_camera_request_scheduled',
+    'Camera-aanvraag handmatig ingepland'
+  ),
+  'camera.request.schedule_failed': defineEvent(
+    'camera.request.schedule_failed',
+    'alert',
+    'camera',
+    'error',
+    'failure',
+    'beheer_camera_request_schedule_failed',
+    'Handmatig inplannen van camera-aanvraag mislukt'
   ),
   'camera.request.updated': defineEvent(
     'camera.request.updated',

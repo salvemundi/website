@@ -2,7 +2,8 @@
 
 import BackButton from '@/components/ui/BackButton';
 import { useState, useTransition, useActionState, useEffect } from 'react';
-import { Save, Trash, ArrowLeft, CheckCircle2, Shield, User, CreditCard } from 'lucide-react';
+import { Save, Trash, ArrowLeft, CheckCircle2, Shield, User, CreditCard, BedDouble, Bus } from 'lucide-react';
+import Link from '@/components/ui/Link';
 import {
     ActionIcon,
     Box,
@@ -57,6 +58,8 @@ interface ReisParticipantDetailIslandProps {
     trips: Trip[];
     allActivities: TripActivity[];
     initialSelectedActivities: number[];
+    assignedRoomName: string | null;
+    assignedBusName: string | null;
 }
 
 interface ActionState {
@@ -74,6 +77,8 @@ export default function ReisParticipantDetailIsland({
     trips,
     allActivities,
     initialSelectedActivities,
+    assignedRoomName,
+    assignedBusName,
 }: ReisParticipantDetailIslandProps) {
     const router = useRouter();
     const { showToast } = useBeheerToast();
@@ -241,6 +246,54 @@ export default function ReisParticipantDetailIsland({
                                         }}
                                         isUpdating={isUpdatingActivities}
                                     />
+
+                                    <Card p="lg" shadow="sm">
+                                        <Stack gap="md">
+                                            <Group justify="space-between" align="center">
+                                                <Text size="sm" fw={700} c="brand">
+                                                    Kamer- &amp; busindeling
+                                                </Text>
+                                                {initialSignup.trip_id && (
+                                                    <Button
+                                                        component={Link}
+                                                        href={`/beheer/reis/indeling?tripId=${initialSignup.trip_id}`}
+                                                        size="xs"
+                                                        variant="light"
+                                                    >
+                                                        Beheren
+                                                    </Button>
+                                                )}
+                                            </Group>
+                                            <Divider />
+                                            <Group justify="space-between">
+                                                <Group gap="xs">
+                                                    <BedDouble size={14} />
+                                                    <Text size="sm" fw={600} c="dimmed">
+                                                        Hostelkamer
+                                                    </Text>
+                                                </Group>
+                                                <Text size="sm" fw={600} c={assignedRoomName ? undefined : 'dimmed'}>
+                                                    {assignedRoomName ?? 'Niet ingedeeld'}
+                                                </Text>
+                                            </Group>
+                                            {selectedTrip?.is_bus_trip && (
+                                                <>
+                                                    <Divider />
+                                                    <Group justify="space-between">
+                                                        <Group gap="xs">
+                                                            <Bus size={14} />
+                                                            <Text size="sm" fw={600} c="dimmed">
+                                                                Bus
+                                                            </Text>
+                                                        </Group>
+                                                        <Text size="sm" fw={600} c={assignedBusName ? undefined : 'dimmed'}>
+                                                            {assignedBusName ?? 'Niet ingedeeld'}
+                                                        </Text>
+                                                    </Group>
+                                                </>
+                                            )}
+                                        </Stack>
+                                    </Card>
 
                                     <Card p="lg" shadow="sm">
                                         <Stack gap="md">

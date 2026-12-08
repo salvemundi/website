@@ -1,10 +1,17 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Title } from '@mantine/core';
-import { getCameraLoansDb, getCameraPhotographersDb, getCameraRequestsDb } from '@/server/queries/camera/beheer-camera.queries';
+import { Alert, Container, Stack } from '@mantine/core';
+import { AlertTriangle } from 'lucide-react';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import {
+    getCameraLoansDb,
+    getCameraPhotographersDb,
+    getCameraRequestsDb,
+    getCameraScheduleOptionsDb,
+} from '@/server/queries/camera/beheer-camera.queries';
 import BeheerCameraIsland from '@/components/islands/beheer/camera/BeheerCameraIsland';
-import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { canAccess, canManageCamera } from '@/shared/lib/permissions';
+import { resolveBeheerAccess } from '@/server/auth/auth-utils';
+import { canManageCamera } from '@/shared/lib/permissions';
+import { safeConsoleError } from '@/server/utils/logger';
 import { connection } from 'next/server';
 
 export const metadata: Metadata = {
@@ -14,35 +21,48 @@ export const metadata: Metadata = {
 
 export default async function BeheerCameraPage() {
     await connection();
-    const [session, requests, photographers, loans] = await Promise.all([
-        getEnrichedSession(),
-        getCameraRequestsDb(),
-        getCameraPhotographersDb(),
-        getCameraLoansDb(),
-    ]);
+    const access = await resolveBeheerAccess();
+    const canManage = canManageCamera(access.user?.committees);
 
-    const canManageCommittees = canAccess(session?.user.committees, 'commissies');
-    const canManage = canManageCamera(session?.user.committees);
+    let data: {
+        requests: Awaited<ReturnType<typeof getCameraRequestsDb>>;
+        photographers: Awaited<ReturnType<typeof getCameraPhotographersDb>>;
+        loans: Awaited<ReturnType<typeof getCameraLoansDb>>;
+        scheduleOptions: Awaited<ReturnType<typeof getCameraScheduleOptionsDb>>;
+    } | null = null;
+    let loadError: string | null = null;
+
+    try {
+        const [requests, photographers, loans, scheduleOptions] = await Promise.all([
+            getCameraRequestsDb(),
+            getCameraPhotographersDb(),
+            getCameraLoansDb(),
+            getCameraScheduleOptionsDb(),
+        ]);
+        data = { requests, photographers, loans, scheduleOptions };
+    } catch (error) {
+        safeConsoleError('[beheer/camera/page.tsx][BeheerCameraPage] Failed to load camera data:', error);
+        loadError = 'De camera-gegevens konden niet worden geladen door een database- of serverfout. Controleer de systeemlogs en probeer het later opnieuw.';
+    }
 
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Camera Beheer
-                        </Title>
-                    </Group>
-                </Group>
+                <PageHeader title="Camera Beheer" backHref="/beheer" />
 
-                <BeheerCameraIsland
-                    requests={requests}
-                    photographers={photographers.map(({ id, name }) => ({ id, name }))}
-                    loans={loans}
-                    canManageCommittees={canManageCommittees}
-                    canManageCamera={canManage}
-                />
+                {loadError || !data ? (
+                    <Alert color="error" title="Laden mislukt" icon={<AlertTriangle size={16} />}>
+                        {loadError}
+                    </Alert>
+                ) : (
+                    <BeheerCameraIsland
+                        requests={data.requests}
+                        photographers={data.photographers.map(({ id, name }) => ({ id, name }))}
+                        loans={data.loans}
+                        scheduleOptions={data.scheduleOptions}
+                        canManageCamera={canManage}
+                    />
+                )}
             </Stack>
         </Container>
     );

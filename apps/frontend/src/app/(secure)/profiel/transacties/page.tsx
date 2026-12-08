@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import { redirect } from 'next/navigation';
-import { Container, Group, Stack } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { TransactionsIsland } from '@/components/islands/account/TransactionsIsland';
 import { getUserTransactions } from '@/server/actions/profile/profiel.actions';
@@ -22,11 +22,9 @@ export default async function TransactiesPage() {
 
     return (
         <PublicPageShell title="Transacties">
-            <Container size="xl" py="xl">
-                <Stack gap="xl">
-                    <Group>
-                        <BackButton href="/profiel" />
-                    </Group>
+            <Container size="xl" py="lg">
+                <Stack gap="lg">
+                    <PageHeader title="Transacties" backHref="/profiel" />
                     <TransactionsIsland transactions={transactions} />
                 </Stack>
             </Container>

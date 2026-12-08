@@ -94,6 +94,11 @@ export class ProvisionWorkerService {
                         const paymentDate = formatLocalDate(now);
                         const expiryDate = formatLocalDate(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate()));
 
+                        const activeGroupId = (process.env.AZURE_ACTIVE_LID_GROUP_ID || '').replace(/^"|"$/g, '').trim();
+                        if (!activeGroupId) {
+                            throw new Error('AZURE_ACTIVE_LID_GROUP_ID environment variable is required');
+                        }
+
                         const result = await GraphService.createUser(
                             upn,
                             task.firstName,
@@ -108,10 +113,6 @@ export class ProvisionWorkerService {
 
                         logInfo(`[provision-worker.ts][start] Azure account created for ${task.email}`);
 
-                        const activeGroupId = (process.env.AZURE_ACTIVE_LID_GROUP_ID || '').replace(/^"|"$/g, '').trim();
-                        if (!activeGroupId) {
-                            throw new Error('AZURE_ACTIVE_LID_GROUP_ID environment variable is required');
-                        }
                         try {
                             logInfo(`[provision-worker.ts][start] Adding user to group ${activeGroupId}...`);
                             await GraphService.addGroupMember(activeGroupId, result.id, token);

@@ -1,6 +1,7 @@
 import { db, schema } from '@salvemundi/db';
-import { eq, sql, and, isNotNull, isNull } from 'drizzle-orm';
+import { eq, sql, and, isNotNull, isNull, inArray, asc } from 'drizzle-orm';
 import { safeConsoleError } from '../utils/logger.js';
+import { getAmsterdamDateString, type PubCrawlSignupWithTickets } from './event-reminder.utils.js';
 
 export class DbService {
     static async getUserById(id: string): Promise<typeof schema.directus_users.$inferSelect | null> {
@@ -120,22 +121,66 @@ export class DbService {
         return await db.select().from(schema.directus_users);
     }
 
-    static async getUpcomingEvents(daysAhead: number) {
-        const targetDate = new Date();
-        targetDate.setDate(targetDate.getDate() + daysAhead);
-        const dateStr = targetDate.toISOString().split('T')[0];
+    static async getUpcomingEvents(daysAhead: number, now: Date = new Date()): Promise<(typeof schema.events.$inferSelect)[]> {
+        const dateStr = getAmsterdamDateString(daysAhead, now);
 
         return await db.select()
             .from(schema.events)
             .where(eq(schema.events.event_date, dateStr));
     }
 
-    static async getPaidEventSignups(eventId: number) {
+    static async getPaidEventSignups(eventId: number): Promise<(typeof schema.event_signups.$inferSelect)[]> {
         return await db.select()
             .from(schema.event_signups)
             .where(
-                sql`${schema.event_signups.event_id} = ${eventId} AND ${schema.event_signups.payment_status} = 'paid'`
+                and(
+                    eq(schema.event_signups.event_id, eventId),
+                    eq(schema.event_signups.payment_status, 'paid')
+                )
             );
+    }
+
+    static async getUpcomingPubCrawlEvents(daysAhead: number, now: Date = new Date()): Promise<(typeof schema.pub_crawl_events.$inferSelect)[]> {
+        const dateStr = getAmsterdamDateString(daysAhead, now);
+
+        return await db.select()
+            .from(schema.pub_crawl_events)
+            .where(sql`DATE(${schema.pub_crawl_events.date}) = ${dateStr}`);
+    }
+
+    static async getPaidPubCrawlSignupsWithTickets(pubCrawlEventId: number): Promise<PubCrawlSignupWithTickets[]> {
+        const signups = await db.select()
+            .from(schema.pub_crawl_signups)
+            .where(
+                and(
+                    eq(schema.pub_crawl_signups.pub_crawl_event_id, pubCrawlEventId),
+                    eq(schema.pub_crawl_signups.payment_status, 'paid')
+                )
+            );
+
+        if (signups.length === 0) return [];
+
+        const signupIds = signups.map(s => s.id);
+        const ticketRows = await db.select()
+            .from(schema.pub_crawl_tickets)
+            .where(inArray(schema.pub_crawl_tickets.signup_id, signupIds))
+            .orderBy(asc(schema.pub_crawl_tickets.id));
+
+        const ticketsBySignupId = new Map<number, (typeof schema.pub_crawl_tickets.$inferSelect)[]>();
+        for (const ticket of ticketRows) {
+            if (ticket.signup_id === null) continue;
+            const list = ticketsBySignupId.get(ticket.signup_id);
+            if (list) {
+                list.push(ticket);
+            } else {
+                ticketsBySignupId.set(ticket.signup_id, [ticket]);
+            }
+        }
+
+        return signups.map(signup => ({
+            signup,
+            tickets: ticketsBySignupId.get(signup.id) ?? [],
+        }));
     }
 
     static async isFlagActive(key: string): Promise<boolean> {

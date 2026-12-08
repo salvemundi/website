@@ -4,7 +4,7 @@ import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { db, schema } from '@salvemundi/db';
-import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import {
     createCameraRequestSchema,
@@ -25,9 +25,11 @@ import {
     sendCameraMail,
 } from '@/server/utils/camera-mail';
 import {
+    getCameraEventsDb,
     getCameraPhotographersDb,
     getCameraTeamMemberByUserIdDb,
     getUserNamesByIdsDb,
+    resolveCameraEventIdDb,
 } from '@/server/queries/camera/beheer-camera.queries';
 
 type Result = { success: true } | { success: false; error: string };
@@ -124,26 +126,9 @@ export async function getCameraPageData(): Promise<{
     const member = await requireActiveMember();
     if (!member.ok) return empty;
 
-    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
-
     try {
-        const [eventRows, committeeRows, memberRows, photographerRows, requestRows] = await Promise.all([
-            db
-                .select({
-                    id: schema.events.id,
-                    name: schema.events.name,
-                    event_date: schema.events.event_date,
-                    event_time: schema.events.event_time,
-                    event_date_end: schema.events.event_date_end,
-                    event_time_end: schema.events.event_time_end,
-                    committee_id: schema.events.committee_id,
-                    status: schema.events.status,
-                })
-                .from(schema.events)
-                // Ook concept-activiteiten: de aanvraag kan al voor publicatie nodig zijn.
-                .where(gte(schema.events.event_date, today))
-                .orderBy(asc(schema.events.event_date), asc(schema.events.name))
-                .limit(200),
+        const [events, committeeRows, memberRows, photographerRows, requestRows] = await Promise.all([
+            getCameraEventsDb(),
             db.select({ id: schema.committees.id, name: schema.committees.name }).from(schema.committees),
             db
                 .select({ committee_id: schema.committee_members.committee_id })
@@ -167,7 +152,7 @@ export async function getCameraPageData(): Promise<{
         );
         const nameById = await getUserNamesByIdsDb(photographerIds);
 
-        const usedCommitteeIds = new Set(eventRows.map((e) => e.committee_id));
+        const usedCommitteeIds = new Set(events.map((e) => e.committee_id));
 
         return {
             committees: committeeRows
@@ -175,16 +160,7 @@ export async function getCameraPageData(): Promise<{
                 .map((c) => ({ id: c.id, name: c.name }))
                 .sort((a, b) => a.name.localeCompare(b.name, 'nl')),
             myCommitteeIds: memberRows.map((m) => m.committee_id),
-            events: eventRows.map((e) => ({
-                id: e.id,
-                name: e.name,
-                start_date: e.event_date,
-                start_time: hhmm(e.event_time),
-                end_date: e.event_date_end ?? e.event_date,
-                end_time: hhmm(e.event_time_end),
-                committee_id: e.committee_id,
-                status: e.status,
-            })),
+            events,
             photographers,
             mine: requestRows.map((r) => ({
                 id: r.id,
@@ -281,14 +257,21 @@ export async function createCameraRequest(input: unknown): Promise<Result> {
             photographerName = found.name;
         }
 
-        let eventId: number | null = null;
-        if (data.event_id) {
-            const evRows = await db
-                .select({ id: schema.events.id })
-                .from(schema.events)
-                .where(eq(schema.events.id, data.event_id))
+        const eventId = await resolveCameraEventIdDb(data.event_id);
+        if (eventId !== null) {
+            const existingForEvent = await db
+                .select({ id: schema.camera_requests.id })
+                .from(schema.camera_requests)
+                .where(
+                    and(
+                        eq(schema.camera_requests.event_id, eventId),
+                        inArray(schema.camera_requests.status, ['requested', 'approved']),
+                    ),
+                )
                 .limit(1);
-            eventId = evRows.length > 0 ? evRows[0].id : null;
+            if (existingForEvent.length > 0) {
+                return { success: false, error: 'Voor deze activiteit is al een camera-aanvraag ingediend.' };
+            }
         }
 
         await db.insert(schema.camera_requests).values({

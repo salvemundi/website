@@ -1,15 +1,16 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { Settings2, Plane, LayoutDashboard } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { Button, Card, Center, Container, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
 import BeheerReisTableIsland from '@/components/islands/beheer/reis/BeheerReisTableIsland';
 import ReisVisibilityToggle from '@/components/islands/beheer/reis/ReisVisibilityToggle';
 import { getReisSiteSettings } from '@/server/actions/events/reis/reis-public.actions';
 import { getBeheerTrips, getBeheerTripById } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import { getTripSignups, getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
+import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
 import { getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
 import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
@@ -52,10 +53,11 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
         return { success: false as const, error: 'Reis niet gevonden', notFound: true as const };
     }
 
-    const [signups, allSignupSelections, allTripActivities] = await Promise.all([
+    const [signups, allSignupSelections, allTripActivities, tripGroups] = await Promise.all([
         getTripSignups(activeTrip.id),
         getTripSignupActivitiesAction(activeTrip.id),
-        getTripActivities(activeTrip.id)
+        getTripActivities(activeTrip.id),
+        getTripGroupsAction(activeTrip.id)
     ]);
 
     const activitiesMap = groupActivitiesBySignup(signups, allSignupSelections);
@@ -77,6 +79,7 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
         activeTripId,
         signups,
         allTripActivities,
+        tripGroups,
         activitiesMap,
         stats,
         noTrips: false as const
@@ -109,14 +112,7 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
         return (
             <Container size="xl" py="lg">
                 <Stack gap="lg">
-                    <Group justify="space-between" wrap="wrap" gap="md">
-                        <Group gap="md" wrap="wrap">
-                            <BackButton href="/beheer" />
-                            <Title order={1} size="h2" c="brand">
-                                Reis Beheer
-                            </Title>
-                        </Group>
-                    </Group>
+                    <PageHeader title="Reis Beheer" backHref="/beheer" />
 
                     <NoTripsView />
                 </Stack>
@@ -132,6 +128,7 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
         activeTripId,
         signups,
         allTripActivities,
+        tripGroups,
         activitiesMap,
         stats
     } = data;
@@ -139,52 +136,50 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            {activeTrip.name ?? 'Reis'}
-                        </Title>
-                    </Group>
+                <PageHeader
+                    title={activeTrip.name ?? 'Reis'}
+                    backHref="/beheer"
+                    actions={
+                        <Group gap="md" wrap="wrap">
+                            <Paper withBorder px="md" py="xs" visibleFrom="xl">
+                                <Group gap="md" wrap="nowrap">
+                                    <StatItem label="Aanmeldingen" value={stats.total} />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Bevestigd" value={stats.confirmed} color="success" />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Wachtlijst" value={stats.waitlist} color="accent" />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Aanbetaling" value={stats.depositPaid} color="brand" />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Restbetaling" value={stats.fullPaid} color="brand" />
+                                </Group>
+                            </Paper>
 
-                    <Group gap="md" wrap="wrap">
-                        <Paper withBorder px="md" py="xs" visibleFrom="xl">
-                            <Group gap="md" wrap="nowrap">
-                                <StatItem label="Aanmeldingen" value={stats.total} />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Bevestigd" value={stats.confirmed} color="success" />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Wachtlijst" value={stats.waitlist} color="accent" />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Aanbetaling" value={stats.depositPaid} color="brand" />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Restbetaling" value={stats.fullPaid} color="brand" />
+                            <Group gap="xs" wrap="wrap">
+                                <BeheerReisSwitcher
+                                    trips={trips}
+                                    activeTripId={activeTripId as number}
+                                />
+                                <Button
+                                    component={Link}
+                                    href="/beheer/reis/instellingen"
+                                    size="sm"
+                                    leftSection={<Settings2 size={14} />}
+                                >
+                                    Instellingen
+                                </Button>
+                                <ReisVisibilityToggle initialVisible={reisSettings.show} canToggle={canToggleVisibility} />
                             </Group>
-                        </Paper>
-
-                        <Group gap="xs" wrap="wrap">
-                            <BeheerReisSwitcher
-                                trips={trips}
-                                activeTripId={activeTripId as number}
-                            />
-                            <Button
-                                component={Link}
-                                href="/beheer/reis/instellingen"
-                                size="sm"
-                                leftSection={<Settings2 size={14} />}
-                            >
-                                Instellingen
-                            </Button>
-                            <ReisVisibilityToggle initialVisible={reisSettings.show} canToggle={canToggleVisibility} />
                         </Group>
-                    </Group>
-                </Group>
+                    }
+                />
 
                 <BeheerReisTableIsland
                     trip={activeTrip}
                     initialSignups={signups}
                     initialSignupActivities={activitiesMap}
                     allTripActivities={allTripActivities}
+                    tripGroups={tripGroups}
                 />
             </Stack>
         </Container>

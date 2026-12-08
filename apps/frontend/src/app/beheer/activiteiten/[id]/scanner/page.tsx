@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { notFound } from 'next/navigation';
@@ -78,21 +78,13 @@ export default async function ScannerPage({ params }: { params: Promise<{ id: st
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href={`/beheer/activiteiten/${id}/aanmeldingen`} />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                Scanner
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                Scanner voor: &quot;{eventData.name}&quot;
-                            </Text>
-                        </Stack>
-                    </Group>
-                </Group>
+                <PageHeader
+                    title="Scanner"
+                    subtitle={`Scanner voor: "${eventData.name}"`}
+                    backHref={`/beheer/activiteiten/${id}/aanmeldingen`}
+                />
 
-                <AttendanceIsland eventId={String(id)} eventName={eventData.name} initialSignups={initialSignups} />
+                <AttendanceIsland eventId={String(eventData.id)} eventName={eventData.name} initialSignups={initialSignups} />
             </Stack>
         </Container>
     );

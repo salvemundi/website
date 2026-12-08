@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { notFound } from 'next/navigation';
 import LedenDetailIsland, { type Member, type CommitteeMembership, type Signup } from '@/components/islands/beheer/leden/LedenDetailIsland';
 import {
@@ -195,14 +195,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/leden" />
-                        <Title order={1} size="h2" c="brand">
-                            Lid Detail
-                        </Title>
-                    </Group>
-                </Group>
+                <PageHeader title="Lid Detail" backHref="/beheer/leden" />
 
                 <LedenDetailIsland
                     member={memberData as unknown as Member}

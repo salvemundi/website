@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { notFound } from 'next/navigation';
 import { getActivityById } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
 import { getActivitySignups } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-core.actions';
@@ -47,22 +47,14 @@ export default async function AttendancePage({ params }: PageProps) {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href={`/beheer/activiteiten/${id}/aanmeldingen`} />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                Aanwezigheid
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                Beheer de aanwezigheid voor &quot;{activity.name}&quot;.
-                            </Text>
-                        </Stack>
-                    </Group>
-                </Group>
+                <PageHeader
+                    title="Aanwezigheid"
+                    subtitle={`Beheer de aanwezigheid voor "${activity.name}".`}
+                    backHref={`/beheer/activiteiten/${id}/aanmeldingen`}
+                />
 
                 <AttendanceIsland
-                    eventId={id}
+                    eventId={String(activity.id)}
                     eventName={activity.name}
                     initialSignups={mappedSignups}
                 />

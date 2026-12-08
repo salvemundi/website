@@ -1,29 +1,30 @@
 import { safeConsoleError, logInfo } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { DbService } from './db.service.js';
-import { schema } from '@salvemundi/db';
+import {
+    msUntilNextAmsterdamRun,
+    runEventReminderCheck,
+    type ReminderMailRequest,
+} from './event-reminder.utils.js';
 
 export class EventReminderJob {
-    private static readonly REDIS_PREFIX = 'v7:mail:notified:event:';
     private static shouldStop = false;
 
     private static getConfig() {
-        const mailUrl = process.env.MAIL_SERVICE_URL;
-        const token = process.env.INTERNAL_SERVICE_TOKEN;
-        return { mailUrl, token };
+        const mailUrl = process.env.MAIL_SERVICE_URL?.trim().replace(/\/+$/, '');
+        const token = process.env.INTERNAL_SERVICE_TOKEN?.trim();
+        const publicUrl = (process.env.PUBLIC_URL || process.env.NEXT_PUBLIC_SITE_URL)?.trim();
+        return { mailUrl, token, publicUrl };
     }
 
     static async start(redis: Redis) {
-        logInfo('[event-reminder.job.ts][start] ', 'Starting daily monitoring loop...');
+        logInfo('[event-reminder.job.ts][start] ', 'Starting daily monitoring loop (09:00 Europe/Amsterdam)...');
 
         while (!this.shouldStop) {
             try {
                 await this.runCheck(redis);
 
-                const now = new Date();
-                const nextRun = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 30, 0);
-                const delay = nextRun.getTime() - now.getTime();
-
+                const delay = msUntilNextAmsterdamRun(9, 0);
                 logInfo('[event-reminder.job.ts][start] ', `Next check scheduled in ${Math.round(delay / 1000 / 60 / 60)} hours.`);
                 await new Promise(resolve => setTimeout(resolve, delay));
             } catch (error: unknown) {
@@ -35,64 +36,39 @@ export class EventReminderJob {
     }
 
     static async runCheck(redis: Redis) {
-        logInfo('[event-reminder.job.ts][runCheck] ', 'Running upcoming event scan (3 days ahead)...');
+        logInfo('[event-reminder.job.ts][runCheck] ', 'Running upcoming event & pub crawl reminder scan (3d + 0d)...');
 
-        const isActive = await DbService.isFlagActive('mail_event_reminders');
-        if (!isActive) {
-            logInfo('[event-reminder.job.ts][runCheck] ', 'Automated event reminders are DISABLED via feature flag. Skipping run.');
-            return;
-        }
+        const { mailUrl, token, publicUrl } = this.getConfig();
 
-        const upcomingEvents = await DbService.getUpcomingEvents(3);
-        logInfo('[event-reminder.job.ts][runCheck] ', `Found ${upcomingEvents.length} events scheduled in 3 days.`);
-
-        for (const event of upcomingEvents) {
-            const signups = await DbService.getPaidEventSignups(event.id);
-            logInfo('[event-reminder.job.ts][runCheck] ', `Notifying ${signups.length} participants for event: ${event.name}`);
-
-            for (const signup of signups) {
-                await this.notifyParticipant(redis, event, signup);
-            }
-        }
-    }
-
-    private static async notifyParticipant(redis: Redis, event: typeof schema.events.$inferSelect, signup: typeof schema.event_signups.$inferSelect) {
-        const redisKey = `${this.REDIS_PREFIX}${signup.id}:reminder_3d`;
-
-        const exists = await redis.get(redisKey);
-        if (exists) return;
-
-        try {
-            const { mailUrl, token } = this.getConfig();
-
-            if (!mailUrl || !token) return;
-
-            const response = await fetch(`${mailUrl}/api/mail/send`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    to: signup.participant_email,
-                    templateId: 'event_reminder',
-                    data: {
-                        name: signup.participant_name,
-                        eventName: event.name,
-                        eventDate: event.event_date,
-                        eventTime: event.event_time || 'TBD',
-                        location: event.location || 'Nog te bepalen'
-                    }
-                })
-            });
-
-            if (response.ok) {
-                await redis.set(redisKey, '1', 'EX', 86400 * 30);
-            }
-        } catch (error: unknown) {
-            const typedError = error instanceof Error ? error : new Error(String(error));
-            safeConsoleError('[event-reminder.job.ts][notifyParticipant] ', `Error notifying ${signup.participant_email}: ${typedError.message}`);
-        }
+        await runEventReminderCheck({
+            isFlagActive: (key) => DbService.isFlagActive(key),
+            getUpcomingEvents: (daysAhead) => DbService.getUpcomingEvents(daysAhead),
+            getPaidEventSignups: (eventId) => DbService.getPaidEventSignups(eventId),
+            getUpcomingPubCrawlEvents: (daysAhead) => DbService.getUpcomingPubCrawlEvents(daysAhead),
+            getPaidPubCrawlSignupsWithTickets: (pubCrawlEventId) => DbService.getPaidPubCrawlSignupsWithTickets(pubCrawlEventId),
+            claimNotification: async (key, ttlSeconds) => {
+                const result = await redis.set(key, '1', 'EX', ttlSeconds, 'NX');
+                return result === 'OK';
+            },
+            releaseNotification: async (key) => {
+                await redis.del(key);
+            },
+            sendMail: async (payload: ReminderMailRequest) => {
+                if (!mailUrl || !token) return false;
+                const response = await fetch(`${mailUrl}/api/mail/send`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload),
+                });
+                return response.ok;
+            },
+            getPublicUrl: () => publicUrl,
+            logInfo: (message) => logInfo('[event-reminder.job.ts][runCheck] ', message),
+            logError: (message) => safeConsoleError('[event-reminder.job.ts][runCheck] ', message),
+        });
     }
 
     static stop() {

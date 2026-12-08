@@ -1499,6 +1499,8 @@ export const trips = pgTable("trips", {
 	max_crew: integer(),
 	allow_final_payments: boolean().default(false),
 	allow_deposit_payments: boolean().default(false),
+	allow_group_selection: boolean().default(false).notNull(),
+	show_group_members: boolean().default(true).notNull(),
 }, (table) => [
 	foreignKey({
 			columns: [table.image],
@@ -1567,6 +1569,8 @@ export const trip_signups = pgTable("trip_signups", {
 	access_token: varchar({ length: 255 }),
 	document_expiry_date: date(),
 	extra_luggage: boolean(),
+	room_id: integer(),
+	bus_id: integer(),
 }, (table) => [
 	foreignKey({
 			columns: [table.trip_id],
@@ -1578,6 +1582,36 @@ export const trip_signups = pgTable("trip_signups", {
 			foreignColumns: [directus_users.id],
 			name: "trip_signups_directus_relations_directus_users_id_fk"
 		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.room_id],
+			foreignColumns: [trip_groups.id],
+			name: "trip_signups_room_id_trip_groups_id_fk"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.bus_id],
+			foreignColumns: [trip_groups.id],
+			name: "trip_signups_bus_id_trip_groups_id_fk"
+		}).onDelete("set null"),
+]);
+
+export const trip_groups = pgTable("trip_groups", {
+	id: serial().primaryKey().notNull(),
+	trip_id: integer().notNull(),
+	type: varchar({ length: 16 }).$type<'room' | 'bus'>().notNull(),
+	name: varchar({ length: 255 }).notNull(),
+	capacity: integer().notNull(),
+	notes: text(),
+	is_locked: boolean().default(false).notNull(),
+	display_order: integer().default(0).notNull(),
+	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+	updated_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	index("idx_trip_groups_trip_type").using("btree", table.trip_id.asc().nullsLast(), table.type.asc().nullsLast()),
+	foreignKey({
+			columns: [table.trip_id],
+			foreignColumns: [trips.id],
+			name: "trip_groups_trip_id_trips_id_fk"
+		}).onDelete("cascade"),
 ]);
 
 export const trip_activities = pgTable("trip_activities", {
@@ -2459,23 +2493,6 @@ export const pizza_orders = pgTable("pizza_orders", {
 	check("pizza_orders_price_check", sql`${table.price} > 0`),
 ]);
 
-export const camera_photographers = pgTable("camera_photographers", {
-	id: uuid().defaultRandom().primaryKey().notNull(),
-	user_id: uuid().notNull(),
-	admitted_on: date().default(sql`CURRENT_DATE`).notNull(),
-	route: varchar({ length: 100 }),
-	experienced: boolean().default(false).notNull(),
-	note: varchar({ length: 300 }),
-	created_at: timestamp({ withTimezone: true, mode: 'string' }).defaultNow(),
-}, (table) => [
-	unique("camera_photographers_user_id_unique").on(table.user_id),
-	foreignKey({
-			columns: [table.user_id],
-			foreignColumns: [directus_users.id],
-			name: "camera_photographers_user_id_directus_users_id_fk"
-		}).onDelete("cascade"),
-]);
-
 export const camera_requests = pgTable("camera_requests", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	requester_id: uuid().notNull(),
@@ -2485,8 +2502,6 @@ export const camera_requests = pgTable("camera_requests", {
 	start_time: time(),
 	end_date: date().notNull(),
 	end_time: time(),
-	proposed_photographer_id: uuid(),
-	assigned_photographer_id: uuid(),
 	proposed_photographer_user_id: uuid(),
 	assigned_photographer_user_id: uuid(),
 	note: varchar({ length: 500 }),
@@ -2507,16 +2522,6 @@ export const camera_requests = pgTable("camera_requests", {
 			columns: [table.event_id],
 			foreignColumns: [events.id],
 			name: "camera_requests_event_id_events_id_fk"
-		}).onDelete("set null"),
-	foreignKey({
-			columns: [table.proposed_photographer_id],
-			foreignColumns: [camera_photographers.id],
-			name: "camera_requests_proposed_photographer_fk"
-		}).onDelete("set null"),
-	foreignKey({
-			columns: [table.assigned_photographer_id],
-			foreignColumns: [camera_photographers.id],
-			name: "camera_requests_assigned_photographer_fk"
 		}).onDelete("set null"),
 	foreignKey({
 			columns: [table.proposed_photographer_user_id],

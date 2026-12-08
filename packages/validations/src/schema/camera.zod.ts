@@ -31,6 +31,26 @@ const optionalText = (max: number) =>
         .nullish()
         .transform((v) => v ?? null);
 
+const optionalUuid = z
+    .string()
+    .uuid()
+    .nullish()
+    .or(z.literal('').transform(() => null))
+    .transform((v) => v ?? null);
+
+function validateCameraPeriod(
+    v: { start_date: string; start_time: string | null; end_date: string; end_time: string | null },
+    ctx: z.RefinementCtx,
+): void {
+    if (v.end_date < v.start_date) {
+        ctx.addIssue({ code: 'custom', path: ['end_date'], message: 'De einddatum mag niet voor de startdatum liggen' });
+        return;
+    }
+    if (v.start_date === v.end_date && v.start_time && v.end_time && v.end_time <= v.start_time) {
+        ctx.addIssue({ code: 'custom', path: ['end_time'], message: 'De eindtijd moet na de starttijd liggen' });
+    }
+}
+
 export const createCameraRequestSchema = z
     .object({
         // Optioneel: een activiteit van de website. Zonder koppeling is event_name verplicht.
@@ -40,25 +60,49 @@ export const createCameraRequestSchema = z
         start_time: optionalTime,
         end_date: dateString,
         end_time: optionalTime,
-        proposed_photographer_user_id: z
-            .string()
-            .uuid()
-            .nullish()
-            .or(z.literal('').transform(() => null))
-            .transform((v) => v ?? null),
+        proposed_photographer_user_id: optionalUuid,
         note: optionalText(500),
     })
-    .superRefine((v, ctx) => {
-        if (v.end_date < v.start_date) {
-            ctx.addIssue({ code: 'custom', path: ['end_date'], message: 'De einddatum mag niet voor de startdatum liggen' });
-            return;
-        }
-        if (v.start_date === v.end_date && v.start_time && v.end_time && v.end_time <= v.start_time) {
-            ctx.addIssue({ code: 'custom', path: ['end_time'], message: 'De eindtijd moet na de starttijd liggen' });
-        }
-    });
+    .superRefine(validateCameraPeriod);
 
 export type CreateCameraRequestInput = z.output<typeof createCameraRequestSchema>;
+
+export const SCHEDULE_CAMERA_STATUSES = ['approved', 'requested'] as const;
+export type ScheduleCameraStatus = (typeof SCHEDULE_CAMERA_STATUSES)[number];
+
+export const scheduleCameraRequestSchema = z
+    .object({
+        event_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
+        event_name: z.string().trim().min(1, 'Vul de naam van de activiteit in').max(255, 'Maximaal 255 tekens'),
+        start_date: dateString,
+        start_time: optionalTime,
+        end_date: dateString,
+        end_time: optionalTime,
+        requester_id: optionalUuid,
+        assigned_photographer_user_id: optionalUuid,
+        note_admin: optionalText(500),
+        status: z.enum(SCHEDULE_CAMERA_STATUSES).default('approved'),
+    })
+    .superRefine(validateCameraPeriod);
+
+export type ScheduleCameraRequestInput = z.output<typeof scheduleCameraRequestSchema>;
+
+export const CAMERA_SCHEDULE_EVENT_SOURCES = ['event', 'trip', 'pub_crawl', 'intro'] as const;
+export type CameraScheduleEventSource = (typeof CAMERA_SCHEDULE_EVENT_SOURCES)[number];
+
+export interface CameraScheduleEventOption {
+    /** Unieke sleutel voor de dropdown (bijv. 'event:42', 'trip:3', 'pub_crawl:5', 'intro:12'). */
+    key: string;
+    source: CameraScheduleEventSource;
+    /** Alleen gevuld voor reguliere activiteiten (`events.id`); overige bronnen hebben geen FK-kolom. */
+    event_id: number | null;
+    name: string;
+    start_date: string;
+    start_time: string | null;
+    end_date: string;
+    end_time: string | null;
+    status: string | null;
+}
 
 export interface CameraEventOption {
     id: number;
@@ -70,6 +114,8 @@ export interface CameraEventOption {
     committee_id: number | null;
     /** Alleen 'draft' (concept) en 'scheduled' wijken af van gepubliceerd. */
     status: string | null;
+    /** Gevuld als er al een openstaande of goedgekeurde camera-aanvraag aan deze activiteit hangt. */
+    existing_request_status?: 'requested' | 'approved' | null;
 }
 
 export interface CameraCommitteeOption {
@@ -98,21 +144,40 @@ export interface CameraRequestSummary {
 
 // ---- Beheer ----
 
-export const saveCameraRequestSchema = z.object({
-    id: z.string().uuid(),
-    status: z.enum(CAMERA_REQUEST_STATUSES),
-    photo_status: z.enum(CAMERA_PHOTO_STATUSES).default('not_started'),
-    assigned_photographer_user_id: z
-        .string()
-        .uuid()
-        .nullish()
-        .or(z.literal('').transform(() => null))
-        .transform((v) => v ?? null),
-    note_admin: optionalText(500),
-});
+export const saveCameraRequestSchema = z
+    .object({
+        id: z.string().uuid(),
+        status: z.enum(CAMERA_REQUEST_STATUSES),
+        photo_status: z.enum(CAMERA_PHOTO_STATUSES).default('not_started'),
+        assigned_photographer_user_id: optionalUuid,
+        note_admin: optionalText(500),
+        // Optionele velden voor volledig bewerken van activiteit, periode en aanvrager.
+        event_id: z.coerce.number().int().positive().nullish(),
+        event_name: z.string().trim().min(1, 'Vul de naam van de activiteit in').max(255, 'Maximaal 255 tekens').optional(),
+        start_date: dateString.optional(),
+        start_time: optionalTime.optional(),
+        end_date: dateString.optional(),
+        end_time: optionalTime.optional(),
+        requester_id: z.string().uuid().optional(),
+    })
+    .superRefine((v, ctx) => {
+        if (v.start_date && v.end_date) {
+            validateCameraPeriod(
+                {
+                    start_date: v.start_date,
+                    start_time: v.start_time ?? null,
+                    end_date: v.end_date,
+                    end_time: v.end_time ?? null,
+                },
+                ctx,
+            );
+        }
+    });
 export type SaveCameraRequestInput = z.output<typeof saveCameraRequestSchema>;
 
 export interface CameraBeheerRequest extends CameraRequestSummary {
+    event_id: number | null;
+    requester_id: string;
     requester_name: string;
     requester_email: string | null;
     note: string | null;

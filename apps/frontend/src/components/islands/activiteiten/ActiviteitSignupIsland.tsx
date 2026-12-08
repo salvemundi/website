@@ -81,7 +81,7 @@ export default function ActiviteitSignupIsland({
                 if (result.checkoutUrl) {
                     window.location.href = result.checkoutUrl;
                 } else if ('signupId' in result && result.signupId && 'qrToken' in result && result.qrToken) {
-                    router.push(`/activiteiten/bevestiging?id=${result.signupId}&transactionId=${result.qrToken}`);
+                    router.push(`/activiteiten/bevestiging?id=${result.signupId}&transaction_id=${encodeURIComponent(result.qrToken)}`);
                 } else {
                     setSignupStatus({
                         isSignedUp: true,
