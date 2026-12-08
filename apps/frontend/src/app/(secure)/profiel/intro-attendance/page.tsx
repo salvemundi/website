@@ -1,7 +1,7 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getIntroAttendanceAccess, getAttendanceGroupsForUser } from '@/server/actions/public/intro-attendance.actions';
 import IntroAttendanceIsland from '@/components/islands/account/intro/IntroAttendanceIsland';
 
@@ -27,17 +27,13 @@ export default async function IntroAttendancePage({ searchParams }: Props) {
     const groups = await getAttendanceGroupsForUser();
 
     return (
-        <Container size="xl" py="xl">
-            <Stack gap="xl">
-                <Stack component="header" gap="md">
-                    <Group>
-                        <BackButton href="/profiel" />
-                    </Group>
-                    <Title order={1}>Groepje Aanwezigheid</Title>
-                    <Text size="lg" c="dimmed" maw={720}>
-                        Houd per dag bij wie er aanwezig is en wie er &apos;s avonds al naar huis is.
-                    </Text>
-                </Stack>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <PageHeader
+                    title="Groepje Aanwezigheid"
+                    subtitle="Houd per dag bij wie er aanwezig is en wie er 's avonds al naar huis is."
+                    backHref="/profiel"
+                />
 
                 <IntroAttendanceIsland groups={groups} isCrew={isCrew} initialGroupId={initialGroupId} />
             </Stack>

@@ -5,16 +5,20 @@ import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { db, schema } from '@salvemundi/db';
 import { and, eq, ilike, isNull, lte, gte, ne, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
 import {
     handoutCameraSchema,
     returnCameraSchema,
     saveCameraRequestSchema,
+    scheduleCameraRequestSchema,
     type CameraMemberOption,
 } from '@salvemundi/validations';
-import { periodsOverlap } from '@/shared/lib/camera-period';
+import { periodsOverlap, type CameraPeriod } from '@/shared/lib/camera-period';
 import { formatMailPeriod, getUserMailInfo, sendCameraMail } from '@/server/utils/camera-mail';
-import { getCameraTeamMemberByUserIdDb } from '@/server/queries/camera/beheer-camera.queries';
+import {
+    getCameraTeamMemberByUserIdDb,
+    getUserNamesByIdsDb,
+    resolveCameraEventIdDb,
+} from '@/server/queries/camera/beheer-camera.queries';
 import { safeConsoleError } from '@/server/utils/logger';
 
 type Result = { success: true } | { success: false; error: string };
@@ -53,6 +57,56 @@ async function notifyDecision(
     }
 }
 
+async function notifyAssignedPhotographer(
+    photographerUserId: string,
+    request: { event_name: string } & CameraPeriod,
+    requesterId: string,
+    note: string | null,
+): Promise<void> {
+    try {
+        const [photographer, requester] = await Promise.all([
+            getUserMailInfo(photographerUserId),
+            getUserMailInfo(requesterId),
+        ]);
+        if (!photographer?.email) return;
+
+        await sendCameraMail(photographer.email, 'camera-photographer-assigned', {
+            name: photographer.name,
+            eventName: request.event_name,
+            period: formatMailPeriod(request),
+            requesterName: requester?.name ?? null,
+            note,
+        });
+    } catch (error) {
+        safeConsoleError('[beheer-camera.actions.ts][notifyAssignedPhotographer] Error:', error);
+    }
+}
+
+async function resolveRequesterId(requesterId: string | null | undefined, fallbackUserId: string): Promise<string | null> {
+    if (!requesterId || requesterId === fallbackUserId) return fallbackUserId;
+    const rows = await db
+        .select({ id: schema.directus_users.id })
+        .from(schema.directus_users)
+        .where(eq(schema.directus_users.id, requesterId))
+        .limit(1);
+    return rows.length > 0 ? rows[0].id : null;
+}
+
+async function findApprovedOverlap(period: CameraPeriod, excludeId?: string) {
+    const others = await db
+        .select()
+        .from(schema.camera_requests)
+        .where(
+            and(
+                eq(schema.camera_requests.status, 'approved'),
+                excludeId ? ne(schema.camera_requests.id, excludeId) : undefined,
+                lte(schema.camera_requests.start_date, period.end_date),
+                gte(schema.camera_requests.end_date, period.start_date),
+            ),
+        );
+    return others.find((o) => periodsOverlap(period, o)) ?? null;
+}
+
 const executeSaveCameraRequest = withBeheerAction({
     actionName: 'beheer-camera.saveCameraRequest',
     feature: 'camera',
@@ -76,25 +130,45 @@ const executeSaveCameraRequest = withBeheerAction({
 
         let assignedPhotographerName: string | null = null;
         if (data.assigned_photographer_user_id) {
-            const member = await getCameraTeamMemberByUserIdDb(data.assigned_photographer_user_id);
-            if (!member) return { success: false, error: 'Deze fotograaf is geen lid van het Camera-team.' };
-            assignedPhotographerName = member.name;
+            const photographerChanged = data.assigned_photographer_user_id !== request.assigned_photographer_user_id;
+            if (photographerChanged) {
+                const member = await getCameraTeamMemberByUserIdDb(data.assigned_photographer_user_id);
+                if (!member) return { success: false, error: 'De gekozen fotograaf is geen lid van het Camera-team.' };
+                assignedPhotographerName = member.name;
+            } else {
+                const names = await getUserNamesByIdsDb([data.assigned_photographer_user_id]);
+                assignedPhotographerName = names.get(data.assigned_photographer_user_id) ?? null;
+            }
         }
+
+        const nextEventId =
+            data.event_id === undefined ? request.event_id : await resolveCameraEventIdDb(data.event_id);
+        const nextEventName = data.event_name ?? request.event_name;
+        const nextStartDate = data.start_date ?? request.start_date;
+        const nextStartTime = data.start_time === undefined ? request.start_time : data.start_time;
+        const nextEndDate = data.end_date ?? request.end_date;
+        const nextEndTime = data.end_time === undefined ? request.end_time : data.end_time;
+
+        if (nextEndDate < nextStartDate) {
+            return { success: false, error: 'De einddatum mag niet voor de startdatum liggen.' };
+        }
+        if (nextStartDate === nextEndDate && nextStartTime && nextEndTime && nextEndTime <= nextStartTime) {
+            return { success: false, error: 'De eindtijd moet na de starttijd liggen.' };
+        }
+
+        const nextRequesterId = await resolveRequesterId(data.requester_id, request.requester_id);
+        if (!nextRequesterId) return { success: false, error: 'Geselecteerde aanvrager niet gevonden.' };
+
+        const nextPeriod: CameraPeriod = {
+            start_date: nextStartDate,
+            start_time: nextStartTime,
+            end_date: nextEndDate,
+            end_time: nextEndTime,
+        };
 
         // De camera kan niet aan twee aanvragen tegelijk worden goedgekeurd.
         if (data.status === 'approved') {
-            const others = await db
-                .select()
-                .from(schema.camera_requests)
-                .where(
-                    and(
-                        eq(schema.camera_requests.status, 'approved'),
-                        ne(schema.camera_requests.id, data.id),
-                        lte(schema.camera_requests.start_date, request.end_date),
-                        gte(schema.camera_requests.end_date, request.start_date),
-                    ),
-                );
-            const clash = others.find((o) => periodsOverlap(request, o));
+            const clash = await findApprovedOverlap(nextPeriod, data.id);
             if (clash) {
                 return {
                     success: false,
@@ -103,39 +177,69 @@ const executeSaveCameraRequest = withBeheerAction({
             }
         }
 
+        const nextPayload = {
+            event_id: nextEventId,
+            event_name: nextEventName,
+            start_date: nextStartDate,
+            start_time: nextStartTime,
+            end_date: nextEndDate,
+            end_time: nextEndTime,
+            requester_id: nextRequesterId,
+            status: data.status,
+            photo_status: data.photo_status,
+            assigned_photographer_user_id: data.assigned_photographer_user_id,
+            note_admin: data.note_admin,
+        };
+
         ctx.setAudit({
-            resource: { type: 'camera_request', id: request.id, label: request.event_name },
+            resource: { type: 'camera_request', id: request.id, label: nextEventName },
             before: {
+                event_id: request.event_id,
+                event_name: request.event_name,
+                start_date: request.start_date,
+                start_time: request.start_time,
+                end_date: request.end_date,
+                end_time: request.end_time,
+                requester_id: request.requester_id,
                 status: request.status,
                 photo_status: request.photo_status,
                 assigned_photographer_user_id: request.assigned_photographer_user_id,
                 note_admin: request.note_admin,
             },
-            after: {
-                status: data.status,
-                photo_status: data.photo_status,
-                assigned_photographer_user_id: data.assigned_photographer_user_id,
-                note_admin: data.note_admin,
-            },
+            after: nextPayload,
         });
 
         await db
             .update(schema.camera_requests)
             .set({
-                status: data.status,
-                photo_status: data.photo_status,
-                assigned_photographer_user_id: data.assigned_photographer_user_id,
-                note_admin: data.note_admin,
+                ...nextPayload,
                 updated_at: new Date().toISOString(),
             })
             .where(eq(schema.camera_requests.id, data.id));
 
         revalidate();
 
+        const updatedRequest = { ...request, ...nextPayload };
+
         // Aanvrager mailen als de beslissing is veranderd (niet bij alleen een foto-status of opmerking).
         if (data.status !== 'requested' && data.status !== request.status) {
-            await notifyDecision(request, data.status, assignedPhotographerName, data.note_admin);
+            await notifyDecision(updatedRequest, data.status, assignedPhotographerName, data.note_admin);
         }
+
+        // Toegewezen fotograaf mailen als deze nieuw is toegewezen of gewijzigd bij een actieve aanvraag.
+        if (
+            data.assigned_photographer_user_id &&
+            data.assigned_photographer_user_id !== request.assigned_photographer_user_id &&
+            (data.status === 'approved' || data.status === 'requested')
+        ) {
+            await notifyAssignedPhotographer(
+                data.assigned_photographer_user_id,
+                updatedRequest,
+                nextRequesterId,
+                data.note_admin,
+            );
+        }
+
         return { success: true };
     },
 });
@@ -308,61 +412,80 @@ export async function returnCameraAction(input: unknown): Promise<Result> {
     return executeReturnCamera(input);
 }
 
-const updateCameraRequesterSchema = z.object({
-    requestId: z.string().uuid(),
-    userId: z.string().uuid(),
-});
-
-const executeUpdateCameraRequester = withBeheerAction({
-    actionName: 'beheer-camera.updateCameraRequester',
+const executeScheduleCameraRequest = withBeheerAction({
+    actionName: 'beheer-camera.scheduleCameraRequest',
     feature: 'camera',
     requireLeader: true,
     leaderErrorMessage: CAMERA_MANAGE_FORBIDDEN,
-    schema: updateCameraRequesterSchema,
-    validationErrorMessage: 'Ongeldige invoer.',
+    schema: scheduleCameraRequestSchema,
+    validationErrorMessage: 'Ongeldige invoer',
     fallbackErrorMessage: GENERIC_ERROR,
     audit: {
-        action: 'camera.request.requester_updated',
-        failureAction: 'camera.request.requester_update_failed',
+        action: 'camera.request.scheduled',
+        failureAction: 'camera.request.schedule_failed',
     },
-    handler: async ({ requestId, userId }, ctx): Promise<Result> => {
-        const [user, requestRows] = await Promise.all([
-            db
-                .select({ id: schema.directus_users.id })
-                .from(schema.directus_users)
-                .where(eq(schema.directus_users.id, userId))
-                .limit(1),
-            db
-                .select({
-                    id: schema.camera_requests.id,
-                    event_name: schema.camera_requests.event_name,
-                    requester_id: schema.camera_requests.requester_id,
-                })
-                .from(schema.camera_requests)
-                .where(eq(schema.camera_requests.id, requestId))
-                .limit(1),
-        ]);
+    handler: async (data, ctx): Promise<Result> => {
+        if (data.assigned_photographer_user_id) {
+            const member = await getCameraTeamMemberByUserIdDb(data.assigned_photographer_user_id);
+            if (!member) return { success: false, error: 'De gekozen fotograaf is geen lid van het Camera-team.' };
+        }
 
-        if (user.length === 0) return { success: false, error: 'Lid niet gevonden.' };
-        if (requestRows.length === 0) return { success: false, error: 'Aanvraag niet gevonden.' };
+        const requesterId = await resolveRequesterId(data.requester_id, ctx.user.id);
+        if (!requesterId) return { success: false, error: 'Geselecteerde aanvrager niet gevonden.' };
+
+        if (data.status === 'approved') {
+            const clash = await findApprovedOverlap(data);
+            if (clash) {
+                return {
+                    success: false,
+                    error: `Overlap met een al goedgekeurde aanvraag (${clash.event_name}). Pas eerst die aanvraag aan.`,
+                };
+            }
+        }
+
+        const eventId = await resolveCameraEventIdDb(data.event_id);
+        const payload = {
+            requester_id: requesterId,
+            event_id: eventId,
+            event_name: data.event_name,
+            start_date: data.start_date,
+            start_time: data.start_time,
+            end_date: data.end_date,
+            end_time: data.end_time,
+            assigned_photographer_user_id: data.assigned_photographer_user_id,
+            note_admin: data.note_admin,
+            status: data.status,
+        };
+
+        const [created] = await db
+            .insert(schema.camera_requests)
+            .values({
+                ...payload,
+                photo_status: 'not_started',
+            })
+            .returning({ id: schema.camera_requests.id });
 
         ctx.setAudit({
-            resource: { type: 'camera_request', id: requestId, label: requestRows[0].event_name },
-            before: { requester_id: requestRows[0].requester_id },
-            after: { requester_id: userId },
+            resource: { type: 'camera_request', id: created.id, label: data.event_name },
+            after: payload,
         });
 
-        await db
-            .update(schema.camera_requests)
-            .set({ requester_id: userId, updated_at: new Date().toISOString() })
-            .where(eq(schema.camera_requests.id, requestId));
-
         revalidate();
+
+        if (data.assigned_photographer_user_id) {
+            await notifyAssignedPhotographer(
+                data.assigned_photographer_user_id,
+                data,
+                requesterId,
+                data.note_admin,
+            );
+        }
+
         return { success: true };
     },
 });
 
-/** De aanvrager van een aanvraag wijzigen (bijvoorbeeld na een import of een handmatig toegevoegde aanvraag). */
-export async function updateCameraRequesterAction(requestId: string, userId: string): Promise<Result> {
-    return executeUpdateCameraRequester({ requestId, userId });
+/** Handmatig een camera-aanvraag inplannen vanuit beheer (gekoppeld aan een activiteit of los moment). */
+export async function scheduleCameraRequestAction(input: unknown): Promise<Result> {
+    return executeScheduleCameraRequest(input);
 }

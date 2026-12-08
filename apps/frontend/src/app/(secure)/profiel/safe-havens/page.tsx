@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Card, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Card, Container, Stack, Text, Title } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 
 export const metadata: Metadata = {
     title: 'Safe Haven | SV Salve Mundi',
@@ -9,14 +9,9 @@ export const metadata: Metadata = {
 
 export default function SafeHavenPage() {
     return (
-        <Container size="xl" py="xl">
-            <Stack gap="xl">
-                <Stack component="header" gap="md">
-                    <Group>
-                        <BackButton href="/profiel" label="Terug naar profiel" />
-                    </Group>
-                    <Title order={1}>Safe Haven Beschikbaarheid</Title>
-                </Stack>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <PageHeader title="Safe Haven Beschikbaarheid" backHref="/profiel" backLabel="Terug naar profiel" />
 
                 <Card padding="xl">
                     <Stack align="center" ta="center" gap="md">

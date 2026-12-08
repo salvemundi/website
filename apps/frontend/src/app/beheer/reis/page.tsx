@@ -1,9 +1,9 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { Settings2, Plane, LayoutDashboard } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { Button, Card, Center, Container, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
 import BeheerReisTableIsland from '@/components/islands/beheer/reis/BeheerReisTableIsland';
 import ReisVisibilityToggle from '@/components/islands/beheer/reis/ReisVisibilityToggle';
@@ -112,14 +112,7 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
         return (
             <Container size="xl" py="lg">
                 <Stack gap="lg">
-                    <Group justify="space-between" wrap="wrap" gap="md">
-                        <Group gap="md" wrap="wrap">
-                            <BackButton href="/beheer" />
-                            <Title order={1} size="h2" c="brand">
-                                Reis Beheer
-                            </Title>
-                        </Group>
-                    </Group>
+                    <PageHeader title="Reis Beheer" backHref="/beheer" />
 
                     <NoTripsView />
                 </Stack>
@@ -143,46 +136,43 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            {activeTrip.name ?? 'Reis'}
-                        </Title>
-                    </Group>
+                <PageHeader
+                    title={activeTrip.name ?? 'Reis'}
+                    backHref="/beheer"
+                    actions={
+                        <Group gap="md" wrap="wrap">
+                            <Paper withBorder px="md" py="xs" visibleFrom="xl">
+                                <Group gap="md" wrap="nowrap">
+                                    <StatItem label="Aanmeldingen" value={stats.total} />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Bevestigd" value={stats.confirmed} color="success" />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Wachtlijst" value={stats.waitlist} color="accent" />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Aanbetaling" value={stats.depositPaid} color="brand" />
+                                    <Divider orientation="vertical" />
+                                    <StatItem label="Restbetaling" value={stats.fullPaid} color="brand" />
+                                </Group>
+                            </Paper>
 
-                    <Group gap="md" wrap="wrap">
-                        <Paper withBorder px="md" py="xs" visibleFrom="xl">
-                            <Group gap="md" wrap="nowrap">
-                                <StatItem label="Aanmeldingen" value={stats.total} />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Bevestigd" value={stats.confirmed} color="success" />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Wachtlijst" value={stats.waitlist} color="accent" />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Aanbetaling" value={stats.depositPaid} color="brand" />
-                                <Divider orientation="vertical" />
-                                <StatItem label="Restbetaling" value={stats.fullPaid} color="brand" />
+                            <Group gap="xs" wrap="wrap">
+                                <BeheerReisSwitcher
+                                    trips={trips}
+                                    activeTripId={activeTripId as number}
+                                />
+                                <Button
+                                    component={Link}
+                                    href="/beheer/reis/instellingen"
+                                    size="sm"
+                                    leftSection={<Settings2 size={14} />}
+                                >
+                                    Instellingen
+                                </Button>
+                                <ReisVisibilityToggle initialVisible={reisSettings.show} canToggle={canToggleVisibility} />
                             </Group>
-                        </Paper>
-
-                        <Group gap="xs" wrap="wrap">
-                            <BeheerReisSwitcher
-                                trips={trips}
-                                activeTripId={activeTripId as number}
-                            />
-                            <Button
-                                component={Link}
-                                href="/beheer/reis/instellingen"
-                                size="sm"
-                                leftSection={<Settings2 size={14} />}
-                            >
-                                Instellingen
-                            </Button>
-                            <ReisVisibilityToggle initialVisible={reisSettings.show} canToggle={canToggleVisibility} />
                         </Group>
-                    </Group>
-                </Group>
+                    }
+                />
 
                 <BeheerReisTableIsland
                     trip={activeTrip}

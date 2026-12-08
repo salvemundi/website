@@ -1,5 +1,5 @@
-import BackButton from '@/components/ui/BackButton';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import KroegentochtEventForm from '@/components/islands/beheer/kroegentocht/KroegentochtEventForm';
 import { getPubCrawlEvent } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
 import { notFound } from 'next/navigation';
@@ -21,19 +21,11 @@ export default async function EditKroegentochtPage({ params }: EditKroegentochtP
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/kroegentocht" />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                Event Bewerken
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                Beheer de gegevens van {event.name}
-                            </Text>
-                        </Stack>
-                    </Group>
-                </Group>
+                <PageHeader
+                    title="Event Bewerken"
+                    subtitle={`Beheer de gegevens van ${event.name}`}
+                    backHref="/beheer/kroegentocht"
+                />
 
                 <KroegentochtEventForm event={event} />
             </Stack>

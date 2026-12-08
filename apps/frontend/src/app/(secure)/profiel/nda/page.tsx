@@ -1,8 +1,8 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
 import { FileSignature } from 'lucide-react';
-import { Button, Card, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Button, Card, Container, Group, Stack, Text, ThemeIcon } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getMyNdas } from '@/server/actions/nda/member-nda.actions';
 
 export const metadata: Metadata = {
@@ -28,14 +28,9 @@ export default async function MyNdasPage() {
     const ndas = await getMyNdas();
 
     return (
-        <Container size="xl" py="xl">
-            <Stack gap="xl">
-                <Stack component="header" gap="md">
-                    <Group>
-                        <BackButton href="/profiel" label="Terug naar profiel" />
-                    </Group>
-                    <Title order={1}>Mijn NDA&apos;s</Title>
-                </Stack>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <PageHeader title="Mijn NDA's" backHref="/profiel" backLabel="Terug naar profiel" />
 
                 <Stack gap="md">
                     {ndas.length === 0 && (
