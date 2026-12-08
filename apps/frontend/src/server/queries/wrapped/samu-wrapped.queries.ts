@@ -126,8 +126,6 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
 
         db.select({
             name: schema.trips.name,
-            willingToDrive: schema.trip_signups.willing_to_drive,
-            extraLuggage: schema.trip_signups.extra_luggage,
             minutesToDeposit: sql<number | null>`(EXTRACT(EPOCH FROM (${schema.trip_signups.deposit_paid_at} AT TIME ZONE 'UTC' - ${schema.trip_signups.created_at})) / 60)::float8`
         })
             .from(schema.trip_signups)
