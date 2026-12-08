@@ -1,12 +1,29 @@
 'use client';
 
 import 'dayjs/locale/nl';
-import type { ReactNode } from 'react';
-import { MantineProvider } from '@mantine/core';
+import { useContext, type ReactNode } from 'react';
+import { MantineContext, MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { ClientErrorReporter } from '@/components/providers/ClientErrorReporter';
 import { salveMundiTheme, salveMundiCssResolver } from '@/lib/config/theme';
+
+export function EnsureMantineProvider({ children }: { children: ReactNode }) {
+    const context = useContext(MantineContext);
+    if (context) {
+        return <>{children}</>;
+    }
+
+    return (
+        <MantineProvider
+            theme={salveMundiTheme}
+            cssVariablesResolver={salveMundiCssResolver}
+            defaultColorScheme="dark"
+        >
+            {children}
+        </MantineProvider>
+    );
+}
 
 export function MantineAppProvider({ children }: { children: ReactNode }) {
     return (

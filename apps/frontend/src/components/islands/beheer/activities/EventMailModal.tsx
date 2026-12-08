@@ -89,10 +89,13 @@ export default function EventMailModal({ isOpen, onClose, eventId, eventName, si
         });
 
         if (res.success) {
-            setSuccessMessage(`E-mail succesvol verzonden naar ${recipients.length} deelnemers!`);
+            const count = res.queuedCount ?? recipients.length;
+            setSuccessMessage(
+                `E-mails voor ${count} deelnemer${count === 1 ? '' : 's'} zijn in de wachtrij gezet voor verzending.`
+            );
             setSubject('');
             setMessage('');
-            setTimeout(() => onClose(), 1200);
+            setTimeout(() => onClose(), 1800);
         } else {
             setError(res.error || 'Er is een fout opgetreden.');
         }

@@ -74,17 +74,17 @@ export async function queueTripGroupingMails(
     let withoutRoomCount = 0;
     let withoutBusCount = 0;
 
-    for (const item of prepared) {
+    const mailItems = prepared.map((item) => {
         if (!item.data.room) withoutRoomCount++;
         if (item.data.isBusTrip && !item.data.bus) withoutBusCount++;
+        return {
+            to: item.email,
+            templateId: 'trip_grouping',
+            data: item.data as unknown as Record<string, unknown>,
+        };
+    });
 
-        await MailWorkerService.queueMail(
-            redis,
-            item.email,
-            'trip_grouping',
-            item.data as unknown as Record<string, unknown>
-        );
-    }
+    await MailWorkerService.queueMails(redis, mailItems);
 
     return {
         tripName: (trip.name ?? '').trim() || `Reis #${trip.id}`,

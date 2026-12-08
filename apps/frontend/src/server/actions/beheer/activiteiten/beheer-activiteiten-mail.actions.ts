@@ -40,7 +40,7 @@ interface BulkEventEmailInput {
 const executeSendBulkEventEmail = withBeheerAction<
     BulkEventEmailInput,
     BulkEventEmailInput,
-    { success: boolean; error?: string }
+    { success: boolean; queuedCount?: number; error?: string }
 >({
     actionName: 'beheer-activiteiten-mail.sendBulkEventEmail',
     feature: 'activiteiten',
@@ -102,10 +102,14 @@ const executeSendBulkEventEmail = withBeheerAction<
             return { success: false, error: 'Bulk e-mail verzenden mislukt' };
         }
 
-        return { success: true };
+        const payload = (await response.json().catch(() => ({}))) as { queuedCount?: unknown };
+        const queuedCount = typeof payload.queuedCount === 'number' ? payload.queuedCount : data.recipients.length;
+        return { success: true, queuedCount };
     },
 });
 
-export async function sendBulkEventEmail(data: BulkEventEmailInput): Promise<{ success: boolean; error?: string }> {
+export async function sendBulkEventEmail(
+    data: BulkEventEmailInput
+): Promise<{ success: boolean; queuedCount?: number; error?: string }> {
     return executeSendBulkEventEmail(data);
 }

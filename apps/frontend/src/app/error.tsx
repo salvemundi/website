@@ -1,12 +1,18 @@
 'use client';
 
+import { EnsureMantineProvider } from '@/components/providers/MantineAppProvider';
 import GlobalError from '@/components/ui/layout/GlobalError';
 
 export default function ErrorBoundary({
     error,
-    reset }: {
+    reset,
+}: {
     error: Error & { digest?: string };
     reset: () => void;
 }) {
-    return <GlobalError error={error} reset={reset} />;
+    return (
+        <EnsureMantineProvider>
+            <GlobalError error={error} reset={reset} />
+        </EnsureMantineProvider>
+    );
 }
