@@ -19,6 +19,7 @@ import {
 import {
     BULK_MIGRATION_MIN_CLUSTER,
     BULK_MIGRATION_WINDOW_SECONDS,
+    collectWrappedAttendanceDates,
     computeLongestSignupRun,
     computeMembershipDays,
     computeTopPercent,
@@ -51,6 +52,7 @@ export interface WrappedYearAggregate {
     year: number;
     cohortUserIds: string[];
     yearEvents: WrappedYearEvent[];
+    introPlanningDates: string[];
     bulkMigratedEventIds: number[];
     samu: SamuWrappedStats['samu'];
     /** Positieve scores (score > 0) uitsluitend voor leden uit het targetYear-cohort */
@@ -216,6 +218,7 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
     const [
         cohortRows,
         rawYearEvents,
+        introPlanningRows,
         samuSignups,
         samuStickers,
         samuTrips,
@@ -243,6 +246,15 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
                 lte(schema.events.event_date, win.effectiveEndDate)
             ))
             .orderBy(asc(schema.events.event_date), asc(schema.events.event_time), asc(schema.events.id)),
+
+        db.selectDistinct({ date: schema.intro_planning.date })
+            .from(schema.intro_planning)
+            .where(and(
+                sql`COALESCE(${schema.intro_planning.status}, 'published') = 'published'`,
+                gte(schema.intro_planning.date, win.startDate),
+                lte(schema.intro_planning.date, win.effectiveEndDate)
+            ))
+            .orderBy(asc(schema.intro_planning.date)),
 
         db.execute<{ signups: number; participants: number }>(sql`
             WITH ${cohortCte},
@@ -609,6 +621,7 @@ async function computeWrappedYearAggregate(year: number): Promise<WrappedYearAgg
         year,
         cohortUserIds: cohortRows.map((r) => r.id),
         yearEvents,
+        introPlanningDates: introPlanningRows.map((r) => r.date),
         bulkMigratedEventIds,
         samu: {
             events: yearEvents.length,
@@ -679,6 +692,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             eventId: schema.events.id,
             name: schema.events.name,
             date: schema.events.event_date,
+            endDate: schema.events.event_date_end,
             createdAt: schema.event_signups.created_at,
             signupHour: sql<number | null>`EXTRACT(HOUR FROM ${schema.event_signups.created_at} AT TIME ZONE 'Europe/Amsterdam')::int`,
             minutesAfterPublish: sql<number | null>`CASE WHEN ${schema.events.publish_date} IS NULL THEN NULL ELSE (EXTRACT(EPOCH FROM (${schema.event_signups.created_at} - (${schema.events.publish_date} AT TIME ZONE 'UTC'))) / 60)::float8 END`,
@@ -708,6 +722,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             eventId: schema.camera_requests.event_id,
             name: schema.events.name,
             date: schema.events.event_date,
+            endDate: schema.events.event_date_end,
             committee: schema.committees.name,
             committeeVisible: schema.committees.is_visible,
             committeeAzureGroupId: schema.committees.azure_group_id,
@@ -727,7 +742,8 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
 
         db.select({
             eventId: schema.pub_crawl_signups.pub_crawl_event_id,
-            tickets: schema.pub_crawl_signups.amount_tickets
+            tickets: schema.pub_crawl_signups.amount_tickets,
+            date: sql<string | null>`COALESCE((${schema.pub_crawl_events.date} AT TIME ZONE 'Europe/Amsterdam')::date::text, (${schema.pub_crawl_signups.created_at} AT TIME ZONE 'Europe/Amsterdam')::date::text)`
         })
             .from(schema.pub_crawl_signups)
             .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
@@ -766,6 +782,8 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
         db.select({
             tripId: schema.trips.id,
             name: schema.trips.name,
+            startDate: schema.trips.start_date,
+            endDate: schema.trips.end_date,
             minutesToDeposit: sql<number | null>`CASE WHEN ${schema.trip_signups.deposit_paid_at} IS NULL THEN NULL ELSE (EXTRACT(EPOCH FROM ((${schema.trip_signups.deposit_paid_at} AT TIME ZONE 'UTC') - ${schema.trip_signups.created_at})) / 60)::float8 END`
         })
             .from(schema.trip_signups)
@@ -921,6 +939,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
                 eventId: r.eventId,
                 name: r.name,
                 date: r.date,
+                endDate: r.endDate,
                 signupHour: timeReliable ? r.signupHour : null,
                 minutesAfterPublish: timeReliable ? r.minutesAfterPublish : null,
                 minutesBeforeDeadline: timeReliable ? r.minutesBeforeDeadline : null,
@@ -935,6 +954,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             eventId: r.eventId,
             name: r.name,
             date: r.date,
+            endDate: r.endDate,
             committee: r.committee && isWrappedCommittee({
                 is_visible: r.committeeVisible,
                 azure_group_id: r.committeeAzureGroupId
@@ -1042,6 +1062,14 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
     });
     const topPercent = computeTopPercent(myScore, Object.values(aggregate.cohortScores));
 
+    const attendanceDates = collectWrappedAttendanceDates({
+        events: sortedEvents.map((e) => ({ startDate: e.date, endDate: e.endDate })),
+        trips: tripRows.map((t) => ({ startDate: t.startDate, endDate: t.endDate })),
+        pubCrawlDates: pubCrawlRows.map((p) => p.date),
+        introDates: introParticipated ? aggregate.introPlanningDates : [],
+        window: win
+    });
+
     const stats: Omit<SamuWrappedStats, 'badges'> = {
         year,
         firstName: userRows[0]?.firstName?.trim() || user.firstName,
@@ -1054,7 +1082,7 @@ async function computeSamuWrappedStatsForUser(user: WrappedUserInput, year: numb
             favoriteWeekday: topOf(weekdayNames),
             longestSignupRun,
             fastestSignup,
-            dates: [...new Set(sortedEvents.map((e) => e.date.slice(0, 10)))]
+            dates: attendanceDates
         },
         samu: aggregate.samu,
         pubCrawls: {

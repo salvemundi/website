@@ -279,6 +279,7 @@ export interface ActivityAttendanceRow {
     eventId: number;
     name: string;
     date: string;
+    endDate?: string | null;
     signupHour: number | null;
     minutesAfterPublish: number | null;
     minutesBeforeDeadline: number | null;
@@ -290,6 +291,7 @@ export interface PhotographerAssignmentRow {
     eventId: number | null;
     name: string;
     date: string;
+    endDate?: string | null;
     committee: string | null;
     status: string;
     assignedPhotographerUserId: string | null;
@@ -331,6 +333,7 @@ export function mergeActivityAttendance(
                 eventId: assignment.eventId,
                 name: assignment.name,
                 date: assignment.date,
+                endDate: assignment.endDate ?? null,
                 signupHour: null,
                 minutesAfterPublish: null,
                 minutesBeforeDeadline: null,
@@ -342,6 +345,64 @@ export function mergeActivityAttendance(
 
     const events = [...byEventId.values()].sort((a, b) => a.date.localeCompare(b.date));
     return { events, photographerCount: approvedPhotographerEventIds.size };
+}
+
+export interface WrappedDateRangeInput {
+    startDate: string | null | undefined;
+    endDate?: string | null | undefined;
+}
+
+export interface WrappedAttendanceDateSources {
+    events: readonly WrappedDateRangeInput[];
+    trips: readonly WrappedDateRangeInput[];
+    pubCrawlDates: readonly (string | null | undefined)[];
+    introDates: readonly (string | null | undefined)[];
+    window: Pick<WrappedYearWindow, 'startDate' | 'effectiveEndDate'>;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}/;
+
+function normalizeIsoDate(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const trimmed = value.trim();
+    if (!ISO_DATE_RE.test(trimmed)) return null;
+    return trimmed.slice(0, 10);
+}
+
+/**
+ * Verzamelt alle unieke fysieke Samu-aanwezigheidsdagen (YYYY-MM-DD, oplopend) binnen het jaarvenster:
+ * activiteiten (incl. meerdaagse events zoals kampen), reizen, kroegentochten en Intro.
+ * Valt bij ontbrekende of omgekeerde einddatums (endDate < startDate) terug op alleen startDate
+ * en kapt elke dag af op [window.startDate, window.effectiveEndDate] (<= vandaag).
+ */
+export function collectWrappedAttendanceDates(input: WrappedAttendanceDateSources): string[] {
+    const minDay = toDayNumber(input.window.startDate);
+    const maxDay = toDayNumber(input.window.effectiveEndDate);
+    if (maxDay < minDay) return [];
+
+    const days = new Set<number>();
+
+    const addRange = (startRaw: string | null | undefined, endRaw?: string | null | undefined): void => {
+        const startIso = normalizeIsoDate(startRaw);
+        if (!startIso) return;
+        const startDay = toDayNumber(startIso);
+        const endIso = normalizeIsoDate(endRaw);
+        const parsedEndDay = endIso ? toDayNumber(endIso) : startDay;
+        const endDay = parsedEndDay >= startDay ? parsedEndDay : startDay;
+
+        const from = Math.max(startDay, minDay);
+        const to = Math.min(endDay, maxDay);
+        for (let d = from; d <= to; d += 1) {
+            days.add(d);
+        }
+    };
+
+    for (const ev of input.events) addRange(ev.startDate, ev.endDate);
+    for (const trip of input.trips) addRange(trip.startDate, trip.endDate);
+    for (const date of input.pubCrawlDates) addRange(date);
+    for (const date of input.introDates) addRange(date);
+
+    return [...days].sort((a, b) => a - b).map(fromDayNumber);
 }
 
 // ── Lidmaatschapsdagen ─────────────────────────────────────────────────────────

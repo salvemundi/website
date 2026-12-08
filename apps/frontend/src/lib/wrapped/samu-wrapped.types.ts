@@ -39,7 +39,7 @@ export interface SamuWrappedStats {
         longestSignupRun: { count: number; events: string[] };
         /** Snelste aanmelding na publicatie (in seconden) */
         fastestSignup: { name: string; seconds: number } | null;
-        /** Unieke datums (YYYY-MM-DD) waarop je bij een activiteit was, voor de jaar-heatmap */
+        /** Unieke fysieke aanwezigheidsdatums (YYYY-MM-DD) voor de jaar-heatmap: activiteiten (incl. meerdaags), reizen, kroegentochten en Intro */
         dates: string[];
     };
 

@@ -9,11 +9,11 @@ const REDIS_OP_TIMEOUT_MS = 500;
 const inFlightComputations = new Map<string, Promise<unknown>>();
 
 export function getWrappedAggregateCacheKey(year: number): string {
-    return `wrapped:v2:agg:${year}`;
+    return `wrapped:v3:agg:${year}`;
 }
 
 export function getWrappedUserCacheKey(year: number, userId: string): string {
-    return `wrapped:v2:${year}:${userId}`;
+    return `wrapped:v3:${year}:${userId}`;
 }
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
