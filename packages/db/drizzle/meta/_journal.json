@@ -43,6 +43,13 @@
       "when": 1796555784876,
       "tag": "0007_tidy_maria_hill",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796734404153,
+      "tag": "0008_wrapped_indexes",
+      "breakpoints": true
     }
   ]
 }
