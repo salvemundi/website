@@ -319,7 +319,7 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
                     <Kicker>Jouw {s.year} in één oogopslag</Kicker>
                     <YearHeatmap year={s.year} dates={a.dates} />
                     <Body at={500}>
-                        Op <Strong>{a.dates.length}</Strong> verschillende dagen stond er een activiteit op jouw agenda.
+                        Op <Strong>{a.dates.length}</Strong> verschillende dagen stond Salve Mundi op jouw agenda.
                     </Body>
                 </>
             )
@@ -661,11 +661,11 @@ export function formatDuration(seconds: number): string {
 
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
-/** Kalender met per maand een rij en per dag een vakje; dagen met een activiteit lichten op. */
+/** Kalender met per maand een rij en per dag een vakje; fysieke Samu-dagen lichten op. */
 function YearHeatmap({ year, dates }: { year: number; dates: string[] }) {
     const active = new Set(dates);
     return (
-        <Box mod={{ 'wrapped-heat': true }} role="img" aria-label={`Kalender van ${year} met ${dates.length} dagen met een activiteit`}>
+        <Box mod={{ 'wrapped-heat': true }} role="img" aria-label={`Kalender van ${year} met ${dates.length} Samu-dagen`}>
             {MONTH_LETTERS.map((letter, m) => {
                 const daysInMonth = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
                 return (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+    buildWrappedSlides,
     formatDuration,
     formatWrappedDate,
     getMembershipKicker,
@@ -7,6 +8,7 @@ import {
     quizOptions,
     WRAPPED_DISCLAIMERS
 } from '../apps/frontend/src/components/islands/account/wrapped/wrapped-slides';
+import { type SamuWrappedStats } from '../apps/frontend/src/lib/wrapped/samu-wrapped.types';
 
 describe('Samu Wrapped slide helpers', () => {
     it('formats durations with proper Dutch singular/plural and never "1 seconden"', () => {
@@ -47,5 +49,52 @@ describe('Samu Wrapped slide helpers', () => {
         expect(WRAPPED_DISCLAIMERS.olderThanLogging).toContain('Ouder dan onze database');
         expect(getMembershipKicker(true)).toBe('Al minstens');
         expect(getMembershipKicker(false)).toBe('Je bent al');
+    });
+
+    it('includes heatmap slide when attendance dates span multi-day trips/intro even with 0 single activities', () => {
+        const stats: SamuWrappedStats = {
+            year: 2026,
+            firstName: 'Roan',
+            activities: {
+                total: 0,
+                checkedIn: 0,
+                photographerCount: 0,
+                topCommittee: null,
+                busiestMonth: null,
+                favoriteWeekday: null,
+                longestSignupRun: { count: 0, events: [] },
+                fastestSignup: null,
+                dates: ['2026-08-24', '2026-08-25', '2026-08-26', '2026-10-17', '2026-10-18']
+            },
+            samu: {
+                events: 20,
+                signups: 100,
+                participants: 50,
+                stickers: 10,
+                trips: 2,
+                borrelbarClaims: 5,
+                introParticipants: 40
+            },
+            pubCrawls: { total: 0, tickets: 0 },
+            stickers: { total: 0, allTime: 0, cities: 0, countries: 0, farthest: null },
+            trips: ['Hamburg'],
+            merch: { items: 0 },
+            borrelbar: { claimed: false },
+            intro: { participated: true, isLeader: true, groupName: 'Groepje 5' },
+            committees: { names: [], leaderOf: 0 },
+            membership: { memberSince: '2024-09-01', daysMember: 800, hadBreak: false, olderThanLogging: false },
+            totalSpent: 0,
+            topPercent: 15,
+            badges: {
+                featured: { id: 'persona', emoji: '🌱', title: 'De Rustige Kracht', description: 'Test' },
+                isFallback: true,
+                others: []
+            }
+        };
+
+        const slides = buildWrappedSlides(stats);
+        const heatmapSlide = slides.find((slide) => slide.id === 'heatmap');
+        expect(heatmapSlide).toBeDefined();
+        expect(heatmapSlide?.section).toBe('Jouw jaar');
     });
 });

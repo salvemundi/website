@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+    collectWrappedAttendanceDates,
     computeLongestSignupRun,
     computeMembershipDays,
     computeTopPercent,
@@ -384,6 +385,78 @@ describe('Samu Wrapped math helpers', () => {
             expect(isSignupTimeReliable(new Date('2026-09-15T18:30:00Z'))).toBe(true);
             expect(isSignupTimeReliable(null)).toBe(false);
             expect(isSignupTimeReliable('not-a-date')).toBe(false);
+        });
+    });
+
+    describe('collectWrappedAttendanceDates', () => {
+        it('expands multi-day events and trips, adds pub crawls and intro dates, deduplicates overlaps, and caps at effectiveEndDate', () => {
+            const dates = collectWrappedAttendanceDates({
+                events: [
+                    // Meerdaags kamp
+                    { startDate: '2026-11-13', endDate: '2026-11-15' },
+                    // Omgekeerde einddatum (verzet event) -> valt veilig terug op startDate
+                    { startDate: '2026-07-02', endDate: '2026-06-23' },
+                    // Event dat over vandaag (2026-12-08) heen loopt -> 2026-12-09 wordt afgekapt
+                    { startDate: '2026-12-08', endDate: '2026-12-09' },
+                    // Overlappende datum met Intro
+                    { startDate: '2026-08-28', endDate: '2026-08-28' }
+                ],
+                trips: [
+                    { startDate: '2026-10-17', endDate: '2026-10-21' }
+                ],
+                pubCrawlDates: ['2026-07-13', '2026-11-19'],
+                introDates: ['2026-08-24', '2026-08-25', '2026-08-26', '2026-08-27', '2026-08-28'],
+                window: { startDate: '2026-01-01', effectiveEndDate: '2026-12-08' }
+            });
+
+            expect(dates).toEqual([
+                '2026-07-02',
+                '2026-07-13',
+                '2026-08-24',
+                '2026-08-25',
+                '2026-08-26',
+                '2026-08-27',
+                '2026-08-28',
+                '2026-10-17',
+                '2026-10-18',
+                '2026-10-19',
+                '2026-10-20',
+                '2026-10-21',
+                '2026-11-13',
+                '2026-11-14',
+                '2026-11-15',
+                '2026-11-19',
+                '2026-12-08'
+            ]);
+            // Geen duplicaat voor 2026-08-28, geen 2026-12-09 (toekomst), geen juni-dagen door omgekeerde einddatum
+            expect(dates).not.toContain('2026-06-23');
+            expect(dates).not.toContain('2026-12-09');
+        });
+
+        it('preserves endDate on photographer-only multi-day events via mergeActivityAttendance', () => {
+            const { events } = mergeActivityAttendance(
+                'user-1',
+                [],
+                [
+                    {
+                        eventId: 1097,
+                        name: 'Piraten kamp',
+                        date: '2026-06-12',
+                        endDate: '2026-06-14',
+                        committee: 'Kampcommissie',
+                        status: 'approved',
+                        assignedPhotographerUserId: 'user-1'
+                    }
+                ]
+            );
+            const dates = collectWrappedAttendanceDates({
+                events: events.map((e) => ({ startDate: e.date, endDate: e.endDate })),
+                trips: [],
+                pubCrawlDates: [],
+                introDates: [],
+                window: { startDate: '2026-01-01', effectiveEndDate: '2026-12-08' }
+            });
+            expect(dates).toEqual(['2026-06-12', '2026-06-13', '2026-06-14']);
         });
     });
 });
