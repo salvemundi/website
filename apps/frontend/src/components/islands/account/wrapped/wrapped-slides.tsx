@@ -720,7 +720,7 @@ export function WrappedShareCard({ stats: s }: { stats: SamuWrappedStats }) {
             </Text>
             <Text inherit mod={{ 'wrapped-card-persona': true }}>{s.badges.featured.emoji} {s.badges.featured.title}</Text>
             <Box mod={{ 'wrapped-rows': true }}>
-                {rows.slice(0, 5).map((r) => (
+                {rows.slice(0, 6).map((r) => (
                     <Box key={r.label} mod={{ 'wrapped-row': r.text ? 'stacked' : true }}>
                         <Text span inherit mod={{ 'wrapped-row-label': true }}>{r.label}</Text>
                         <Text
