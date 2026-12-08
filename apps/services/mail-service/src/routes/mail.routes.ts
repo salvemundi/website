@@ -60,24 +60,24 @@ export default async function mailRoutes(fastify: FastifyInstance) {
         const { to, subject, template, data } = validation.data;
 
         try {
-            for (const recipient of to) {
-                const firstName = recipient.name.split(' ')[0] || 'reiziger';
-                const mailData = {
+            const items = to.map((recipient) => ({
+                to: recipient.email,
+                templateId: template,
+                data: {
                     ...(data || {}),
-                    firstName,
+                    firstName: recipient.name.split(' ')[0] || 'reiziger',
                     name: recipient.name,
-                    subject
-                };
+                    subject,
+                },
+            }));
 
-                await MailWorkerService.queueMail(
-                    fastify.redis,
-                    recipient.email,
-                    template,
-                    mailData
-                );
-            }
+            const queuedCount = await MailWorkerService.queueMails(fastify.redis, items);
 
-            return { success: true, message: `Queued ${to.length} emails for delivery` };
+            return reply.status(202).send({
+                success: true,
+                queuedCount,
+                message: `Queued ${queuedCount} emails for delivery`,
+            });
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
             fastify.log.error(err, '[MAIL] Failed to queue bulk emails');
@@ -107,13 +107,13 @@ export default async function mailRoutes(fastify: FastifyInstance) {
                 return reply.status(404).send({ error: 'Reis niet gevonden.' });
             }
 
-            return {
+            return reply.status(202).send({
                 success: true,
                 tripName: result.tripName,
                 queuedCount: result.queuedCount,
                 withoutRoomCount: result.withoutRoomCount,
                 withoutBusCount: result.withoutBusCount,
-            };
+            });
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
             fastify.log.error(err, '[MAIL] Failed to queue trip grouping emails');

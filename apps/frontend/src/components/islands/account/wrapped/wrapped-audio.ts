@@ -142,6 +142,23 @@ function readMuted(): boolean {
     }
 }
 
+export function clampAudioVolume(value: number): number {
+    if (!Number.isFinite(value)) return 0;
+    return Math.min(1, Math.max(0, value));
+}
+
+export function computeFadeVolume(
+    start: number,
+    target: number,
+    elapsedMs: number,
+    durationMs = MUSIC_FADE_MS
+): number {
+    const safeStart = clampAudioVolume(start);
+    const safeTarget = clampAudioVolume(target);
+    const p = durationMs <= 0 ? 1 : Math.min(1, Math.max(0, elapsedMs / durationMs));
+    return clampAudioVolume(safeStart + (safeTarget - safeStart) * p);
+}
+
 /**
  * Achtergrondmuziek + geluidseffecten voor Samu Wrapped.
  * Browsers staan geluid pas toe na een gebruikersactie: we proberen direct te starten
@@ -157,11 +174,13 @@ export function useWrappedAudio() {
         const audio = audioRef.current;
         if (!audio) return;
         if (fadeRef.current !== null) cancelAnimationFrame(fadeRef.current);
-        const start = audio.volume;
+        const start = clampAudioVolume(audio.volume);
+        const clampedTarget = clampAudioVolume(target);
         const began = performance.now();
         const step = (now: number) => {
-            const p = Math.min(1, (now - began) / MUSIC_FADE_MS);
-            audio.volume = start + (target - start) * p;
+            const elapsedMs = now - began;
+            const p = Math.min(1, Math.max(0, elapsedMs / MUSIC_FADE_MS));
+            audio.volume = computeFadeVolume(start, clampedTarget, elapsedMs, MUSIC_FADE_MS);
             fadeRef.current = p < 1 ? requestAnimationFrame(step) : null;
         };
         fadeRef.current = requestAnimationFrame(step);

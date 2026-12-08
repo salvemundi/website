@@ -14,7 +14,7 @@ export function ClientErrorReporter(): null {
             if (event instanceof ErrorEvent) {
                 const rawError: unknown = (event as { error?: unknown }).error;
                 const candidate: unknown = rawError ?? event.message;
-                const chunkError = isChunkLoadError(candidate, event.filename);
+                const chunkError = isChunkLoadError(candidate);
                 const autoReloaded = chunkError ? attemptChunkErrorRecovery() : false;
 
                 reportClientError({

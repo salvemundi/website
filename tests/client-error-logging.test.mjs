@@ -598,6 +598,56 @@ describe('Client Error Reporting & /api/client-errors', () => {
         assert.equal(crossRefererRes.status, 403);
     });
 
+    it('does not misclassify runtime errors from /_next/static/chunks/ as ChunkLoadError and ignores stackless Load failed', async () => {
+        const h = await createRouteHarness();
+
+        const runtimeRes = await h.POST(
+            h.makeRequest({
+                body: {
+                    source: 'window-error',
+                    name: 'IndexSizeError',
+                    message: "Uncaught IndexSizeError: Failed to set the 'volume' property on 'HTMLMediaElement': The volume provided (-0.0052875) is outside the range [0, 1].",
+                    filename: 'https://salvemundi.nl/_next/static/chunks/1s21bcsq0udni.js',
+                    lineno: 1,
+                    colno: 23609,
+                    pathname: '/profiel/wrapped',
+                    autoReloaded: false,
+                },
+            })
+        );
+        assert.equal(runtimeRes.status, 204);
+        assert.equal(h.insertedEvents.length, 1);
+        assert.equal(h.insertedEvents[0].action, 'frontend.client_error.runtime');
+
+        const stacklessLoadFailed = await h.POST(
+            h.makeRequest({
+                body: {
+                    source: 'error-boundary',
+                    name: 'TypeError',
+                    message: 'Load failed',
+                    pathname: '/',
+                },
+            })
+        );
+        assert.equal(stacklessLoadFailed.status, 204);
+        assert.equal(h.insertedEvents.length, 1);
+
+        const loadFailedWithStack = await h.POST(
+            h.makeRequest({
+                body: {
+                    source: 'error-boundary',
+                    name: 'TypeError',
+                    message: 'Load failed',
+                    stack: 'TypeError: Load failed\n    at https://salvemundi.nl/_next/static/chunks/app.js:1:42',
+                    pathname: '/',
+                },
+            })
+        );
+        assert.equal(loadFailedWithStack.status, 204);
+        assert.equal(h.insertedEvents.length, 2);
+        assert.equal(h.insertedEvents[1].action, 'frontend.client_error.boundary');
+    });
+
     it('resolves public origin via x-forwarded-host and x-forwarded-proto behind reverse proxy (0.0.0.0:3000)', async () => {
         const proxyHarness = await createRouteHarness({ telemetryEnabled: true });
         const proxyRes = await proxyHarness.POST(

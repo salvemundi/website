@@ -95,8 +95,9 @@ export default function ReisMailIsland({
                     message,
                 });
                 if (res.success) {
+                    const count = res.queuedCount ?? filteredRecipients.length;
                     showToast(
-                        `Email succesvol verzonden naar ${filteredRecipients.length} deelnemers!`,
+                        `E-mails voor ${count} deelnemer${count === 1 ? '' : 's'} zijn in de wachtrij gezet voor verzending.`,
                         'success'
                     );
                     setSubject('');

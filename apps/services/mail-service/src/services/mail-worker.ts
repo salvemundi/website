@@ -56,16 +56,33 @@ export class MailWorkerService {
         return metadata;
     }
 
-    static async queueMail(redis: Redis, to: string, templateId: string, data: Record<string, unknown>) {
-        const task: MailTask = {
-            to,
-            templateId,
-            data,
-            retries: 0,
-            maxRetries: 20
-        };
+    static async queueMails(
+        redis: Redis,
+        items: Array<{ to: string; templateId: string; data: Record<string, unknown> }>
+    ): Promise<number> {
+        if (items.length === 0) {
+            return 0;
+        }
 
-        await redis.zadd(this.QUEUE_KEY, Date.now(), JSON.stringify(task));
+        const score = Date.now();
+        const zaddArgs: (number | string)[] = [];
+        for (const item of items) {
+            const task: MailTask = {
+                to: item.to,
+                templateId: item.templateId,
+                data: item.data,
+                retries: 0,
+                maxRetries: 20,
+            };
+            zaddArgs.push(score, JSON.stringify(task));
+        }
+
+        await redis.zadd(this.QUEUE_KEY, ...zaddArgs);
+        return items.length;
+    }
+
+    static async queueMail(redis: Redis, to: string, templateId: string, data: Record<string, unknown>): Promise<void> {
+        await this.queueMails(redis, [{ to, templateId, data }]);
     }
 
     static async startWorker(redis: Redis): Promise<void> {
