@@ -305,6 +305,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
         })),
         stickers: stickerRows.map((s) => ({ lat: s.lat, lng: s.lng, hour: s.hour })),
         trips: tripRows,
+        currentCommittees: committeeRows.map((c) => c.name),
         memberSince: membership.memberSince,
         daysMember: membership.daysMember,
         distanceKm: (lat, lng) => haversineKm(HOME_LAT, HOME_LNG, lat, lng),
