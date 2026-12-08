@@ -699,7 +699,7 @@ export function WrappedShareCard({ stats: s }: { stats: SamuWrappedStats }) {
     }
     if (s.merch.items > 0) rows.push({ label: 'Webshop-items', value: s.merch.items });
     if (s.stickers.total > 0) rows.push({ label: 'Stickers', value: s.stickers.total });
-    if (s.trips.length > 0) rows.push({ label: 'Reizen', value: s.trips.length });
+    if (s.membership.daysMember !== null && s.membership.daysMember > 0) rows.push({ label: 'Dagen lid', value: s.membership.daysMember.toLocaleString('nl-NL') });
     if (s.committees.names.length > 0) rows.push({ label: 'Commissies', value: s.committees.names.length });
     if (s.topPercent !== null && s.topPercent <= 50) rows.push({ label: 'Ranking', value: `top ${s.topPercent}%` });
 
