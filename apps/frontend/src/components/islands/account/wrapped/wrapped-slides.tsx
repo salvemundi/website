@@ -467,7 +467,6 @@ export function buildWrappedSlides(s: SamuWrappedStats): WrappedSlide[] {
             { label: 'Aanmeldingen', value: s.samu.signups.toLocaleString('nl-NL') },
             { label: 'Deelnemers', value: s.samu.participants.toLocaleString('nl-NL') },
             { label: 'Stickers', value: s.samu.stickers.toLocaleString('nl-NL') },
-            { label: 'Kroegentocht-tickets', value: s.samu.pubCrawlTickets.toLocaleString('nl-NL') },
             { label: 'Reizen', value: s.samu.trips.toLocaleString('nl-NL') }
         ].filter((i) => i.value !== '0');
         slides.push({

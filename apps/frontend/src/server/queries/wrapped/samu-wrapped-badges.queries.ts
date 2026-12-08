@@ -1,8 +1,9 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 import { type WrappedBadge, type WrappedPersona } from '@/lib/wrapped/samu-wrapped.types';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { ACCOUNT_EMAILS, SIGNUP_TIMES_RELIABLE_FROM, accountEmailMatches, accountEmailsTable, accountIdOf } from './samu-wrapped-accounts';
 
 // ── Drempels ────────────────────────────────────────────────────────
 const MIN_FIRST_SIGNUPS = 2; // Snelle Jelle: minstens zo vaak als eerste
@@ -49,7 +50,6 @@ export interface BadgeUserTrip {
 
 export interface BadgeContext {
     userId: string;
-    email: string;
     year: number;
     start: string;
     end: string;
@@ -267,37 +267,40 @@ export async function getWrappedBadgesInternal(ctx: BadgeContext): Promise<{ fea
 }
 
 /**
- * Vergelijkt aanmeldgedrag met de rest van de vereniging.
+ * Vergelijkt aanmeldgedrag met de andere leden; aanmeldingen zonder account (gasten) tellen niet mee.
  * Geeft alleen het maximum en de eigen waarde terug — nooit gegevens van anderen.
  */
 async function getSignupRanking(ctx: BadgeContext) {
     const s = schema.event_signups;
     const e = schema.events;
+    const account = accountIdOf(s.directus_relations);
     const yearFilter = and(
         eq(s.payment_status, 'paid'),
-        sql`${s.participant_email} IS NOT NULL`,
+        isNotNull(account),
+        gte(s.created_at, SIGNUP_TIMES_RELIABLE_FROM),
         gte(e.event_date, ctx.start),
         lt(e.event_date, ctx.end)
     );
 
     // Wie meldde zich per activiteit als eerste aan?
     const firsts = db
-        .selectDistinctOn([s.event_id], { em: sql<string>`LOWER(${s.participant_email})`.as('em') })
+        .selectDistinctOn([s.event_id], { who: sql<string>`${account}`.as('who') })
         .from(s)
         .innerJoin(e, eq(e.id, s.event_id))
+        .leftJoin(accountEmailsTable, accountEmailMatches(s.participant_email))
         .where(yearFilter)
         .orderBy(s.event_id, asc(s.created_at))
         .as('firsts');
 
     const firstCounts = db
-        .select({ em: firsts.em, c: sql<number>`COUNT(*)`.as('c') })
+        .select({ who: firsts.who, c: sql<number>`COUNT(*)`.as('c') })
         .from(firsts)
-        .groupBy(firsts.em)
+        .groupBy(firsts.who)
         .as('first_counts');
 
     const firstRow = await db.select({
         max: sql<number>`COALESCE(MAX(${firstCounts.c}), 0)::int`,
-        mine: sql<number>`COALESCE(MAX(${firstCounts.c}) FILTER (WHERE ${firstCounts.em} = ${ctx.email}), 0)::int`
+        mine: sql<number>`COALESCE(MAX(${firstCounts.c}) FILTER (WHERE ${firstCounts.who} = ${ctx.userId}), 0)::int`
     }).from(firstCounts);
 
     return {
@@ -332,23 +335,23 @@ async function getYearEvents(ctx: BadgeContext): Promise<YearEvent[]> {
 /** Aantal betaalde aanmeldingen per persoon: alleen het maximum, hoeveel mensen dat haalden en de eigen waarde. */
 async function getSignupCountRanking(ctx: BadgeContext) {
     return rankRow(await db.execute<{ max: number; at_max: number; mine: number }>(sql`
-        -- Iedereen herkend aan zijn account (zoals de top-%-berekening); zonder account het e-mailadres.
+        -- Iedereen herkend aan zijn account (zoals de top-%-berekening); gasten zonder account tellen niet mee.
         WITH users AS (
-            SELECT id::text AS id, LOWER(email) AS email FROM directus_users WHERE email IS NOT NULL
+            ${ACCOUNT_EMAILS}
         ),
         counts AS (
-            SELECT COALESCE(s.directus_relations::text, u.id, LOWER(s.participant_email)) AS who, COUNT(DISTINCT s.event_id) AS c
+            SELECT COALESCE(s.directus_relations::text, u.id) AS who, COUNT(DISTINCT s.event_id) AS c
             FROM event_signups s
             JOIN events e ON e.id = s.event_id
             LEFT JOIN users u ON u.email = LOWER(s.participant_email)
             WHERE s.payment_status = 'paid'
               AND e.event_date >= ${ctx.start}::date AND e.event_date < ${ctx.end}::date
-              AND COALESCE(s.directus_relations::text, u.id, LOWER(s.participant_email)) IS NOT NULL
+              AND COALESCE(s.directus_relations::text, u.id) IS NOT NULL
             GROUP BY 1
         )
         SELECT COALESCE(MAX(c), 0)::int AS max,
                (COUNT(*) FILTER (WHERE c = (SELECT MAX(c) FROM counts)))::int AS at_max,
-               COALESCE(MAX(c) FILTER (WHERE who = ${ctx.userId} OR who = ${ctx.email}), 0)::int AS mine
+               COALESCE(MAX(c) FILTER (WHERE who = ${ctx.userId}), 0)::int AS mine
         FROM counts
     `));
 }

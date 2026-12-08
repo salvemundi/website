@@ -48,7 +48,6 @@ export interface SamuWrappedStats {
         signups: number;
         participants: number;
         stickers: number;
-        pubCrawlTickets: number;
         trips: number;
     };
 

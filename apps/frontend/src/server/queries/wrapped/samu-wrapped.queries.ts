@@ -1,7 +1,8 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { and, eq, gte, lt, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
 import { type SamuWrappedStats, type WrappedNamedCount, type WrappedPersona } from '@/lib/wrapped/samu-wrapped.types';
+import { ACCOUNT_EMAILS, SIGNUP_TIMES_RELIABLE_FROM, accountEmailMatches, accountEmailsTable, accountIdOf, getAccountEmailsInternal } from './samu-wrapped-accounts';
 import { getLongestSignupRunInternal, getWrappedBadgesInternal } from './samu-wrapped-badges.queries';
 
 export const SAMU_WRAPPED_FLAG = 'samu_wrapped';
@@ -62,16 +63,17 @@ interface WrappedUserInput {
 export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: number): Promise<SamuWrappedStats> {
     const start = `${year}-01-01`;
     const end = `${year + 1}-01-01`;
-    const email = user.email.toLowerCase();
+    const emails = await getAccountEmailsInternal(user.id, user.email);
 
     const [eventRows, pubCrawlRows, stickerRows, stickerAllTime, tripRows, merchRows, committeeRows, spentRows, userRows, membershipPayments, membershipHistory] = await Promise.all([
         db.select({
             eventId: schema.events.id,
             name: schema.events.name,
             date: schema.events.event_date,
-            signupHour: sql<number | null>`EXTRACT(HOUR FROM ${schema.event_signups.created_at} AT TIME ZONE 'Europe/Amsterdam')::int`,
-            minutesAfterPublish: sql<number | null>`(EXTRACT(EPOCH FROM (${schema.event_signups.created_at} - COALESCE(${schema.events.publish_date} AT TIME ZONE 'UTC', ${schema.events.created_at}))) / 60)::float8`,
-            minutesBeforeDeadline: sql<number | null>`(EXTRACT(EPOCH FROM (COALESCE(${schema.events.registration_deadline}, (${schema.events.event_date} + COALESCE(${schema.events.event_time}, '00:00'::time)) AT TIME ZONE 'Europe/Amsterdam') - ${schema.event_signups.created_at})) / 60)::float8`,
+            // Tijdstippen zijn NULL voor geïmporteerde aanmeldingen
+            signupHour: sql<number | null>`CASE WHEN ${schema.event_signups.created_at} >= ${SIGNUP_TIMES_RELIABLE_FROM} THEN EXTRACT(HOUR FROM ${schema.event_signups.created_at} AT TIME ZONE 'Europe/Amsterdam')::int END`,
+            minutesAfterPublish: sql<number | null>`CASE WHEN ${schema.event_signups.created_at} >= ${SIGNUP_TIMES_RELIABLE_FROM} THEN (EXTRACT(EPOCH FROM (${schema.event_signups.created_at} - COALESCE(${schema.events.publish_date} AT TIME ZONE 'UTC', ${schema.events.created_at}))) / 60)::float8 END`,
+            minutesBeforeDeadline: sql<number | null>`CASE WHEN ${schema.event_signups.created_at} >= ${SIGNUP_TIMES_RELIABLE_FROM} THEN (EXTRACT(EPOCH FROM (COALESCE(${schema.events.registration_deadline}, (${schema.events.event_date} + COALESCE(${schema.events.event_time}, '00:00'::time)) AT TIME ZONE 'Europe/Amsterdam') - ${schema.event_signups.created_at})) / 60)::float8 END`,
             location: schema.events.location,
             checkedIn: schema.event_signups.checked_in,
             committee: schema.committees.name
@@ -81,7 +83,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
             .leftJoin(schema.committees, eq(schema.events.committee_id, schema.committees.id))
             .where(and(
                 or(
-                    sql`LOWER(${schema.event_signups.participant_email}) = ${email}`,
+                    inArray(sql`LOWER(${schema.event_signups.participant_email})`, emails),
                     eq(schema.event_signups.directus_relations, user.id)
                 ),
                 eq(schema.event_signups.payment_status, 'paid'),
@@ -97,7 +99,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
             .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
             .where(and(
                 or(
-                    sql`LOWER(${schema.pub_crawl_signups.email}) = ${email}`,
+                    inArray(sql`LOWER(${schema.pub_crawl_signups.email})`, emails),
                     eq(schema.pub_crawl_signups.directus_relations, user.id)
                 ),
                 eq(schema.pub_crawl_signups.payment_status, 'paid'),
@@ -132,7 +134,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
             .innerJoin(schema.trips, eq(schema.trip_signups.trip_id, schema.trips.id))
             .where(and(
                 or(
-                    sql`LOWER(${schema.trip_signups.email}) = ${email}`,
+                    inArray(sql`LOWER(${schema.trip_signups.email})`, emails),
                     eq(schema.trip_signups.directus_relations, user.id)
                 ),
                 ne(schema.trip_signups.status, 'cancelled'),
@@ -147,7 +149,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
             .where(and(
                 or(
                     eq(schema.webshop_preorders.user_id, user.id),
-                    sql`LOWER(${schema.webshop_preorders.email}) = ${email}`
+                    inArray(sql`LOWER(${schema.webshop_preorders.email})`, emails)
                 ),
                 eq(schema.webshop_preorders.deposit_paid, true),
                 gte(schema.webshop_preorders.created_at, start),
@@ -168,7 +170,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
             .where(and(
                 or(
                     eq(schema.transactions.user_id, user.id),
-                    sql`LOWER(${schema.transactions.email}) = ${email}`
+                    inArray(sql`LOWER(${schema.transactions.email})`, emails)
                 ),
                 eq(schema.transactions.payment_status, 'paid'),
                 gte(schema.transactions.created_at, start),
@@ -190,7 +192,7 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
             .where(and(
                 or(
                     eq(schema.transactions.user_id, user.id),
-                    sql`LOWER(${schema.transactions.email}) = ${email}`
+                    inArray(sql`LOWER(${schema.transactions.email})`, emails)
                 ),
                 eq(schema.transactions.product_type, 'membership'),
                 eq(schema.transactions.payment_status, 'paid')
@@ -293,7 +295,6 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
     const persona = pickPersona(stats);
     const badges = await getWrappedBadgesInternal({
         userId: user.id,
-        email,
         year,
         start,
         end,
@@ -318,30 +319,27 @@ export async function getSamuWrappedStatsInternal(user: WrappedUserInput, year: 
     return { ...stats, persona, badges };
 }
 
-/** Totalen van de hele vereniging voor het jaar. Alleen aantallen, geen persoonsgegevens. */
+/**
+ * Totalen van de hele vereniging voor het jaar. Alleen aantallen, geen persoonsgegevens.
+ * Wrapped is voor leden: aanmeldingen zonder account (gasten) tellen niet mee.
+ */
 async function getSamuTotalsInternal(start: string, end: string): Promise<SamuWrappedStats['samu']> {
-    const [events, signups, stickers, pubCrawls, trips] = await Promise.all([
+    const signupAccount = accountIdOf(schema.event_signups.directus_relations);
+    const [events, signups, stickers, trips] = await Promise.all([
         db.select({ c: sql<number>`COUNT(*)::int` })
             .from(schema.events)
             .where(and(eq(schema.events.status, 'published'), gte(schema.events.event_date, start), lt(schema.events.event_date, end))),
         db.select({
             c: sql<number>`COUNT(*)::int`,
-            people: sql<number>`COUNT(DISTINCT LOWER(${schema.event_signups.participant_email}))::int`
+            people: sql<number>`COUNT(DISTINCT ${signupAccount})::int`
         })
             .from(schema.event_signups)
             .innerJoin(schema.events, eq(schema.events.id, schema.event_signups.event_id))
-            .where(and(eq(schema.event_signups.payment_status, 'paid'), gte(schema.events.event_date, start), lt(schema.events.event_date, end))),
+            .leftJoin(accountEmailsTable, accountEmailMatches(schema.event_signups.participant_email))
+            .where(and(eq(schema.event_signups.payment_status, 'paid'), isNotNull(signupAccount), gte(schema.events.event_date, start), lt(schema.events.event_date, end))),
         db.select({ c: sql<number>`COUNT(*)::int` })
             .from(schema.Stickers)
             .where(and(gte(schema.Stickers.date_created, start), lt(schema.Stickers.date_created, end))),
-        db.select({ c: sql<number>`COALESCE(SUM(COALESCE(${schema.pub_crawl_signups.amount_tickets}, 1)), 0)::int` })
-            .from(schema.pub_crawl_signups)
-            .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
-            .where(and(
-                eq(schema.pub_crawl_signups.payment_status, 'paid'),
-                sql`COALESCE(${schema.pub_crawl_events.date}, ${schema.pub_crawl_signups.created_at}) >= ${start}::date`,
-                sql`COALESCE(${schema.pub_crawl_events.date}, ${schema.pub_crawl_signups.created_at}) < ${end}::date`
-            )),
         db.select({ c: sql<number>`COUNT(*)::int` })
             .from(schema.trips)
             .where(and(gte(schema.trips.start_date, start), lt(schema.trips.start_date, end)))
@@ -351,7 +349,6 @@ async function getSamuTotalsInternal(start: string, end: string): Promise<SamuWr
         signups: signups[0]?.c ?? 0,
         participants: signups[0]?.people ?? 0,
         stickers: stickers[0]?.c ?? 0,
-        pubCrawlTickets: pubCrawls[0]?.c ?? 0,
         trips: trips[0]?.c ?? 0
     };
 }
@@ -374,18 +371,18 @@ export const WRAPPED_SCORE_WEIGHTS = {
 /**
  * Berekent bij welk top-percentage de gebruiker hoort op basis van ALLE stats van het jaar:
  * activiteiten, kroegentochten, reizen, stickers, webshop-items en commissies.
- * Iedereen wordt herkend aan zijn account (directus_users.id); aanmeldingen zonder account
- * vallen terug op het e-mailadres. Geeft geen gegevens van anderen terug.
+ * Iedereen wordt herkend aan zijn account (directus_users.id), direct gekoppeld of via het e-mailadres;
+ * aanmeldingen zonder account (gasten) tellen niet mee. Geeft geen gegevens van anderen terug.
  */
 async function getOverallTopPercent(userId: string, start: string, end: string): Promise<number | null> {
     const w = WRAPPED_SCORE_WEIGHTS;
     const rows = await db.execute<{ total: number; at_least: number; mine: number }>(sql`
         WITH users AS (
-            SELECT id::text AS id, LOWER(email) AS email FROM directus_users WHERE email IS NOT NULL
+            ${ACCOUNT_EMAILS}
         ),
         points AS (
             -- Activiteiten
-            SELECT COALESCE(s.directus_relations::text, u.id, LOWER(s.participant_email)) AS k, ${w.activity}::float8 AS p
+            SELECT COALESCE(s.directus_relations::text, u.id) AS k, ${w.activity}::float8 AS p
             FROM event_signups s
             JOIN events e ON e.id = s.event_id
             LEFT JOIN users u ON u.email = LOWER(s.participant_email)
@@ -393,7 +390,7 @@ async function getOverallTopPercent(userId: string, start: string, end: string):
 
             UNION ALL
             -- Kroegentochten
-            SELECT COALESCE(ps.directus_relations::text, u.id, LOWER(ps.email)), ${w.pubCrawl}::float8
+            SELECT COALESCE(ps.directus_relations::text, u.id), ${w.pubCrawl}::float8
             FROM pub_crawl_signups ps
             JOIN pub_crawl_events pe ON pe.id = ps.pub_crawl_event_id
             LEFT JOIN users u ON u.email = LOWER(ps.email)
@@ -402,7 +399,7 @@ async function getOverallTopPercent(userId: string, start: string, end: string):
 
             UNION ALL
             -- Reizen
-            SELECT COALESCE(ts.directus_relations::text, u.id, LOWER(ts.email)), ${w.trip}::float8
+            SELECT COALESCE(ts.directus_relations::text, u.id), ${w.trip}::float8
             FROM trip_signups ts
             JOIN trips t ON t.id = ts.trip_id
             LEFT JOIN users u ON u.email = LOWER(ts.email)
@@ -416,7 +413,7 @@ async function getOverallTopPercent(userId: string, start: string, end: string):
 
             UNION ALL
             -- Webshop-items (aanbetaling binnen)
-            SELECT COALESCE(wp.user_id::text, u.id, LOWER(wp.email)), ${w.merchItem}::float8 * wl.quantity
+            SELECT COALESCE(wp.user_id::text, u.id), ${w.merchItem}::float8 * wl.quantity
             FROM webshop_preorders wp
             JOIN webshop_preorder_lines wl ON wl.preorder_id = wp.id
             LEFT JOIN users u ON u.email = LOWER(wp.email)
