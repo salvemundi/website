@@ -1016,6 +1016,11 @@ a:hover .mantine-Card-root .mantine-ThemeIcon-root,
 [data-wrapped-row="stacked"] [data-wrapped-row-value] { align-self: stretch; text-align: left; }
 [data-wrapped-card-foot] { display: flex; justify-content: space-between; margin-top: clamp(0.4rem, 1.4dvh, 0.9rem); font-size: 0.75rem; font-weight: 300; }
 
+/* Middelhoge schermen: met zes regels op de deelkaart de regels iets compacter, zodat alles zonder scrollen past */
+@media (max-height: 760px) {
+  [data-wrapped-row] { padding: clamp(0.2rem, 0.6dvh, 0.4rem) 0; }
+}
+
 /* Heel lage schermen (bijv. iPhone SE met browserbalken): kop compacter, minder regels */
 @media (max-height: 600px) {
   [data-wrapped-top] { padding-top: max(0.5rem, env(safe-area-inset-top)); }
