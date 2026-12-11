@@ -82,8 +82,9 @@ export async function buildApp({ config, verifier, sourceFor, filesFor, docsFor,
             }
         },
         handler: async (req, reply) => {
+            const isDisconnected = () => reply.raw.destroyed || req.raw.socket.destroyed;
             // Client al weg (bv. geannuleerd tijdens de tokencontrole): niets meer doen.
-            if (reply.raw.destroyed || req.raw.socket.destroyed) return reply.hijack();
+            if (isDisconnected()) return reply.hijack();
             const user = (req as unknown as { user: UserContext }).user;
             const mine = userSlots.get(user.key) ?? new Slots(config.MCP_MAX_CONCURRENT_PER_USER, 20);
             userSlots.set(user.key, mine);
@@ -106,10 +107,8 @@ export async function buildApp({ config, verifier, sourceFor, filesFor, docsFor,
                 slots.release();
                 releaseUser();
             };
-            // Tijdens het wachten afgebroken: plek direct teruggeven. (De waarde kan tijdens de awaits hierboven veranderen;
-            // TypeScript vernauwt hem ten onrechte op basis van de eerste controle.)
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-            if (reply.raw.destroyed || req.raw.socket.destroyed) {
+            // Tijdens het wachten afgebroken: plek direct teruggeven.
+            if (isDisconnected()) {
                 release();
                 return reply.hijack();
             }

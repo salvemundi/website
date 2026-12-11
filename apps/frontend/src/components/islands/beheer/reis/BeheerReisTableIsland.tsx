@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Stack } from '@mantine/core';
-import type { Trip, TripActivity, TripSignup, TripSignupActivity } from '@salvemundi/validations';
+import type { Trip, TripActivity, TripGroup, TripSignup, TripSignupActivity } from '@salvemundi/validations';
 import ReisFilters from '@/components/beheer/reis/ReisFilters';
 import ReisTable from '@/components/beheer/reis/ReisTable';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
@@ -17,6 +17,7 @@ interface BeheerReisTableIslandProps {
     initialSignups: TripSignup[];
     initialSignupActivities: Record<number, TripSignupActivity[]>;
     allTripActivities: TripActivity[];
+    tripGroups: TripGroup[];
     trip: Trip;
 }
 
@@ -24,6 +25,7 @@ export default function BeheerReisTableIsland({
     initialSignups = [],
     initialSignupActivities = {},
     allTripActivities = [],
+    tripGroups = [],
     trip,
 }: BeheerReisTableIslandProps) {
     const { showToast } = useBeheerToast();
@@ -118,7 +120,7 @@ export default function BeheerReisTableIsland({
     const downloadCSVExport = () => {
         if (filteredSignups.length === 0) return;
         try {
-            const csvData = generateReisCSVData(filteredSignups, initialSignupActivities, trip);
+            const csvData = generateReisCSVData(filteredSignups, initialSignupActivities, trip, tripGroups);
             const date = new Date().toISOString().split('T')[0];
             downloadCSV(csvData, `reis-aanmeldingen-${trip.name || 'export'}-${date}.csv`);
             showToast('CSV bestand succesvol gegenereerd', 'success');

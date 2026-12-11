@@ -30,15 +30,16 @@ export interface SamuWrappedStats {
     activities: {
         total: number;
         checkedIn: number;
+        /** Aantal unieke activiteiten waarvoor je als goedgekeurde fotograaf was toegewezen */
+        photographerCount: number;
         topCommittee: WrappedNamedCount | null;
         busiestMonth: WrappedNamedCount | null;
         favoriteWeekday: WrappedNamedCount | null;
-        distinctLocations: number;
         /** Langste reeks opeenvolgende activiteiten (in de agenda) waarvoor je je aanmeldde */
         longestSignupRun: { count: number; events: string[] };
         /** Snelste aanmelding na publicatie (in seconden) */
         fastestSignup: { name: string; seconds: number } | null;
-        /** Unieke datums (YYYY-MM-DD) waarop je bij een activiteit was, voor de jaar-heatmap */
+        /** Unieke fysieke aanwezigheidsdatums (YYYY-MM-DD) voor de jaar-heatmap: activiteiten (incl. meerdaags), reizen, kroegentochten en Intro */
         dates: string[];
     };
 
@@ -49,6 +50,8 @@ export interface SamuWrappedStats {
         participants: number;
         stickers: number;
         trips: number;
+        borrelbarClaims: number;
+        introParticipants: number;
     };
 
     pubCrawls: {
@@ -70,6 +73,16 @@ export interface SamuWrappedStats {
         items: number;
     };
 
+    borrelbar: {
+        claimed: boolean;
+    };
+
+    intro: {
+        participated: boolean;
+        isLeader: boolean;
+        groupName: string | null;
+    };
+
     committees: {
         names: string[];
         leaderOf: number;
@@ -81,22 +94,24 @@ export interface SamuWrappedStats {
         daysMember: number | null;
         /** true als er periodes tussen zaten waarin iemand geen lid was */
         hadBreak: boolean;
+        /** true als het lidmaatschap op of vóór het begin van onze digitale logging startte */
+        olderThanLogging: boolean;
     };
 
     totalSpent: number;
 
     /**
      * "Je hoort bij de top X%": samengestelde score over alle stats van het jaar
-     * (activiteiten, kroegentochten, reizen, stickers, webshop-items, commissies).
+     * binnen het ledencohort van targetYear (actieve leden met score > 0).
      * null bij te weinig deelnemers of een score van 0.
      */
     topPercent: number | null;
 
-    persona: WrappedPersona;
-
     badges: {
-        /** De zeldzaamste verdiende badge — staat op de deelkaart. Iedereen krijgt er één. */
+        /** De zeldzaamste verdiende badge — staat op de deelkaart. */
         featured: WrappedBadge;
+        /** true als er geen echte badge verdiend is en we een Samu-type tonen */
+        isFallback: boolean;
         /** Overige verdiende badges, zeldzaamste eerst */
         others: WrappedBadge[];
     };
@@ -104,5 +119,7 @@ export interface SamuWrappedStats {
 
 export type SamuWrappedResult =
     | { status: 'ok'; stats: SamuWrappedStats }
-    | { status: 'membership_expired' }
-    | { status: 'unavailable' };
+    | { status: 'membership_expired'; year: number; wasMemberInYear: boolean }
+    | { status: 'not_member' }
+    | { status: 'unavailable' }
+    | { status: 'error' };

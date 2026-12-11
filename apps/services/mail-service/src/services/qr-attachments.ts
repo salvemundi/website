@@ -56,7 +56,7 @@ export async function prepareEmailQrAssets(
     const renderData: Record<string, unknown> = { ...data };
     const attachments: GraphInlineAttachment[] = [];
 
-    if (templateId === 'pub_crawl_ticket' && Array.isArray(data.tickets)) {
+    if ((templateId === 'pub_crawl_ticket' || templateId === 'event_reminder') && Array.isArray(data.tickets)) {
         renderData.tickets = await Promise.all(
             data.tickets.map(async (ticket, index) => {
                 if (typeof ticket !== 'object' || ticket === null || Array.isArray(ticket)) return ticket;
@@ -78,7 +78,7 @@ export async function prepareEmailQrAssets(
         return { renderData, attachments };
     }
 
-    if (templateId === 'event-ticket' || templateId === 'payment_confirmed') {
+    if (templateId === 'event-ticket' || templateId === 'payment_confirmed' || templateId === 'event_reminder') {
         const token = readToken(data.qrToken);
         if (token) {
             const cid = 'ticket-qr';

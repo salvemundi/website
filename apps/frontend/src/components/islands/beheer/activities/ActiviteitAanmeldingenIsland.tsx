@@ -66,11 +66,13 @@ const MEMBERSHIP_OPTIONS = [
 export default function ActiviteitAanmeldingenIsland({
     event,
     initialSignups = [],
-    canAccessEdit = false
+    canAccessEdit = false,
+    canCheckIn = canAccessEdit
 }: {
     event: BeheerEvent;
     initialSignups: Signup[];
     canAccessEdit?: boolean;
+    canCheckIn?: boolean;
 }) {
     const router = useRouter();
     const { showToast } = useBeheerToast();
@@ -133,12 +135,16 @@ export default function ActiviteitAanmeldingenIsland({
         const newValue = !currentCheckedIn;
         startTransition(async () => {
             setOptimisticSignups({ id: signupId, checkedIn: newValue });
-            const res = await toggleCheckInAction(signupId, Number(event.id), newValue);
-            if (!res.success) {
-                showToast(res.error || 'Fout bij bijwerken check-in', 'error');
-            } else {
-                showToast(`Check-in ${newValue ? 'voltooid' : 'ongedaan gemaakt'}`, 'success');
-                router.refresh();
+            try {
+                const res = await toggleCheckInAction(signupId, Number(event.id), newValue);
+                if (!res.success) {
+                    showToast(res.error || 'Fout bij bijwerken check-in', 'error');
+                } else {
+                    showToast(`Check-in ${newValue ? 'voltooid' : 'ongedaan gemaakt'}`, 'success');
+                    router.refresh();
+                }
+            } catch {
+                showToast('Fout bij bijwerken check-in', 'error');
             }
         });
     }
@@ -268,6 +274,7 @@ export default function ActiviteitAanmeldingenIsland({
                     <ActivitySignupTable
                         signups={filteredSignups}
                         canAccessEdit={canAccessEdit}
+                        canCheckIn={canCheckIn}
                         onToggleCheckIn={(id, checkedIn) => { void handleToggleCheckIn(id, checkedIn); }}
                         onDelete={(id, email) => { void handleDelete(id, email); }}
                         isDeletingId={isDeleting}

@@ -1,7 +1,10 @@
 import React from 'react';
 import Link from '@/components/ui/Link';
 import { Search, Home, CheckCircle2 } from 'lucide-react';
-import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Button, Card, Center, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
+import { GroupSelector } from '@/components/islands/reis/payment/GroupSelector';
+import { AssignedGroupsSummary } from '@/components/islands/reis/shared/AssignedGroupsSummary';
 
 export function TripAccessDenied({ error }: { error?: string }) {
     return (
@@ -65,43 +68,80 @@ export function TripWaitlisted() {
     );
 }
 
-export function TripAlreadyPaid({ tripName }: { tripName: string }) {
+interface TripAlreadyPaidProps {
+    tripName: string;
+    signupId?: number;
+    token?: string;
+    groupsData?: ParticipantTripGroupsData | null;
+}
+
+export function TripAlreadyPaid({ tripName, signupId, token, groupsData = null }: TripAlreadyPaidProps) {
+    const canSelectGroups = Boolean(
+        signupId &&
+        groupsData?.allowGroupSelection &&
+        groupsData.hasSelectableGroups
+    );
+
     return (
-        <Container size="sm">
-            <Center mih="70vh">
-                <Stack align="center" gap="lg" ta="center">
-                    <ThemeIcon size="xl" color="success">
-                        <CheckCircle2 size={40} />
-                    </ThemeIcon>
+        <Container size={canSelectGroups ? 'lg' : 'sm'} py="xl">
+            <Stack gap="xl">
+                <Center mih={groupsData ? undefined : '70vh'}>
+                    <Stack align="center" gap="lg" ta="center">
+                        <ThemeIcon size="xl" color="success">
+                            <CheckCircle2 size={40} />
+                        </ThemeIcon>
 
-                    <Title order={1} fz={{ base: '2rem', sm: '2.5rem' }} tt="uppercase" fs="italic">
-                        Betaling voltooid
-                    </Title>
+                        <Title order={1} fz={{ base: '2rem', sm: '2.5rem' }} tt="uppercase" fs="italic">
+                            Betaling voltooid
+                        </Title>
 
-                    <Text c="dimmed" maw={460}>
-                        Je hebt de volledige betaling voor de reis naar <Text span fw={700} c="var(--mantine-color-text)">{tripName}</Text> al voldaan.
-                        Je hoeft verder niets te doen! Je hoort binnenkort meer van ons.
-                    </Text>
+                        <Text c="dimmed" maw={460}>
+                            Je hebt de volledige betaling voor de reis naar <Text span fw={700} c="var(--mantine-color-text)">{tripName}</Text> al voldaan.
+                            {canSelectGroups
+                                ? ' Je kunt hieronder nog je kamer- of busvoorkeur doorgeven of wijzigen.'
+                                : ' Je hoeft verder niets te doen! Je hoort binnenkort meer van ons.'}
+                        </Text>
 
-                    <Group justify="center" gap="md">
-                        <Button
-                            component={Link}
-                            href="/reis"
-                            size="md"
-                            leftSection={<Home size={16} />}
-                        >
-                            Terug naar Reizen
-                        </Button>
-                        <Button
-                            component={Link}
-                            href="/lidmaatschap"
-                            size="md"
-                        >
-                            Bekijk je lidmaatschap
-                        </Button>
-                    </Group>
-                </Stack>
-            </Center>
+                        <Group justify="center" gap="md">
+                            <Button
+                                component={Link}
+                                href="/reis"
+                                size="md"
+                                leftSection={<Home size={16} />}
+                            >
+                                Terug naar Reizen
+                            </Button>
+                            <Button
+                                component={Link}
+                                href="/lidmaatschap"
+                                size="md"
+                            >
+                                Bekijk je lidmaatschap
+                            </Button>
+                        </Group>
+                    </Stack>
+                </Center>
+
+                {groupsData && (
+                    <Card padding="xl" withBorder>
+                        <Stack gap="md">
+                            <Title order={2} size="h3" c="brand">
+                                {groupsData.isBusTrip ? 'Kamer- & busindeling' : 'Kamerindeling'}
+                            </Title>
+                            <Divider />
+                            {canSelectGroups && signupId ? (
+                                <GroupSelector
+                                    signupId={signupId}
+                                    token={token}
+                                    initialData={groupsData}
+                                />
+                            ) : (
+                                <AssignedGroupsSummary groupsData={groupsData} />
+                            )}
+                        </Stack>
+                    </Card>
+                )}
+            </Stack>
         </Container>
     );
 }

@@ -271,9 +271,8 @@ jobs:
           file: apps/frontend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ghcr.io/salvemundi/v7-app:${{ needs.prepare.outputs.tag }}
-          cache-from: type=gha,scope=${{ github.workflow }}-frontend
-          # PR caches cannot be reused by other branches; only push/dispatch writes cache.
-          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}-frontend', github.workflow) || '' }}
+          cache-from: type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true' || '' }}
           labels: |
             environment=${{ needs.prepare.outputs.tag }}
 
@@ -305,9 +304,8 @@ jobs:
           file: ${{ matrix.target.file }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ghcr.io/salvemundi/${{ matrix.target.image }}:${{ needs.prepare.outputs.tag }}
-          cache-from: type=gha,scope=${{ github.workflow }}-${{ matrix.target.service }}
-          # PR caches cannot be reused by other branches; only push/dispatch writes cache.
-          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}-{1}', github.workflow, matrix.target.service) || '' }}
+          cache-from: type=registry,ref=ghcr.io/salvemundi/${{ matrix.target.image }}:buildcache
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref=ghcr.io/salvemundi/{0}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', matrix.target.image) || '' }}
           labels: |
             environment=${{ needs.prepare.outputs.tag }}
 

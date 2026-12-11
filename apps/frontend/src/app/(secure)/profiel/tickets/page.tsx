@@ -1,5 +1,5 @@
-import BackButton from '@/components/ui/BackButton';
-import { Container, Group, Stack, VisuallyHidden } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getMyTickets } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
 import TicketListIsland from '@/components/islands/activiteiten/TicketListIsland';
 
@@ -12,12 +12,9 @@ export default async function TicketsPage() {
     const tickets = await getMyTickets();
 
     return (
-        <Container size="xl" py="xl">
-            <VisuallyHidden component="h1">Mijn Tickets</VisuallyHidden>
-            <Stack gap="xl">
-                <Group>
-                    <BackButton href="/profiel" />
-                </Group>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <PageHeader title="Mijn Tickets" backHref="/profiel" />
                 <TicketListIsland tickets={tickets} />
             </Stack>
         </Container>

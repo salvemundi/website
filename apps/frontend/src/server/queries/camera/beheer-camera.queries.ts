@@ -1,17 +1,19 @@
 import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 import { hhmm, periodsOverlap } from '@/shared/lib/camera-period';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
 import type {
     CameraBeheerLoan,
     CameraChecklist,
+    CameraEventOption,
     CameraPhotoStatus,
     CameraPhotographerOption,
     CameraBeheerRequest,
     CameraRequestStatus,
+    CameraScheduleEventOption,
 } from '@salvemundi/validations';
 
 const fullName = (first?: string | null, last?: string | null): string =>
@@ -44,7 +46,7 @@ export async function getCameraPhotographersDb(): Promise<CameraTeamMember[]> {
         }));
     } catch (error) {
         safeConsoleError('[beheer-camera.queries.ts][getCameraPhotographersDb] Error:', error);
-        return [];
+        throw error;
     }
 }
 
@@ -70,7 +72,210 @@ export async function getCameraTeamMemberByUserIdDb(userId: string): Promise<Cam
         };
     } catch (error) {
         safeConsoleError('[beheer-camera.queries.ts][getCameraTeamMemberByUserIdDb] Error:', error);
-        return null;
+        throw error;
+    }
+}
+
+/** Aankomende activiteiten (incl. concept/gepland) voor camera-aanvragen en beheer-planning. */
+export async function getCameraEventsDb(): Promise<CameraEventOption[]> {
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+    try {
+        const [rows, activeEventRequests] = await Promise.all([
+            db
+                .select({
+                    id: schema.events.id,
+                    name: schema.events.name,
+                    event_date: schema.events.event_date,
+                    event_time: schema.events.event_time,
+                    event_date_end: schema.events.event_date_end,
+                    event_time_end: schema.events.event_time_end,
+                    committee_id: schema.events.committee_id,
+                    status: schema.events.status,
+                })
+                .from(schema.events)
+                .where(gte(schema.events.event_date, today))
+                .orderBy(asc(schema.events.event_date), asc(schema.events.name))
+                .limit(200),
+            db
+                .select({
+                    event_id: schema.camera_requests.event_id,
+                    status: schema.camera_requests.status,
+                })
+                .from(schema.camera_requests)
+                .where(
+                    and(
+                        isNotNull(schema.camera_requests.event_id),
+                        inArray(schema.camera_requests.status, ['requested', 'approved']),
+                    ),
+                ),
+        ]);
+
+        const statusByEventId = new Map<number, 'requested' | 'approved'>();
+        for (const req of activeEventRequests) {
+            if (req.event_id === null) continue;
+            const prev = statusByEventId.get(req.event_id);
+            if (req.status === 'approved' || prev !== 'approved') {
+                statusByEventId.set(req.event_id, req.status === 'approved' ? 'approved' : 'requested');
+            }
+        }
+
+        return rows.map((e) => ({
+            id: e.id,
+            name: e.name,
+            start_date: e.event_date,
+            start_time: hhmm(e.event_time),
+            end_date: e.event_date_end ?? e.event_date,
+            end_time: hhmm(e.event_time_end),
+            committee_id: e.committee_id,
+            status: e.status,
+            existing_request_status: statusByEventId.get(e.id) ?? null,
+        }));
+    } catch (error) {
+        safeConsoleError('[beheer-camera.queries.ts][getCameraEventsDb] Error:', error);
+        throw error;
+    }
+}
+
+/** Verifieert of een event-ID bestaat in `events` en geeft het geldige ID (of null) terug. */
+export async function resolveCameraEventIdDb(eventId: number | null): Promise<number | null> {
+    if (!eventId) return null;
+    const evRows = await db
+        .select({ id: schema.events.id })
+        .from(schema.events)
+        .where(eq(schema.events.id, eventId))
+        .limit(1);
+    return evRows.length > 0 ? evRows[0].id : null;
+}
+
+function isoDateOnly(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim());
+    return match ? match[1] : null;
+}
+
+/** Alle koppelbare activiteiten (events, reizen, kroegentocht en intro) voor camera-beheer. */
+export async function getCameraScheduleOptionsDb(): Promise<CameraScheduleEventOption[]> {
+    const cutoff = new Date(Date.now() - 30 * DAY_MS).toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+    try {
+        const [eventRows, tripRows, pubCrawlRows, introRows] = await Promise.all([
+            db
+                .select({
+                    id: schema.events.id,
+                    name: schema.events.name,
+                    event_date: schema.events.event_date,
+                    event_time: schema.events.event_time,
+                    event_date_end: schema.events.event_date_end,
+                    event_time_end: schema.events.event_time_end,
+                    status: schema.events.status,
+                })
+                .from(schema.events)
+                .where(gte(schema.events.event_date, cutoff))
+                .orderBy(asc(schema.events.event_date), asc(schema.events.name))
+                .limit(200),
+            db
+                .select({
+                    id: schema.trips.id,
+                    name: schema.trips.name,
+                    start_date: schema.trips.start_date,
+                    end_date: schema.trips.end_date,
+                    status: schema.trips.status,
+                })
+                .from(schema.trips)
+                .orderBy(desc(schema.trips.start_date))
+                .limit(50),
+            db
+                .select({
+                    id: schema.pub_crawl_events.id,
+                    name: schema.pub_crawl_events.name,
+                    date: schema.pub_crawl_events.date,
+                })
+                .from(schema.pub_crawl_events)
+                .orderBy(desc(schema.pub_crawl_events.date))
+                .limit(50),
+            db
+                .select({
+                    id: schema.intro_planning.id,
+                    title: schema.intro_planning.title,
+                    day: schema.intro_planning.day,
+                    date: schema.intro_planning.date,
+                    time_start: schema.intro_planning.time_start,
+                    time_end: schema.intro_planning.time_end,
+                    status: schema.intro_planning.status,
+                })
+                .from(schema.intro_planning)
+                .where(gte(schema.intro_planning.date, cutoff))
+                .orderBy(asc(schema.intro_planning.date), asc(schema.intro_planning.time_start))
+                .limit(100),
+        ]);
+
+        const options: CameraScheduleEventOption[] = [];
+
+        for (const e of eventRows) {
+            options.push({
+                key: `event:${e.id}`,
+                source: 'event',
+                event_id: e.id,
+                name: e.name,
+                start_date: e.event_date,
+                start_time: hhmm(e.event_time),
+                end_date: e.event_date_end ?? e.event_date,
+                end_time: hhmm(e.event_time_end),
+                status: e.status,
+            });
+        }
+
+        for (const t of tripRows) {
+            const start = isoDateOnly(t.start_date);
+            if (!start || !t.name || start < cutoff) continue;
+            options.push({
+                key: `trip:${t.id}`,
+                source: 'trip',
+                event_id: null,
+                name: t.name,
+                start_date: start,
+                start_time: null,
+                end_date: isoDateOnly(t.end_date) ?? start,
+                end_time: null,
+                status: t.status,
+            });
+        }
+
+        for (const pc of pubCrawlRows) {
+            const start = isoDateOnly(pc.date);
+            if (!start || start < cutoff) continue;
+            const timeMatch = /[T ](\d{2}:\d{2})/.exec(pc.date ?? '');
+            const startTime = timeMatch ? timeMatch[1] : null;
+            options.push({
+                key: `pub_crawl:${pc.id}`,
+                source: 'pub_crawl',
+                event_id: null,
+                name: pc.name,
+                start_date: start,
+                start_time: startTime,
+                end_date: start,
+                end_time: null,
+                status: null,
+            });
+        }
+
+        for (const intro of introRows) {
+            options.push({
+                key: `intro:${intro.id}`,
+                source: 'intro',
+                event_id: null,
+                name: `Intro: ${intro.title}`,
+                start_date: intro.date,
+                start_time: hhmm(intro.time_start),
+                end_date: intro.date,
+                end_time: hhmm(intro.time_end),
+                status: intro.status,
+            });
+        }
+
+        return options;
+    } catch (error) {
+        safeConsoleError('[beheer-camera.queries.ts][getCameraScheduleOptionsDb] Error:', error);
+        throw error;
     }
 }
 
@@ -111,6 +316,7 @@ export async function getCameraRequestsDb(): Promise<CameraBeheerRequest[]> {
 
         const mapped = rows.map(({ r, first_name, last_name, email }) => ({
             id: r.id,
+            event_id: r.event_id,
             event_name: r.event_name,
             start_date: r.start_date,
             start_time: hhmm(r.start_time),
@@ -128,6 +334,7 @@ export async function getCameraRequestsDb(): Promise<CameraBeheerRequest[]> {
                 : null,
             note: r.note,
             note_admin: r.note_admin,
+            requester_id: r.requester_id,
             requester_name: fullName(first_name, last_name),
             requester_email: email,
             created_at: r.created_at,
@@ -147,7 +354,7 @@ export async function getCameraRequestsDb(): Promise<CameraBeheerRequest[]> {
         return mapped;
     } catch (error) {
         safeConsoleError('[beheer-camera.queries.ts][getCameraRequestsDb] Error:', error);
-        return [];
+        throw error;
     }
 }
 
@@ -203,6 +410,6 @@ export async function getCameraLoansDb(): Promise<CameraBeheerLoan[]> {
         });
     } catch (error) {
         safeConsoleError('[beheer-camera.queries.ts][getCameraLoansDb] Error:', error);
-        return [];
+        throw error;
     }
 }

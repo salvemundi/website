@@ -1,4 +1,4 @@
-import type { Trip, TripSignup, TripSignupActivity } from '@salvemundi/validations';
+import type { Trip, TripGroup, TripSignup, TripSignupActivity } from '@salvemundi/validations';
 import { parseSelectedOptions } from '@/lib/reis';
 import { getPaymentStatus, getStatusBadge } from './trip-beheer.utils';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -30,8 +30,11 @@ const formatCSVDate = (dateInput: string | Date | null | undefined, includeTime:
 export function generateReisCSVData(
     signups: TripSignup[],
     signupActivitiesMap: Record<number, TripSignupActivity[]>,
-    _trip: Trip
+    _trip: Trip,
+    groups: TripGroup[] = []
 ) {
+    const groupNameById = new Map<number, string>(groups.map((group) => [group.id, group.name]));
+
     return signups.map(signup => {
         const idDoc = signup.id_document || '';
         const idDocLabel = idDoc === 'passport' ? 'Paspoort' : idDoc === 'id_card' ? 'ID Kaart' : idDoc;
@@ -56,6 +59,8 @@ export function generateReisCSVData(
             'Allergieën': signup.allergies || '',
             'Bijzonderheden': signup.special_notes || '',
             'Activiteiten': activitiesStr,
+            'Kamer': signup.room_id ? (groupNameById.get(signup.room_id) ?? '') : '',
+            'Bus': signup.bus_id ? (groupNameById.get(signup.bus_id) ?? '') : '',
             'Wil rijden': signup.willing_to_drive ? 'Ja' : 'Nee',
             'Rol': signup.role === 'crew' ? 'Crew' : 'Deelnemer',
             'Status': getStatusBadge(signup.status).label,
@@ -65,4 +70,84 @@ export function generateReisCSVData(
             'Aangemeld op': formatCSVDate(signup.created_at, true)
         };
     });
+}
+
+function buildGroupingCSVRow(params: {
+    type: 'room' | 'bus';
+    groupName: string;
+    capacity: number | '';
+    occupied: number;
+    isLocked: string;
+    notes: string;
+    member?: TripSignup;
+}): Record<string, string | number> {
+    const { type, groupName, capacity, occupied, isLocked, notes, member } = params;
+    return {
+        'Type': type === 'room' ? 'Kamer' : 'Bus',
+        'Groep': groupName,
+        'Capaciteit': capacity,
+        'Bezetting': occupied,
+        'Vergrendeld': isLocked,
+        'Notitie': notes,
+        'Deelnemer': member ? `${member.first_name} ${member.last_name}`.trim() : '(Leeg)',
+        'E-mailadres': member?.email ?? '',
+        'Telefoonnummer': member?.phone_number || '',
+        'Rol': member ? (member.role === 'crew' ? 'Crew' : 'Deelnemer') : '',
+        'Chauffeur': member && type === 'bus' ? (member.willing_to_drive ? 'Ja' : 'Nee') : '',
+        'Aanbetaling': member ? (member.deposit_paid ? 'Betaald' : 'Open') : '',
+    };
+}
+
+export function generateTripGroupingCSVData(
+    groups: TripGroup[],
+    signups: TripSignup[],
+    isBusTrip: boolean
+) {
+    const activeSignups = signups.filter((s) => s.status !== 'cancelled' && s.status !== 'waitlist');
+    const typesToExport: Array<'room' | 'bus'> = isBusTrip ? ['room', 'bus'] : ['room'];
+    const rows: Record<string, string | number>[] = [];
+
+    for (const type of typesToExport) {
+        const matchingGroups = groups
+            .filter((g) => g.type === type)
+            .sort((a, b) => a.display_order - b.display_order || a.id - b.id);
+
+        for (const group of matchingGroups) {
+            const members = activeSignups.filter((s) => (type === 'room' ? s.room_id : s.bus_id) === group.id);
+            const shared = {
+                type,
+                groupName: group.name,
+                capacity: group.capacity,
+                occupied: members.length,
+                isLocked: group.is_locked ? 'Ja' : 'Nee',
+                notes: group.notes || '',
+            };
+
+            if (members.length === 0) {
+                rows.push(buildGroupingCSVRow(shared));
+                continue;
+            }
+
+            for (const member of members) {
+                rows.push(buildGroupingCSVRow({ ...shared, member }));
+            }
+        }
+
+        const unassigned = activeSignups.filter((s) => (type === 'room' ? !s.room_id : !s.bus_id));
+        for (const member of unassigned) {
+            rows.push(
+                buildGroupingCSVRow({
+                    type,
+                    groupName: 'Oningedeeld',
+                    capacity: '',
+                    occupied: unassigned.length,
+                    isLocked: '',
+                    notes: '',
+                    member,
+                })
+            );
+        }
+    }
+
+    return rows;
 }

@@ -4,6 +4,7 @@ import React from 'react';
 import { CheckCircle2, CreditCard, AlertCircle, Ticket } from 'lucide-react';
 import { Alert, Badge, Box, Button, Card, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import QRDisplay from '@/shared/ui/QRDisplay';
+import TicketQrDownloadButton from '@/shared/ui/TicketQrDownloadButton';
 
 interface StatusSignedUpProps {
     isPaidStatus: boolean;
@@ -98,6 +99,13 @@ export default function StatusSignedUp({
                                     Toon bij de ingang
                                 </Text>
                             </Group>
+                            {qrToken && (
+                                <TicketQrDownloadButton
+                                    qrToken={qrToken}
+                                    title={eventName}
+                                    fullWidth
+                                />
+                            )}
                         </Stack>
                     </Paper>
                 ) : (

@@ -237,11 +237,10 @@ function isThirdPartyOriginError(
     return false;
 }
 
-export function isChunkLoadError(errorOrMessage: unknown, filename?: string | null): boolean {
+export function isChunkLoadError(errorOrMessage: unknown): boolean {
     const details = extractErrorDetails(errorOrMessage);
     const lowerName = details.name.toLowerCase();
     const lowerMessage = details.message.toLowerCase();
-    const lowerFilename = (filename ?? '').toLowerCase();
 
     if (lowerName === 'chunkloaderror') {
         return true;
@@ -255,10 +254,6 @@ export function isChunkLoadError(errorOrMessage: unknown, filename?: string | nu
         lowerMessage.includes('importing a module script failed') ||
         lowerMessage.includes('error loading dynamically imported module')
     ) {
-        return true;
-    }
-
-    if (lowerFilename.includes('/_next/static/chunks/')) {
         return true;
     }
 
@@ -322,6 +317,13 @@ export function isIgnorableClientError(input: {
         lowerName === 'aborterror' ||
         lowerMessage === 'the user aborted a request.' ||
         lowerMessage === 'signal is aborted without reason'
+    ) {
+        return true;
+    }
+
+    if (
+        !lowerStack &&
+        (lowerMessage === 'load failed' || lowerMessage === 'typeerror: load failed')
     ) {
         return true;
     }

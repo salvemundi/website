@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { notFound } from 'next/navigation';
 import NdaCommitteeDetailIsland from '@/components/islands/beheer/nda/NdaCommitteeDetailIsland';
 import { getCommitteeNdaDetail } from '@/server/actions/beheer/nda/beheer-nda-templates.actions';
@@ -22,14 +22,7 @@ export default async function BeheerNdaCommitteePage({ params }: { params: Promi
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/nda" />
-                        <Title order={1} size="h2" c="brand">
-                            NDA — {detail.committee.name}
-                        </Title>
-                    </Group>
-                </Group>
+                <PageHeader title={`NDA — ${detail.committee.name}`} backHref="/beheer/nda" />
 
                 <NdaCommitteeDetailIsland detail={detail} />
             </Stack>

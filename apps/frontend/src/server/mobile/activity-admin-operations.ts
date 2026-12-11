@@ -1,5 +1,4 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { pool } from '@/lib/database/db';
 import { getRedis } from '@/server/auth/redis-client';
@@ -8,6 +7,7 @@ import { logFrontendAction, type LogFrontendActionInput } from '@/server/utils/a
 import { uploadToDirectus } from '@/server/utils/media';
 import { buildCommitteeEmail } from '@/shared/lib/activity-utils';
 import { getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
+import { generateActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
 import { safeConsoleError } from '@/server/utils/logger';
 import { MobileError } from './http';
 import { type ActivityAdminActor, type AdminEventRow, type AdminQueryClient, requireActivityEdit, requireEventScope, authorizeCommitteeAssignment } from './activity-admin-auth';
@@ -164,7 +164,7 @@ export async function addAdminRegistration(actor: ActivityAdminActor, eventID: n
         if (duplicate.rowCount) throw new MobileError('conflict', 'Deze persoon is al aangemeld.', 409);
         const result = await client.query<SignupRow>(`INSERT INTO event_signups
             (event_id,participant_name,participant_email,participant_phone,payment_status,directus_relations,is_member,qr_token)
-            VALUES ($1,$2,$3,$4,'paid',$5,$6,$7) RETURNING *`, [eventID,name,email,phone,memberID,data.type === 'member',`r-${eventID}-${randomUUID()}`]);
+            VALUES ($1,$2,$3,$4,'paid',$5,$6,$7) RETURNING *`, [eventID,name,email,phone,memberID,data.type === 'member',generateActivityQrToken(eventID)]);
         const row = result.rows.at(0);
         if (!row) throw new MobileError('server_error', 'Aanmelding niet opgeslagen.', 503);
         return row;

@@ -40,7 +40,10 @@ export class CacheInvalidationService {
     }
 
     private static getConfig() {
-        const nextAppUrl = process.env.NEXT_APP_INTERNAL_URL || 'http://v7-acc-frontend-1:3000';
+        const nextAppUrl = process.env.NEXT_APP_INTERNAL_URL?.replace(/\/$/, '').trim();
+        if (!nextAppUrl) {
+            throw new Error('NEXT_APP_INTERNAL_URL is not configured');
+        }
         const secret = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
         const expectedHeader = `Bearer ${secret}`;
         return { nextAppUrl, expectedHeader };

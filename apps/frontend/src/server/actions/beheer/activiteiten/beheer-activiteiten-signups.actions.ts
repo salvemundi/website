@@ -1,7 +1,8 @@
 'use server';
 
 import { db, schema } from '@salvemundi/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import {
@@ -10,6 +11,13 @@ import {
     fetchEventSignupByIdDb,
     fetchEventSignupByTokenDb,
 } from '@/server/internal/activiteiten/activiteiten-db.utils';
+import {
+    generateActivityQrToken,
+    performScanEventTicket,
+    performToggleCheckIn,
+    type ScanEventTicketResult,
+    type ToggleCheckInResult,
+} from '@/server/internal/activiteiten/activiteiten-checkin';
 import { safeConsoleError } from '@/server/utils/logger';
 import {
     createManualSignupSchema,
@@ -201,6 +209,7 @@ const executeCreateManualSignup = withBeheerAction({
         const payload = {
             event_id: eventId,
             payment_status: 'paid',
+            qr_token: generateActivityQrToken(eventId),
             directus_relations: signupType === 'member' && memberData ? memberData.id : null,
             participant_name:
                 signupType === 'member' && memberData
@@ -268,50 +277,24 @@ const executeToggleCheckIn = withBeheerAction({
     feature: 'activiteiten',
     schema: toggleCheckInSchema,
     validationErrorMessage: 'Ongeldige invoer',
-    fallbackErrorMessage: 'Failed to update check-in',
+    fallbackErrorMessage: 'Check-in status kon niet worden bijgewerkt.',
     audit: {
         action: ({ checkedIn }) => (checkedIn ? 'activiteiten.signup.checked_in' : 'activiteiten.signup.checked_out'),
         failureAction: 'activiteiten.signup.checkin_rollback',
     },
-    handler: async ({ signupId, eventId, checkedIn }, ctx): Promise<{ success: boolean; error?: string }> => {
-        try {
-            await verifyActivityBOLA(eventId);
-        } catch (error) {
-            return { success: false, error: error instanceof Error ? error.message : 'Unauthorized' };
-        }
-
-        const existing = await fetchEventSignupByIdDb(signupId).catch(() => null);
-        const signupLabel = existing?.participant_name || `Aanmelding #${signupId}`;
-
-        ctx.setAudit({
-            resource: { type: 'event_signup', id: String(signupId), label: signupLabel },
-            before: { checked_in: !checkedIn },
-            after: { checked_in: checkedIn },
-            metadata: { event_id: eventId },
-        });
-
-        const payload = {
-            checked_in: checkedIn,
-            checked_in_at: checkedIn ? new Date().toISOString() : null,
-        };
-
-        const updated = await updateEventSignupDb(signupId, payload);
-        if (!updated) throw new Error('Database update mislukt');
-
-        try {
-            await db.update(schema.event_signups).set(payload).where(eq(schema.event_signups.id, signupId));
-        } catch (error) {
-            await updateEventSignupDb(signupId, {
-                checked_in: !checkedIn,
-                checked_in_at: !checkedIn ? new Date().toISOString() : null,
-            });
-            safeConsoleError('[beheer-activiteiten-signups.actions.ts][toggleCheckInAction] Rollback triggered:', error);
-            ctx.setAudit({ metadata: { action: 'rollback_restore' } });
-            return { success: false, error: 'CMS Synchronisatie mislukt. Check-in status niet bijgewerkt.' };
-        }
-
-        revalidateTag(`event_signups_${eventId}`, 'max');
-        return { success: true };
+    handler: async ({ signupId, eventId, checkedIn }, ctx): Promise<ToggleCheckInResult> => {
+        return performToggleCheckIn(
+            { signupId, eventId, checkedIn },
+            {
+                verifyBola: async (id) => {
+                    await verifyActivityBOLA(id);
+                },
+                findSignupById: (id) => fetchEventSignupByIdDb(id),
+                updateSignupCheckIn: (id, evId, payload) => updateEventSignupDb(id, payload, evId),
+                revalidate: revalidateActivityAttendance,
+                setAudit: (data) => ctx.setAudit(data),
+            }
+        );
     },
 });
 
@@ -319,8 +302,92 @@ export async function toggleCheckInAction(
     signupId: number,
     eventId: number,
     checkedIn: boolean
-): Promise<{ success: boolean; error?: string }> {
+): Promise<ToggleCheckInResult> {
     return executeToggleCheckIn({ signupId, eventId, checkedIn });
+}
+
+const scanActivityTicketSchema = z.object({
+    eventId: z.number().int().positive(),
+    token: z.string().max(500),
+});
+
+function revalidateActivityAttendance(eventId: number): void {
+    revalidateTag(`event_signups_${eventId}`, 'max');
+    revalidatePath(`/beheer/activiteiten/${eventId}/aanmeldingen`);
+    revalidatePath(`/beheer/activiteiten/${eventId}/aanwezigheid`);
+    revalidatePath(`/beheer/activiteiten/${eventId}/scanner`);
+    revalidatePath('/beheer/activiteiten');
+}
+
+const executeScanActivityTicket = withBeheerAction({
+    actionName: 'beheer-activiteiten-signups.scanActivityTicketAction',
+    feature: 'activiteiten',
+    schema: scanActivityTicketSchema,
+    validationErrorMessage: 'Ongeldige QR-code.',
+    fallbackErrorMessage: 'Scannen mislukt. Probeer opnieuw.',
+    audit: {
+        action: 'activiteiten.signup.scanned',
+    },
+    handler: async ({ eventId, token }, ctx): Promise<ScanEventTicketResult> => {
+        return performScanEventTicket(
+            { eventId, token },
+            {
+                verifyBola: async (id) => {
+                    await verifyActivityBOLA(id);
+                },
+                scanInTransaction: async (evId, trimmedToken, nowIso) => {
+                    return db.transaction(async (tx) => {
+                        const rows = await tx
+                            .select({
+                                id: schema.event_signups.id,
+                                event_id: schema.event_signups.event_id,
+                                participant_name: schema.event_signups.participant_name,
+                                participant_email: schema.event_signups.participant_email,
+                                payment_status: schema.event_signups.payment_status,
+                                checked_in: schema.event_signups.checked_in,
+                                checked_in_at: schema.event_signups.checked_in_at,
+                                qr_token: schema.event_signups.qr_token,
+                            })
+                            .from(schema.event_signups)
+                            .where(
+                                and(
+                                    eq(schema.event_signups.event_id, evId),
+                                    eq(schema.event_signups.qr_token, trimmedToken)
+                                )
+                            )
+                            .for('update')
+                            .limit(1);
+
+                        const row = rows.at(0);
+                        if (!row) return { outcome: 'not_found' };
+                        if (row.payment_status !== 'paid') return { outcome: 'unpaid', row };
+                        if (row.checked_in) return { outcome: 'already_checked_in', row };
+
+                        await tx
+                            .update(schema.event_signups)
+                            .set({ checked_in: true, checked_in_at: nowIso })
+                            .where(
+                                and(
+                                    eq(schema.event_signups.event_id, evId),
+                                    eq(schema.event_signups.id, row.id)
+                                )
+                            );
+
+                        return { outcome: 'checked_in', row };
+                    });
+                },
+                revalidate: revalidateActivityAttendance,
+                setAudit: (data) => ctx.setAudit(data),
+            }
+        );
+    },
+});
+
+export async function scanActivityTicketAction(
+    eventId: number,
+    token: string
+): Promise<ScanEventTicketResult> {
+    return executeScanActivityTicket({ eventId, token });
 }
 
 type SignupByTokenRow = Awaited<ReturnType<typeof fetchEventSignupByTokenDb>>;

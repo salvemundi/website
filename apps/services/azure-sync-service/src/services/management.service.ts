@@ -4,7 +4,10 @@ const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
 export class ManagementService {
     private static getConfig() {
-        const baseUrl = process.env.AZURE_MANAGEMENT_SERVICE_URL?.replace(/\/$/, '') || 'http://localhost:3004';
+        const baseUrl = process.env.AZURE_MANAGEMENT_SERVICE_URL?.replace(/\/$/, '').trim();
+        if (!baseUrl) {
+            throw new Error('AZURE_MANAGEMENT_SERVICE_URL is not configured');
+        }
         const token = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
         return { baseUrl, token };
     }

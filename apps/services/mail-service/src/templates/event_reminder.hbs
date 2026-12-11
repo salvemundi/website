@@ -1,21 +1,56 @@
-{{#> layout headerTitle="MAAK JE KLAAR!"}}
-    <div class="status-badge warning">Herinnering</div>
+{{#> layout headerTitle="JOUW TICKET STAAT KLAAR!"}}
+    <div class="status-badge warning">{{#if isEventDay}}Vandaag is het zover!{{else}}Herinnering{{/if}}</div>
     <p>Beste {{name}},</p>
-    
+
+    {{#if isEventDay}}
+    <p>Vandaag is het eindelijk zover! <strong>{{eventName}}</strong> vindt vandaag plaats. Hieronder staat je ticket direct klaar voor aan de deur.</p>
+    {{else}}
     <p>Maak je borst maar nat, want het is bijna zover! Over een paar dagen vindt <strong>{{eventName}}</strong> plaats en we kunnen niet wachten om je daar te zien.</p>
-    
+    {{/if}}
+
     <div class="details">
         <p style="text-align: center; margin-bottom: 10px; font-weight: 800; color: #a4539b; text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">Praktische Informatie</p>
         <h2 style="text-align: center; color: #5e2b52; margin: 10px 0; font-weight: 900; font-size: 20px;">{{eventName}}</h2>
-        <p style="text-align: center; font-weight: 700; margin: 5px 0;">{{eventDate}} om {{eventTime}}</p>
+        <p style="text-align: center; font-weight: 700; margin: 5px 0;">{{eventDate}}{{#if eventTime}} om {{eventTime}}{{/if}}</p>
+        {{#if location}}
         <p style="text-align: center; color: #8a7a8c; margin-top: 5px;">Locatie: {{location}}</p>
+        {{/if}}
+        {{#if groupName}}
+        <p style="text-align: center; color: #5e2b52; font-weight: 700; margin-top: 5px;">Groep: {{groupName}}</p>
+        {{/if}}
     </div>
 
-    <p>Vergeet niet om je ticket met de QR-code klaar te houden (fysiek of op je telefoon). Je kunt je tickets op elk moment terugvinden in je profiel op de website.</p>
-    
+    {{#if tickets}}
+        {{#each tickets}}
+        <div style="margin: 20px 0; padding: 25px; background: #ffffff; border-radius: 20px; border: 2px dashed #a4539b; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+            <p style="text-align: center; font-weight: 800; color: #a4539b; text-transform: uppercase; font-size: 10px; letter-spacing: 1.5px; margin-bottom: 12px;">
+                Ticket {{addOne @index}} van {{../totalTickets}}
+            </p>
+            {{#if this.name}}
+            <h3 style="text-align: center; color: #5e2b52; margin: 6px 0 14px; font-weight: 900; font-size: 18px;">{{this.name}}</h3>
+            {{/if}}
+            {{#if this.qrCid}}
+            <div style="text-align: center; margin: 16px 0;">
+                <img src="cid:{{this.qrCid}}" alt="QR Code voor {{this.name}}" width="220" height="220" style="display: block; margin: 0 auto; border: 0;" />
+            </div>
+            {{/if}}
+        </div>
+        {{/each}}
+    {{else if qrCid}}
+        <div style="margin: 20px 0; padding: 25px; background: #ffffff; border-radius: 20px; border: 2px dashed #a4539b; box-shadow: 0 4px 12px rgba(0,0,0,0.03); text-align: center;">
+            <p style="font-weight: 800; color: #a4539b; text-transform: uppercase; font-size: 11px; letter-spacing: 1.5px; margin-bottom: 15px;">Jouw Entreeticket</p>
+            <img src="cid:{{qrCid}}" alt="Ticket QR Code" width="220" height="220" style="display: block; margin: 0 auto; border: 0;" />
+            <p style="color: #8a7a8c; font-size: 12px; margin-top: 12px;">Toon deze QR-code bij de ingang</p>
+        </div>
+    {{/if}}
+
+    <p><strong>Tip:</strong> Maak een screenshot van je QR-code(s) voor het geval je slecht bereik hebt op locatie.</p>
+
+    {{#if ticketUrl}}
     <p style="text-align: center;">
-        <a href="https://salvemundi.nl/profiel/tickets" class="button">Mijn Tickets Bekijken</a>
+        <a href="{{ticketUrl}}" class="button">{{#if hasAccount}}Mijn Tickets Bekijken{{else}}Ticket Online Openen{{/if}}</a>
     </p>
+    {{/if}}
 
     <p>Mocht je onverhoopt toch niet kunnen komen, laat het ons dan zo snel mogelijk weten via <a href="mailto:{{#if contactEmail}}{{contactEmail}}{{else}}bestuur@salvemundi.nl{{/if}}">{{#if contactEmail}}{{contactEmail}}{{else}}bestuur@salvemundi.nl{{/if}}</a> of de organiserende commissie.</p>
 

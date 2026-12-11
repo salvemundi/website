@@ -1,8 +1,8 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
 import { ClipboardList, ClipboardCheck } from 'lucide-react';
-import { Button, Container, Group, Stack, Title } from '@mantine/core';
+import { Button, Container, Group, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerWebshopProductsIsland from '@/components/islands/beheer/webshop/BeheerWebshopProductsIsland';
 import WebshopVisibilityIsland from '@/components/islands/beheer/webshop/WebshopVisibilityIsland';
 import {
@@ -80,36 +80,33 @@ export default async function BeheerWebshopPage() {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Webshop Beheer
-                        </Title>
-                    </Group>
-
-                    <Group gap="xs" wrap="wrap">
-                        <Button
-                            component={Link}
-                            href="/beheer/webshop/bestellingen"
-                            size="sm"
-                            leftSection={<ClipboardList size={14} />}
-                        >
-                            Bestellingen
-                        </Button>
-                        {canViewPickupList && (
+                <PageHeader
+                    title="Webshop Beheer"
+                    backHref="/beheer"
+                    actions={
+                        <Group gap="xs" wrap="wrap">
                             <Button
                                 component={Link}
-                                href="/beheer/webshop/afhalen"
+                                href="/beheer/webshop/bestellingen"
                                 size="sm"
-                                leftSection={<ClipboardCheck size={14} />}
+                                leftSection={<ClipboardList size={14} />}
                             >
-                                Afhaallijst
+                                Bestellingen
                             </Button>
-                        )}
-                        <WebshopVisibilityIsland initialVisible={settings.show} />
-                    </Group>
-                </Group>
+                            {canViewPickupList && (
+                                <Button
+                                    component={Link}
+                                    href="/beheer/webshop/afhalen"
+                                    size="sm"
+                                    leftSection={<ClipboardCheck size={14} />}
+                                >
+                                    Afhaallijst
+                                </Button>
+                            )}
+                            <WebshopVisibilityIsland initialVisible={settings.show} />
+                        </Group>
+                    }
+                />
 
                 <BeheerWebshopProductsIsland
                     initialDropWindows={dropWindows}

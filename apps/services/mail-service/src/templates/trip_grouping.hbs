@@ -1,0 +1,72 @@
+{{#> layout headerTitle="JOUW REISINDELING"}}
+<div class="status-badge info">Kamer{{#if isBusTrip}} &amp; bus{{/if}}indeling</div>
+<p>Beste {{firstName}},</p>
+
+<p>Hierbij ontvang je jouw actuele indeling voor <strong>{{tripName}}</strong>.</p>
+
+<div class="details">
+    <p
+        style="text-align: center; margin-bottom: 10px; font-weight: 800; color: #a4539b; text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">
+        Kamerindeling</p>
+    {{#if room}}
+    <p><strong>Kamer:</strong> {{room.name}}</p>
+    {{#if room.notes}}
+    <p><strong>Notitie:</strong> {{room.notes}}</p>
+    {{/if}}
+    {{#if showGroupMembers}}
+    {{#if room.members.length}}
+    <p><strong>Kamergenoten:</strong></p>
+    <ul>
+        {{#each room.members}}
+        <li>{{this}}</li>
+        {{/each}}
+    </ul>
+    {{/if}}
+    {{/if}}
+    {{else}}
+    <p>Je bent op dit moment nog niet ingedeeld in een kamer. De reiscommissie deelt je later in{{#if allowGroupSelection}}, of je kunt zelf alvast een voorkeur doorgeven via de knop hieronder{{/if}}.</p>
+    {{/if}}
+</div>
+
+{{#if isBusTrip}}
+<div class="details">
+    <p
+        style="text-align: center; margin-bottom: 10px; font-weight: 800; color: #a4539b; text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">
+        Busindeling</p>
+    {{#if bus}}
+    <p><strong>Bus:</strong> {{bus.name}}</p>
+    {{#if bus.notes}}
+    <p><strong>Notitie:</strong> {{bus.notes}}</p>
+    {{/if}}
+    {{#if showGroupMembers}}
+    {{#if bus.members.length}}
+    <p><strong>Busgenoten:</strong></p>
+    <ul>
+        {{#each bus.members}}
+        <li>{{this}}</li>
+        {{/each}}
+    </ul>
+    {{/if}}
+    {{/if}}
+    {{else}}
+    <p>Je bent op dit moment nog niet ingedeeld in een bus. De reiscommissie deelt je later in{{#if allowGroupSelection}}, of je kunt zelf alvast een voorkeur doorgeven via de knop hieronder{{/if}}.</p>
+    {{/if}}
+</div>
+{{/if}}
+
+{{#if manageUrl}}
+<p>Via jouw persoonlijke link kun je je inschrijving en indeling altijd terugvinden{{#if allowGroupSelection}} en (zolang de keuze openstaat) aanpassen{{/if}}:</p>
+<p style="text-align: center;">
+    <a href="{{manageUrl}}" class="button">{{#if allowGroupSelection}}Bekijk of wijzig je indeling{{else}}Bekijk je indeling{{/if}}</a>
+</p>
+{{/if}}
+
+<p>Heb je vragen over de indeling of de reis? Stuur dan gerust een mailtje naar de Reiscommissie via <a
+        href="mailto:reis@salvemundi.nl">reis@salvemundi.nl</a>.</p>
+<p>Tot snel!</p>
+<p>Met vriendelijke groet,<br><br>
+    <strong>Salve Mundi</strong><br>
+    Rachelsmolen 1<br>
+    5612 MA Eindhoven
+</p>
+{{/layout}}

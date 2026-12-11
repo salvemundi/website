@@ -17,6 +17,8 @@ function mapTripRow(t: typeof schema.trips.$inferSelect, image_type?: string | n
         is_bus_trip: !!t.is_bus_trip,
         allow_final_payments: !!t.allow_final_payments,
         allow_deposit_payments: !!t.allow_deposit_payments,
+        allow_group_selection: t.allow_group_selection,
+        show_group_members: t.show_group_members,
         start_date: toLocalISOString(t.start_date),
         end_date: toLocalISOString(t.end_date),
         registration_start_date: toLocalISOString(t.registration_start_date, true),

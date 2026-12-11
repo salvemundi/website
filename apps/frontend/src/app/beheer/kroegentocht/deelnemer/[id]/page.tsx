@@ -1,5 +1,5 @@
-import BackButton from '@/components/ui/BackButton';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import SignupForm from '@/components/islands/beheer/kroegentocht/SignupForm';
 import { getPubCrawlSignup, getPubCrawlEvent } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
 import { notFound } from 'next/navigation';
@@ -43,19 +43,11 @@ export default async function DeelnemerPage({ params }: DeelnemerPageProps) {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/kroegentocht" />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                Deelnemer Beheer
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                Inschrijving van {signup.name}
-                            </Text>
-                        </Stack>
-                    </Group>
-                </Group>
+                <PageHeader
+                    title="Deelnemer Beheer"
+                    subtitle={`Inschrijving van ${signup.name}`}
+                    backHref="/beheer/kroegentocht"
+                />
 
                 <SignupForm signup={signup} eventGroups={eventGroups} />
             </Stack>

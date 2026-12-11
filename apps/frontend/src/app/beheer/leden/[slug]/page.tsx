@@ -1,6 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import type { Metadata } from 'next';
-import { Container, Group, Stack, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { notFound } from 'next/navigation';
 import LedenDetailIsland, { type Member, type CommitteeMembership, type Signup } from '@/components/islands/beheer/leden/LedenDetailIsland';
 import {
@@ -40,7 +40,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
         if (isUuid) {
             const result = await db.query.directus_users.findFirst({
                 where: (users, { eq }) => eq(users.id, decodedSlug),
-                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, status: true, phone_number: true, avatar: true, entra_id: true, minecraft_username: true }
+                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, membership_status: true, status: true, phone_number: true, avatar: true, entra_id: true, minecraft_username: true }
             });
             if (result) memberData = result as unknown as DirectusUser;
         } else {
@@ -52,7 +52,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
                     ilike(users.email, `${escapedSlug}@%`),
                     ilike(users.email, `${escapedNormalizedSlug}@%`)
                 ),
-                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, status: true, phone_number: true, avatar: true, entra_id: true, minecraft_username: true },
+                columns: { id: true, first_name: true, last_name: true, email: true, date_of_birth: true, membership_expiry: true, membership_status: true, status: true, phone_number: true, avatar: true, entra_id: true, minecraft_username: true },
                 limit: 100
             });
 
@@ -195,14 +195,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href="/beheer/leden" />
-                        <Title order={1} size="h2" c="brand">
-                            Lid Detail
-                        </Title>
-                    </Group>
-                </Group>
+                <PageHeader title="Lid Detail" backHref="/beheer/leden" />
 
                 <LedenDetailIsland
                     member={memberData as unknown as Member}

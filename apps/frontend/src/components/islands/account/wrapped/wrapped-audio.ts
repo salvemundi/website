@@ -12,52 +12,73 @@ const STORAGE_KEY = 'samu-wrapped-muted';
 export type WrappedSfx = 'intro' | 'whoosh' | 'whoosh-back' | 'pop' | 'correct' | 'wrong' | 'finale' | 'click';
 
 /**
- * Geluidseffecten worden live gemaakt met de Web Audio API: geen extra bestanden om te laden,
- * en alles is een paar honderd milliseconden lang. Eén gedeelde instantie, zodat slides
- * (bijv. de quiz) geluid kunnen afspelen zonder props door te geven.
+ * Geluidseffecten via Web Audio API. Eén gedeelde instantie zodat slides (bijv. quiz)
+ * zonder prop-drilling SFX kunnen afspelen.
  */
 class WrappedSound {
     private ctx: AudioContext | null = null;
     private master: GainNode | null = null;
     private noise: AudioBuffer | null = null;
     private mutedState = false;
+    private unlockPromise: Promise<boolean> | null = null;
 
-    get muted() {
+    get muted(): boolean {
         return this.mutedState;
     }
 
-    /** Dempt ook effecten die al ingepland of bezig zijn, via het hoofdvolume. */
     set muted(value: boolean) {
         this.mutedState = value;
-        if (this.ctx && this.master) this.master.gain.setValueAtTime(value ? 0 : MASTER_VOLUME, this.ctx.currentTime);
+        if (this.ctx && this.ctx.state !== 'closed' && this.master) {
+            this.master.gain.setValueAtTime(value ? 0 : MASTER_VOLUME, this.ctx.currentTime);
+        }
     }
 
-    /** Moet binnen een gebruikersactie (tik/toets) worden aangeroepen, anders blijft de audio geblokkeerd. */
     async unlock(): Promise<boolean> {
         if (typeof window === 'undefined') return false;
-        if (!this.ctx) {
-            // Oudere Safari-versies kennen alleen webkitAudioContext
-            const g = globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext };
-            const Ctor = typeof g.AudioContext === 'function' ? g.AudioContext : g.webkitAudioContext;
-            if (!Ctor) return false;
-            this.ctx = new Ctor();
-            this.master = this.ctx.createGain();
-            this.master.gain.value = this.mutedState ? 0 : MASTER_VOLUME;
-            this.master.connect(this.ctx.destination);
-        }
-        const ctx = this.ctx;
-        if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
-        return ctx.state === 'running';
+        if (this.unlockPromise) return this.unlockPromise;
+
+        const run = async (): Promise<boolean> => {
+            if (!this.ctx || this.ctx.state === 'closed') {
+                const g = globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext };
+                const Ctor = typeof g.AudioContext === 'function' ? g.AudioContext : g.webkitAudioContext;
+                if (!Ctor) return false;
+                this.ctx = new Ctor();
+                this.master = this.ctx.createGain();
+                this.master.gain.value = this.mutedState ? 0 : MASTER_VOLUME;
+                this.master.connect(this.ctx.destination);
+                this.noise = null;
+            }
+            const ctx = this.ctx;
+            if (ctx.state === 'suspended') {
+                await ctx.resume().catch(() => undefined);
+            }
+            return ctx.state === 'running';
+        };
+
+        this.unlockPromise = run().finally(() => {
+            this.unlockPromise = null;
+        });
+        return this.unlockPromise;
     }
 
-    close() {
-        void this.ctx?.close().catch(() => undefined);
+    suspend(): void {
+        if (this.ctx && this.ctx.state === 'running') {
+            void this.ctx.suspend().catch(() => undefined);
+        }
+    }
+
+    close(): void {
+        const ctx = this.ctx;
         this.ctx = null;
         this.master = null;
         this.noise = null;
+        this.unlockPromise = null;
+        if (ctx && ctx.state !== 'closed') {
+            void ctx.close().catch(() => undefined);
+        }
     }
 
-    play(name: WrappedSfx, delayMs = 0) {
+    play(name: WrappedSfx, delayMs = 0): void {
         const ctx = this.ctx;
         const out = this.master;
         if (this.muted || !ctx || !out || ctx.state !== 'running') return;
@@ -88,8 +109,7 @@ class WrappedSound {
         }
     }
 
-    /** Korte toon met snelle aanzet en uitsterven; optioneel glijdend naar `endFreq`. */
-    private tone(ctx: AudioContext, out: AudioNode, t: number, type: OscillatorType, freq: number, peak: number, length: number, endFreq?: number) {
+    private tone(ctx: AudioContext, out: AudioNode, t: number, type: OscillatorType, freq: number, peak: number, length: number, endFreq?: number): void {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = type;
@@ -103,8 +123,7 @@ class WrappedSound {
         osc.stop(t + length + 0.05);
     }
 
-    /** Ruis door een meeschuivend bandfilter: het "zwiep" van de kleurveeg. */
-    private whoosh(ctx: AudioContext, out: AudioNode, t: number, from: number, to: number, length = 0.42) {
+    private whoosh(ctx: AudioContext, out: AudioNode, t: number, from: number, to: number, length = 0.42): void {
         if (!this.noise) {
             const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
             buffer.copyToChannel(Float32Array.from({ length: ctx.sampleRate }, () => Math.random() * 2 - 1), 0);
@@ -129,12 +148,12 @@ class WrappedSound {
 
 export const wrappedSound = new WrappedSound();
 
-/** Speelt een geluidseffect af (doet niets zolang het geluid uit staat of nog niet is vrijgegeven). */
-export function playWrappedSfx(name: WrappedSfx, delayMs = 0) {
+export function playWrappedSfx(name: WrappedSfx, delayMs = 0): void {
     wrappedSound.play(name, delayMs);
 }
 
 function readMuted(): boolean {
+    if (typeof window === 'undefined') return false;
     try {
         return window.localStorage.getItem(STORAGE_KEY) === '1';
     } catch {
@@ -142,56 +161,119 @@ function readMuted(): boolean {
     }
 }
 
+export function clampAudioVolume(value: number): number {
+    if (!Number.isFinite(value)) return 0;
+    return Math.min(1, Math.max(0, value));
+}
+
+export function computeFadeVolume(
+    start: number,
+    target: number,
+    elapsedMs: number,
+    durationMs = MUSIC_FADE_MS
+): number {
+    const safeStart = clampAudioVolume(start);
+    const safeTarget = clampAudioVolume(target);
+    const p = durationMs <= 0 ? 1 : Math.min(1, Math.max(0, elapsedMs / durationMs));
+    return clampAudioVolume(safeStart + (safeTarget - safeStart) * p);
+}
+
+function canControlVolume(audio: HTMLAudioElement): boolean {
+    const previous = audio.volume;
+    try {
+        const probe = previous === 0.5 ? 0.4 : 0.5;
+        audio.volume = probe;
+        const writable = Math.abs(audio.volume - probe) < 0.05;
+        audio.volume = clampAudioVolume(previous);
+        return writable;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Achtergrondmuziek + geluidseffecten voor Samu Wrapped.
- * Browsers staan geluid pas toe na een gebruikersactie: we proberen direct te starten
- * (werkt vaak na de klik vanaf het profiel) en anders bij de eerste tik of toets.
+ * Laadt de 2,7 MB MP3 pas zodra geluid niet gedempt is, voorkomt mute-races tijdens play()
+ * en slaat nutteloze volume-fades op iOS Safari (read-only volume) over.
  */
-export function useWrappedAudio() {
-    const [muted, setMuted] = useState(false);
+export function useWrappedAudio(): { muted: boolean; toggleMuted: () => void } {
+    const [muted, setMuted] = useState<boolean>(false);
     const audioRef = useRef<HTMLAudioElement | null>(null);
-    const mutedRef = useRef(false);
+    const volumeWritableRef = useRef<boolean>(true);
+    const mutedRef = useRef<boolean>(false);
     const fadeRef = useRef<number | null>(null);
+
+    const cancelFade = useCallback(() => {
+        if (fadeRef.current !== null) {
+            cancelAnimationFrame(fadeRef.current);
+            fadeRef.current = null;
+        }
+    }, []);
+
+    const ensureAudio = useCallback((): HTMLAudioElement => {
+        if (audioRef.current) return audioRef.current;
+        const audio = new Audio(MUSIC_SRC);
+        audio.loop = true;
+        audio.preload = 'auto';
+        volumeWritableRef.current = canControlVolume(audio);
+        if (volumeWritableRef.current) {
+            audio.volume = 0;
+        }
+        audioRef.current = audio;
+        return audio;
+    }, []);
 
     const fadeTo = useCallback((target: number) => {
         const audio = audioRef.current;
-        if (!audio) return;
-        if (fadeRef.current !== null) cancelAnimationFrame(fadeRef.current);
-        const start = audio.volume;
+        if (!audio || !volumeWritableRef.current) return;
+        cancelFade();
+        const start = clampAudioVolume(audio.volume);
+        const clampedTarget = clampAudioVolume(target);
         const began = performance.now();
         const step = (now: number) => {
-            const p = Math.min(1, (now - began) / MUSIC_FADE_MS);
-            audio.volume = start + (target - start) * p;
+            if (mutedRef.current || document.hidden || audio.paused) {
+                fadeRef.current = null;
+                return;
+            }
+            const elapsedMs = now - began;
+            const p = Math.min(1, Math.max(0, elapsedMs / MUSIC_FADE_MS));
+            audio.volume = computeFadeVolume(start, clampedTarget, elapsedMs, MUSIC_FADE_MS);
             fadeRef.current = p < 1 ? requestAnimationFrame(step) : null;
         };
         fadeRef.current = requestAnimationFrame(step);
-    }, []);
+    }, [cancelFade]);
 
     const startMusic = useCallback(() => {
-        const audio = audioRef.current;
-        if (!audio || mutedRef.current || document.hidden) return;
+        if (mutedRef.current || document.hidden) return;
+        const audio = ensureAudio();
         if (!audio.paused) return;
-        audio.volume = 0;
-        audio.play().then(() => fadeTo(MUSIC_VOLUME)).catch(() => undefined);
-    }, [fadeTo]);
+        if (volumeWritableRef.current) {
+            audio.volume = 0;
+        }
+        audio.play().then(() => {
+            if (mutedRef.current || document.hidden) {
+                cancelFade();
+                audio.pause();
+                return;
+            }
+            fadeTo(MUSIC_VOLUME);
+        }).catch(() => undefined);
+    }, [cancelFade, ensureAudio, fadeTo]);
 
-    // Muziek klaarzetten en, als de browser het toestaat, meteen starten
     useEffect(() => {
         const initialMuted = readMuted();
         mutedRef.current = initialMuted;
         wrappedSound.muted = initialMuted;
         setMuted(initialMuted);
 
-        const audio = new Audio(MUSIC_SRC);
-        audio.loop = true;
-        audio.preload = 'auto';
-        audio.volume = 0;
-        audioRef.current = audio;
-        startMusic();
+        if (!initialMuted) {
+            startMusic();
+        }
 
         const unlock = (e: Event) => {
-            void wrappedSound.unlock();
-            // Een tik op de geluidsknop zelf regelt de muziek via toggleMuted
+            if (!mutedRef.current) {
+                void wrappedSound.unlock();
+            }
             if (e.target instanceof Element && e.target.closest('[data-wrapped-sound]')) return;
             startMusic();
         };
@@ -199,8 +281,16 @@ export function useWrappedAudio() {
         window.addEventListener('keydown', unlock, true);
 
         const onVisibility = () => {
-            if (document.hidden) audio.pause();
-            else startMusic();
+            if (document.hidden) {
+                cancelFade();
+                audioRef.current?.pause();
+                wrappedSound.suspend();
+            } else {
+                if (!mutedRef.current) {
+                    void wrappedSound.unlock();
+                }
+                startMusic();
+            }
         };
         document.addEventListener('visibilitychange', onVisibility);
 
@@ -208,14 +298,17 @@ export function useWrappedAudio() {
             window.removeEventListener('pointerdown', unlock, true);
             window.removeEventListener('keydown', unlock, true);
             document.removeEventListener('visibilitychange', onVisibility);
-            if (fadeRef.current !== null) cancelAnimationFrame(fadeRef.current);
-            audio.pause();
-            audio.removeAttribute('src');
-            audio.load();
-            audioRef.current = null;
+            cancelFade();
+            const audio = audioRef.current;
+            if (audio) {
+                audio.pause();
+                audio.removeAttribute('src');
+                audio.load();
+                audioRef.current = null;
+            }
             wrappedSound.close();
         };
-    }, [startMusic]);
+    }, [cancelFade, startMusic]);
 
     const toggleMuted = useCallback(() => {
         const next = !mutedRef.current;
@@ -227,18 +320,16 @@ export function useWrappedAudio() {
         } catch {
             // Opslaan is optioneel (bijv. privémodus)
         }
-        const audio = audioRef.current;
-        if (!audio) return;
         if (next) {
-            // Dempen is direct, zonder uitfaden
-            if (fadeRef.current !== null) cancelAnimationFrame(fadeRef.current);
-            fadeRef.current = null;
-            audio.pause();
+            cancelFade();
+            audioRef.current?.pause();
         } else {
-            void wrappedSound.unlock().then(() => wrappedSound.play('click'));
+            void wrappedSound.unlock().then((ok) => {
+                if (ok && !mutedRef.current) wrappedSound.play('click');
+            });
             startMusic();
         }
-    }, [startMusic]);
+    }, [cancelFade, startMusic]);
 
     return { muted, toggleMuted };
 }

@@ -2,12 +2,14 @@ import { connection } from 'next/server';
 import { Lock, ShieldCheck, Mail, Info, ExternalLink } from 'lucide-react';
 import { Anchor, Box, Card, Container, Flex, Group, SimpleGrid, Stack, Text, ThemeIcon, Title, VisuallyHidden } from '@mantine/core';
 import { getReisSiteSettings, getUpcomingTrips, getUserTripSignup, getTripParticipantsCount, getCurrentUserProfileAction, getLatestPastTrip } from '@/server/actions/events/reis/reis-public.actions';
+import { getParticipantTripGroupsAction } from '@/server/actions/events/reis/reis-groups.actions';
 import { getDocumenten } from '@/server/actions/public/website.actions';
 import { ReisFormIsland } from '@/components/islands/reis/ReisFormIsland';
 import { ReisInfoIsland } from '@/components/islands/reis/ReisInfoIsland';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
+import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
 import type { EnrichedUser } from '@/types/auth';
 import { formatDate } from '@/shared/lib/utils/date';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
@@ -35,6 +37,7 @@ export default async function ReisPage() {
     let participantsCount = 0;
     let userSignup: TripSignup | null = null;
     let currentUserProfile: EnrichedUser | null = null;
+    let userGroupsData: ParticipantTripGroupsData | null = null;
 
     if (nextTrip) {
         const [count, signup, profileResult] = await Promise.all([
@@ -45,6 +48,13 @@ export default async function ReisPage() {
 
         participantsCount = count;
         userSignup = signup;
+
+        if (userSignup?.deposit_paid === true && userSignup.status !== 'cancelled' && userSignup.status !== 'waitlist') {
+            const groupsRes = await getParticipantTripGroupsAction(userSignup.id);
+            if (groupsRes.success) {
+                userGroupsData = groupsRes.data;
+            }
+        }
 
         if (profileResult && 'success' in profileResult && profileResult.success && profileResult.data) {
             currentUserProfile = profileResult.data as unknown as EnrichedUser;
@@ -220,6 +230,7 @@ export default async function ReisPage() {
                         participantsCount={participantsCount}
                         initialUser={currentUserProfile}
                         termsFileUrl={termsFileUrl}
+                        groupsData={userGroupsData}
                     />
                     <ReisInfoIsland nextTrip={nextTrip} />
                 </Flex>

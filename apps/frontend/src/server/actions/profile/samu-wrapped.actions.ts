@@ -1,57 +1,77 @@
 'use server';
 
 import 'server-only';
+import { z } from 'zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { fetchUserCommitteesDb } from '@/server/internal/leden/leden-db.utils';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { isIctMember } from '@/shared/lib/permissions';
 import {
     getDefaultWrappedYear,
     getSamuWrappedStatsInternal,
-    isSamuWrappedEnabledInternal
+    isSamuWrappedEnabledInternal,
+    wasUserMemberInYearInternal
 } from '@/server/queries/wrapped/samu-wrapped.queries';
 import { type SamuWrappedResult } from '@/lib/wrapped/samu-wrapped.types';
 import { isActiveMember } from '@salvemundi/validations';
 import { safeConsoleError } from '@/server/utils/logger';
 
+function parseWrappedYear(rawYear: unknown): number {
+    const currentYear = new Date().getFullYear();
+    const schema = z.coerce.number().int().min(2020).max(currentYear);
+    const parsed = schema.safeParse(rawYear);
+    return parsed.success ? parsed.data : getDefaultWrappedYear();
+}
+
 /**
- * Wrapped is zichtbaar als de feature flag `samu_wrapped` actief is.
- * ICT kan het altijd bekijken om het vooraf te testen.
+ * Wrapped-banner op /profiel is zichtbaar voor leden (actief of verlopen) als de flag actief is.
+ * Niet-leden (membership_status = 'none') zien de banner niet; ICT altijd.
+ * Gebruikt sessie-commissies + gecachede flag (0 DB-queries op warme cache).
  */
 export async function getSamuWrappedVisible(): Promise<boolean> {
     try {
         const session = await getEnrichedSession();
-        if (!session?.user) return false;
-        if (await isSamuWrappedEnabledInternal()) return true;
+        const user = session?.user;
+        if (!user) return false;
 
-        const committees = await fetchUserCommitteesDb(session.user.id);
-        return committees.some((c) => c.azure_group_id === COMMITTEES.ICT);
+        if (isIctMember(user.committees)) return true;
+        if ((user.membership_status ?? 'none') === 'none') return false;
+
+        return await isSamuWrappedEnabledInternal();
     } catch (error) {
         safeConsoleError('[samu-wrapped.actions.ts][getSamuWrappedVisible] failed:', error);
         return false;
     }
 }
 
-export async function getMySamuWrapped(year?: number): Promise<SamuWrappedResult> {
+export async function getMySamuWrapped(year?: unknown): Promise<SamuWrappedResult> {
     const session = await getEnrichedSession();
     const user = session?.user;
     if (!user?.id || !user.email) return { status: 'unavailable' };
 
-    if (!(await getSamuWrappedVisible())) return { status: 'unavailable' };
-    if (!isActiveMember(user)) return { status: 'membership_expired' };
-
-    const currentYear = new Date().getFullYear();
-    const targetYear = year && Number.isInteger(year) && year >= 2020 && year <= currentYear
-        ? year
-        : getDefaultWrappedYear();
+    const isIct = isIctMember(user.committees);
+    const targetYear = parseWrappedYear(year);
 
     try {
-        // Fallback als first_name in de database leeg is; sessienamen kunnen de vorm "voornaam.achternaam" hebben
-        const fromSession = user.name.trim().split(/[\s.@]/)[0] ?? '';
-        const firstName = fromSession ? fromSession.charAt(0).toUpperCase() + fromSession.slice(1) : 'Samu\'er';
+        const enabled = isIct || (await isSamuWrappedEnabledInternal());
+        if (!enabled) return { status: 'unavailable' };
+
+        if (!isActiveMember(user)) {
+            const wasMemberInYear = await wasUserMemberInYearInternal(user.id, targetYear);
+            if (user.membership_status === 'expired' || wasMemberInYear) {
+                return { status: 'membership_expired', year: targetYear, wasMemberInYear };
+            }
+            return { status: 'not_member' };
+        }
+
+        const fromSession = (typeof user.name === 'string' ? user.name : '').trim().split(/[\s.@]/)[0] ?? '';
+        const firstName = fromSession ? fromSession.charAt(0).toUpperCase() + fromSession.slice(1) : "Samu'er";
         const stats = await getSamuWrappedStatsInternal({ id: user.id, email: user.email, firstName }, targetYear);
         return { status: 'ok', stats };
     } catch (error) {
-        safeConsoleError('[samu-wrapped.actions.ts][getMySamuWrapped] failed:', error);
-        return { status: 'unavailable' };
+        safeConsoleError('[samu-wrapped.actions.ts][getMySamuWrapped] failed:', {
+            userId: user.id,
+            targetYear,
+            error
+        });
+        return { status: 'error' };
     }
 }

@@ -98,6 +98,7 @@ const executeUpdateSignupStatus = withBeheerAction<
 
         revalidateTag('reis-status', 'max');
         revalidatePath('/beheer/reis');
+        revalidatePath('/beheer/reis/indeling');
         revalidatePath('/reis');
 
         return { success: true };
@@ -143,6 +144,7 @@ const executeDeleteTripSignup = withBeheerAction<
 
         revalidateTag('reis-status', 'max');
         revalidatePath('/beheer/reis');
+        revalidatePath('/beheer/reis/indeling');
         revalidatePath('/reis');
 
         return { success: true };
@@ -234,6 +236,7 @@ const executeUpdateTripSignup = withBeheerAction<FormData, FormData, UpdateTripS
 
         revalidateTag('reis-status', 'max');
         revalidatePath('/beheer/reis');
+        revalidatePath('/beheer/reis/indeling');
         revalidatePath(`/beheer/reis/deelnemer/${id}`);
         revalidatePath('/reis');
 

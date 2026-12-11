@@ -36,15 +36,8 @@ const pubCrawlWhatsAppUrlSchema = z.object({
 });
 
 export class EventHandlers {
-    private static getDirectusConfig() {
-        const url = process.env.DIRECTUS_SERVICE_URL || process.env.DIRECTUS_URL || '';
-        const token = process.env.DIRECTUS_STATIC_TOKEN || '';
-        return { url, token };
-    }
-
     static async handlePaymentSuccess(redis: Redis, rawPayload: unknown) {
         const data = PaymentSuccessEventSchema.parse(rawPayload) as unknown as LocalPaymentSuccessEvent;
-        const { url, token } = this.getDirectusConfig();
 
         let templateId = 'payment_confirmed';
         let mailData: Record<string, unknown> = {
@@ -58,9 +51,9 @@ export class EventHandlers {
             accessToken: data.accessToken
         };
 
-        mailData.hasAccount = data.userId ? true : (data.email ? await this.checkUserHasAccount(url, token, data.email) : false);
+        mailData.hasAccount = data.userId ? true : (data.email ? await this.checkUserHasAccount(data.email) : false);
 
-        const baseUrl = process.env.PUBLIC_URL || 'https://salvemundi.nl';
+        const baseUrl = this.getPublicUrl();
         if (data.registrationId && data.accessToken) {
             const path = data.registrationType === 'membership' || data.isContribution ? '/lidmaatschap/bevestiging' :
                 data.registrationType === 'trip_signup' ? '/reis/bevestiging' :
@@ -71,10 +64,10 @@ export class EventHandlers {
         if (data.isContribution || data.registrationType === 'membership') {
             if (data.isNewMember || !data.userId) return;
             templateId = 'membership_renewal';
-            await this.enrichMembershipRenewal(mailData, data, url, token, baseUrl);
+            await this.enrichMembershipRenewal(mailData, data, baseUrl);
         } else if (data.registrationType === 'pub_crawl_signup' && data.registrationId) {
             templateId = 'pub_crawl_ticket';
-            const pubCrawlData = await this.preparePubCrawlTickets(data, url, token);
+            const pubCrawlData = await this.preparePubCrawlTickets(data);
             if (!pubCrawlData) {
                 templateId = 'payment_confirmed';
                 mailData.eventName = 'Kroegentocht';
@@ -83,7 +76,7 @@ export class EventHandlers {
                 mailData = { ...mailData, ...pubCrawlData };
             }
         } else {
-            await this.enrichGenericEvent(mailData, data, url, token);
+            await this.enrichGenericEvent(mailData, data);
         }
 
         await MailWorkerService.queueMail(redis, data.email, templateId, mailData);
@@ -91,12 +84,11 @@ export class EventHandlers {
 
     static async handleActivitySignup(redis: Redis, rawPayload: unknown) {
         const data = ActivitySignupEventSchema.parse(rawPayload) as unknown as LocalActivitySignupEvent;
-        const { url, token } = this.getDirectusConfig();
-        const hasAccount = await this.checkUserHasAccount(url, token, data.email);
+        const hasAccount = await this.checkUserHasAccount(data.email);
 
         let confirmationUrl = '';
         if (data.signupId && data.accessToken) {
-            const baseUrl = process.env.PUBLIC_URL || 'https://salvemundi.nl';
+            const baseUrl = this.getPublicUrl();
             confirmationUrl = `${baseUrl}/activiteiten/bevestiging?id=${data.signupId}&t=${data.accessToken}`;
         }
 
@@ -111,27 +103,44 @@ export class EventHandlers {
         });
     }
 
-    private static async checkUserHasAccount(url: string, token: string, email: string): Promise<boolean> {
+    private static getPublicUrl(): string {
+        const publicUrl = process.env.PUBLIC_URL?.replace(/\/$/, '').trim();
+        if (!publicUrl) {
+            throw new Error('PUBLIC_URL is not configured');
+        }
+        return publicUrl;
+    }
+
+    private static async checkUserHasAccount(email: string): Promise<boolean> {
         try {
-            const res = await fetch(`${url}/users?filter[email][_eq]=${encodeURIComponent(email)}&fields=id&limit=1`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            const json = await res.json() as { data?: unknown[] };
-            return (json.data?.length ?? 0) > 0;
+            const rows = await db
+                .select({ id: schema.directus_users.id })
+                .from(schema.directus_users)
+                .where(eq(schema.directus_users.email, email))
+                .limit(1);
+            return rows.length > 0;
         } catch (error) {
             safeConsoleError('[event-handlers.ts][checkUserHasAccount] ', error);
             return false;
         }
     }
 
-    private static async enrichMembershipRenewal(mailData: Record<string, unknown>, data: LocalPaymentSuccessEvent, url: string, token: string, baseUrl: string) {
+    private static async enrichMembershipRenewal(mailData: Record<string, unknown>, data: LocalPaymentSuccessEvent, baseUrl: string) {
         try {
-            const res = await fetch(`${url}/users/${data.userId}?fields=first_name,membership_expiry`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            const json = await res.json() as { data?: { first_name?: string; membership_expiry?: string } };
-            mailData.firstName = json.data?.first_name || data.firstName || 'Lid';
-            mailData.expiryDate = json.data?.membership_expiry || 'Onbekend';
+            const user = data.userId
+                ? await db
+                    .select({
+                        first_name: schema.directus_users.first_name,
+                        membership_expiry: schema.directus_users.membership_expiry,
+                    })
+                    .from(schema.directus_users)
+                    .where(eq(schema.directus_users.id, data.userId))
+                    .limit(1)
+                    .then((rows) => rows.at(0))
+                : undefined;
+
+            mailData.firstName = user?.first_name || data.firstName || 'Lid';
+            mailData.expiryDate = user?.membership_expiry || 'Onbekend';
             
             let amountStr = '20.00';
             try {
@@ -156,7 +165,7 @@ export class EventHandlers {
         }
     }
 
-    private static async preparePubCrawlTickets(data: LocalPaymentSuccessEvent, url: string, token: string) {
+    private static async preparePubCrawlTickets(data: LocalPaymentSuccessEvent) {
         try {
             if (!data.registrationId) return null;
             const signup = await db
@@ -187,7 +196,7 @@ export class EventHandlers {
                     qrToken: t.qr_token ? String(t.qr_token) : ''
                 })),
                 totalTickets: tickets.length,
-                hasAccount: await this.checkUserHasAccount(url, token, data.email)
+                hasAccount: await this.checkUserHasAccount(data.email)
             };
         } catch (error) {
             safeConsoleError('[event-handlers.ts][preparePubCrawlTickets] ', error);
@@ -212,27 +221,51 @@ export class EventHandlers {
         }
     }
 
-    private static async enrichGenericEvent(mailData: Record<string, unknown>, data: LocalPaymentSuccessEvent, url: string, token: string) {
+    private static async enrichGenericEvent(mailData: Record<string, unknown>, data: LocalPaymentSuccessEvent) {
         try {
-            const collection = data.registrationType === 'trip_signup' ? 'trip_signups' : 'event_signups';
-            const fields = data.registrationType === 'trip_signup' ? 'trip_id,first_name' : 'event_id,first_name,qr_token';
+            if (!data.registrationId) return;
 
-            const signupRes = await fetch(`${url}/items/${collection}/${data.registrationId}?fields=${fields}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            const json = await signupRes.json() as { data?: { first_name?: string; qr_token?: string; trip_id?: number | string; event_id?: number | string } };
-            const signup = json.data;
-            mailData.firstName = signup?.first_name || mailData.firstName;
-            if (signup?.qr_token) mailData.qrToken = signup.qr_token;
+            if (data.registrationType === 'trip_signup') {
+                const tripSignup = await db
+                    .select({
+                        first_name: schema.trip_signups.first_name,
+                        trip_name: schema.trips.name,
+                    })
+                    .from(schema.trip_signups)
+                    .leftJoin(schema.trips, eq(schema.trip_signups.trip_id, schema.trips.id))
+                    .where(eq(schema.trip_signups.id, Number(data.registrationId)))
+                    .limit(1)
+                    .then((rows) => rows.at(0));
 
-            const eventId = signup?.trip_id || signup?.event_id;
-            if (eventId) {
-                const eventCollection = data.registrationType === 'trip_signup' ? 'trips' : 'events';
-                const eventRes = await fetch(`${url}/items/${eventCollection}/${eventId}?fields=name`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                const eventJson = await eventRes.json() as { data?: { name?: string } };
-                mailData.eventName = eventJson.data?.name || mailData.eventName;
+                if (tripSignup?.first_name) {
+                    mailData.firstName = tripSignup.first_name;
+                }
+                if (tripSignup?.trip_name) {
+                    mailData.eventName = tripSignup.trip_name;
+                }
+                return;
+            }
+
+            const eventSignup = await db
+                .select({
+                    participant_name: schema.event_signups.participant_name,
+                    qr_token: schema.event_signups.qr_token,
+                    event_name: schema.events.name,
+                })
+                .from(schema.event_signups)
+                .leftJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
+                .where(eq(schema.event_signups.id, Number(data.registrationId)))
+                .limit(1)
+                .then((rows) => rows.at(0));
+
+            if (eventSignup?.participant_name) {
+                mailData.firstName = eventSignup.participant_name;
+            }
+            if (eventSignup?.qr_token) {
+                mailData.qrToken = eventSignup.qr_token;
+            }
+            if (eventSignup?.event_name) {
+                mailData.eventName = eventSignup.event_name;
             }
         } catch (error) {
             safeConsoleError('[event-handlers.ts][enrichGenericEvent] ', error);

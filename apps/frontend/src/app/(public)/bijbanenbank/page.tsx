@@ -1,5 +1,5 @@
-import BackButton from '@/components/ui/BackButton';
-import { Container, Group, Stack, Text, Title } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import type { VacancyDTO } from '@salvemundi/validations';
 import { getVacancies } from '@/server/actions/vacancies/vacancies-public.actions';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
@@ -40,18 +40,13 @@ export default async function BijbanenbankPage() {
     const visibleVacancies = isLoggedIn ? vacancies : redactForAnonymous(vacancies);
 
     return (
-        <Container size="xl" py="xl">
-            <Stack gap="xl">
-                <Group>
-                    <BackButton href={isLoggedIn ? '/profiel' : '/'} />
-                </Group>
-
-                <Stack gap="xs">
-                    <Title order={1} c="brand">Bijbanenbank</Title>
-                    <Text c="dimmed" maw={640}>
-                        Stages en bijbanen aangeboden door bedrijven aan leden van Salve Mundi.
-                    </Text>
-                </Stack>
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <PageHeader
+                    title="Bijbanenbank"
+                    subtitle="Stages en bijbanen aangeboden door bedrijven aan leden van Salve Mundi."
+                    backHref={isLoggedIn ? '/profiel' : '/'}
+                />
 
                 <BijbanenbankIsland vacancies={visibleVacancies} isLoggedIn={isLoggedIn} />
             </Stack>
