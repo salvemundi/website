@@ -3,7 +3,7 @@ import { Alert, Container, Stack } from '@mantine/core';
 import { AlertTriangle } from 'lucide-react';
 import { connection } from 'next/server';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { getCameraRequestsDb } from '@/server/queries/camera/beheer-camera.queries';
+import { getCameraPhotoStatusDb } from '@/server/queries/camera/beheer-camera.queries';
 import { getPhotographerCalendarToken } from '@/server/queries/camera/fotografen-calendar';
 import FotografenHeaderActions from '@/components/islands/beheer/camera/FotografenHeaderActions';
 import FotoStatusIsland, { type FotoStatusRow } from '@/components/islands/beheer/camera/FotoStatusIsland';
@@ -12,7 +12,7 @@ import { safeConsoleError } from '@/server/utils/logger';
 
 export const metadata: Metadata = {
     title: "Foto-status | Fotografen | Salve Mundi",
-    description: "Overzicht per geweest evenement of de foto's nog gedit moeten worden, in bewerking zijn of online staan.",
+    description: "Overzicht per geweest evenement of de foto's nog geëdit moeten worden, in bewerking zijn of online staan.",
 };
 
 export default async function FotoStatusPage() {
@@ -24,19 +24,8 @@ export default async function FotoStatusPage() {
     let rows: FotoStatusRow[] | null = null;
     let loadError: string | null = null;
     try {
-        const requests = await getCameraRequestsDb();
-        // Alleen goedgekeurde aanvragen van evenementen die al geweest zijn (of vandaag zijn).
-        rows = requests
-            .filter((r) => r.status === 'approved' && r.start_date <= today)
-            .map((r) => ({
-                id: r.id,
-                event_id: r.event_id,
-                event_name: r.event_name,
-                start_date: r.start_date,
-                end_date: r.end_date,
-                photographer_name: r.assigned_photographer_name,
-                photo_status: r.photo_status,
-            }));
+        // Goedgekeurde aanvragen van evenementen die afgelopen zijn (einddatum t/m vandaag).
+        rows = await getCameraPhotoStatusDb(today);
     } catch (error) {
         safeConsoleError('[beheer/camera/fotos/page.tsx][FotoStatusPage] Failed to load photo status:', error);
         loadError = 'De foto-status kon niet worden geladen door een database- of serverfout. Probeer het later opnieuw.';
