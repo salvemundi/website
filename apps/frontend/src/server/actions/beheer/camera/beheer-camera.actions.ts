@@ -10,6 +10,7 @@ import {
     returnCameraSchema,
     saveCameraRequestSchema,
     scheduleCameraRequestSchema,
+    setCameraPhotoStatusSchema,
     type CameraMemberOption,
 } from '@salvemundi/validations';
 import { periodsOverlap, type CameraPeriod } from '@/shared/lib/camera-period';
@@ -28,6 +29,7 @@ const CAMERA_MANAGE_FORBIDDEN = 'Alleen Camera-teamleiders en het bestuur mogen 
 
 function revalidate(): void {
     revalidatePath('/beheer/camera');
+    revalidatePath('/beheer/camera/fotos');
     revalidatePath('/camera');
 }
 
@@ -336,7 +338,8 @@ const executeHandoutCamera = withBeheerAction({
             .insert(schema.camera_loans)
             .values({
                 request_id: data.request_id,
-                checklist: data.checklist,
+                // Altijd de hele set; de kolom blijft voor oudere uitleningen bestaan.
+                checklist: { full_kit: true },
                 handout_note: data.note,
             })
             .returning({ id: schema.camera_loans.id });
@@ -345,7 +348,6 @@ const executeHandoutCamera = withBeheerAction({
             resource: { type: 'camera_loan', id: created.id, label: found[0].event_name },
             after: {
                 request_id: data.request_id,
-                checklist: data.checklist,
                 handout_note: data.note,
             },
         });
@@ -488,4 +490,52 @@ const executeScheduleCameraRequest = withBeheerAction({
 /** Handmatig een camera-aanvraag inplannen vanuit beheer (gekoppeld aan een activiteit of los moment). */
 export async function scheduleCameraRequestAction(input: unknown): Promise<Result> {
     return executeScheduleCameraRequest(input);
+}
+
+const executeSetCameraPhotoStatus = withBeheerAction({
+    actionName: 'beheer-camera.setPhotoStatus',
+    feature: 'camera',
+    // Fotografen werken zelf hun foto-status bij, dus hier is geen teamleider nodig.
+    schema: setCameraPhotoStatusSchema,
+    validationErrorMessage: 'Ongeldige invoer',
+    fallbackErrorMessage: GENERIC_ERROR,
+    audit: {
+        action: 'camera.request.photo_status_updated',
+        failureAction: 'camera.request.photo_status_update_failed',
+    },
+    handler: async (data, ctx): Promise<Result> => {
+        const found = await db
+            .select({
+                status: schema.camera_requests.status,
+                photo_status: schema.camera_requests.photo_status,
+                event_name: schema.camera_requests.event_name,
+            })
+            .from(schema.camera_requests)
+            .where(eq(schema.camera_requests.id, data.id))
+            .limit(1);
+        if (found.length === 0) return { success: false, error: 'Aanvraag niet gevonden.' };
+        if (found[0].status !== 'approved') {
+            return { success: false, error: "Alleen goedgekeurde aanvragen hebben een foto-status." };
+        }
+        if (found[0].photo_status === data.photo_status) return { success: true };
+
+        await db
+            .update(schema.camera_requests)
+            .set({ photo_status: data.photo_status, updated_at: new Date().toISOString() })
+            .where(eq(schema.camera_requests.id, data.id));
+
+        ctx.setAudit({
+            resource: { type: 'camera_request', id: data.id, label: found[0].event_name },
+            before: { photo_status: found[0].photo_status },
+            after: { photo_status: data.photo_status },
+        });
+
+        revalidate();
+        return { success: true };
+    },
+});
+
+/** Foto-status (nog niet gedit / aan het editen / klaar-online) van een geweest evenement bijwerken. */
+export async function setCameraPhotoStatusAction(input: unknown): Promise<Result> {
+    return executeSetCameraPhotoStatus(input);
 }

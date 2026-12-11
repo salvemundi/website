@@ -64,7 +64,7 @@ export function DashboardHub({
                 { title: 'Intro', value: stats.introSignups, icon: <FileText />, href: '/beheer/intro', disabled: !permissions.includes('intro') },
                 { title: 'Reis', value: stats.reisSignups, icon: <Globe />, href: '/beheer/reis', disabled: !permissions.includes('reis') },
                 { title: 'Kroegentocht', value: stats.pubCrawlSignups, icon: <Ticket />, href: '/beheer/kroegentocht', disabled: !permissions.includes('kroegentocht') },
-                { title: 'Camera', value: 'Beheer', icon: <Camera />, href: '/beheer/camera', disabled: !permissions.includes('camera') },
+                { title: 'Fotografen', value: 'Beheer', icon: <Camera />, href: '/beheer/camera', disabled: !permissions.includes('camera') },
                 { title: 'CoBo', value: 'Beheer', icon: <Wine />, href: '/beheer/cobo', disabled: !permissions.includes('cobo') },
             ].filter((i) => !i.disabled),
         },

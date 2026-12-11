@@ -69,6 +69,7 @@ export const PUBLIC_ROUTES: string[] = [
     '/api/client-errors',
     '/api/intro/planning.ics',
     '/api/activiteiten/ics',
+    '/api/camera/ics',
     '/api/kroegentocht/tickets',
     '/map',
     '/404'

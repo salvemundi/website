@@ -9,20 +9,23 @@ import {
     getCameraScheduleOptionsDb,
 } from '@/server/queries/camera/beheer-camera.queries';
 import BeheerCameraIsland from '@/components/islands/beheer/camera/BeheerCameraIsland';
+import FotografenHeaderActions from '@/components/islands/beheer/camera/FotografenHeaderActions';
+import { getPhotographerCalendarToken } from '@/server/queries/camera/fotografen-calendar';
 import { resolveBeheerAccess } from '@/server/auth/auth-utils';
 import { canManageCamera } from '@/shared/lib/permissions';
 import { safeConsoleError } from '@/server/utils/logger';
 import { connection } from 'next/server';
 
 export const metadata: Metadata = {
-    title: 'Camera Beheer | Salve Mundi',
-    description: 'Beoordeel camera-aanvragen, wijs fotografen toe en beheer de camera-uitleen.',
+    title: 'Fotografen | Salve Mundi',
+    description: 'Beoordeel fotograaf-aanvragen, wijs fotografen toe en beheer de camera-uitleen.',
 };
 
 export default async function BeheerCameraPage() {
     await connection();
     const access = await resolveBeheerAccess();
     const canManage = canManageCamera(access.user?.committees);
+    const calendarToken = await getPhotographerCalendarToken(access.user);
 
     let data: {
         requests: Awaited<ReturnType<typeof getCameraRequestsDb>>;
@@ -48,7 +51,11 @@ export default async function BeheerCameraPage() {
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <PageHeader title="Camera Beheer" backHref="/beheer" />
+                <PageHeader
+                    title="Fotografen"
+                    backHref="/beheer"
+                    actions={<FotografenHeaderActions active="planning" calendarToken={calendarToken} />}
+                />
 
                 {loadError || !data ? (
                     <Alert color="error" title="Laden mislukt" icon={<AlertTriangle size={16} />}>

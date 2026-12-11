@@ -21,7 +21,6 @@ import {
     Badge,
     Button,
     Card,
-    Checkbox,
     Divider,
     Group,
     Paper,
@@ -35,11 +34,10 @@ import {
     Tooltip,
 } from '@mantine/core';
 import {
-    CAMERA_CHECKLIST_ITEMS,
+    CAMERA_KIT_DESCRIPTION,
     CAMERA_PHOTO_STATUS_LABEL,
     type CameraBeheerLoan,
     type CameraBeheerRequest,
-    type CameraChecklist,
     type CameraPhotographerOption,
     type CameraRequestStatus,
     type CameraScheduleEventOption,
@@ -96,20 +94,18 @@ function getStatusBadgeProps(status: CameraRequestStatus): { color?: string; var
 }
 
 const PHOTO_STATUS_LABEL_MAP = new Map<string, string>(Object.entries(CAMERA_PHOTO_STATUS_LABEL));
-const EMPTY_CHECKLIST: CameraChecklist = { camera: false, lens: false, flash: false, battery: false, card: false };
 
 function HandoutForm({ request, showToast }: { request: CameraBeheerRequest; showToast: Toast }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [open, setOpen] = useState(false);
-    const [checklist, setChecklist] = useState<CameraChecklist>(EMPTY_CHECKLIST);
     const [note, setNote] = useState('');
 
     const submit = () => {
         startTransition(async () => {
-            const result = await handoutCameraAction({ request_id: request.id, checklist, note });
+            const result = await handoutCameraAction({ request_id: request.id, note });
             if (result.success) {
-                showToast('Camera meegegeven', 'success');
+                showToast('Camera-set meegegeven', 'success');
                 setOpen(false);
                 router.refresh();
             } else {
@@ -134,21 +130,9 @@ function HandoutForm({ request, showToast }: { request: CameraBeheerRequest; sho
     return (
         <Paper withBorder p="md" w="100%">
             <Stack gap="sm">
-                <Text size="xs" fw={700}>Controleer samen met de lener of alles compleet is:</Text>
-                <Group gap="md" wrap="wrap">
-                    {CAMERA_CHECKLIST_ITEMS.map((item) => (
-                        <Checkbox
-                            key={item.key}
-                            size="xs"
-                            label={item.label}
-                            checked={checklist[item.key]}
-                            onChange={(e) => {
-                                const checked = e.currentTarget.checked;
-                                setChecklist((c) => ({ ...c, [item.key]: checked }));
-                            }}
-                        />
-                    ))}
-                </Group>
+                <Text size="xs" fw={700}>
+                    De camera gaat altijd als complete set mee ({CAMERA_KIT_DESCRIPTION}). Controleer samen met de lener of alles in de tas zit.
+                </Text>
                 <TextInput
                     size="xs"
                     value={note}
@@ -476,8 +460,8 @@ export default function BeheerCameraIsland({
                             : todayReservation
                               ? `Vandaag gereserveerd: ${todayReservation.event_name}${todayReservation.start_time ? ` (${todayReservation.start_time})` : ''}${todayReservation.assigned_photographer_name ? ` – ${todayReservation.assigned_photographer_name}` : ''} (nog niet meegegeven)`
                               : nextUpcoming
-                                ? `Op kantoor · vrij tot ${formatDate(nextUpcoming.start_date, 'd MMM yyyy')}`
-                                : 'Op kantoor · geen aankomende reserveringen'}
+                                ? `In het hok · vrij tot ${formatDate(nextUpcoming.start_date, 'd MMM yyyy')}`
+                                : 'In het hok · geen aankomende reserveringen'}
                     </Text>
                 </Alert>
 

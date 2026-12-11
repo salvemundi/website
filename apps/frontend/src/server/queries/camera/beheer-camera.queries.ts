@@ -1,13 +1,12 @@
 import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
-import { and, asc, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 import { hhmm, periodsOverlap } from '@/shared/lib/camera-period';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
 import type {
     CameraBeheerLoan,
-    CameraChecklist,
     CameraEventOption,
     CameraPhotoStatus,
     CameraPhotographerOption,
@@ -388,7 +387,6 @@ export async function getCameraLoansDb(): Promise<CameraBeheerLoan[]> {
         const nameById = await getUserNamesByIdsDb(photographerIds);
 
         return rows.map(({ l, r, first_name, last_name }) => {
-            const checklist = l.checklist as CameraChecklist;
             return {
                 id: l.id,
                 request_id: l.request_id,
@@ -401,8 +399,6 @@ export async function getCameraLoansDb(): Promise<CameraBeheerLoan[]> {
                 agreed_end_date: r.end_date,
                 handed_out_at: l.handed_out_at,
                 returned_on: l.returned_on,
-                checklist,
-                complete: Object.values(checklist).every(Boolean),
                 handout_note: l.handout_note,
                 condition_on_return: l.condition_on_return,
                 days_late: daysAfter(l.returned_on ?? today, r.end_date),
@@ -410,6 +406,83 @@ export async function getCameraLoansDb(): Promise<CameraBeheerLoan[]> {
         });
     } catch (error) {
         safeConsoleError('[beheer-camera.queries.ts][getCameraLoansDb] Error:', error);
+        throw error;
+    }
+}
+
+export interface PhotographerFeedItem {
+    id: string;
+    event_id: number | null;
+    event_name: string;
+    start_date: string;
+    start_time: string | null;
+    end_date: string;
+    end_time: string | null;
+    location: string | null;
+    requester_name: string;
+    note: string | null;
+    note_admin: string | null;
+}
+
+/** Account-id bij een (kalender-token) e-mailadres, of null als er geen account bij hoort. */
+export async function getUserIdByEmailDb(email: string): Promise<string | null> {
+    try {
+        const rows = await db
+            .select({ id: schema.directus_users.id })
+            .from(schema.directus_users)
+            .where(sql`lower(${schema.directus_users.email}) = ${email.trim().toLowerCase()}`)
+            .limit(1);
+        return rows[0]?.id ?? null;
+    } catch (error) {
+        safeConsoleError('[beheer-camera.queries.ts][getUserIdByEmailDb] Error:', error);
+        throw error;
+    }
+}
+
+/**
+ * Goedgekeurde aanvragen waarop deze fotograaf is ingepland, voor de persoonlijke agenda-feed.
+ * Neemt ook de afgelopen 60 dagen mee zodat recente items niet direct uit de agenda verdwijnen.
+ */
+export async function getPhotographerFeedDb(userId: string): Promise<PhotographerFeedItem[]> {
+    try {
+        const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toLocaleDateString('sv-SE', {
+            timeZone: 'Europe/Amsterdam',
+        });
+        const rows = await db
+            .select({
+                r: schema.camera_requests,
+                location: schema.events.location,
+                first_name: schema.directus_users.first_name,
+                last_name: schema.directus_users.last_name,
+            })
+            .from(schema.camera_requests)
+            .leftJoin(schema.events, eq(schema.camera_requests.event_id, schema.events.id))
+            .leftJoin(schema.directus_users, eq(schema.camera_requests.requester_id, schema.directus_users.id))
+            .where(
+                and(
+                    eq(schema.camera_requests.assigned_photographer_user_id, userId),
+                    eq(schema.camera_requests.status, 'approved'),
+                    gte(schema.camera_requests.end_date, since),
+                ),
+            )
+            .orderBy(asc(schema.camera_requests.start_date))
+            .limit(300);
+
+        return rows.map(({ r, location, first_name, last_name }) => ({
+            id: r.id,
+            event_id: r.event_id,
+            event_name: r.event_name,
+            start_date: r.start_date,
+            start_time: hhmm(r.start_time),
+            end_date: r.end_date,
+            end_time: hhmm(r.end_time),
+            location: location ?? null,
+            requester_name: fullName(first_name, last_name),
+            note: r.note,
+            note_admin: r.note_admin,
+        }));
+    } catch (error) {
+        safeConsoleError('[beheer-camera.queries.ts][getPhotographerFeedDb] Error:', error);
         throw error;
     }
 }

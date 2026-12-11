@@ -6,9 +6,9 @@ export type CameraRequestStatus = (typeof CAMERA_REQUEST_STATUSES)[number];
 export const CAMERA_PHOTO_STATUSES = ['not_started', 'editing', 'done'] as const;
 export type CameraPhotoStatus = (typeof CAMERA_PHOTO_STATUSES)[number];
 export const CAMERA_PHOTO_STATUS_LABEL: Record<CameraPhotoStatus, string> = {
-    not_started: 'Nog niet begonnen',
+    not_started: 'Nog niet gedit',
     editing: 'Aan het editen',
-    done: 'Klaar',
+    done: 'Klaar / online',
 };
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vul een geldige datum in');
@@ -195,30 +195,20 @@ export interface CameraMemberOption {
     name: string;
 }
 
+export const setCameraPhotoStatusSchema = z.object({
+    id: z.string().uuid(),
+    photo_status: z.enum(CAMERA_PHOTO_STATUSES),
+});
+export type SetCameraPhotoStatusInput = z.output<typeof setCameraPhotoStatusSchema>;
+
 // ---- Uitleenlog ----
 
-export const CAMERA_CHECKLIST_ITEMS = [
-    { key: 'camera', label: 'Camera' },
-    { key: 'lens', label: 'Lens' },
-    { key: 'flash', label: 'Flitser' },
-    { key: 'battery', label: 'Accu' },
-    { key: 'card', label: 'Geheugenkaart' },
-] as const;
-
-export type CameraChecklistKey = (typeof CAMERA_CHECKLIST_ITEMS)[number]['key'];
-export type CameraChecklist = Record<CameraChecklistKey, boolean>;
-
-const checklistSchema = z.object({
-    camera: z.boolean(),
-    lens: z.boolean(),
-    flash: z.boolean(),
-    battery: z.boolean(),
-    card: z.boolean(),
-});
+// De camera wordt altijd als complete set (camera, lens, flitser, accu, geheugenkaart) meegegeven,
+// dus er is geen checklist per onderdeel meer.
+export const CAMERA_KIT_DESCRIPTION = 'camera, lens, flitser, accu en geheugenkaart';
 
 export const handoutCameraSchema = z.object({
     request_id: z.string().uuid(),
-    checklist: checklistSchema,
     note: optionalText(500),
 });
 export type HandoutCameraInput = z.output<typeof handoutCameraSchema>;
@@ -240,8 +230,6 @@ export interface CameraBeheerLoan {
     agreed_end_date: string;
     handed_out_at: string;
     returned_on: string | null;
-    checklist: CameraChecklist;
-    complete: boolean;
     handout_note: string | null;
     condition_on_return: string | null;
     days_late: number;
