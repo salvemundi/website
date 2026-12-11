@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
-import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 import { hhmm, periodsOverlap } from '@/shared/lib/camera-period';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
@@ -483,6 +483,48 @@ export async function getPhotographerFeedDb(userId: string): Promise<Photographe
         }));
     } catch (error) {
         safeConsoleError('[beheer-camera.queries.ts][getPhotographerFeedDb] Error:', error);
+        throw error;
+    }
+}
+
+export interface CameraPhotoStatusItem {
+    id: string;
+    event_id: number | null;
+    event_name: string;
+    start_date: string;
+    end_date: string;
+    photographer_name: string | null;
+    photo_status: CameraPhotoStatus;
+}
+
+/** Alle goedgekeurde aanvragen van evenementen die afgelopen zijn (einddatum t/m vandaag), zonder limiet. */
+export async function getCameraPhotoStatusDb(today: string): Promise<CameraPhotoStatusItem[]> {
+    try {
+        const rows = await db
+            .select({
+                id: schema.camera_requests.id,
+                event_id: schema.camera_requests.event_id,
+                event_name: schema.camera_requests.event_name,
+                start_date: schema.camera_requests.start_date,
+                end_date: schema.camera_requests.end_date,
+                photographer_id: schema.camera_requests.assigned_photographer_user_id,
+                photo_status: schema.camera_requests.photo_status,
+            })
+            .from(schema.camera_requests)
+            .where(and(eq(schema.camera_requests.status, 'approved'), lte(schema.camera_requests.end_date, today)))
+            .orderBy(desc(schema.camera_requests.start_date));
+
+        const nameById = await getUserNamesByIdsDb(
+            rows.map((r) => r.photographer_id).filter((id): id is string => Boolean(id)),
+        );
+
+        return rows.map(({ photographer_id, photo_status, ...r }) => ({
+            ...r,
+            photographer_name: photographer_id ? (nameById.get(photographer_id) ?? null) : null,
+            photo_status: photo_status as CameraPhotoStatus,
+        }));
+    } catch (error) {
+        safeConsoleError('[beheer-camera.queries.ts][getCameraPhotoStatusDb] Error:', error);
         throw error;
     }
 }

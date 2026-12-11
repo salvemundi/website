@@ -47,7 +47,7 @@ const STATUS_LABEL = new Map<CameraPhotoStatus, string>(
 );
 /** Korte labels zodat de drie knoppen ook op een smal scherm naast elkaar passen. */
 const STATUS_SHORT_LABEL = new Map<CameraPhotoStatus, string>([
-    ['not_started', 'Niet gedit'],
+    ['not_started', 'Niet geëdit'],
     ['editing', 'Editen'],
     ['done', 'Online'],
 ]);
