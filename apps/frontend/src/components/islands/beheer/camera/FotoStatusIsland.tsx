@@ -2,18 +2,17 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { CalendarDays, Camera, Search } from 'lucide-react';
 import {
-    Badge,
+    Card,
     Group,
-    Paper,
+    Loader,
     SegmentedControl,
-    Select,
     SimpleGrid,
     Stack,
-    Table,
     Text,
     TextInput,
+    UnstyledButton,
 } from '@mantine/core';
 import {
     CAMERA_PHOTO_STATUSES,
@@ -36,6 +35,7 @@ export interface FotoStatusRow {
 }
 
 type Filter = 'all' | CameraPhotoStatus;
+type Toast = (message: string, type: 'success' | 'error') => void;
 
 const STATUS_COLOR = new Map<CameraPhotoStatus, string>([
     ['not_started', 'error'],
@@ -45,9 +45,13 @@ const STATUS_COLOR = new Map<CameraPhotoStatus, string>([
 const STATUS_LABEL = new Map<CameraPhotoStatus, string>(
     CAMERA_PHOTO_STATUSES.map((s) => [s, CAMERA_PHOTO_STATUS_LABEL[s as keyof typeof CAMERA_PHOTO_STATUS_LABEL]]),
 );
+/** Korte labels zodat de drie knoppen ook op een smal scherm naast elkaar passen. */
+const STATUS_SHORT_LABEL = new Map<CameraPhotoStatus, string>([
+    ['not_started', 'Niet gedit'],
+    ['editing', 'Editen'],
+    ['done', 'Online'],
+]);
 const STATUS_ORDER = new Map<CameraPhotoStatus, number>(CAMERA_PHOTO_STATUSES.map((s, i) => [s, i]));
-
-const STATUS_OPTIONS = CAMERA_PHOTO_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL.get(s) ?? s }));
 
 function formatPeriod(row: FotoStatusRow): string {
     return row.start_date === row.end_date
@@ -55,38 +59,115 @@ function formatPeriod(row: FotoStatusRow): string {
         : `${formatDate(row.start_date, 'd MMM')} – ${formatDate(row.end_date, 'd MMM yyyy')}`;
 }
 
-function StatusSelect({ row, onSaved }: { row: FotoStatusRow; onSaved: (msg: string, type: 'success' | 'error') => void }) {
+/** Teltegel die ook als filter werkt: tik om alleen die status te tonen, nogmaals tikken toont alles. */
+function StatusTile({
+    status,
+    count,
+    active,
+    onClick,
+}: {
+    status: CameraPhotoStatus;
+    count: number;
+    active: boolean;
+    onClick: () => void;
+}) {
+    const color = STATUS_COLOR.get(status) ?? 'brand';
+    return (
+        <UnstyledButton
+            onClick={onClick}
+            aria-pressed={active}
+            p={{ base: 'xs', sm: 'sm' }}
+            style={{
+                borderRadius: 'var(--mantine-radius-md)',
+                border: `${active ? 2 : 1}px solid ${active ? `var(--mantine-color-${color}-filled)` : 'var(--mantine-color-default-border)'}`,
+                backgroundColor: active ? `var(--mantine-color-${color}-light)` : undefined,
+                minHeight: 64,
+            }}
+        >
+            <Text size="xl" fw={800} c={color} lh={1.1}>{count}</Text>
+            <Text size="xs" fw={600} c="dimmed" lh={1.2} mt={2}>
+                <Text span hiddenFrom="sm" inherit>{STATUS_SHORT_LABEL.get(status)}</Text>
+                <Text span visibleFrom="sm" inherit>{STATUS_LABEL.get(status)}</Text>
+            </Text>
+        </UnstyledButton>
+    );
+}
+
+function FotoStatusCard({ row, showToast }: { row: FotoStatusRow; showToast: Toast }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [value, setValue] = useState<CameraPhotoStatus>(row.photo_status);
+    const color = STATUS_COLOR.get(value) ?? 'brand';
 
-    const change = (next: string | null) => {
-        if (!next || next === value) return;
+    const change = (next: string) => {
+        if (next === value) return;
         const previous = value;
         setValue(next as CameraPhotoStatus);
         startTransition(async () => {
             const result = await setCameraPhotoStatusAction({ id: row.id, photo_status: next });
             if (result.success) {
-                onSaved(`Foto-status van ${row.event_name} bijgewerkt`, 'success');
+                showToast(`Foto-status van ${row.event_name} bijgewerkt`, 'success');
                 router.refresh();
             } else {
                 setValue(previous);
-                onSaved(result.error, 'error');
+                showToast(result.error, 'error');
             }
         });
     };
 
     return (
-        <Select
-            size="xs"
-            data={STATUS_OPTIONS}
-            value={value}
-            onChange={change}
-            disabled={isPending}
-            allowDeselect={false}
-            aria-label={`Foto-status van ${row.event_name}`}
-            w={170}
-        />
+        <Card
+            withBorder
+            padding="md"
+            style={{ borderLeft: `4px solid var(--mantine-color-${color}-filled)` }}
+        >
+            <Stack gap="sm">
+                <Stack gap={4}>
+                    <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
+                        {row.event_id ? (
+                            <Text
+                                size="sm"
+                                fw={700}
+                                component={Link}
+                                href={`/activiteiten/${row.event_id}`}
+                                style={{ wordBreak: 'break-word' }}
+                            >
+                                {row.event_name}
+                            </Text>
+                        ) : (
+                            <Text size="sm" fw={700} style={{ wordBreak: 'break-word' }}>
+                                {row.event_name}
+                            </Text>
+                        )}
+                        {isPending && <Loader size={14} />}
+                    </Group>
+                    <Group gap="md" wrap="wrap">
+                        <Group gap={4} wrap="nowrap">
+                            <Text span c="dimmed" lh={1}><CalendarDays size={12} /></Text>
+                            <Text size="xs" c="dimmed">{formatPeriod(row)}</Text>
+                        </Group>
+                        <Group gap={4} wrap="nowrap">
+                            <Text span c="dimmed" lh={1}><Camera size={12} /></Text>
+                            <Text size="xs" c="dimmed">{row.photographer_name ?? 'Geen fotograaf'}</Text>
+                        </Group>
+                    </Group>
+                </Stack>
+
+                <SegmentedControl
+                    fullWidth
+                    size="sm"
+                    value={value}
+                    onChange={change}
+                    disabled={isPending}
+                    color={color}
+                    aria-label={`Foto-status van ${row.event_name}`}
+                    data={CAMERA_PHOTO_STATUSES.map((s) => ({
+                        value: s,
+                        label: STATUS_SHORT_LABEL.get(s) ?? s,
+                    }))}
+                />
+            </Stack>
+        </Card>
     );
 }
 
@@ -119,87 +200,42 @@ export default function FotoStatusIsland({ rows }: { rows: FotoStatusRow[] }) {
     }, [rows, filter, query]);
 
     return (
-        <Stack gap="lg">
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+        <Stack gap="md">
+            <SimpleGrid cols={3} spacing="xs">
                 {CAMERA_PHOTO_STATUSES.map((s) => (
-                    <Paper key={s} withBorder p="sm">
-                        <Text size="xs" c="dimmed" fw={600}>{STATUS_LABEL.get(s)}</Text>
-                        <Text size="xl" fw={700} c={STATUS_COLOR.get(s)}>{counts.get(s) ?? 0}</Text>
-                    </Paper>
+                    <StatusTile
+                        key={s}
+                        status={s}
+                        count={counts.get(s) ?? 0}
+                        active={filter === s}
+                        onClick={() => setFilter((f) => (f === s ? 'all' : s))}
+                    />
                 ))}
             </SimpleGrid>
 
-            <Group justify="space-between" wrap="wrap" gap="sm">
-                <SegmentedControl
-                    size="xs"
-                    value={filter}
-                    onChange={(val) => setFilter(val as Filter)}
-                    data={[
-                        { value: 'all', label: `Alle (${rows.length})` },
-                        ...CAMERA_PHOTO_STATUSES.map((s) => ({
-                            value: s,
-                            label: `${STATUS_LABEL.get(s)} (${counts.get(s) ?? 0})`,
-                        })),
-                    ]}
-                />
-                <TextInput
-                    size="xs"
-                    value={query}
-                    onChange={(e) => setQuery(e.currentTarget.value)}
-                    placeholder="Zoek op evenement of fotograaf..."
-                    leftSection={<Search size={14} />}
-                    miw={240}
-                />
-            </Group>
+            <TextInput
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+                placeholder="Zoek op evenement of fotograaf..."
+                leftSection={<Search size={16} />}
+            />
+
+            <Text size="xs" c="dimmed">
+                {filter === 'all'
+                    ? `${visible.length} evenementen`
+                    : `${visible.length} met status "${STATUS_LABEL.get(filter)}" · tik nogmaals op de tegel om alles te tonen`}
+            </Text>
 
             {visible.length === 0 ? (
                 <Text py="xl" ta="center" size="sm" fw={700} c="dimmed">
                     Geen evenementen gevonden voor dit filter.
                 </Text>
             ) : (
-                <Table.ScrollContainer minWidth={640}>
-                    <Table verticalSpacing="sm" highlightOnHover>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Evenement</Table.Th>
-                                <Table.Th>Datum</Table.Th>
-                                <Table.Th>Fotograaf</Table.Th>
-                                <Table.Th>Foto&apos;s</Table.Th>
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {visible.map((r) => (
-                                <Table.Tr key={r.id}>
-                                    <Table.Td>
-                                        <Group gap="xs" wrap="nowrap">
-                                            {r.event_id ? (
-                                                <Text size="sm" fw={700} component={Link} href={`/activiteiten/${r.event_id}`}>
-                                                    {r.event_name}
-                                                </Text>
-                                            ) : (
-                                                <Text size="sm" fw={700}>{r.event_name}</Text>
-                                            )}
-                                            <Badge size="xs" color={STATUS_COLOR.get(r.photo_status)} variant="light">
-                                                {STATUS_LABEL.get(r.photo_status)}
-                                            </Badge>
-                                        </Group>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Text size="xs">{formatPeriod(r)}</Text>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Text size="xs" c={r.photographer_name ? undefined : 'dimmed'}>
-                                            {r.photographer_name ?? 'Geen fotograaf'}
-                                        </Text>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <StatusSelect row={r} onSaved={showToast} />
-                                    </Table.Td>
-                                </Table.Tr>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
-                </Table.ScrollContainer>
+                <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="sm">
+                    {visible.map((r) => (
+                        <FotoStatusCard key={r.id} row={r} showToast={showToast} />
+                    ))}
+                </SimpleGrid>
             )}
         </Stack>
     );
