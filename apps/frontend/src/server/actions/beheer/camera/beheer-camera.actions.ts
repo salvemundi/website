@@ -25,6 +25,7 @@ import { safeConsoleError } from '@/server/utils/logger';
 type Result = { success: true } | { success: false; error: string };
 
 const GENERIC_ERROR = 'Er ging iets mis. Probeer het later opnieuw.';
+const PHOTOGRAPHER_REQUIRED = 'Kies eerst wie de fotograaf is; een goedgekeurde aanvraag heeft altijd een fotograaf.';
 const CAMERA_MANAGE_FORBIDDEN = 'Alleen Camera-teamleiders en het bestuur mogen camera-aanvragen en uitleningen wijzigen.';
 
 function revalidate(): void {
@@ -129,6 +130,10 @@ const executeSaveCameraRequest = withBeheerAction({
             .limit(1);
         if (found.length === 0) return { success: false, error: 'Aanvraag niet gevonden.' };
         const request = found[0];
+
+        if (data.status === 'approved' && !data.assigned_photographer_user_id) {
+            return { success: false, error: PHOTOGRAPHER_REQUIRED };
+        }
 
         let assignedPhotographerName: string | null = null;
         if (data.assigned_photographer_user_id) {
@@ -427,6 +432,9 @@ const executeScheduleCameraRequest = withBeheerAction({
         failureAction: 'camera.request.schedule_failed',
     },
     handler: async (data, ctx): Promise<Result> => {
+        if (data.status === 'approved' && !data.assigned_photographer_user_id) {
+            return { success: false, error: PHOTOGRAPHER_REQUIRED };
+        }
         if (data.assigned_photographer_user_id) {
             const member = await getCameraTeamMemberByUserIdDb(data.assigned_photographer_user_id);
             if (!member) return { success: false, error: 'De gekozen fotograaf is geen lid van het Camera-team.' };
