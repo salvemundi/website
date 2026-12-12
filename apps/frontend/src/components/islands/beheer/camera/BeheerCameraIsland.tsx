@@ -8,8 +8,10 @@ import {
     CalendarPlus,
     Camera,
     Check,
+    CheckCircle2,
     ClipboardList,
     HandHelping,
+    Image as ImageIcon,
     Link2,
     Pencil,
     RotateCcw,
@@ -35,7 +37,9 @@ import {
 } from '@mantine/core';
 import {
     CAMERA_KIT_DESCRIPTION,
+    CAMERA_PHOTO_STATUSES,
     CAMERA_PHOTO_STATUS_LABEL,
+    type CameraPhotoStatus,
     type CameraBeheerLoan,
     type CameraBeheerRequest,
     type CameraPhotographerOption,
@@ -49,6 +53,7 @@ import { formatDate } from '@/shared/lib/utils/date';
 import {
     handoutCameraAction,
     saveCameraRequestAction,
+    setCameraPhotoStatusAction,
 } from '@/server/actions/beheer/camera/beheer-camera.actions';
 import { STATUS_LABEL } from '@/components/islands/camera/camera-utils';
 
@@ -61,7 +66,7 @@ interface Props {
 }
 
 type Tab = 'pending' | 'upcoming' | 'loans' | 'archive';
-type ArchiveFilter = 'all' | 'photos_open' | 'photos_done' | 'inactive';
+type ArchiveFilter = 'all' | 'past' | 'photos_open' | 'photos_done' | 'inactive';
 type Toast = ReturnType<typeof useBeheerToast>['showToast'];
 
 function formatPeriod(r: CameraBeheerRequest): string {
@@ -94,6 +99,69 @@ function getStatusBadgeProps(status: CameraRequestStatus): { color?: string; var
 }
 
 const PHOTO_STATUS_LABEL_MAP = new Map<string, string>(Object.entries(CAMERA_PHOTO_STATUS_LABEL));
+
+/** Duidelijke weergave van de foto-status van een geweest evenement in het archief. */
+const PHOTO_STATUS_DISPLAY = new Map<CameraPhotoStatus, { color: string; title: string; short: string }>([
+    ['not_started', { color: 'error', title: "Foto's nog niet geëdit", short: 'Niet geëdit' }],
+    ['editing', { color: 'accent', title: "Foto's worden geëdit", short: 'Editen' }],
+    ['done', { color: 'success', title: "Foto's staan online", short: 'Online' }],
+]);
+
+function PhotoStatusPanel({ request, showToast }: { request: CameraBeheerRequest; showToast: Toast }) {
+    const router = useRouter();
+    const [isPending, startTransition] = useTransition();
+    const [value, setValue] = useState<CameraPhotoStatus>(request.photo_status);
+    const display = PHOTO_STATUS_DISPLAY.get(value);
+    const color = display?.color ?? 'brand';
+
+    const change = (next: string) => {
+        if (next === value) return;
+        const previous = value;
+        setValue(next as CameraPhotoStatus);
+        startTransition(async () => {
+            const result = await setCameraPhotoStatusAction({ id: request.id, photo_status: next });
+            if (result.success) {
+                showToast(`Foto-status van ${request.event_name} bijgewerkt`, 'success');
+                router.refresh();
+            } else {
+                setValue(previous);
+                showToast(result.error, 'error');
+            }
+        });
+    };
+
+    return (
+        <Paper
+            p="sm"
+            style={{
+                backgroundColor: `var(--mantine-color-${color}-light)`,
+                border: `1px solid var(--mantine-color-${color}-filled)`,
+            }}
+        >
+            <Stack gap="xs">
+                <Group gap={6} wrap="nowrap">
+                    <Text span c={color} lh={1}>
+                        {value === 'done' ? <CheckCircle2 size={16} /> : <ImageIcon size={16} />}
+                    </Text>
+                    <Text size="sm" fw={800} c={color}>{display?.title}</Text>
+                </Group>
+                <SegmentedControl
+                    fullWidth
+                    size="xs"
+                    value={value}
+                    onChange={change}
+                    disabled={isPending}
+                    color={color}
+                    aria-label={`Foto-status van ${request.event_name}`}
+                    data={CAMERA_PHOTO_STATUSES.map((st) => ({
+                        value: st,
+                        label: PHOTO_STATUS_DISPLAY.get(st)?.short ?? st,
+                    }))}
+                />
+            </Stack>
+        </Paper>
+    );
+}
 
 function HandoutForm({ request, showToast }: { request: CameraBeheerRequest; showToast: Toast }) {
     const router = useRouter();
@@ -165,12 +233,15 @@ function RequestCard({
     showToast,
     canManageCamera,
     onEdit,
+    showPhotoStatus = false,
 }: {
     request: CameraBeheerRequest;
     loan: CameraBeheerLoan | undefined;
     showToast: Toast;
     canManageCamera: boolean;
     onEdit: (request: CameraBeheerRequest) => void;
+    /** In het archief: foto-status van geweeste evenementen groot tonen en direct aanpasbaar maken. */
+    showPhotoStatus?: boolean;
 }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
@@ -198,9 +269,15 @@ function RequestCard({
     const active = request.status === 'requested' || request.status === 'approved';
     const needsPhotographer = active && !request.assigned_photographer_user_id;
     const statusBadge = getStatusBadgeProps(request.status);
+    const photoPanel = showPhotoStatus && request.status === 'approved';
+    const photoColor = photoPanel ? PHOTO_STATUS_DISPLAY.get(request.photo_status)?.color : undefined;
 
     return (
-        <Card withBorder padding="lg">
+        <Card
+            withBorder
+            padding="lg"
+            style={photoColor ? { borderLeft: `4px solid var(--mantine-color-${photoColor}-filled)` } : undefined}
+        >
             <Stack gap="sm">
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
                     <Group gap="xs" wrap="wrap">
@@ -253,12 +330,14 @@ function RequestCard({
                                 ? `${request.proposed_photographer_name} (voorstel)`
                                 : 'Nog niemand')}
                     </Text>
-                    {request.status === 'approved' && (
+                    {request.status === 'approved' && !photoPanel && (
                         <Text size="xs" c="dimmed">
                             Foto&apos;s: {PHOTO_STATUS_LABEL_MAP.get(request.photo_status) ?? request.photo_status}
                         </Text>
                     )}
                 </SimpleGrid>
+
+                {photoPanel && <PhotoStatusPanel request={request} showToast={showToast} />}
 
                 {request.note && (
                     <Text size="xs" c="dimmed">Opmerking aanvrager: {request.note}</Text>
@@ -353,16 +432,21 @@ export default function BeheerCameraIsland({
         const upcoming = requests
             .filter((r) => r.status === 'approved' && r.end_date >= today)
             .sort((a, b) => a.start_date.localeCompare(b.start_date));
-        const archive = requests.filter(
-            (r) => r.status === 'rejected' || r.status === 'cancelled' || (r.status === 'approved' && r.end_date < today),
-        );
+        // Geweeste fotograaf-activiteiten met openstaande foto's eerst, daarna nieuwste eerst.
+        const photoRank = (r: CameraBeheerRequest) =>
+            r.status !== 'approved' ? 3 : r.photo_status === 'not_started' ? 0 : r.photo_status === 'editing' ? 1 : 2;
+        const archive = requests
+            .filter(
+                (r) => r.status === 'rejected' || r.status === 'cancelled' || (r.status === 'approved' && r.end_date < today),
+            )
+            .sort((a, b) => photoRank(a) - photoRank(b) || b.start_date.localeCompare(a.start_date));
         return { pending, upcoming, archive };
     }, [requests, today]);
 
     const [tab, setTab] = useState<Tab>(() => (groups.pending.length > 0 ? 'pending' : 'upcoming'));
     const [modalOpened, setModalOpened] = useState(false);
     const [editingRequest, setEditingRequest] = useState<CameraBeheerRequest | null>(null);
-    const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>('all');
+    const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>('past');
     const [archiveQuery, setArchiveQuery] = useState('');
 
     const loanByRequest = useMemo(() => new Map(loans.map((l) => [l.request_id, l])), [loans]);
@@ -384,6 +468,11 @@ export default function BeheerCameraIsland({
                     !r.assigned_photographer_user_id,
             ).length,
         [requests, today],
+    );
+
+    const pastCount = useMemo(
+        () => groups.archive.filter((r) => r.status === 'approved').length,
+        [groups.archive],
     );
 
     const openPhotosCount = useMemo(
@@ -411,6 +500,9 @@ export default function BeheerCameraIsland({
     const filteredArchive = useMemo(() => {
         const q = archiveQuery.trim().toLowerCase();
         return groups.archive.filter((r) => {
+            if (archiveFilter === 'past' && r.status !== 'approved') {
+                return false;
+            }
             if (archiveFilter === 'photos_open' && !(r.status === 'approved' && r.photo_status !== 'done')) {
                 return false;
             }
@@ -597,10 +689,11 @@ export default function BeheerCameraIsland({
                             value={archiveFilter}
                             onChange={(val) => setArchiveFilter(val as ArchiveFilter)}
                             data={[
-                                { value: 'all', label: `Alle (${groups.archive.length})` },
+                                { value: 'past', label: `Geweest (${pastCount})` },
                                 { value: 'photos_open', label: `Foto's open (${openPhotosCount})` },
                                 { value: 'photos_done', label: "Foto's klaar" },
                                 { value: 'inactive', label: 'Afgewezen / Geannuleerd' },
+                                { value: 'all', label: `Alle (${groups.archive.length})` },
                             ]}
                         />
                         <TextInput
@@ -627,6 +720,7 @@ export default function BeheerCameraIsland({
                                     showToast={showToast}
                                     canManageCamera={canManageCamera}
                                     onEdit={openEditModal}
+                                    showPhotoStatus
                                 />
                             ))}
                         </SimpleGrid>
