@@ -535,7 +535,7 @@ const executeSetCameraPhotoStatus = withBeheerAction({
     },
 });
 
-/** Foto-status (nog niet gedit / aan het editen / klaar-online) van een geweest evenement bijwerken. */
+/** Foto-status (nog niet geëdit / aan het editen / klaar-online) van een geweest evenement bijwerken. */
 export async function setCameraPhotoStatusAction(input: unknown): Promise<Result> {
     return executeSetCameraPhotoStatus(input);
 }

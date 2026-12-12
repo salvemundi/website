@@ -6,7 +6,7 @@ export type CameraRequestStatus = (typeof CAMERA_REQUEST_STATUSES)[number];
 export const CAMERA_PHOTO_STATUSES = ['not_started', 'editing', 'done'] as const;
 export type CameraPhotoStatus = (typeof CAMERA_PHOTO_STATUSES)[number];
 export const CAMERA_PHOTO_STATUS_LABEL: Record<CameraPhotoStatus, string> = {
-    not_started: 'Nog niet gedit',
+    not_started: 'Nog niet geëdit',
     editing: 'Aan het editen',
     done: 'Klaar / online',
 };
