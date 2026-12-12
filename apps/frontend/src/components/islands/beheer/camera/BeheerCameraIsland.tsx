@@ -27,6 +27,7 @@ import {
     Group,
     Paper,
     SegmentedControl,
+    Select,
     SimpleGrid,
     Stack,
     Tabs,
@@ -227,16 +228,112 @@ function HandoutForm({ request, showToast }: { request: CameraBeheerRequest; sho
     );
 }
 
+/** Goedkeuren vraagt altijd wie de fotograaf is (voorstel van de aanvrager staat al ingevuld). */
+function ApproveForm({
+    request,
+    photographers,
+    showToast,
+}: {
+    request: CameraBeheerRequest;
+    photographers: CameraPhotographerOption[];
+    showToast: Toast;
+}) {
+    const router = useRouter();
+    const [isPending, startTransition] = useTransition();
+    const [open, setOpen] = useState(false);
+    const initial =
+        request.assigned_photographer_user_id ??
+        (photographers.some((p) => p.id === request.proposed_photographer_user_id)
+            ? request.proposed_photographer_user_id
+            : null);
+    const [photographerId, setPhotographerId] = useState<string | null>(initial);
+
+    const submit = () => {
+        if (!photographerId) return;
+        startTransition(async () => {
+            const result = await saveCameraRequestAction({
+                id: request.id,
+                status: 'approved',
+                photo_status: request.photo_status,
+                assigned_photographer_user_id: photographerId,
+                note_admin: request.note_admin,
+            });
+            if (result.success) {
+                showToast('Aanvraag goedgekeurd', 'success');
+                setOpen(false);
+                router.refresh();
+            } else {
+                showToast(result.error, 'error');
+            }
+        });
+    };
+
+    if (!open) {
+        return (
+            <Button
+                type="button"
+                color="success"
+                size="xs"
+                onClick={() => setOpen(true)}
+                leftSection={<Check size={14} />}
+            >
+                Goedkeuren
+            </Button>
+        );
+    }
+
+    return (
+        <Paper withBorder p="md" w="100%">
+            <Stack gap="sm">
+                <Select
+                    size="xs"
+                    label="Wie is de fotograaf bij dit evenement?"
+                    placeholder="Kies een fotograaf"
+                    data={photographers.map((p) => ({ value: p.id, label: p.name }))}
+                    value={photographerId}
+                    onChange={setPhotographerId}
+                    searchable
+                    withAsterisk
+                    nothingFoundMessage="Geen fotograaf gevonden"
+                    description={
+                        request.proposed_photographer_name
+                            ? `Voorstel van de aanvrager: ${request.proposed_photographer_name}`
+                            : 'De fotograaf krijgt automatisch een e-mail.'
+                    }
+                />
+                <Group gap="xs">
+                    <Button
+                        type="button"
+                        color="success"
+                        size="xs"
+                        onClick={submit}
+                        loading={isPending}
+                        disabled={!photographerId}
+                        leftSection={<Check size={14} />}
+                    >
+                        Bevestig goedkeuren
+                    </Button>
+                    <Button type="button" size="xs" variant="default" onClick={() => setOpen(false)}>
+                        Annuleren
+                    </Button>
+                </Group>
+            </Stack>
+        </Paper>
+    );
+}
+
 function RequestCard({
     request,
     loan,
     showToast,
     canManageCamera,
     onEdit,
+    photographers,
     showPhotoStatus = false,
 }: {
     request: CameraBeheerRequest;
     loan: CameraBeheerLoan | undefined;
+    photographers: CameraPhotographerOption[];
     showToast: Toast;
     canManageCamera: boolean;
     onEdit: (request: CameraBeheerRequest) => void;
@@ -357,16 +454,7 @@ function RequestCard({
                     <Group gap="xs" wrap="wrap" pt={4}>
                         {request.status === 'requested' && (
                             <>
-                                <Button
-                                    type="button"
-                                    color="success"
-                                    size="xs"
-                                    loading={isPending}
-                                    onClick={() => quickChangeStatus('approved', 'Aanvraag goedgekeurd')}
-                                    leftSection={<Check size={14} />}
-                                >
-                                    Goedkeuren
-                                </Button>
+                                <ApproveForm request={request} photographers={photographers} showToast={showToast} />
                                 <Button
                                     type="button"
                                     color="error"
@@ -641,6 +729,7 @@ export default function BeheerCameraIsland({
                                 showToast={showToast}
                                 canManageCamera={canManageCamera}
                                 onEdit={openEditModal}
+                                photographers={photographers}
                             />
                         ))}
                     </SimpleGrid>
@@ -672,6 +761,7 @@ export default function BeheerCameraIsland({
                                             showToast={showToast}
                                             canManageCamera={canManageCamera}
                                             onEdit={openEditModal}
+                                            photographers={photographers}
                                         />
                                     ))}
                                 </SimpleGrid>
@@ -720,6 +810,7 @@ export default function BeheerCameraIsland({
                                     showToast={showToast}
                                     canManageCamera={canManageCamera}
                                     onEdit={openEditModal}
+                                    photographers={photographers}
                                     showPhotoStatus
                                 />
                             ))}
