@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 import { hhmm, periodsOverlap } from '@/shared/lib/camera-period';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
@@ -497,7 +497,7 @@ export interface CameraPhotoStatusItem {
     photo_status: CameraPhotoStatus;
 }
 
-/** Alle goedgekeurde aanvragen van evenementen die afgelopen zijn (einddatum t/m vandaag), zonder limiet. */
+/** Alle goedgekeurde aanvragen van afgelopen evenementen (einddatum vóór vandaag, net als het archief), zonder limiet. */
 export async function getCameraPhotoStatusDb(today: string): Promise<CameraPhotoStatusItem[]> {
     try {
         const rows = await db
@@ -511,7 +511,7 @@ export async function getCameraPhotoStatusDb(today: string): Promise<CameraPhoto
                 photo_status: schema.camera_requests.photo_status,
             })
             .from(schema.camera_requests)
-            .where(and(eq(schema.camera_requests.status, 'approved'), lte(schema.camera_requests.end_date, today)))
+            .where(and(eq(schema.camera_requests.status, 'approved'), lt(schema.camera_requests.end_date, today)))
             .orderBy(desc(schema.camera_requests.start_date));
 
         const nameById = await getUserNamesByIdsDb(
