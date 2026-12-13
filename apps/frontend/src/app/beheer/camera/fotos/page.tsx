@@ -24,7 +24,7 @@ export default async function FotoStatusPage() {
     let rows: FotoStatusRow[] | null = null;
     let loadError: string | null = null;
     try {
-        // Goedgekeurde aanvragen van evenementen die afgelopen zijn (einddatum t/m vandaag).
+        // Goedgekeurde aanvragen van afgelopen evenementen (einddatum vóór vandaag, gelijk aan het archief).
         rows = await getCameraPhotoStatusDb(today);
     } catch (error) {
         safeConsoleError('[beheer/camera/fotos/page.tsx][FotoStatusPage] Failed to load photo status:', error);
