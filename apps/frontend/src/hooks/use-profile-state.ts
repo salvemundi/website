@@ -45,16 +45,31 @@ export function useProfileState({ profile, showToast }: UseProfileStateProps) {
         phoneForm.reset({ phone_number: profile.phone_number || "" });
     }, [profile, minecraftForm, phoneForm]);
 
+    const getTransitionErrorMessage = (error: unknown, fallback: string): string => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('Failed to find Server Action')) {
+            return 'Er is een nieuwe versie van de website beschikbaar. Herlaad de pagina en probeer het opnieuw.';
+        }
+        return fallback;
+    };
+
     const onSaveMinecraft = (data: MinecraftFormData) => {
         startUpdateTransition(async () => {
             addOptimisticUpdate({ minecraft_username: data.minecraft_username ?? null });
-            const result = await updateUserProfile(data);
-            if (result.success) {
-                router.refresh();
-                showToast('Minecraft username succesvol bijgewerkt!', 'success');
-                setIsEditingMinecraft(false);
-            } else {
-                showToast(result.error || 'Het bijwerken van je Minecraft username is mislukt.', 'error');
+            try {
+                const result = await updateUserProfile(data);
+                if (result.success) {
+                    router.refresh();
+                    showToast('Minecraft username succesvol bijgewerkt!', 'success');
+                    setIsEditingMinecraft(false);
+                } else {
+                    showToast(result.error || 'Het bijwerken van je Minecraft username is mislukt.', 'error');
+                }
+            } catch (error: unknown) {
+                showToast(
+                    getTransitionErrorMessage(error, 'Het bijwerken van je Minecraft username is mislukt. Probeer het opnieuw.'),
+                    'error'
+                );
             }
         });
     };
@@ -62,13 +77,20 @@ export function useProfileState({ profile, showToast }: UseProfileStateProps) {
     const onSavePhone = (data: PhoneFormData) => {
         startUpdateTransition(async () => {
             addOptimisticUpdate({ phone_number: data.phone_number ?? null });
-            const result = await updateUserProfile(data);
-            if (result.success) {
-                router.refresh();
-                showToast('Telefoonnummer succesvol bijgewerkt!', 'success');
-                setIsEditingPhoneNumber(false);
-            } else {
-                showToast(result.error || 'Het bijwerken van je telefoonnummer is mislukt.', 'error');
+            try {
+                const result = await updateUserProfile(data);
+                if (result.success) {
+                    router.refresh();
+                    showToast('Telefoonnummer succesvol bijgewerkt!', 'success');
+                    setIsEditingPhoneNumber(false);
+                } else {
+                    showToast(result.error || 'Het bijwerken van je telefoonnummer is mislukt.', 'error');
+                }
+            } catch (error: unknown) {
+                showToast(
+                    getTransitionErrorMessage(error, 'Het bijwerken van je telefoonnummer is mislukt. Probeer het opnieuw.'),
+                    'error'
+                );
             }
         });
     };
@@ -96,14 +118,22 @@ export function useProfileState({ profile, showToast }: UseProfileStateProps) {
             const formData = new FormData();
             formData.append('file', file);
 
-            const result = await uploadUserAvatar(formData);
-            if (result.success) {
-                router.refresh();
-                showToast('Profielfoto succesvol bijgewerkt!', 'success');
-            } else {
-                showToast(result.error || 'Het uploaden van je profielfoto is mislukt.', 'error');
+            try {
+                const result = await uploadUserAvatar(formData);
+                if (result.success) {
+                    router.refresh();
+                    showToast('Profielfoto succesvol bijgewerkt!', 'success');
+                } else {
+                    showToast(result.error || 'Het uploaden van je profielfoto is mislukt.', 'error');
+                }
+            } catch (error: unknown) {
+                showToast(
+                    getTransitionErrorMessage(error, 'Het uploaden van je profielfoto is mislukt. Probeer het opnieuw.'),
+                    'error'
+                );
+            } finally {
+                URL.revokeObjectURL(preview);
             }
-            URL.revokeObjectURL(preview);
         });
     };
 

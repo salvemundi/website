@@ -13,10 +13,15 @@ import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-syn
 import { fetchInternalService } from '@/server/utils/internal-service';
 interface AzureErrorResponse { details?: string; error?: string | { code?: string; message?: string }; code?: string; message?: string }
 
-export async function updateUserProfile(data: z.infer<typeof updateProfileSchema>) {
-    const session = await getEnrichedSession();
-    if (!session?.user) return { success: false, error: 'Je bent niet ingelogd.' };
-    return updateUserProfileForUser(data, session.user);
+export async function updateUserProfile(data: z.infer<typeof updateProfileSchema>): Promise<{ success: boolean; error?: string }> {
+    try {
+        const session = await getEnrichedSession();
+        if (!session?.user) return { success: false, error: 'Je bent niet ingelogd.' };
+        return await updateUserProfileForUser(data, session.user);
+    } catch (error: unknown) {
+        safeConsoleError('[profiel-update.actions.ts][updateUserProfile] Unexpected error:', error);
+        return { success: false, error: 'Bijwerken mislukt door een tijdelijke serverfout. Probeer het opnieuw.' };
+    }
 }
 
 export async function uploadUserAvatar(formData: FormData) {
