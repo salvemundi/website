@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidateTag, revalidatePath } from 'next/cache';
+import { invalidateUserSessionsCache } from '@/server/auth/session-utils';
 import { z } from 'zod';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
@@ -70,6 +71,7 @@ const executeManageAzureMembership = withBeheerAction({
         revalidatePath(`/beheer/leden/${encodeURIComponent(emailSlug)}`);
         revalidateTag(`user_${directusUserId}`, 'max');
         revalidateTag(`user_committees_${directusUserId}`, 'max');
+        await invalidateUserSessionsCache(directusUserId);
 
         const memberLabel = `${firstRevalRow?.first_name ?? ''} ${firstRevalRow?.last_name ?? ''}`.trim() || directusUserId;
         ctx.setAudit({

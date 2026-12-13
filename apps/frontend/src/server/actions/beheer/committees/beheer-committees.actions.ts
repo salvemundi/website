@@ -13,6 +13,7 @@ import {
 } from '@salvemundi/validations';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { revalidateUserCache } from '@/server/actions/beheer/beheer-utils.actions';
+import { invalidateUserSessionsCache } from '@/server/auth/session-utils';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -163,6 +164,7 @@ const executeAddCommitteeMember = withBeheerAction({
                 is_visible: true,
             });
             await revalidateUserCache();
+            await invalidateUserSessionsCache(user.id);
             revalidatePath('/beheer/commissies');
             triggerUserSync(user.entra_id, 'addCommitteeMember');
         } catch (error: unknown) {
@@ -258,6 +260,7 @@ const executeRemoveCommitteeMember = withBeheerAction({
                     )
                 );
                 await revalidateUserCache();
+                await invalidateUserSessionsCache(user.id);
             }
             revalidatePath('/beheer/commissies');
             triggerUserSync(entraId, 'removeCommitteeMember');
@@ -332,6 +335,9 @@ const executeToggleCommitteeLeader = withBeheerAction({
             .set({ is_leader: nextIsLeader })
             .where(eq(schema.committee_members.id, membershipId));
         await revalidateUserCache();
+        if (membership?.user_id) {
+            await invalidateUserSessionsCache(membership.user_id);
+        }
         revalidatePath('/beheer/commissies');
 
         if (azureGroupId) {
