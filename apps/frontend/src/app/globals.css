@@ -329,21 +329,6 @@
   border-color: var(--mantine-color-default-border) !important;
 }
 
-[data-sticker-map] .maplibregl-popup-close-button {
-  display: none !important;
-}
-
-[data-sticker-map] .maplibregl-popup-content {
-  background: transparent !important;
-  padding: 0 !important;
-  box-shadow: none !important;
-  border: none !important;
-}
-
-[data-sticker-map] .maplibregl-popup-tip {
-  display: none !important;
-}
-
 [data-footer-link] {
   display: inline-flex;
   align-items: center;

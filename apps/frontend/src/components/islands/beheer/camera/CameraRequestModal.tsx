@@ -108,6 +108,7 @@ export default function CameraRequestModal({
         handleSubmit,
         reset,
         setValue,
+        setError,
         trigger,
         watch,
         formState: { errors },
@@ -272,6 +273,13 @@ export default function CameraRequestModal({
     };
 
     const onSubmit = (data: FormOutput) => {
+        const approving = (request ? editStatus : data.status) === 'approved';
+        if (approving && !data.assigned_photographer_user_id) {
+            setError('assigned_photographer_user_id', {
+                message: 'Kies wie de fotograaf is; dit is verplicht bij een goedgekeurde aanvraag.',
+            });
+            return;
+        }
         startTransition(async () => {
             if (request) {
                 const result = await saveCameraRequestAction({
@@ -481,7 +489,8 @@ export default function CameraRequestModal({
                         render={({ field }) => (
                             <Select
                                 label="Toegewezen fotograaf (Camera-team)"
-                                description="Bij toewijzing ontvangt de fotograaf automatisch een e-mail."
+                                description="Verplicht bij goedkeuren. Bij toewijzing ontvangt de fotograaf automatisch een e-mail."
+                                withAsterisk={effectiveStatus === 'approved'}
                                 data={photographerOptions}
                                 value={field.value ?? ''}
                                 onChange={(val) => field.onChange(val ?? '')}

@@ -212,10 +212,10 @@ async function createRouteHarness(options = {}) {
 }
 
 describe('Client Error Reporting & /api/client-errors', () => {
-    it('groups distinct chunk hashes on /activiteiten/bierproeverij under one deterministic fingerprint', async () => {
+    it('ignores auto-reloaded chunk recoveries and groups unrecovered chunk hashes under one deterministic fingerprint', async () => {
         const h = await createRouteHarness();
 
-        const res1 = await h.POST(
+        const resRecovered = await h.POST(
             h.makeRequest({
                 body: {
                     source: 'error-boundary',
@@ -224,6 +224,18 @@ describe('Client Error Reporting & /api/client-errors', () => {
                     pathname: '/activiteiten/bierproeverij',
                     referrer: 'https://salvemundi.nl/activiteiten',
                     autoReloaded: true,
+                },
+            })
+        );
+        const res1 = await h.POST(
+            h.makeRequest({
+                body: {
+                    source: 'error-boundary',
+                    name: 'ChunkLoadError',
+                    message: 'Failed to load chunk /_next/static/chunks/0k372y4iizcge.js',
+                    pathname: '/activiteiten/bierproeverij',
+                    referrer: 'https://salvemundi.nl/activiteiten',
+                    autoReloaded: false,
                 },
             })
         );
@@ -239,6 +251,7 @@ describe('Client Error Reporting & /api/client-errors', () => {
             })
         );
 
+        assert.equal(resRecovered.status, 204);
         assert.equal(res1.status, 204);
         assert.equal(res2.status, 204);
         assert.equal(h.insertedEvents.length, 2);
@@ -247,7 +260,7 @@ describe('Client Error Reporting & /api/client-errors', () => {
         assert.equal(first.action, 'frontend.client_error.chunk_load');
         assert.equal(first.stream, 'alert');
         assert.equal(first.domain, 'frontend');
-        assert.equal(first.severity, 'warning');
+        assert.equal(first.severity, 'error');
         assert.equal(second.severity, 'error');
         assert.equal(first.resourceId, '/activiteiten/bierproeverij');
         assert.equal(first.resourceLabel, '/activiteiten/bierproeverij');
@@ -469,8 +482,13 @@ describe('Client Error Reporting & /api/client-errors', () => {
         const err = new Error('Failed to load chunk /_next/static/chunks/0k372y4iizcge.js');
         err.name = 'ChunkLoadError';
 
+        // Successful one-time auto-reload must NOT report noise to /api/client-errors
         mod.reportClientError({ source: 'error-boundary', error: err, autoReloaded: true });
-        mod.reportClientError({ source: 'error-boundary', error: err, autoReloaded: true });
+        assert.equal(fetchCalls.length, 0);
+
+        // Only unrecovered failures (loop-guard hit -> autoReloaded: false) are reported & deduped
+        mod.reportClientError({ source: 'error-boundary', error: err, autoReloaded: false });
+        mod.reportClientError({ source: 'error-boundary', error: err, autoReloaded: false });
 
         assert.equal(fetchCalls.length, 1);
         assert.equal(fetchCalls[0].url, '/api/client-errors');
@@ -484,6 +502,16 @@ describe('Client Error Reporting & /api/client-errors', () => {
         const parsedBody = JSON.parse(rawBody);
         assert.deepEqual(parsedBody.queryKeys, ['token', 'status']);
         assert.equal(parsedBody.referrer, '/activiteiten');
+
+        // Minified React error #441 masking for GlobalError UI
+        assert.equal(mod.isMinifiedReactError('Minified React error #441; visit https://react.dev/errors/441'), true);
+        assert.equal(mod.isMinifiedReactError('Gewone foutmelding'), false);
+        const friendly = mod.resolveUserFriendlyErrorDescription({
+            errorMessage: 'Minified React error #441; visit https://react.dev/errors/441',
+            chunkError: false,
+        });
+        assert.ok(!friendly.includes('Minified React error'));
+        assert.ok(friendly.includes('Onze servers konden het verzoek niet verwerken'));
     });
 
     it('filters offline users, third-party script origins, React warnings, and caps unique errors at 10 per session', async () => {

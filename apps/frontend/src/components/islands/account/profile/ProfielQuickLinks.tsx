@@ -55,7 +55,7 @@ export default function ProfielQuickLinks({ user = {} }: ProfielQuickLinksProps)
                     href={ROUTES.PIZZA}
                 />
                 <QuickLink
-                    label="Fotograaf aanvraag"
+                    label="Fotografen"
                     icon={<Camera size={22} />}
                     href={ROUTES.CAMERA}
                     locked={!isMember}

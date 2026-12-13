@@ -8,14 +8,25 @@ function getCalendarSecret(): string {
     return secret;
 }
 
-export function generateCalendarToken(email: string): string {
+/** Scope van de persoonlijke fotografen-agenda (`/api/camera/ics`). */
+export const PHOTOGRAPHER_CALENDAR_SCOPE = 'fotograaf';
+
+/**
+ * Zonder `scope` is dit het token van de activiteiten-feed (bestaande links blijven werken).
+ * Met een scope (bijv. 'fotograaf') is het token alleen geldig voor die feed.
+ */
+function signingInput(email: string, scope?: string): string {
+    return scope ? `${scope}:${email}` : email;
+}
+
+export function generateCalendarToken(email: string, scope?: string): string {
     if (!email || typeof email !== 'string') return '';
     try {
         const normalizedEmail = email.trim().toLowerCase();
         const secret = getCalendarSecret();
         const signature = crypto
             .createHmac('sha256', secret)
-            .update(normalizedEmail)
+            .update(signingInput(normalizedEmail, scope))
             .digest('base64url');
         const payload = Buffer.from(normalizedEmail, 'utf8').toString('base64url');
         return `${payload}.${signature}`;
@@ -24,7 +35,7 @@ export function generateCalendarToken(email: string): string {
     }
 }
 
-export function verifyCalendarToken(token: string): { email: string } | null {
+export function verifyCalendarToken(token: string, scope?: string): { email: string } | null {
     if (!token || typeof token !== 'string' || !token.includes('.')) return null;
     const [payload, signature] = token.split('.');
     if (!payload || !signature || signature.length !== 43) return null;
@@ -36,7 +47,7 @@ export function verifyCalendarToken(token: string): { email: string } | null {
         const secret = getCalendarSecret();
         const expectedSignature = crypto
             .createHmac('sha256', secret)
-            .update(email.trim().toLowerCase())
+            .update(signingInput(email.trim().toLowerCase(), scope))
             .digest('base64url');
 
         const sigBuf = Buffer.from(signature);

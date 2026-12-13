@@ -940,6 +940,24 @@ export const EVENT_REGISTRY = {
     'beheer_camera_requester_update_failed',
     'Wijzigen van aanvrager mislukt'
   ),
+  'camera.request.photo_status_updated': defineEvent(
+    'camera.request.photo_status_updated',
+    'audit',
+    'camera',
+    'info',
+    'success',
+    'beheer_camera_photo_status_updated',
+    'Foto-status van evenement bijgewerkt'
+  ),
+  'camera.request.photo_status_update_failed': defineEvent(
+    'camera.request.photo_status_update_failed',
+    'alert',
+    'camera',
+    'error',
+    'failure',
+    'beheer_camera_photo_status_update_failed',
+    'Bijwerken van foto-status mislukt'
+  ),
   'camera.loan.created': defineEvent(
     'camera.loan.created',
     'audit',

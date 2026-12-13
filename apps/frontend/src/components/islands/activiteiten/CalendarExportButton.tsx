@@ -34,6 +34,8 @@ interface CalendarExportButtonProps {
     calendarToken?: string | null;
     isLoggedIn?: boolean;
     label?: string;
+    /** Eigen uitlegtekst in de modal (bijv. voor de fotografen-agenda). */
+    description?: string;
 }
 
 export default function CalendarExportButton({
@@ -42,6 +44,7 @@ export default function CalendarExportButton({
     calendarToken,
     isLoggedIn = false,
     label = 'Agenda koppelen',
+    description,
 }: CalendarExportButtonProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -165,9 +168,9 @@ export default function CalendarExportButton({
             >
                 <Stack gap="md">
                     <Text size="xs" c="dimmed">
-                        {isLoggedIn && calendarToken
+                        {description ?? (isLoggedIn && calendarToken
                             ? 'met jouw inschrijfstatus (🟢 ingeschreven / 🔴 niet ingeschreven).'
-                            : `Synchroniseer ${resolvedCalendarName.toLowerCase()} direct met jouw agenda.`}
+                            : `Synchroniseer ${resolvedCalendarName.toLowerCase()} direct met jouw agenda.`)}
                     </Text>
 
                     {showGoogleInstructions && (

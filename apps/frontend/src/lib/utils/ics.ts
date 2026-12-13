@@ -7,8 +7,11 @@ export interface IcsEvent {
     description?: string | null;
     location?: string | null;
     date: string;
-    timeStart: string;
+    /** Zonder starttijd wordt het een hele-dag-item (eventueel over meerdere dagen via `endDate`). */
+    timeStart: string | null;
     timeEnd?: string | null;
+    /** Laatste dag (YYYY-MM-DD) voor items die over meerdere dagen lopen; standaard gelijk aan `date`. */
+    endDate?: string | null;
 }
 
 function toUtcStamp(date: string, time: string): string | null {
@@ -62,18 +65,34 @@ export function buildIcsCalendar(events: IcsEvent[], calendarName: string): stri
     ];
 
     for (const event of events) {
-        const dtStart = toUtcStamp(event.date, event.timeStart);
-        if (!dtStart) continue;
-        const endDate = event.timeEnd && event.timeEnd.slice(0, 5) <= event.timeStart.slice(0, 5)
-            ? addOneDay(event.date)
-            : event.date;
-        const dtEnd = event.timeEnd ? toUtcStamp(endDate, event.timeEnd) : null;
+        const lastDate = event.endDate && event.endDate > event.date ? event.endDate : event.date;
+        let startLine: string;
+        let endLine: string | null;
+        if (!event.timeStart) {
+            startLine = `DTSTART;VALUE=DATE:${event.date.replace(/-/g, '')}`;
+            endLine = `DTEND;VALUE=DATE:${addOneDay(lastDate).replace(/-/g, '')}`;
+        } else {
+            const dtStart = toUtcStamp(event.date, event.timeStart);
+            if (!dtStart) continue;
+            const endDate = lastDate !== event.date
+                ? lastDate
+                : event.timeEnd && event.timeEnd.slice(0, 5) <= event.timeStart.slice(0, 5)
+                    ? addOneDay(event.date)
+                    : event.date;
+            const dtEnd = event.timeEnd
+                ? toUtcStamp(endDate, event.timeEnd)
+                : lastDate !== event.date
+                    ? toUtcStamp(addOneDay(lastDate), '00:00')
+                    : null;
+            startLine = `DTSTART:${dtStart}`;
+            endLine = dtEnd ? `DTEND:${dtEnd}` : null;
+        }
 
         lines.push('BEGIN:VEVENT');
         lines.push(`UID:${event.uid}@salvemundi.nl`);
         lines.push(`DTSTAMP:${now}`);
-        lines.push(`DTSTART:${dtStart}`);
-        if (dtEnd) lines.push(`DTEND:${dtEnd}`);
+        lines.push(startLine);
+        if (endLine) lines.push(endLine);
         lines.push(foldLine(`SUMMARY:${escapeIcsText(event.title)}`));
         if (event.description) lines.push(foldLine(`DESCRIPTION:${escapeIcsText(event.description)}`));
         if (event.location) lines.push(foldLine(`LOCATION:${escapeIcsText(event.location)}`));

@@ -1,6 +1,5 @@
 const config = {
   exclude: ["exports", "types"],
-  ignore: ["apps/frontend/public/**"],
   workspaces: {
     ".": {
       entry: ["tests/*.test.{mjs,ts}", "apps/mobile/tests/*.test.mjs"]
@@ -10,9 +9,6 @@ const config = {
       next: {
         entry: ["src/app/**/*.{ts,tsx}", "src/pages/**/*.{ts,tsx}", "next.config.ts"]
       },
-      ignore: [
-        "public/map/worker/**"
-      ],
       ignoreDependencies: [
         "@serwist/sw",
         "@serwist/webpack-plugin"

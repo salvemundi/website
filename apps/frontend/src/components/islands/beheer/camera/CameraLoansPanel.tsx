@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CheckCircle2, Undo2 } from 'lucide-react';
+import { AlertTriangle, Undo2 } from 'lucide-react';
 import {
     Badge,
     Button,
@@ -15,15 +15,11 @@ import {
     TextInput,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { CAMERA_CHECKLIST_ITEMS, type CameraBeheerLoan } from '@salvemundi/validations';
+import type { CameraBeheerLoan } from '@salvemundi/validations';
 import { formatDate } from '@/shared/lib/utils/date';
 import { returnCameraAction } from '@/server/actions/beheer/camera/beheer-camera.actions';
 
 type Toast = (message: string, type: 'success' | 'error') => void;
-
-function missingItems(loan: CameraBeheerLoan) {
-    return CAMERA_CHECKLIST_ITEMS.filter((i) => !loan.checklist[i.key]).map((i) => i.label);
-}
 
 function LoanCard({
     loan,
@@ -41,7 +37,6 @@ function LoanCard({
     const [returnedOn, setReturnedOn] = useState(today);
     const [condition, setCondition] = useState('');
     const open = loan.returned_on === null;
-    const missing = missingItems(loan);
 
     const giveBack = () => {
         startTransition(async () => {
@@ -80,14 +75,6 @@ function LoanCard({
                     )}
                 </SimpleGrid>
 
-                <Group gap={6}>
-                    <Text span c={loan.complete ? 'success' : 'accent'} lh={1}>
-                        {loan.complete ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
-                    </Text>
-                    <Text size="xs" fw={700} c={loan.complete ? 'success' : 'accent'}>
-                        {loan.complete ? 'Compleet meegegeven' : `Niet compleet meegegeven: ${missing.join(', ')}`}
-                    </Text>
-                </Group>
                 {loan.handout_note && <Text size="xs" c="dimmed">Bij meegeven: {loan.handout_note}</Text>}
                 {loan.condition_on_return && <Text size="xs" c="dimmed">Staat bij terugbrengen: {loan.condition_on_return}</Text>}
 

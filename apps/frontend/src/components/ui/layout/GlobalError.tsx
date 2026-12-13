@@ -8,6 +8,7 @@ import {
     attemptChunkErrorRecovery,
     isChunkLoadError,
     reportClientError,
+    resolveUserFriendlyErrorDescription,
 } from '@/lib/utils/client-error-reporting';
 
 interface GlobalErrorProps {
@@ -27,19 +28,22 @@ export default function GlobalError({
 
     useEffect(() => {
         const autoReloaded = isChunkLoadError(error) ? attemptChunkErrorRecovery() : false;
+        if (autoReloaded) {
+            return;
+        }
         reportClientError({
             source: 'error-boundary',
             error,
             digest: error.digest ?? null,
-            autoReloaded,
+            autoReloaded: false,
         });
     }, [error]);
 
-    const resolvedDescription = chunkError
-        ? 'Een onderdeel van deze pagina kon niet worden geladen (bijvoorbeeld door een korte netwerkpiek of een nieuwe versie van de website). Vernieuw de pagina om door te gaan.'
-        : description ||
-          error.message ||
-          'Onze servers konden het verzoek niet verwerken. Probeer het opnieuw of ga terug naar de homepagina.';
+    const resolvedDescription = resolveUserFriendlyErrorDescription({
+        errorMessage: error.message,
+        chunkError,
+        description,
+    });
 
     const handleRetry = (): void => {
         if (chunkError && typeof window !== 'undefined') {
