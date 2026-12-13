@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import { Container } from '@mantine/core';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';

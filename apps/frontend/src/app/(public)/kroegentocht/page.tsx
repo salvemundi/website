@@ -190,7 +190,7 @@ export default async function KroegentochtPage() {
 
     let tickets: PubCrawlTicket[] = [];
     if (user?.email) {
-        tickets = await getKroegentochtTickets(user.email).catch(() => []);
+        tickets = await getKroegentochtTickets().catch(() => []);
     }
     // Gasten (zonder account) zien hun tickets terug via de cookie (14 dagen).
     const myTickets = await getMyKroegentochtTickets();

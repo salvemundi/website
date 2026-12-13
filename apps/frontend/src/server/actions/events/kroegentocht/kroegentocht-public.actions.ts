@@ -88,7 +88,13 @@ export async function getKroegentochtEvent() {
     )();
 }
 
-export async function getKroegentochtTickets(email: string): Promise<PubCrawlTicket[]> {
+export async function getKroegentochtTickets(): Promise<PubCrawlTicket[]> {
+    const session = await getEnrichedSession();
+    const email = session?.user.email;
+    if (!email) {
+        return [];
+    }
+
     try {
         const rows = await db.select({
             id: schema.pub_crawl_tickets.id,
@@ -179,7 +185,7 @@ export async function initiateKroegentochtPayment(formData: unknown) {
         }
 
         for (let i = 0; i < parsed.data.amount_tickets; i++) {
-            const p = participantsData[i] as { name: string; initial: string } | undefined;
+            const p = participantsData.at(i);
             ticketsTable.push({
                 name: p?.name || parsed.data.name,
                 initial: (p?.initial || p?.name || parsed.data.name).substring(0, 1).toUpperCase(),

@@ -1,4 +1,3 @@
-'use server';
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { eq, asc, desc } from 'drizzle-orm';

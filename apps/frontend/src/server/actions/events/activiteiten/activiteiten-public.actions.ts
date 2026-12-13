@@ -6,10 +6,10 @@ import type { GetActivitiesOptions } from '@/server/queries/activiteiten/beheer-
 import * as service from '@/server/services/activity-registration';
 
 export async function getActivities(
-    email?: string,
     options?: GetActivitiesOptions
 ): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
-    return service.getActivities(email, options);
+    const session = await getEnrichedSession();
+    return service.getActivities(session?.user.email, options);
 }
 export async function getPublicActivitiesWithPast(): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
     const session = await getEnrichedSession();
@@ -18,8 +18,14 @@ export async function getPublicActivitiesWithPast(): Promise<(Activiteit & { is_
 export async function getActivityById(id: string) { return service.getActivityById(id); }
 export async function getActivityBySlug(slug: string) { return service.getActivityBySlug(slug); }
 export async function getActivitySignupCount(eventId: number) { return service.getActivitySignupCount(eventId); }
-export async function checkUserSignupStatus(eventId: number, email: string, userId?: string | null) {
-    return service.checkUserSignupStatus(eventId, email, userId);
+export async function checkUserSignupStatus(
+    eventId: number
+): Promise<Awaited<ReturnType<typeof service.checkUserSignupStatus>>> {
+    const session = await getEnrichedSession();
+    if (!session?.user.email) {
+        return { isSignedUp: false };
+    }
+    return service.checkUserSignupStatus(eventId, session.user.email, session.user.id);
 }
 export async function signupForActivity(data: EventSignupForm) {
     return service.signupForActivityForUser(data, await getEnrichedSession());

@@ -9,12 +9,12 @@ import {
 } from '@salvemundi/validations/schema/trip.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { insertTripSignupDb } from '@/server/internal/reis/reis-signup-db.utils';;
+import { fetchAllTripSignupsDb, insertTripSignupDb } from '@/server/internal/reis/reis-signup-db.utils';
 import { fetchUserCommitteesDb, type Committee } from '@/server/internal/leden/leden-db.utils';
 import { getRedis } from '@/server/auth/redis-client';
 import { randomUUID } from 'crypto';
 import { normalizeDate } from '@/lib/utils/date-utils';
-import { getReisSiteSettings, getUpcomingTrips, getTripSignupsInternal } from './reis-queries.actions';
+import { getReisSiteSettings, getUpcomingTrips } from './reis-queries.actions';
 
 const getMailUrl = () => process.env.MAIL_SERVICE_URL;
 
@@ -47,7 +47,7 @@ export async function createTripSignup(data: ReisSignupForm, tripId: number): Pr
     const session = await getEnrichedSession();
 
     const [existingSignups, siteSettings] = await Promise.all([
-        getTripSignupsInternal(tripId),
+        fetchAllTripSignupsDb(tripId),
         getReisSiteSettings()
     ]);
 
@@ -110,7 +110,7 @@ export async function createTripSignup(data: ReisSignupForm, tripId: number): Pr
 
     try {
         const [existingSignups, siteSettings] = await Promise.all([
-            getTripSignupsInternal(tripId),
+            fetchAllTripSignupsDb(tripId),
             getReisSiteSettings()
         ]);
 
