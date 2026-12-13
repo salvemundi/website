@@ -22,9 +22,12 @@ export function isValidIpAddress(value: string | null | undefined): value is str
 }
 
 export function getTrustedProxyMode(raw?: string): TrustedProxyMode {
-    const normalized = (raw ?? process.env.TRUSTED_PROXY_MODE ?? 'none').trim().toLowerCase();
-    if (normalized === 'cloudflare' || normalized === 'nginx') {
+    const normalized = (raw ?? process.env.TRUSTED_PROXY_MODE ?? '').trim().toLowerCase();
+    if (normalized === 'cloudflare' || normalized === 'nginx' || normalized === 'none') {
         return normalized;
+    }
+    if (raw === undefined && process.env.TRUST_PROXY?.trim().toLowerCase() === 'true') {
+        return 'nginx';
     }
     return 'none';
 }
