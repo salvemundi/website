@@ -532,7 +532,7 @@ export function attemptChunkErrorRecovery(pathnameOverride?: string): boolean {
 }
 
 export function reportClientError(input: ReportClientErrorInput): void {
-    if (typeof window === 'undefined' || isReportingClientError) {
+    if (typeof window === 'undefined' || isReportingClientError || input.autoReloaded) {
         return;
     }
 

@@ -25,12 +25,12 @@ export function buildContentSecurityPolicy(options: SecurityHeaderOptions): stri
         script-src 'self' ${scriptDirective} https://static.cloudflareinsights.com ${isLocalhost ? "'unsafe-eval'" : ""};
         style-src-elem 'self' 'unsafe-inline';
         style-src-attr 'unsafe-inline';
-        img-src 'self' blob: data: https://*.tile.openstreetmap.org https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com;
+        img-src 'self' blob: data:;
         media-src 'self' blob: data:;
         font-src 'self' data:;
-        connect-src 'self' https://login.microsoftonline.com https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://cloudflareinsights.com;
+        connect-src 'self' https://login.microsoftonline.com https://nominatim.openstreetmap.org https://cloudflareinsights.com;
         frame-src 'self' https://login.microsoftonline.com;
-        worker-src 'self' blob:;
+        worker-src 'self';
         object-src 'none';
         base-uri 'self';
         form-action 'self';

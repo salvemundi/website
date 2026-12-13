@@ -3,15 +3,27 @@
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { revalidateTag, revalidatePath } from "next/cache";
 
-import { isActiveMember, stickerPublicSchema } from "@salvemundi/validations";
+import { isActiveMember, stickerPublicSchema, type StickerPublic } from "@salvemundi/validations";
 
 import { db, schema } from '@salvemundi/db';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, asc, and, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { safeConsoleError } from '@/server/utils/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 
 const stickerListSchema = z.array(stickerPublicSchema);
+
+export interface StickerLeaderboardEntry {
+    id: string;
+    name: string;
+    count: number;
+    rank: number;
+}
+
+export interface StickerLeaderboardData {
+    top5: StickerLeaderboardEntry[];
+    currentUserEntry: StickerLeaderboardEntry | null;
+}
 
 const stickerCreateSchema = z.object({
     latitude: z.number(),
@@ -23,9 +35,34 @@ const stickerCreateSchema = z.object({
     image: z.string().nullable().optional(),
 });
 
-export async function getPublicStickers() {
+export async function getPublicStickers(): Promise<StickerPublic[]> {
     const session = await getEnrichedSession();
     const isLoggedIn = isActiveMember(session?.user);
+
+    if (!isLoggedIn) {
+        const rows = await db
+            .select()
+            .from(schema.Stickers)
+            .where(eq(schema.Stickers.status, 'published'))
+            .orderBy(desc(schema.Stickers.date_created));
+
+        const mapped = rows.map((s) => ({
+            id: Number(s.id),
+            latitude: Number(s.latitude),
+            longitude: Number(s.longitude),
+            location_name: s.location_name || '',
+            description: s.description || '',
+            city: s.city || '',
+            country: s.country || '',
+            image: s.image || null,
+            date_created: s.date_created ? String(s.date_created) : '',
+            user_created: null,
+            address: s.address || null,
+            status: s.status || null,
+        }));
+
+        return stickerListSchema.parse(mapped);
+    }
 
     const rows = await db.select({
         s: schema.Stickers,
@@ -51,7 +88,7 @@ export async function getPublicStickers() {
         country: row.s.country || '',
         image: row.s.image || null,
         date_created: row.s.date_created ? String(row.s.date_created) : '',
-        user_created: (isLoggedIn && row.u && row.u.id) ? {
+        user_created: (row.u && row.u.id) ? {
             id: row.u.id,
             first_name: row.u.first_name,
             last_name: row.u.last_name,
@@ -62,6 +99,83 @@ export async function getPublicStickers() {
     }));
 
     return stickerListSchema.parse(mapped);
+}
+
+export async function getStickerLeaderboardTop5(): Promise<StickerLeaderboardData> {
+    const session = await getEnrichedSession();
+    const user = session?.user;
+    if (!user || !isActiveMember(user)) {
+        return { top5: [], currentUserEntry: null };
+    }
+
+    const countExpr = sql<number>`count(${schema.Stickers.id})::int`;
+
+    const rows = await db
+        .select({
+            id: schema.directus_users.id,
+            first_name: schema.directus_users.first_name,
+            last_name: schema.directus_users.last_name,
+            count: countExpr,
+        })
+        .from(schema.Stickers)
+        .innerJoin(schema.directus_users, eq(schema.Stickers.user_created, schema.directus_users.id))
+        .where(eq(schema.Stickers.status, 'published'))
+        .groupBy(
+            schema.directus_users.id,
+            schema.directus_users.first_name,
+            schema.directus_users.last_name,
+        )
+        .orderBy(desc(countExpr), asc(schema.directus_users.first_name), asc(schema.directus_users.id))
+        .limit(5);
+
+    const top5: StickerLeaderboardEntry[] = rows.map((row, idx) => ({
+        id: String(row.id),
+        name: `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || 'Lid',
+        count: Number(row.count),
+        rank: idx + 1,
+    }));
+
+    const currentUserId = String(user.id);
+    if (top5.some((entry) => entry.id === currentUserId)) {
+        return { top5, currentUserEntry: null };
+    }
+
+    const myCountRows = await db
+        .select({ count: countExpr })
+        .from(schema.Stickers)
+        .where(and(eq(schema.Stickers.status, 'published'), eq(schema.Stickers.user_created, user.id)));
+
+    const myCount = myCountRows.length > 0 ? Number(myCountRows[0].count) : 0;
+    if (myCount <= 0) {
+        return { top5, currentUserEntry: null };
+    }
+
+    const myFirstName = user.first_name ?? '';
+    const rankRes = await db.execute<{ ahead: number }>(sql`
+        SELECT count(*)::int AS ahead
+        FROM (
+            SELECT
+                s.user_created AS uid,
+                count(s.id)::int AS cnt,
+                coalesce(u.first_name, '') AS fname
+            FROM "Stickers" s
+            INNER JOIN directus_users u ON u.id = s.user_created
+            WHERE s.status = 'published'
+            GROUP BY s.user_created, u.first_name
+        ) ranked
+        WHERE ranked.cnt > ${myCount}
+           OR (ranked.cnt = ${myCount} AND (ranked.fname < ${myFirstName} OR (ranked.fname = ${myFirstName} AND ranked.uid::text < ${currentUserId})))
+    `);
+
+    const aheadCount = rankRes.length > 0 ? Number(rankRes[0].ahead) : 0;
+    const currentUserEntry: StickerLeaderboardEntry = {
+        id: currentUserId,
+        name: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || 'Jij',
+        count: myCount,
+        rank: aheadCount + 1,
+    };
+
+    return { top5, currentUserEntry };
 }
 
 export async function createStickerPublic(data: unknown) {

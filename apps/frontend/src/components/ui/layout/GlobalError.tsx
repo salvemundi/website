@@ -28,11 +28,14 @@ export default function GlobalError({
 
     useEffect(() => {
         const autoReloaded = isChunkLoadError(error) ? attemptChunkErrorRecovery() : false;
+        if (autoReloaded) {
+            return;
+        }
         reportClientError({
             source: 'error-boundary',
             error,
             digest: error.digest ?? null,
-            autoReloaded,
+            autoReloaded: false,
         });
     }, [error]);
 

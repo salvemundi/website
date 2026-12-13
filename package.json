@@ -50,6 +50,9 @@
     "test:unit": "bun run --filter @salvemundi/db --filter @salvemundi/logging --filter @salvemundi/validations --filter @salvemundi/azure-sync-service --filter @salvemundi/mcp-service --filter @salvemundi/frontend test && bun test --isolate ./tests/*.test.ts ./tests/redis-session.test.mjs ./apps/mobile/tests",
     "test:node": "bun run --filter @salvemundi/mobile-notification-service test && node --experimental-vm-modules --test tests/client-error-logging.test.mjs",
     "type-check": "bun run --if-present --filter '*' type-check",
+    "check:fast": "bun run type-check && bun run --filter @salvemundi/frontend lint:cached && bun run --parallel --if-present --filter './apps/services/*' --filter './packages/*' lint",
+    "check:fast:frontend": "bun run --filter @salvemundi/frontend type-check && bun run --filter @salvemundi/frontend lint:cached",
+    "check:fast:backend": "bun run --if-present --filter './apps/services/*' --filter './packages/*' type-check && bun run --parallel --if-present --filter './apps/services/*' --filter './packages/*' lint",
     "validate": "bun run type-check && bun run lint && bun run knip && bun run build",
     "setup": "bun install && bun run validate",
     "db:sync": "bun run --filter @salvemundi/db pull && node packages/db/scripts/normalize-schema.mjs"

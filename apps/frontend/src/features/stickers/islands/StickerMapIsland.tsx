@@ -177,7 +177,7 @@ export default function StickerMapIsland({
                 <StickerStats stickers={stickers} />
             </Box>
 
-            <Box pos="relative" flex={1} style={{ minHeight: 0 }}>
+            <Box pos="relative" flex={1} h="100%" mih={{ base: 400, lg: 0 }}>
                 <StickerMap
                     stickers={stickers}
                     user={user}
@@ -188,12 +188,12 @@ export default function StickerMapIsland({
 
                 <Box
                     pos="absolute"
-                    top={16}
+                    top={{ base: 12, md: 16 }}
                     left={{ base: 0, md: 16 }}
                     right={{ base: 0, md: 'auto' }}
                     w={{ md: 320 }}
-                    px={{ base: 'md', md: 0 }}
-                    style={{ zIndex: 90, pointerEvents: 'none' }}
+                    px={{ base: 'sm', md: 0 }}
+                    style={{ zIndex: 50, pointerEvents: 'none' }}
                 >
                     <Group gap="sm" hiddenFrom="md" style={{ pointerEvents: 'auto' }}>
                         <Button
@@ -238,11 +238,11 @@ export default function StickerMapIsland({
 
                 <Box
                     pos="absolute"
-                    bottom={16}
-                    left={16}
-                    right={16}
+                    bottom={12}
+                    left={12}
+                    right={12}
                     hiddenFrom="md"
-                    style={{ zIndex: 90, pointerEvents: 'none' }}
+                    style={{ zIndex: 50, pointerEvents: 'none' }}
                 >
                     <Box w="100%" style={{ pointerEvents: 'auto' }}>
                         <StickerActionPanel
