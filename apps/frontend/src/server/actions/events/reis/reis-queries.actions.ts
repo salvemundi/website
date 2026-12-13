@@ -10,7 +10,7 @@ import {
 import { db, schema } from '@salvemundi/db';
 import { eq, inArray, count, lt, desc, and, or, isNull } from 'drizzle-orm';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { fetchUserSignupStatusDb, fetchAllTripSignupsDb } from '@/server/internal/reis/reis-signup-db.utils';
+import { fetchUserSignupStatusDb } from '@/server/internal/reis/reis-signup-db.utils';
 import { fetchPublicTripsDb } from '@/server/internal/reis/reis-trip-db.utils';;
 import { fetchUserProfileByEmailDb } from '@/server/internal/leden/leden-db.utils';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -99,10 +99,6 @@ export async function getUserTripSignup(tripId: number): Promise<TripSignup | nu
 
     const userId = session.user.id;
     return await fetchUserSignupStatusDb(userId, tripId);
-}
-
-export async function getTripSignupsInternal(tripId: number): Promise<TripSignup[]> {
-    return await fetchAllTripSignupsDb(tripId);
 }
 
 export async function getLatestPastTrip(): Promise<Trip | null> {

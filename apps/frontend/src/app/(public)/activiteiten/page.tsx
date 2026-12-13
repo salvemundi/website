@@ -28,7 +28,7 @@ export default async function ActivitiesPage() {
     const showPastCookie = cookieStore.get('activities_show_past')?.value;
     const initialShowPast = showPastCookie === 'true';
 
-    const events = await getActivities(email, {
+    const events = await getActivities({
         includePast: initialShowPast,
         forPublicList: true,
     });

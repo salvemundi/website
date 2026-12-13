@@ -74,7 +74,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
 
     let signupId: number | undefined = undefined;
     if (user?.email) {
-        const signupStatus = await checkUserSignupStatus(Number(activity.id), user.email, user.id);
+        const signupStatus = await checkUserSignupStatus(Number(activity.id));
         if (signupStatus.isSignedUp) {
             isSignedUp = true;
             qrToken = signupStatus.qrToken;
