@@ -94,10 +94,11 @@ export const LocationPicker = ({
                         right={0}
                         top="100%"
                         mt={4}
+                        mah={200}
                         bg="var(--mantine-color-default)"
                         style={{
-                            zIndex: 20,
-                            overflow: 'hidden',
+                            zIndex: 30,
+                            overflowY: 'auto',
                             border: '1px solid var(--mantine-color-default-border)',
                         }}
                     >

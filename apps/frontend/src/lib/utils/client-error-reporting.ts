@@ -237,6 +237,30 @@ function isThirdPartyOriginError(
     return false;
 }
 
+const MINIFIED_REACT_ERROR_REGEX = /minified react error #\d+/i;
+
+export function isMinifiedReactError(message: string | null | undefined): boolean {
+    return typeof message === 'string' && MINIFIED_REACT_ERROR_REGEX.test(message);
+}
+
+export function resolveUserFriendlyErrorDescription(options: {
+    errorMessage?: string | null;
+    chunkError: boolean;
+    description?: string;
+}): string {
+    if (options.chunkError) {
+        return 'Een onderdeel van deze pagina kon niet worden geladen (bijvoorbeeld door een korte netwerkpiek of een nieuwe versie van de website). Vernieuw de pagina om door te gaan.';
+    }
+    if (options.description) {
+        return options.description;
+    }
+    const msg = options.errorMessage?.trim();
+    if (msg && !isMinifiedReactError(msg)) {
+        return msg;
+    }
+    return 'Onze servers konden het verzoek niet verwerken. Probeer het opnieuw of ga terug naar de homepagina.';
+}
+
 export function isChunkLoadError(errorOrMessage: unknown): boolean {
     const details = extractErrorDetails(errorOrMessage);
     const lowerName = details.name.toLowerCase();
@@ -508,7 +532,7 @@ export function attemptChunkErrorRecovery(pathnameOverride?: string): boolean {
 }
 
 export function reportClientError(input: ReportClientErrorInput): void {
-    if (typeof window === 'undefined' || isReportingClientError) {
+    if (typeof window === 'undefined' || isReportingClientError || input.autoReloaded) {
         return;
     }
 

@@ -16,6 +16,9 @@ export function ClientErrorReporter(): null {
                 const candidate: unknown = rawError ?? event.message;
                 const chunkError = isChunkLoadError(candidate);
                 const autoReloaded = chunkError ? attemptChunkErrorRecovery() : false;
+                if (autoReloaded) {
+                    return;
+                }
 
                 reportClientError({
                     source: 'window-error',
@@ -24,7 +27,7 @@ export function ClientErrorReporter(): null {
                     filename: event.filename ? event.filename : null,
                     lineno: typeof event.lineno === 'number' ? event.lineno : null,
                     colno: typeof event.colno === 'number' ? event.colno : null,
-                    autoReloaded,
+                    autoReloaded: false,
                 });
                 return;
             }
@@ -39,12 +42,15 @@ export function ClientErrorReporter(): null {
                 }
 
                 const autoReloaded = attemptChunkErrorRecovery();
+                if (autoReloaded) {
+                    return;
+                }
                 reportClientError({
                     source: 'window-error',
                     name: 'ChunkLoadError',
                     message: `Failed to load chunk ${chunkPath}`,
                     filename: chunkPath,
-                    autoReloaded,
+                    autoReloaded: false,
                 });
             }
         };
@@ -53,11 +59,14 @@ export function ClientErrorReporter(): null {
             const reason: unknown = event.reason;
             const chunkError = isChunkLoadError(reason);
             const autoReloaded = chunkError ? attemptChunkErrorRecovery() : false;
+            if (autoReloaded) {
+                return;
+            }
 
             reportClientError({
                 source: 'unhandled-rejection',
                 error: reason,
-                autoReloaded,
+                autoReloaded: false,
             });
         };
 

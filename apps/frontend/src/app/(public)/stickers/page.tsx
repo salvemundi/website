@@ -1,6 +1,6 @@
 import { Box, Flex } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { getPublicStickers } from '@/server/actions/public/stickers.actions';
+import { getPublicStickers, getStickerLeaderboardTop5 } from '@/server/actions/public/stickers.actions';
 import { isActiveMember as checkActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import StickerMapBridge from '@/features/stickers/islands/StickerMapBridge';
@@ -23,6 +23,9 @@ export default async function StickersPage() {
     const isActiveMember = checkActiveMember(currentUser);
     const activeUser = isActiveMember ? currentUser : null;
     const isLoggedIn = !!activeUser;
+    const leaderboardData = isLoggedIn
+        ? await getStickerLeaderboardTop5()
+        : { top5: [], currentUserEntry: null };
 
     return (
         <PublicPageShell
@@ -31,15 +34,22 @@ export default async function StickersPage() {
         >
             <Box
                 h={{ base: 'auto', lg: 'calc(100dvh - var(--header-total-height))' }}
-                mih={600}
+                mih={{ base: 0, lg: 600 }}
                 w="100%"
-                p={{ base: 'md', md: 'xl' }}
+                p={{ base: 'sm', sm: 'md', md: 'xl' }}
+                style={{ overflowX: 'clip' }}
             >
-                <Flex h="100%" direction={{ base: 'column', lg: 'row' }} align="stretch" gap="xl">
+                <Flex
+                    h={{ base: 'auto', lg: '100%' }}
+                    direction={{ base: 'column', lg: 'row' }}
+                    align="stretch"
+                    gap={{ base: 'md', lg: 'xl' }}
+                >
                     <Box
-                        flex={1}
+                        flex={{ base: 'none', lg: 1 }}
                         miw={0}
-                        h={{ base: isLoggedIn ? '56vh' : '78vh', lg: '100%' }}
+                        h={{ base: isLoggedIn ? '58dvh' : '72dvh', lg: '100%' }}
+                        mih={{ base: 400, lg: 0 }}
                         style={{ order: 1 }}
                     >
                         <StickerMapBridge
@@ -50,12 +60,13 @@ export default async function StickersPage() {
 
                     {isLoggedIn && (
                         <Box
-                            w={{ base: '100%', lg: 380 }}
-                            h={{ base: '48vh', lg: '100%' }}
-                            style={{ order: 2, flexShrink: 0 }}
+                            w={{ base: '100%', lg: 360 }}
+                            h="auto"
+                            style={{ order: 2, flexShrink: 0, alignSelf: 'flex-start' }}
                         >
                             <Leaderboard
-                                stickers={stickers}
+                                entries={leaderboardData.top5}
+                                currentUserEntry={leaderboardData.currentUserEntry}
                                 currentUser={activeUser}
                             />
                         </Box>

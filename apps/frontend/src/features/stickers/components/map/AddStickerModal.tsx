@@ -177,6 +177,7 @@ export default function AddStickerModal({
             onClose={onClose}
             size="lg"
             centered
+            zIndex={230}
             title={
                 <Stack gap={2}>
                     <Title order={3} size="h4" c="brand">
@@ -211,23 +212,30 @@ export default function AddStickerModal({
                         placeholder="Bijv. Eiffeltoren, Fontys R10..."
                         value={formData.location_name}
                         onChange={(e) => {
+                            const value = e.currentTarget.value;
                             setIsAutoFilledName(false);
-                            setFormData((prev) => ({ ...prev, location_name: e.currentTarget.value }));
+                            setFormData((prev) => ({ ...prev, location_name: value }));
                         }}
                     />
 
-                    <SimpleGrid cols={2} spacing="md">
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                         <TextInput
                             label="Stad"
                             placeholder="Vul de stad in"
                             value={formData.city}
-                            onChange={(e) => setFormData((prev) => ({ ...prev, city: e.currentTarget.value }))}
+                            onChange={(e) => {
+                                const value = e.currentTarget.value;
+                                setFormData((prev) => ({ ...prev, city: value }));
+                            }}
                         />
                         <TextInput
                             label="Land"
                             placeholder="Vul het land in"
                             value={formData.country}
-                            onChange={(e) => setFormData((prev) => ({ ...prev, country: e.currentTarget.value }))}
+                            onChange={(e) => {
+                                const value = e.currentTarget.value;
+                                setFormData((prev) => ({ ...prev, country: value }));
+                            }}
                         />
                     </SimpleGrid>
 
@@ -242,7 +250,10 @@ export default function AddStickerModal({
                         rows={3}
                         placeholder="Wat een mooie plek voor een Salve sticker!"
                         value={formData.description}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, description: e.currentTarget.value }))}
+                        onChange={(e) => {
+                            const value = e.currentTarget.value;
+                            setFormData((prev) => ({ ...prev, description: value }));
+                        }}
                     />
 
                     <Stack gap={6}>
