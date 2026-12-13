@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { buildFingerprint, type LogImpersonator, type LogSeverity, type LogStream } from '@salvemundi/logging';
 import { isChunkLoadError, isIgnorableClientError } from '@/lib/utils/client-error-reporting';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { resolveClientIpFromHeaders } from '@/server/security/client-ip';
 import { dispatchServerTelemetryEvent, isErrorTelemetryEnabled } from '@/server/utils/error-telemetry';
 import { logInternalError } from '@/server/utils/logger';
 import { rateLimit } from '@/server/utils/ratelimit';
@@ -41,23 +42,7 @@ const memoryFallbackBuckets = new Map<string, FallbackBucket>();
 let globalMemoryBucket: FallbackBucket | null = null;
 
 function extractFallbackIp(request: NextRequest): string {
-    const trusted = request.headers.get('x-trusted-ip');
-    if (trusted && trusted !== 'unknown') {
-        return trusted;
-    }
-    const cf = request.headers.get('cf-connecting-ip');
-    if (cf) {
-        return cf;
-    }
-    const xReal = request.headers.get('x-real-ip');
-    if (xReal) {
-        return xReal;
-    }
-    const xForwarded = request.headers.get('x-forwarded-for');
-    if (xForwarded) {
-        return xForwarded.split(',')[0]?.trim() || 'unknown';
-    }
-    return 'unknown';
+    return resolveClientIpFromHeaders(request.headers);
 }
 
 function checkMemoryRateLimit(ip: string): { success: boolean; reset: number } {

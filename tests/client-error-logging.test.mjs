@@ -143,6 +143,13 @@ async function createRouteHarness(options = {}) {
                 loggedInternalErrors.push({ ctx, err });
             },
         },
+        '@/server/security/client-ip': {
+            resolveClientIpFromHeaders(headers) {
+                const trusted = headers.get('x-trusted-ip')?.trim();
+                if (trusted && trusted !== 'unknown') return trusted;
+                return headers.get('x-real-ip')?.trim() || 'unknown';
+            },
+        },
         '@/server/utils/ratelimit': {
             async rateLimit() {
                 if (options.redisDown) {

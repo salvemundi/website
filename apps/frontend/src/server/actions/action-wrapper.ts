@@ -6,6 +6,7 @@ import type { EventAction, LogActor, LogImpersonator, LogResource } from '@salve
 import type { BeheerFeature } from '@/shared/lib/permissions-config';
 import { requireBeheerFeature, type BeheerUser } from '@/server/auth/auth-utils';
 import { sessionService, type ActiveSession } from '@/server/security/SessionService';
+import { resolveClientIpFromHeaders, resolveTrustedOrigin } from '@/server/security/client-ip';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import { logFrontendAction, type AuditMap } from '@/server/utils/audit-logger';
 import { dispatchServerTelemetryEvent } from '@/server/utils/error-telemetry';
@@ -159,34 +160,13 @@ export interface PublicQueryOptions<TRaw, TParsed, TResult> {
 
 export async function resolveActionClientIp(): Promise<string> {
     const headerList = await headers();
-    const trustedIp = headerList.get('x-trusted-ip');
-    if (trustedIp && trustedIp !== 'unknown') return trustedIp;
-
-    const forwarded = headerList.get('x-forwarded-for');
-    if (forwarded) {
-        return forwarded.split(',').at(0)?.trim() || 'unknown';
-    }
-
-    return headerList.get('x-real-ip') || 'unknown';
+    return resolveClientIpFromHeaders(headerList);
 }
 
 export async function resolveActionBaseUrl(): Promise<string> {
-    const publicUrl = process.env.PUBLIC_URL?.replace(/\/$/, '');
-    if (publicUrl) return publicUrl;
-
     const headerList = await headers();
-    const forwardedHost = headerList.get('x-forwarded-host');
-    if (forwardedHost) {
-        const proto = headerList.get('x-forwarded-proto') || 'https';
-        return `${proto}://${forwardedHost.split(',').at(0)?.trim() || ''}`;
-    }
-
-    const host = headerList.get('host');
-    if (host) {
-        const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-        const proto = headerList.get('x-forwarded-proto') || (isLocal ? 'http' : 'https');
-        return `${proto}://${host}`;
-    }
+    const resolved = resolveTrustedOrigin(headerList);
+    if (resolved) return resolved;
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '');
     return appUrl || '';

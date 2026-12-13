@@ -3,6 +3,7 @@
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
+import { resolveTrustedOrigin } from '@/server/security/client-ip';
 import { db, schema } from '@salvemundi/db';
 import { and, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import { z } from 'zod';
@@ -190,10 +191,9 @@ async function getSiteUrl(): Promise<string> {
     if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
     try {
         const h = await headers();
-        const host = h.get('x-forwarded-host') || h.get('host') || 'localhost:3000';
-        return `${h.get('x-forwarded-proto') || 'https'}://${host}`;
+        return resolveTrustedOrigin(h);
     } catch {
-        return 'http://localhost:3000';
+        return process.env.PUBLIC_URL?.trim().replace(/\/$/, '') || '';
     }
 }
 
