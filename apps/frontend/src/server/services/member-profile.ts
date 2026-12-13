@@ -10,15 +10,14 @@ import { safeConsoleError } from '@/server/utils/logger';
 import { isActiveMember } from '@salvemundi/validations';
 import { sendWhitelistWebhook } from '@/server/actions/infrastructure/mc-whitelist.actions';
 interface AzureErrorResponse { details?: string; error?: { code?: string; message?: string }; code?: string; message?: string }
-export async function updateUserProfileForUser(data: z.infer<typeof updateProfileSchema>, user: { id: string; entra_id?: string | null }) {
+export async function updateUserProfileForUser(
+    data: z.infer<typeof updateProfileSchema>,
+    user: { id: string; entra_id?: string | null }
+): Promise<{ success: boolean; error?: string }> {
 
     if (!user.id) {
         return { success: false, error: 'Je bent niet ingelogd.' };
     }
-
-    const { checkRateLimit } = await import('@/server/utils/ratelimit');
-    const rateLimitResult = await checkRateLimit('profile-update', 10, 300, 'Te veel wijzigingen. Probeer het over 5 minutes opnieuw.');
-    if (!rateLimitResult.success) return rateLimitResult;
 
     const parsed = updateProfileSchema.safeParse(data);
     if (!parsed.success) {
@@ -29,6 +28,10 @@ export async function updateUserProfileForUser(data: z.infer<typeof updateProfil
     const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
 
     try {
+        const { checkRateLimit } = await import('@/server/utils/ratelimit');
+        const rateLimitResult = await checkRateLimit('profile-update', 10, 300, 'Te veel wijzigingen. Probeer het over 5 minuten opnieuw.');
+        if (!rateLimitResult.success) return rateLimitResult;
+
         const entraId = user.entra_id;
 
         let previousMinecraftUsername: string | null = null;

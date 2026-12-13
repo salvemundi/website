@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
     serverExternalPackages: ['sharp'],
     experimental: {
         serverSourceMaps: false,
-        optimizePackageImports: ['lucide-react', 'maplibre-gl', '@mantine/core', '@mantine/charts', '@mantine/dates', '@mantine/hooks', '@mantine/notifications'],
+        optimizePackageImports: ['lucide-react', '@mantine/core', '@mantine/charts', '@mantine/dates', '@mantine/hooks', '@mantine/notifications'],
         serverActions: {
             bodySizeLimit: '20mb'
         },
@@ -71,6 +71,10 @@ const nextConfig: NextConfig = {
             {
                 source: '/img/:path*',
                 headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, must-revalidate' }],
+            },
+            {
+                source: '/map/:path*',
+                headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
             },
         ];
     },
