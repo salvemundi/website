@@ -38,9 +38,7 @@ import {
 } from '@mantine/core';
 import {
     CAMERA_KIT_DESCRIPTION,
-    CAMERA_PHOTO_STATUSES,
     CAMERA_PHOTO_STATUS_LABEL,
-    type CameraPhotoStatus,
     type CameraBeheerLoan,
     type CameraBeheerRequest,
     type CameraPhotographerOption,
@@ -48,13 +46,13 @@ import {
     type CameraScheduleEventOption,
 } from '@salvemundi/validations';
 import CameraLoansPanel from './CameraLoansPanel';
+import { PHOTO_STATUS_DISPLAY, PhotoStatusSegments, photoStatusColor, usePhotoStatus } from './PhotoStatusControl';
 import CameraRequestModal from './CameraRequestModal';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
     handoutCameraAction,
     saveCameraRequestAction,
-    setCameraPhotoStatusAction,
 } from '@/server/actions/beheer/camera/beheer-camera.actions';
 import { STATUS_LABEL } from '@/components/islands/camera/camera-utils';
 
@@ -101,35 +99,10 @@ function getStatusBadgeProps(status: CameraRequestStatus): { color?: string; var
 
 const PHOTO_STATUS_LABEL_MAP = new Map<string, string>(Object.entries(CAMERA_PHOTO_STATUS_LABEL));
 
-/** Duidelijke weergave van de foto-status van een geweest evenement in het archief. */
-const PHOTO_STATUS_DISPLAY = new Map<CameraPhotoStatus, { color: string; title: string; short: string }>([
-    ['not_started', { color: 'error', title: "Foto's nog niet geëdit", short: 'Niet geëdit' }],
-    ['editing', { color: 'accent', title: "Foto's worden geëdit", short: 'Editen' }],
-    ['done', { color: 'success', title: "Foto's staan online", short: 'Online' }],
-]);
-
 function PhotoStatusPanel({ request, showToast }: { request: CameraBeheerRequest; showToast: Toast }) {
-    const router = useRouter();
-    const [isPending, startTransition] = useTransition();
-    const [value, setValue] = useState<CameraPhotoStatus>(request.photo_status);
+    const { value, change, isPending } = usePhotoStatus(request.id, request.event_name, request.photo_status, showToast);
     const display = PHOTO_STATUS_DISPLAY.get(value);
-    const color = display?.color ?? 'brand';
-
-    const change = (next: string) => {
-        if (next === value) return;
-        const previous = value;
-        setValue(next as CameraPhotoStatus);
-        startTransition(async () => {
-            const result = await setCameraPhotoStatusAction({ id: request.id, photo_status: next });
-            if (result.success) {
-                showToast(`Foto-status van ${request.event_name} bijgewerkt`, 'success');
-                router.refresh();
-            } else {
-                setValue(previous);
-                showToast(result.error, 'error');
-            }
-        });
-    };
+    const color = photoStatusColor(value);
 
     return (
         <Paper
@@ -146,18 +119,12 @@ function PhotoStatusPanel({ request, showToast }: { request: CameraBeheerRequest
                     </Text>
                     <Text size="sm" fw={800} c={color}>{display?.title}</Text>
                 </Group>
-                <SegmentedControl
-                    fullWidth
+                <PhotoStatusSegments
                     size="xs"
                     value={value}
                     onChange={change}
                     disabled={isPending}
-                    color={color}
-                    aria-label={`Foto-status van ${request.event_name}`}
-                    data={CAMERA_PHOTO_STATUSES.map((st) => ({
-                        value: st,
-                        label: PHOTO_STATUS_DISPLAY.get(st)?.short ?? st,
-                    }))}
+                    eventName={request.event_name}
                 />
             </Stack>
         </Paper>
@@ -367,7 +334,7 @@ function RequestCard({
     const needsPhotographer = active && !request.assigned_photographer_user_id;
     const statusBadge = getStatusBadgeProps(request.status);
     const photoPanel = showPhotoStatus && request.status === 'approved';
-    const photoColor = photoPanel ? PHOTO_STATUS_DISPLAY.get(request.photo_status)?.color : undefined;
+    const photoColor = photoPanel ? photoStatusColor(request.photo_status) : undefined;
 
     return (
         <Card

@@ -1,13 +1,11 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import { CalendarDays, Camera, Search } from 'lucide-react';
 import {
     Card,
     Group,
     Loader,
-    SegmentedControl,
     SimpleGrid,
     Stack,
     Text,
@@ -16,13 +14,12 @@ import {
 } from '@mantine/core';
 import {
     CAMERA_PHOTO_STATUSES,
-    CAMERA_PHOTO_STATUS_LABEL,
     type CameraPhotoStatus,
 } from '@salvemundi/validations';
 import Link from '@/components/ui/Link';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
-import { setCameraPhotoStatusAction } from '@/server/actions/beheer/camera/beheer-camera.actions';
+import { PHOTO_STATUS_DISPLAY, PhotoStatusSegments, photoStatusColor, usePhotoStatus } from './PhotoStatusControl';
 
 export interface FotoStatusRow {
     id: string;
@@ -37,20 +34,6 @@ export interface FotoStatusRow {
 type Filter = 'all' | CameraPhotoStatus;
 type Toast = (message: string, type: 'success' | 'error') => void;
 
-const STATUS_COLOR = new Map<CameraPhotoStatus, string>([
-    ['not_started', 'error'],
-    ['editing', 'accent'],
-    ['done', 'success'],
-]);
-const STATUS_LABEL = new Map<CameraPhotoStatus, string>(
-    CAMERA_PHOTO_STATUSES.map((s) => [s, CAMERA_PHOTO_STATUS_LABEL[s as keyof typeof CAMERA_PHOTO_STATUS_LABEL]]),
-);
-/** Korte labels zodat de drie knoppen ook op een smal scherm naast elkaar passen. */
-const STATUS_SHORT_LABEL = new Map<CameraPhotoStatus, string>([
-    ['not_started', 'Niet geëdit'],
-    ['editing', 'Editen'],
-    ['done', 'Online'],
-]);
 const STATUS_ORDER = new Map<CameraPhotoStatus, number>(CAMERA_PHOTO_STATUSES.map((s, i) => [s, i]));
 
 function formatPeriod(row: FotoStatusRow): string {
@@ -71,7 +54,7 @@ function StatusTile({
     active: boolean;
     onClick: () => void;
 }) {
-    const color = STATUS_COLOR.get(status) ?? 'brand';
+    const color = photoStatusColor(status);
     return (
         <UnstyledButton
             onClick={onClick}
@@ -86,34 +69,16 @@ function StatusTile({
         >
             <Text size="xl" fw={800} c={color} lh={1.1}>{count}</Text>
             <Text size="xs" fw={600} c="dimmed" lh={1.2} mt={2}>
-                <Text span hiddenFrom="sm" inherit>{STATUS_SHORT_LABEL.get(status)}</Text>
-                <Text span visibleFrom="sm" inherit>{STATUS_LABEL.get(status)}</Text>
+                <Text span hiddenFrom="sm" inherit>{PHOTO_STATUS_DISPLAY.get(status)?.short}</Text>
+                <Text span visibleFrom="sm" inherit>{PHOTO_STATUS_DISPLAY.get(status)?.label}</Text>
             </Text>
         </UnstyledButton>
     );
 }
 
 function FotoStatusCard({ row, showToast }: { row: FotoStatusRow; showToast: Toast }) {
-    const router = useRouter();
-    const [isPending, startTransition] = useTransition();
-    const [value, setValue] = useState<CameraPhotoStatus>(row.photo_status);
-    const color = STATUS_COLOR.get(value) ?? 'brand';
-
-    const change = (next: string) => {
-        if (next === value) return;
-        const previous = value;
-        setValue(next as CameraPhotoStatus);
-        startTransition(async () => {
-            const result = await setCameraPhotoStatusAction({ id: row.id, photo_status: next });
-            if (result.success) {
-                showToast(`Foto-status van ${row.event_name} bijgewerkt`, 'success');
-                router.refresh();
-            } else {
-                setValue(previous);
-                showToast(result.error, 'error');
-            }
-        });
-    };
+    const { value, change, isPending } = usePhotoStatus(row.id, row.event_name, row.photo_status, showToast);
+    const color = photoStatusColor(value);
 
     return (
         <Card
@@ -153,18 +118,11 @@ function FotoStatusCard({ row, showToast }: { row: FotoStatusRow; showToast: Toa
                     </Group>
                 </Stack>
 
-                <SegmentedControl
-                    fullWidth
-                    size="sm"
+                <PhotoStatusSegments
                     value={value}
                     onChange={change}
                     disabled={isPending}
-                    color={color}
-                    aria-label={`Foto-status van ${row.event_name}`}
-                    data={CAMERA_PHOTO_STATUSES.map((s) => ({
-                        value: s,
-                        label: STATUS_SHORT_LABEL.get(s) ?? s,
-                    }))}
+                    eventName={row.event_name}
                 />
             </Stack>
         </Card>
@@ -223,7 +181,7 @@ export default function FotoStatusIsland({ rows }: { rows: FotoStatusRow[] }) {
             <Text size="xs" c="dimmed">
                 {filter === 'all'
                     ? `${visible.length} evenementen`
-                    : `${visible.length} met status "${STATUS_LABEL.get(filter)}" · tik nogmaals op de tegel om alles te tonen`}
+                    : `${visible.length} met status "${PHOTO_STATUS_DISPLAY.get(filter)?.label}" · tik nogmaals op de tegel om alles te tonen`}
             </Text>
 
             {visible.length === 0 ? (
