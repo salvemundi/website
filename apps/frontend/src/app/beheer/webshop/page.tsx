@@ -13,8 +13,8 @@ import {
     getBeheerProductSales
 } from '@/server/queries/webshop/beheer-webshop.queries';
 import { getWebshopSettings } from '@/server/actions/public/webshop.actions';
-import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
 import { canAccess } from '@/shared/lib/permissions';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { type BeheerProductSales } from '@/components/islands/beheer/webshop/webshop-beheer-types';
 
 export const metadata: Metadata = {
@@ -71,11 +71,9 @@ async function loadWebshopBeheerData() {
 }
 
 export default async function BeheerWebshopPage() {
-    const [{ dropWindows, products, settings }, accessData] = await Promise.all([
-        loadWebshopBeheerData(),
-        checkBeheerAccess()
-    ]);
-    const canViewPickupList = canAccess(accessData.user?.committees, 'webshop_pickup');
+    const accessData = await guardBeheerPage('webshop');
+    const { dropWindows, products, settings } = await loadWebshopBeheerData();
+    const canViewPickupList = canAccess(accessData.user.committees, 'webshop_pickup');
 
     return (
         <Container size="xl" py="lg">

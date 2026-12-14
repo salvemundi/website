@@ -7,7 +7,7 @@ import { getCameraPhotoStatusDb } from '@/server/queries/camera/beheer-camera.qu
 import { getPhotographerCalendarToken } from '@/server/queries/camera/fotografen-calendar';
 import FotografenHeaderActions from '@/components/islands/beheer/camera/FotografenHeaderActions';
 import FotoStatusIsland, { type FotoStatusRow } from '@/components/islands/beheer/camera/FotoStatusIsland';
-import { resolveBeheerAccess } from '@/server/auth/auth-utils';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default async function FotoStatusPage() {
     await connection();
-    const access = await resolveBeheerAccess();
+    const access = await guardBeheerPage('camera');
     const calendarToken = await getPhotographerCalendarToken(access.user);
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
 

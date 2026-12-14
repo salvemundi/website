@@ -7,6 +7,7 @@ import { Ticket } from 'lucide-react';
 import { Button, Center, Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { getTripsForMail, getTripSignupsForMail } from '@/server/queries/reis/beheer-reis.queries';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface PageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ReisMailPage({ searchParams }: PageProps) {
+    await guardBeheerPage('reis');
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
 

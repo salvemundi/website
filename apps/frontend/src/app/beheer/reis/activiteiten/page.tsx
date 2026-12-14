@@ -9,6 +9,7 @@ import { getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/behe
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface PageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -38,6 +39,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 }
 
 export default async function ReisActiviteitenPage({ searchParams }: PageProps) {
+    await guardBeheerPage('reis');
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
 

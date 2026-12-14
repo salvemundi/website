@@ -3,12 +3,14 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import SystemManagementIsland from '@/components/islands/beheer/SystemManagementIsland';
 import { getServicesStatusAction } from '@/server/actions/infrastructure/services-status.actions';
 import { getSystemAutomationSettings } from '@/server/actions/beheer/services/beheer-automation.actions';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata = {
     title: 'Systeem Beheer | SV Salve Mundi'
 };
 
 export default async function ServicesStatusPage() {
+    await guardBeheerPage('services');
     const [initialStatuses, automationRes] = await Promise.all([
         getServicesStatusAction(),
         getSystemAutomationSettings()

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import BeheerActivitiesIsland from '@/components/islands/beheer/activities/BeheerActivitiesIsland';
 import { getBeheerActivities } from '@/server/actions/events/activiteiten/activiteiten-read.actions';
 import { getCommittees } from '@/server/actions/public/committees.actions';
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BeheerActiviteitenPage() {
+    await guardBeheerPage('activiteiten');
     const session = await getEnrichedSession();
     const user = session?.user;
 

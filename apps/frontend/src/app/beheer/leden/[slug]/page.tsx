@@ -14,6 +14,7 @@ import { db, schema } from "@salvemundi/db";
 import { eq, or, desc } from "drizzle-orm";
 import { type MemberTransaction } from '@/components/islands/beheer/leden/MemberTransactionsTab';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface AzureUserGroupsResponse {
     success: boolean;
@@ -25,6 +26,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LidDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+    await guardBeheerPage('leden');
     const resolvedParams = await params;
     const decodedSlug = decodeURIComponent(resolvedParams.slug);
 
