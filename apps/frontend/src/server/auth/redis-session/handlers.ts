@@ -2,7 +2,15 @@ import { Pool } from "pg";
 import { getReadyRedis, markRedisUnavailable } from "@/server/auth/redis-client";
 import { getPermissions, type Committee } from "@/shared/lib/permissions";
 import { type AuthContext, type ExtendedSession } from "./types";
-import { extractHeadersSafely, extractSessionTokenFromHeaders } from "./utils";
+import {
+    USER_SESSIONS_INDEX_TTL_SECONDS,
+    computeSessionCacheTtlSeconds,
+    extractHeadersSafely,
+    extractVerifiedSessionCacheKeyFromHeaders,
+    getSessionCacheKey,
+    getUserSessionsIndexKey,
+    isCachedSessionValid,
+} from "./utils";
 import { getImpersonatedUser } from "./impersonation";
 import { logWarn, safeConsoleError } from '@/server/utils/logger';
 
@@ -28,14 +36,15 @@ export async function beforeHandler(ctx: AuthContext) {
         if (!requestHeaders) return;
 
         const cookieHeader = requestHeaders.get("cookie");
-        const token = extractSessionTokenFromHeaders(requestHeaders);
+        const cacheId = extractVerifiedSessionCacheKeyFromHeaders(requestHeaders);
 
-        if (!token || (cookieHeader && cookieHeader.includes("directus_impersonation_token="))) return;
+        if (!cacheId || (cookieHeader && cookieHeader.includes("directus_impersonation_token="))) return;
 
         const redis = getReadyRedis();
         if (!redis) return;
 
-        const cached = await redis.get(`session:${token}`);
+        const sessionKey = getSessionCacheKey(cacheId);
+        const cached = await redis.get(sessionKey);
         if (cached) {
             let parsed: unknown;
             try {
@@ -43,6 +52,7 @@ export async function beforeHandler(ctx: AuthContext) {
             } catch (error: unknown) {
                 const typedError = error instanceof Error ? error : new Error(String(error));
                 logWarn(`[handlers.ts][beforeHandler] JSON Parse Error: ${typedError.message}`);
+                await redis.del(sessionKey).catch(() => {});
                 return;
             }
 
@@ -50,7 +60,10 @@ export async function beforeHandler(ctx: AuthContext) {
                 ? (parsed as { response: ExtendedSession }).response
                 : parsed as Partial<ExtendedSession> | null | undefined;
 
-            if (!finalSession || !finalSession.user) return;
+            if (!isCachedSessionValid(finalSession)) {
+                await redis.del(sessionKey).catch(() => {});
+                return;
+            }
 
             return { response: finalSession as ExtendedSession };
         }
@@ -151,13 +164,18 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
                 }
             }
 
-            const token = extractSessionTokenFromHeaders(requestHeaders);
+            const cacheId = extractVerifiedSessionCacheKeyFromHeaders(requestHeaders);
+            const ttlSeconds = computeSessionCacheTtlSeconds(sessionWithUser);
 
-            if (token && !sessionWithUser.impersonatedBy) {
+            if (cacheId && ttlSeconds > 0 && !sessionWithUser.impersonatedBy) {
                 const redis = getReadyRedis();
                 if (redis) {
+                    const sessionKey = getSessionCacheKey(cacheId);
+                    const userIndexKey = getUserSessionsIndexKey(userId);
                     try {
-                        await redis.set(`session:${token}`, JSON.stringify(sessionWithUser), 'EX', 300);
+                        await redis.set(sessionKey, JSON.stringify(sessionWithUser), 'EX', ttlSeconds);
+                        await redis.sadd(userIndexKey, sessionKey);
+                        await redis.expire(userIndexKey, USER_SESSIONS_INDEX_TTL_SECONDS);
                     } catch (error: unknown) {
                         const typedError = error instanceof Error ? error : new Error(String(error));
                         markRedisUnavailable(typedError.message, '[handlers.ts][afterHandler]');

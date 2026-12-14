@@ -3,7 +3,11 @@ import type { Session } from 'better-auth';
 import type { EnrichedUser } from '@/types/auth';
 import { isActiveMember } from '@salvemundi/validations';
 import { getReadyRedis, markRedisUnavailable } from '@/server/auth/redis-client';
-import { normalizeSessionToken } from '@/server/auth/redis-session/utils';
+import {
+    getSessionCacheKey,
+    isCachedSessionValid,
+    verifyAndHashSignedSessionCookie,
+} from '@/server/auth/redis-session/utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const REDIS_SESSION_TIMEOUT_MS = 500;
@@ -88,7 +92,7 @@ function extractProxyCookies(request: NextRequest): {
         extractCookieToken(rawCookie, 'directus_impersonation_token');
 
     const hasTestToken = Boolean(testTokenRaw);
-    const sessionToken = normalizeSessionToken(sessionTokenRaw);
+    const sessionToken = verifyAndHashSignedSessionCookie(sessionTokenRaw);
     const hasSessionCookie = Boolean(sessionTokenRaw) || hasTestToken;
 
     return { rawCookie, sessionToken, hasTestToken, hasSessionCookie };
@@ -122,9 +126,11 @@ export class SessionService {
             return false;
         }
 
+        const sessionKey = getSessionCacheKey(sessionToken);
+
         try {
             const cached = await withTimeout(
-                redis.get(`session:${sessionToken}`),
+                redis.get(sessionKey),
                 timeoutMs,
                 'Redis session cache lookup'
             );
@@ -132,7 +138,11 @@ export class SessionService {
             if (!cached) return false;
 
             const sessionData = JSON.parse(cached) as CachedSession;
-            return Boolean(sessionData.user || sessionData.response?.user);
+            if (!isCachedSessionValid(sessionData)) {
+                await redis.del(sessionKey).catch(() => {});
+                return false;
+            }
+            return true;
         } catch (redisError: unknown) {
             const typedRedisError = redisError instanceof Error ? redisError : new Error(String(redisError));
             markRedisUnavailable(
