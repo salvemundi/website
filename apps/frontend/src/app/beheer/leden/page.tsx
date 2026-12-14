@@ -5,12 +5,14 @@ import { EXCLUDED_EMAILS } from '@/shared/lib/constants/beheer.constants';
 import { db, schema } from '@salvemundi/db';
 import { isNotNull, notInArray, and, asc } from 'drizzle-orm';
 import { isActiveMember } from '@salvemundi/validations';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata = {
     title: 'Leden Beheer | SV Salve Mundi'
 };
 
 export default async function LedenBeheerPage() {
+    await guardBeheerPage('leden');
     let members: Member[] = [];
     let totalCount = 0;
 

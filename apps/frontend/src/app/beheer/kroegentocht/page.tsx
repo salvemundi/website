@@ -2,6 +2,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { getPubCrawlEvents, getKroegentochtSettings, getPubCrawlSignups } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
 import KroegentochtManagementIsland from '@/components/islands/beheer/KroegentochtManagementIsland';
 import { selectPubCrawlEvent } from '@/lib/utils/pub-crawl-event';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata = {
     title: 'Kroegentocht Beheer | Salve Mundi',
@@ -10,6 +11,7 @@ export const metadata = {
 
 export default async function KroegentochtPage() {
     noStore();
+    await guardBeheerPage('kroegentocht');
 
     const [events, settings] = await Promise.all([
         getPubCrawlEvents().catch(() => []),

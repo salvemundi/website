@@ -8,12 +8,19 @@ import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-gr
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from "@salvemundi/db";
 import { eq } from "drizzle-orm";
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface PageProps {
     params: Promise<{ id: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+    try {
+        await requireBeheerFeature('reis');
+    } catch {
+        return { title: 'Deelnemer Details | SV Salve Mundi' };
+    }
     const { id } = await params;
     const signupId = parseInt(id);
 
@@ -36,6 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function ReisParticipantPage({ params }: PageProps) {
+    await guardBeheerPage('reis');
     const { id } = await params;
     const signupId = parseInt(id);
 

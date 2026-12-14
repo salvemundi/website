@@ -11,7 +11,7 @@ import {
 import BeheerCameraIsland from '@/components/islands/beheer/camera/BeheerCameraIsland';
 import FotografenHeaderActions from '@/components/islands/beheer/camera/FotografenHeaderActions';
 import { getPhotographerCalendarToken } from '@/server/queries/camera/fotografen-calendar';
-import { resolveBeheerAccess } from '@/server/auth/auth-utils';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { canManageCamera } from '@/shared/lib/permissions';
 import { safeConsoleError } from '@/server/utils/logger';
 import { connection } from 'next/server';
@@ -23,8 +23,8 @@ export const metadata: Metadata = {
 
 export default async function BeheerCameraPage() {
     await connection();
-    const access = await resolveBeheerAccess();
-    const canManage = canManageCamera(access.user?.committees);
+    const access = await guardBeheerPage('camera');
+    const canManage = canManageCamera(access.user.committees);
     const calendarToken = await getPhotographerCalendarToken(access.user);
 
     let data: {

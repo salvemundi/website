@@ -4,6 +4,7 @@ import SignupForm from '@/components/islands/beheer/kroegentocht/SignupForm';
 import { getPubCrawlSignup, getPubCrawlEvent } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
 import { notFound } from 'next/navigation';
 import { unstable_noStore as noStore } from 'next/cache';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export async function generateMetadata({ params: _params }: { params: Promise<{ id: string }> }) {
     return {
@@ -17,6 +18,7 @@ interface DeelnemerPageProps {
 
 export default async function DeelnemerPage({ params }: DeelnemerPageProps) {
     noStore();
+    await guardBeheerPage('kroegentocht');
 
     const { id } = await params;
     const signupId = parseInt(id);

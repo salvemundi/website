@@ -15,6 +15,7 @@ import { getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
 import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
 import { safeConsoleError } from '@/server/utils/logger';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface BeheerReisPageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -89,6 +90,7 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
 type BeheerReisData = Awaited<ReturnType<typeof loadReisBeheerData>>;
 
 export default async function BeheerReisPage({ searchParams }: BeheerReisPageProps) {
+    await guardBeheerPage('reis');
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
 

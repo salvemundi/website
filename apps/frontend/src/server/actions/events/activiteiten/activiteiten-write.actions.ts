@@ -9,7 +9,10 @@ import { withBeheerAction, type ActionFieldErrors } from '@/server/actions/actio
 import { uploadToDirectus } from '@/server/utils/media';
 import { deleteEventDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { requireBeheerFeature, type BeheerUser } from '@/server/auth/auth-utils';
-import { canAccess } from '@/shared/lib/permissions';
+import {
+    hasActivityCommitteeAccess,
+    type ActivityCommitteeCheckOptions,
+} from '@/server/internal/activiteiten/activity-bola.utils';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 
 async function uploadActivityImage(
@@ -22,10 +25,11 @@ async function uploadActivityImage(
     return { success: true, imageId: uploadResult.id };
 }
 
-export async function verifyActivityBOLA(eventId: number): Promise<BeheerUser> {
+export async function verifyActivityBOLA(
+    eventId: number,
+    options?: ActivityCommitteeCheckOptions
+): Promise<BeheerUser> {
     const { user } = await requireBeheerFeature('activiteiten');
-
-    if (canAccess(user.committees, 'commissies')) return user;
 
     const rows = await db
         .select({ committee_id: schema.events.committee_id })
@@ -34,10 +38,13 @@ export async function verifyActivityBOLA(eventId: number): Promise<BeheerUser> {
         .limit(1);
 
     const activityCommitteeId = rows[0]?.committee_id;
-    const userCommitteeIds = user.committees.map((c) => Number(c.id));
 
-    if (!userCommitteeIds.includes(Number(activityCommitteeId))) {
-        throw new Error('Helaas, je mag alleen activiteiten van je eigen commissie beheren.');
+    if (!hasActivityCommitteeAccess(user.committees, activityCommitteeId, options)) {
+        throw new Error(
+            options?.requireLeader
+                ? 'Helaas, alleen commissieleiders van de eigen commissie en het beheer mogen deze activiteit aanpassen.'
+                : 'Helaas, je mag alleen activiteiten van je eigen commissie beheren.'
+        );
     }
 
     return user;
@@ -46,11 +53,13 @@ export async function verifyActivityBOLA(eventId: number): Promise<BeheerUser> {
 const executeDeleteActivity = withBeheerAction<number, number, { success: boolean; error?: string }>({
     actionName: 'activiteiten-write.deleteActivity',
     feature: 'activiteiten',
+    requireLeader: true,
+    leaderErrorMessage: 'Helaas, alleen commissieleiders en het beheer mogen activiteiten verwijderen.',
     fallbackErrorMessage: 'Verwijderen mislukt',
     audit: { action: 'activiteiten.activity.deleted' },
     handler: async (eventId, ctx) => {
         try {
-            await verifyActivityBOLA(eventId);
+            await verifyActivityBOLA(eventId, { requireLeader: true });
         } catch (error) {
             return { success: false, error: error instanceof Error ? error.message : 'Geen toegang' };
         }
@@ -142,6 +151,13 @@ const executeCreateActivity = withBeheerAction<FormData, FormData, CreateActivit
         }
 
         const data = validated.data;
+        if (!hasActivityCommitteeAccess(ctx.user.committees, data.committee_id, { requireLeader: true })) {
+            return {
+                success: false,
+                error: 'Helaas, je mag alleen activiteiten aanmaken voor je eigen commissie.',
+                initialData: rawData,
+            };
+        }
         ctx.setAudit({ resource: { type: 'event', id: null, label: data.name } });
 
         const nameCheck = await db.query.events.findFirst({
@@ -211,6 +227,8 @@ const executeUpdateActivity = withBeheerAction<
 >({
     actionName: 'activiteiten-write.updateActivityAction',
     feature: 'activiteiten',
+    requireLeader: true,
+    leaderErrorMessage: 'Helaas, alleen commissieleiders en het beheer mogen activiteiten aanpassen.',
     fallbackErrorMessage: 'Wijzigingen zijn niet opgeslagen.',
     audit: {
         action: 'activiteiten.activity.updated',
@@ -218,7 +236,7 @@ const executeUpdateActivity = withBeheerAction<
     },
     handler: async ({ eventId, formData }, ctx) => {
         try {
-            await verifyActivityBOLA(eventId);
+            await verifyActivityBOLA(eventId, { requireLeader: true });
         } catch (error: unknown) {
             return { success: false, error: error instanceof Error ? error.message : 'Geen toegang' };
         }
@@ -260,6 +278,12 @@ const executeUpdateActivity = withBeheerAction<
         }
 
         const data = validated.data;
+        if (!hasActivityCommitteeAccess(ctx.user.committees, data.committee_id, { requireLeader: true })) {
+            return {
+                success: false,
+                error: 'Helaas, je mag een activiteit alleen koppelen aan je eigen commissie.',
+            };
+        }
 
         if (data.name.toLowerCase() !== existing.name.toLowerCase()) {
             const nameCheck = await db.query.events.findFirst({

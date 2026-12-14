@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
+import { isSignupScopedToEvent } from '@/server/internal/activiteiten/activity-bola.utils';
 import {
     deleteEventSignupDb,
     updateEventSignupDb,
@@ -65,13 +66,18 @@ const executeDeleteSignup = withBeheerAction({
         failureAction: 'activiteiten.signup.delete_failed',
     },
     handler: async ({ signupId, eventId, participantEmail, eventName }, ctx): Promise<{ success: boolean; error?: string }> => {
+        const numericEventId = Number(eventId);
         try {
-            await verifyActivityBOLA(Number(eventId));
+            await verifyActivityBOLA(numericEventId);
         } catch (error) {
             return { success: false, error: error instanceof Error ? error.message : 'Unauthorized' };
         }
 
         const existing = await fetchEventSignupByIdDb(signupId).catch(() => null);
+        if (!isSignupScopedToEvent(existing, numericEventId)) {
+            return { success: false, error: 'Aanmelding hoort niet bij deze activiteit.' };
+        }
+
         const signupLabel = existing?.participant_name || `Aanmelding #${signupId}`;
         const resolvedEventName = eventName ?? existing?.event?.name;
 
@@ -83,17 +89,24 @@ const executeDeleteSignup = withBeheerAction({
                     event_id: existing.event_id,
                 }
                 : {
-                    event_id: Number(eventId),
+                    event_id: numericEventId,
                     event_name: eventName,
                 },
-            metadata: { event_id: Number(eventId), event_name: resolvedEventName },
+            metadata: { event_id: numericEventId, event_name: resolvedEventName },
         });
 
         const success = await deleteEventSignupDb(signupId);
         if (!success) throw new Error('Deletion from database failed');
 
         try {
-            await db.delete(schema.event_signups).where(eq(schema.event_signups.id, signupId));
+            await db
+                .delete(schema.event_signups)
+                .where(
+                    and(
+                        eq(schema.event_signups.id, signupId),
+                        eq(schema.event_signups.event_id, numericEventId)
+                    )
+                );
         } catch (error) {
             safeConsoleError('[beheer-activiteiten-signups.actions.ts][deleteSignupAction] DB delete failed:', error);
             return { success: false, error: 'CMS Synchronisatie mislukt. Aanmelding niet verwijderd.' };
@@ -408,6 +421,12 @@ const executeFindSignupByToken = withBeheerAction<
 
         const signup = await fetchEventSignupByTokenDb(token);
         if (!signup) return { success: false, error: 'Aanmelding niet gevonden' };
+
+        try {
+            await verifyActivityBOLA(Number(signup.event_id));
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : 'Geen toegang' };
+        }
 
         return { success: true, data: signup };
     },

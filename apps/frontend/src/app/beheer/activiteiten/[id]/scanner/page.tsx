@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Container, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
+import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { notFound } from 'next/navigation';
 import {
@@ -25,14 +26,20 @@ interface ScannerSignup {
 }
 
 export default async function ScannerPage({ params }: { params: Promise<{ id: string }> }) {
+    await guardBeheerPage('activiteiten');
     const resolvedParams = await params;
     const id = resolvedParams.id;
 
-    const session = await getEnrichedSession();
-    if (!session) return <BeheerUnauthorized title="Activiteit Scanner" />;
-
-    const user = session.user;
-    const hasAccess = !!user.permissions?.includes('activiteiten');
+    try {
+        await verifyActivityBOLA(Number(id));
+    } catch {
+        return (
+            <BeheerUnauthorized
+                title="Activiteit Scanner"
+                description="Je mag alleen de scanner van activiteiten van je eigen commissie gebruiken."
+            />
+        );
+    }
 
     let eventData: Awaited<ReturnType<typeof getActivityByIdInternal>> | null = null;
     let initialSignups: ScannerSignup[] = [];
@@ -65,15 +72,6 @@ export default async function ScannerPage({ params }: { params: Promise<{ id: st
     }
 
     if (!eventData) return notFound();
-
-    if (!hasAccess) {
-        return (
-            <BeheerUnauthorized
-                title="Activiteit Scanner"
-                description="Je hebt geen rechten om deze scanner te gebruiken."
-            />
-        );
-    }
 
     return (
         <Container size="xl" py="lg">

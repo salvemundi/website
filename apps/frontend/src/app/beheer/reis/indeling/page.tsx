@@ -6,6 +6,7 @@ import { getBeheerTripById, getBeheerTrips } from '@/server/actions/beheer/reis/
 import { getTripSignups } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
 import ReisGroupingIsland from '@/components/islands/beheer/reis/ReisGroupingIsland';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface ReisIndelingPageProps {
     searchParams: Promise<{ tripId?: string | string[] }>;
@@ -21,6 +22,7 @@ export async function generateMetadata({ searchParams }: ReisIndelingPageProps):
 }
 
 export default async function ReisIndelingPage({ searchParams }: ReisIndelingPageProps) {
+    await guardBeheerPage('reis');
     const { tripId } = await searchParams;
     const trips = await getBeheerTrips();
 

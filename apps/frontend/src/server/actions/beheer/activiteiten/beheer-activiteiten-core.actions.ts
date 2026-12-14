@@ -1,11 +1,11 @@
 'use server';
 
-import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import { getActivitySignupsInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import { safeConsoleError } from '@/server/utils/logger';
 
 export async function getActivitySignups(eventId: string) {
-    await requireBeheerFeature('activiteiten');
+    await verifyActivityBOLA(Number(eventId));
 
     try {
         return await getActivitySignupsInternal(eventId);
