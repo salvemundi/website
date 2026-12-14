@@ -419,8 +419,10 @@ jobs:
           echo "BETTER_AUTH_URL=${{ vars.BETTER_AUTH_URL }}" >> ".env.${ENV_NAME}"
           if [ "${ENV_NAME}" = "prod" ]; then
             echo "BETTER_AUTH_TRUSTED_ORIGINS=https://salvemundi.nl,https://preprod.salvemundi.nl" >> ".env.${ENV_NAME}"
+            echo "TRUSTED_PROXY_MODE=cloudflare" >> ".env.${ENV_NAME}"
           else
             echo "BETTER_AUTH_TRUSTED_ORIGINS=https://acc.salvemundi.nl" >> ".env.${ENV_NAME}"
+            echo "TRUSTED_PROXY_MODE=nginx" >> ".env.${ENV_NAME}"
           fi
           echo "FRONTEND_PORT=${FRONTEND_PORT}" >> .env.${ENV_NAME}
           echo "FINANCE_PORT=${FINANCE_PORT}" >> .env.${ENV_NAME}

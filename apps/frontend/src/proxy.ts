@@ -4,6 +4,8 @@ import { PUBLIC_ROUTES } from '@/lib/config/routes';
 import { getDisabledRoutes } from '@/lib/config/feature-flags';
 import { safeConsoleError } from '@/server/utils/logger';
 import { applySecurityHeaders, generateCspNonce } from '@/server/security/security-headers';
+import { extractTrustedClientIp, resolveTrustedOrigin } from '@/server/security/client-ip';
+import { tokensMatchConstantTime } from '@/server/security/token-compare';
 import { sessionService } from '@/server/security/SessionService';
 import { mobileEnabled } from '@/server/mobile/policy';
 
@@ -96,22 +98,27 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
         return res;
     };
 
-    const forwardedFor = request.headers.get('x-forwarded-for');
-    const clientIp = forwardedFor ? forwardedFor.split(',').at(0)?.trim() || 'unknown' : (request.headers.get('x-real-ip') || 'unknown');
+    const clientIp = extractTrustedClientIp(request.headers);
 
     const nextWithNonce = (forceForward = false): NextResponse => {
         const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method);
-
         const requestHeaders = new Headers(request.headers);
+        const hadIncomingTrustedIp = requestHeaders.has('x-trusted-ip');
+
+        // Always strip client-supplied x-trusted-ip before optionally re-injecting a proxy-verified IP.
         requestHeaders.delete('x-trusted-ip');
-        requestHeaders.set('x-trusted-ip', clientIp);
+        if (clientIp !== 'unknown') {
+            requestHeaders.set('x-trusted-ip', clientIp);
+        }
+
         if (nonce) {
             requestHeaders.set('x-nonce', nonce);
         } else {
             requestHeaders.delete('x-nonce');
         }
 
-        if (!forceForward && (isMutation || isPrefetch || isDataRequest || isRscRequest)) {
+        const mustForwardHeaders = forceForward || hadIncomingTrustedIp || clientIp !== 'unknown';
+        if (!mustForwardHeaders && (isMutation || isPrefetch || isDataRequest || isRscRequest)) {
             return withSecurity(NextResponse.next());
         }
 
@@ -126,10 +133,10 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
         }
     };
 
-    const publicUrl = origin;
+    const publicUrl = resolveTrustedOrigin(request.headers, origin);
     const internalToken = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
 
-    if (internalToken && request.headers.get('authorization') === `Bearer ${internalToken}`) {
+    if (internalToken && tokensMatchConstantTime(`Bearer ${internalToken}`, request.headers.get('authorization'))) {
         return nextWithNonce();
     }
 

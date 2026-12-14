@@ -1,24 +1,11 @@
 import 'server-only';
 import { getRedis } from '@/server/auth/redis-client';
+import { resolveClientIpFromHeaders } from '@/server/security/client-ip';
 import { headers } from 'next/headers';
 
 async function getClientIp(): Promise<string> {
     const h = await headers();
-    
-    const trusted = h.get('x-trusted-ip');
-    if (trusted && trusted !== 'unknown') return trusted;
-
-    const cf = h.get('cf-connecting-ip');
-    if (cf) return cf;
-
-    const xReal = h.get('x-real-ip');
-    if (xReal) return xReal;
-    const xForwarded = h.get('x-forwarded-for');
-    if (xForwarded) {
-        return xForwarded.split(',')[0].trim();
-    }
-
-    return 'unknown';
+    return resolveClientIpFromHeaders(h);
 }
 
 export async function rateLimit(key: string, limit: number = 5, windowSeconds: number = 60) {
