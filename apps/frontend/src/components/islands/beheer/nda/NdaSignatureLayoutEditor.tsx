@@ -67,7 +67,7 @@ export default function NdaSignatureLayoutEditor({ templateId, documentFileId, i
                 const pdfjsLib = await import('pdfjs-dist');
                 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
-                const loadingTask = pdfjsLib.getDocument({ url: `/api/assets/${documentFileId}` });
+                const loadingTask = pdfjsLib.getDocument({ url: `/api/nda/document/${documentFileId}` });
                 const doc = await loadingTask.promise;
                 const page = await doc.getPage(doc.numPages);
                 const baseViewport = page.getViewport({ scale: 1 });

@@ -1,21 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
-import { z } from 'zod';
+import {
+    ASSET_ID_SCHEMA,
+    MAX_ASSET_BYTES,
+    MAX_SVG_BYTES,
+    MAX_SVG_INPUT_PIXELS,
+    isPrivateDirectusAsset,
+    readBoundedResponseBuffer,
+    sanitizeAssetParams,
+} from '@/server/security/directus-assets';
 import { logInternalError } from '@/server/utils/logger';
 
 export const runtime = 'nodejs';
-
-const assetIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-
-const ALLOWED_ASSET_PARAMS = new Set([
-    'width',
-    'height',
-    'fit',
-    'quality',
-    'format',
-    'download',
-    'withoutEnlargement',
-]);
 
 async function fetchWithRetry(url: string, options: RequestInit, retries = 3): Promise<Response> {
     for (let i = 0; i < retries; i++) {
@@ -35,25 +31,31 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     const { id } = await params;
-    const validated = assetIdSchema.safeParse(id);
+    const validated = ASSET_ID_SCHEMA.safeParse(id);
 
     if (!validated.success) {
         return new NextResponse('Invalid Asset ID', { status: 400 });
     }
 
+    try {
+        if (await isPrivateDirectusAsset(id)) {
+            return new NextResponse('Asset not found', { status: 404 });
+        }
+    } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        logInternalError(`[route.ts][GET] Private asset check failed: ${errorMessage}`, { id });
+        return new NextResponse('Asset fetch failed', { status: 500 });
+    }
+
     const directusUrl = process.env.INTERNAL_DIRECTUS_URL;
     const token = process.env.DIRECTUS_STATIC_TOKEN;
 
-    if (!token) {
-        return new NextResponse('DIRECTUS_STATIC_TOKEN missing', { status: 500 });
+    if (!directusUrl || !token) {
+        logInternalError('[route.ts][GET] Missing Directus configuration', { id });
+        return new NextResponse('Asset service unavailable', { status: 500 });
     }
 
-    const sanitizedParams = new URLSearchParams();
-    for (const [key, value] of request.nextUrl.searchParams.entries()) {
-        if (ALLOWED_ASSET_PARAMS.has(key)) {
-            sanitizedParams.append(key, value);
-        }
-    }
+    const sanitizedParams = sanitizeAssetParams(request.nextUrl.searchParams);
     const query = sanitizedParams.toString();
     const url = `${directusUrl}/assets/${id}${query ? `?${query}` : ''}`;
 
@@ -65,19 +67,30 @@ export async function GET(
 
         if (!res.ok) {
             logInternalError(`[route.ts][GET] Asset Route Error: ${res.status}`, { id });
-            return new Response(`Asset fetch failed with status: ${res.status}`, {
-                status: res.status,
+            return new Response('Asset not found', {
+                status: res.status === 404 ? 404 : 502,
                 headers: { 'Content-Type': 'text/plain' }
             });
         }
 
         const contentType = res.headers.get('content-type') || 'application/octet-stream';
-        const arrayBuffer = await res.arrayBuffer();
         const lowerContentType = contentType.toLowerCase();
+        const isSvg = lowerContentType.includes('svg');
 
-        if (lowerContentType.includes('svg')) {
+        const buffer = await readBoundedResponseBuffer(res, isSvg ? MAX_SVG_BYTES : MAX_ASSET_BYTES);
+        if (!buffer) {
+            return new Response('Asset exceeds size limit', {
+                status: 413,
+                headers: { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' }
+            });
+        }
+
+        if (isSvg) {
             try {
-                const pngBuffer = await sharp(Buffer.from(arrayBuffer), { density: 300 })
+                const pngBuffer = await sharp(buffer, {
+                    density: 150,
+                    limitInputPixels: MAX_SVG_INPUT_PIXELS,
+                })
                     .png()
                     .toBuffer();
 
@@ -112,14 +125,14 @@ export async function GET(
             headers['Content-Disposition'] = 'attachment';
         }
 
-        return new Response(arrayBuffer, {
+        return new Response(new Uint8Array(buffer), {
             status: 200,
             headers,
         });
     } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
         logInternalError(`[route.ts][GET] Critical asset fetch error: ${errorMessage}`, { id });
-        return new Response(`Critical asset fetch error: ${errorMessage}`, {
+        return new Response('Asset fetch failed', {
             status: 500,
             headers: { 'Content-Type': 'text/plain' }
         });

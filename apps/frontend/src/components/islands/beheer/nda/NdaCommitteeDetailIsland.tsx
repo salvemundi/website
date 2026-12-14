@@ -203,7 +203,7 @@ export default function NdaCommitteeDetailIsland({ detail }: Props) {
                             )}
                             {template?.document && (
                                 <Anchor
-                                    href={`/api/assets/${template.document}`}
+                                    href={`/api/nda/document/${template.document}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     size="xs"
@@ -400,7 +400,7 @@ export default function NdaCommitteeDetailIsland({ detail }: Props) {
                                                     member.status === 'expired') &&
                                                     member.signedDocument && (
                                                         <Anchor
-                                                            href={`/api/assets/${member.signedDocument}`}
+                                                            href={`/api/nda/document/${member.signedDocument}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             size="xs"
