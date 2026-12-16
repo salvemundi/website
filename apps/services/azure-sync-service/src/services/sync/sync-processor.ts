@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { DirectusService } from '../directus.service.js';
 import { DbService } from '../db.service.js';
 import { type SyncContext } from './sync-types.js';
-import { parseAzureDate, sanitizeAzureDate, shouldExcludeUser } from './sync-helpers.js';
+import { normalizeAzureTitle, parseAzureDate, sanitizeAzureDate, shouldExcludeUser } from './sync-helpers.js';
 import { SyncLifecycle } from './sync-lifecycle.js';
 import { logInfo, safeConsoleError } from '../../utils/logger.js';
 
@@ -91,6 +91,7 @@ export class SyncProcessor {
         }
 
         const email = (aUser.mail || aUser.userPrincipalName).toLowerCase();
+        const azureTitle = normalizeAzureTitle(aUser.jobTitle);
         let dUser = ctx.userCacheByEntra.get(aUser.id);
         let isNewUser = false;
 
@@ -142,6 +143,7 @@ export class SyncProcessor {
                     first_name: aUser.givenName || '',
                     last_name: aUser.surname || '',
                     email,
+                    title: azureTitle,
                     entra_id: aUser.id,
                     status: 'active',
                     text_direction: 'auto',
@@ -231,6 +233,16 @@ export class SyncProcessor {
         if (!currentUser.emailverified) {
             updatePayload.emailverified = true;
             changes.push({ field: 'E-mail geverifieerd', old: 'Nee', new: 'Ja' });
+        }
+
+        const currentTitle = currentUser.title ?? null;
+        if (currentTitle !== azureTitle) {
+            updatePayload.title = azureTitle;
+            changes.push({
+                field: 'Functietitel',
+                old: currentTitle || 'Leeg',
+                new: azureTitle || 'Leeg'
+            });
         }
 
         if (Object.keys(updatePayload).length > 0) {

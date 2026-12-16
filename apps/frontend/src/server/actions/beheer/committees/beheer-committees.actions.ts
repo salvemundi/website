@@ -5,6 +5,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq, and } from 'drizzle-orm';
 import type { CommitteeMember } from '@/server/queries/commissies/beheer-commissies.queries';
 import { getCommitteeMembers as getCommitteeMembersQuery } from '@/server/queries/commissies/beheer-commissies.queries';
+import { revalidatePublicCommitteesCache } from '@/server/queries/commissies/public-committees.cache';
 import {
     updateCommitteeDetailsSchema,
     addCommitteeMemberSchema,
@@ -90,6 +91,7 @@ const executeUpdateCommitteeDetails = withBeheerAction({
             .where(eq(schema.committees.id, Number(committeeId)));
         revalidatePath(`/beheer/commissies/${committeeId}`);
         revalidatePath('/beheer/commissies');
+        revalidatePublicCommitteesCache();
         return { success: true };
     },
 });
@@ -166,6 +168,7 @@ const executeAddCommitteeMember = withBeheerAction({
             await revalidateUserCache();
             await invalidateUserSessionsCache(user.id);
             revalidatePath('/beheer/commissies');
+            revalidatePublicCommitteesCache();
             triggerUserSync(user.entra_id, 'addCommitteeMember');
         } catch (error: unknown) {
             safeConsoleError(`[beheer-committees.actions.ts][addCommitteeMember] Failed to write local membership to Directus:`, error);
@@ -263,6 +266,7 @@ const executeRemoveCommitteeMember = withBeheerAction({
                 await invalidateUserSessionsCache(user.id);
             }
             revalidatePath('/beheer/commissies');
+            revalidatePublicCommitteesCache();
             triggerUserSync(entraId, 'removeCommitteeMember');
         } catch (error: unknown) {
             safeConsoleError(`[beheer-committees.actions.ts][removeCommitteeMember] Failed to delete local membership from Directus:`, error);
@@ -339,6 +343,7 @@ const executeToggleCommitteeLeader = withBeheerAction({
             await invalidateUserSessionsCache(membership.user_id);
         }
         revalidatePath('/beheer/commissies');
+        revalidatePublicCommitteesCache();
 
         if (azureGroupId) {
             const path = currentIsLeader

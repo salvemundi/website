@@ -67,6 +67,15 @@ export function sanitizeAzureDate(date?: string | null): string | null {
     return date;
 }
 
+const MAX_DIRECTUS_TITLE_LENGTH = 50;
+
+export function normalizeAzureTitle(jobTitle?: string | null): string | null {
+    if (typeof jobTitle !== 'string') return null;
+    const trimmed = jobTitle.trim();
+    if (!trimmed) return null;
+    return trimmed.slice(0, MAX_DIRECTUS_TITLE_LENGTH);
+}
+
 const EXCLUDED_EMAILS = [
     'youtube@salvemundi.nl',
     'github@salvemundi.nl',
@@ -109,4 +118,34 @@ export async function persistSyncStatus(redis: Redis, status: SyncStatus, forceJ
         }
     }
     await redis.set(SYNC_REDIS_KEY, JSON.stringify(status), 'EX', 86400 * 7);
+}
+
+export async function revalidateFrontendCache(tags: string[]): Promise<void> {
+    if (tags.length === 0) return;
+
+    const nextAppUrl = process.env.NEXT_APP_INTERNAL_URL?.replace(/\/+$/, '').trim();
+    const internalToken = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
+    if (!nextAppUrl || !internalToken) return;
+
+    try {
+        const res = await fetch(`${nextAppUrl}/api/revalidate`, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${internalToken}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ tags }),
+            signal: AbortSignal.timeout(10000),
+        });
+
+        if (!res.ok) {
+            const errorBody = await res.text().catch(() => '');
+            safeConsoleError(
+                `[sync-helpers.ts][revalidateFrontendCache] Next.js /api/revalidate returned ${res.status}:`,
+                errorBody
+            );
+        }
+    } catch (error: unknown) {
+        safeConsoleError('[sync-helpers.ts][revalidateFrontendCache] Failed to revalidate frontend cache:', error);
+    }
 }

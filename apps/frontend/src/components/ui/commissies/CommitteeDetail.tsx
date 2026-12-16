@@ -108,9 +108,9 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                     <SimpleGrid cols={{ base: 1, xs: 2, sm: 3, md: 4 }} spacing="xl">
                         {members.map((member, idx) => {
                             const name = member.user_id?.first_name ? `${member.user_id.first_name} ${member.user_id.last_name || ''}` : 'Lid';
-                            const roleLabel = member.is_leader
-                                ? (isBestuur ? member.user_id?.title : 'Commissieleider')
-                                : (isBestuur ? (member.user_id?.title || 'Bestuurslid') : 'Commissielid');
+                            const roleLabel = isBestuur
+                                ? (member.user_id?.title?.trim() || 'Bestuurslid')
+                                : (member.is_leader ? 'Commissieleider' : 'Commissielid');
 
                             return (
                                 <Stack key={idx} align="center" gap="sm">

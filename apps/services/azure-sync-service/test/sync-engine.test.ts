@@ -18,8 +18,10 @@ const { DirectusService } = await import('../src/services/directus.service.js');
 const {
     GROUP_ACTIVE_LID,
     GROUP_EXPIRED_LID,
+    PUBLIC_COMMITTEES_CACHE_TAG,
     getInitialStatus,
 } = await import('../src/services/sync/sync-types.js');
+const { revalidateFrontendCache } = await import('../src/services/sync/sync-helpers.js');
 
 function createMockRedis() {
     const store = new Map<string, string>();
@@ -734,6 +736,172 @@ describe('GraphService & ManagementService resilience', () => {
                 delete process.env.AZURE_MANAGEMENT_SERVICE_URL;
             } else {
                 process.env.AZURE_MANAGEMENT_SERVICE_URL = originalMgmtUrl;
+            }
+        }
+    });
+});
+
+describe('SyncProcessor jobTitle -> title sync', () => {
+    const spies: Array<{ mockRestore: () => void }> = [];
+
+    afterEach(() => {
+        while (spies.length > 0) {
+            spies.pop()?.mockRestore();
+        }
+    });
+
+    function createExistingDbUser(overrides: Record<string, unknown> = {}) {
+        return {
+            id: 'db-board-1',
+            email: 'test.lid@lid.salvemundi.nl',
+            entra_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            status: 'active',
+            provider: 'microsoft',
+            external_identifier: 'test.lid@lid.salvemundi.nl',
+            emailverified: true,
+            phone_number: '0612345678',
+            date_of_birth: null,
+            membership_expiry: null,
+            originele_betaaldatum: null,
+            membership_status: 'active',
+            avatar: null,
+            title: null,
+            ...overrides,
+        } as never;
+    }
+
+    function createSyncCtx(redis: Redis, userMapEntries: Array<[string, never]> = []) {
+        return {
+            redis,
+            status: getInitialStatus(),
+            options: { fields: ['status'] as AzureSyncField[] },
+            token: 'token',
+            isUpnConversionEnabled: false,
+            committeeCache: new Map(),
+            ownerCache: new Map(),
+            userCacheByEntra: new Map(userMapEntries),
+            membershipCache: new Map(),
+            membershipMap: new Map(),
+            mainMembershipState: new Map(),
+        };
+    }
+
+    it('sets trimmed title when creating a new user with jobTitle', async () => {
+        const createSpy = spyOn(DbService, 'createUser').mockImplementation(async (data) => data as never);
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(createSpy, updateSpy);
+
+        const { redis } = createMockRedis();
+        const aUser = createAzureUser({ jobTitle: '  Voorzitter  ' });
+        const ctx = createSyncCtx(redis);
+
+        await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+        expect(createSpy).toHaveBeenCalledTimes(1);
+        expect(createSpy.mock.calls[0]?.[0]).toMatchObject({
+            title: 'Voorzitter',
+        });
+        expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('updates title when jobTitle changes in Azure', async () => {
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(updateSpy);
+
+        const { redis } = createMockRedis();
+        const aUser = createAzureUser({ jobTitle: '  Voorzitter  ' });
+        const existingUser = createExistingDbUser({ title: 'Secretaris' });
+        const ctx = createSyncCtx(redis, [[aUser.id, existingUser]]);
+
+        await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+        expect(updateSpy).toHaveBeenCalledTimes(1);
+        expect(updateSpy).toHaveBeenCalledWith('db-board-1', { title: 'Voorzitter' });
+        expect(ctx.status.successfulUsers[0]?.changes).toContainEqual({
+            field: 'Functietitel',
+            old: 'Secretaris',
+            new: 'Voorzitter',
+        });
+    });
+
+    it('clears title to null when jobTitle is empty, whitespace-only, or null in Azure', async () => {
+        for (const clearedJobTitle of [null, '', '   ', undefined]) {
+            const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+            spies.push(updateSpy);
+
+            const { redis } = createMockRedis();
+            const aUser = createAzureUser({ jobTitle: clearedJobTitle });
+            const existingUser = createExistingDbUser({ title: 'Penningmeester' });
+            const ctx = createSyncCtx(redis, [[aUser.id, existingUser]]);
+
+            await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+            expect(updateSpy).toHaveBeenCalledTimes(1);
+            expect(updateSpy).toHaveBeenCalledWith('db-board-1', { title: null });
+            expect(ctx.status.successfulUsers[0]?.changes).toContainEqual({
+                field: 'Functietitel',
+                old: 'Penningmeester',
+                new: 'Leeg',
+            });
+            updateSpy.mockRestore();
+        }
+    });
+
+    it('skips DB update when title is already synchronized', async () => {
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(updateSpy);
+
+        const { redis } = createMockRedis();
+        const aUser = createAzureUser({ jobTitle: 'Commissaris Intern' });
+        const existingUser = createExistingDbUser({ title: 'Commissaris Intern' });
+        const ctx = createSyncCtx(redis, [[aUser.id, existingUser]]);
+
+        await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(ctx.status.successfulUsers).toHaveLength(0);
+    });
+
+    it('posts tags to Next.js /api/revalidate with Bearer auth via revalidateFrontendCache', async () => {
+        const originalFetch = globalThis.fetch;
+        const originalNextUrl = process.env.NEXT_APP_INTERNAL_URL;
+        const originalToken = process.env.INTERNAL_SERVICE_TOKEN;
+        const requests: Array<{ url: string; method?: string; auth?: string; body?: string }> = [];
+
+        process.env.NEXT_APP_INTERNAL_URL = 'http://frontend:3000/';
+        process.env.INTERNAL_SERVICE_TOKEN = 'secret-internal-token';
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const headers = init?.headers as Record<string, string> | undefined;
+            requests.push({
+                url: typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url,
+                method: init?.method,
+                auth: headers?.Authorization,
+                body: typeof init?.body === 'string' ? init.body : undefined,
+            });
+            return new Response(JSON.stringify({ success: true }), { status: 200 });
+        }) as unknown as typeof fetch;
+
+        try {
+            await revalidateFrontendCache([PUBLIC_COMMITTEES_CACHE_TAG]);
+            expect(requests).toEqual([
+                {
+                    url: 'http://frontend:3000/api/revalidate',
+                    method: 'POST',
+                    auth: 'Bearer secret-internal-token',
+                    body: JSON.stringify({ tags: [PUBLIC_COMMITTEES_CACHE_TAG] }),
+                },
+            ]);
+        } finally {
+            globalThis.fetch = originalFetch;
+            if (originalNextUrl === undefined) {
+                delete process.env.NEXT_APP_INTERNAL_URL;
+            } else {
+                process.env.NEXT_APP_INTERNAL_URL = originalNextUrl;
+            }
+            if (originalToken === undefined) {
+                delete process.env.INTERNAL_SERVICE_TOKEN;
+            } else {
+                process.env.INTERNAL_SERVICE_TOKEN = originalToken;
             }
         }
     });
