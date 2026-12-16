@@ -12,7 +12,10 @@ import {
     type IntroParentSignup,
 } from '@salvemundi/validations/schema/intro.zod';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { withBeheerAction } from '@/server/actions/action-wrapper';
+import { withBeheerAction, type ActionFailureResult } from '@/server/actions/action-wrapper';
+import { canExportFeature } from '@/shared/lib/permissions';
+import { serializeCsvObjects, type CsvExportResult } from '@/shared/lib/utils/csv';
+import { z } from 'zod';
 
 export async function getIntroSignups(): Promise<IntroSignup[]> {
     await requireBeheerFeature('intro');
@@ -161,4 +164,81 @@ export async function updateIntroParentSignup(
     data: Partial<{ [key: string]: unknown }>
 ): Promise<{ success: boolean; error?: string }> {
     return executeUpdateIntroParentSignup({ id, data });
+}
+
+const exportIntroSchema = z.object({
+    type: z.enum(['signups', 'parents']),
+});
+
+type ExportIntroInput = z.input<typeof exportIntroSchema>;
+type ExportIntroParsed = z.output<typeof exportIntroSchema>;
+
+const executeExportIntroCsv = withBeheerAction<
+    ExportIntroInput,
+    ExportIntroParsed,
+    CsvExportResult | ActionFailureResult
+>({
+    actionName: 'beheer-intro-signup.exportIntroCsvAction',
+    feature: 'intro',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de intro-commissieleiding, bestuur of ICT mogen introgegevens exporteren.',
+    schema: exportIntroSchema,
+    validationErrorMessage: 'Ongeldig exporttype.',
+    fallbackErrorMessage: 'Exporteren van introgegevens mislukt.',
+    audit: { action: 'intro.export.downloaded' },
+    handler: async ({ type }, ctx) => {
+        if (!canExportFeature(ctx.user.committees, 'intro')) {
+            return {
+                success: false,
+                error: 'Alleen de intro-commissieleiding, bestuur of ICT mogen introgegevens exporteren.',
+            };
+        }
+
+        const dateStr = new Date().toISOString().split('T')[0];
+
+        if (type === 'signups') {
+            const rows = await getIntroSignupsInternal();
+            const data = rows.map((s) => ({
+                Voornaam: s.first_name || '',
+                Achternaam: s.last_name || '',
+                Email: s.email || '',
+                Telefoon: s.phone_number || '',
+                Geboortedatum: s.date_of_birth || '',
+                'Favoriete GIF': s.favorite_gif || '',
+            }));
+            const csv = serializeCsvObjects(data, {
+                headers: ['Voornaam', 'Achternaam', 'Email', 'Telefoon', 'Geboortedatum', 'Favoriete GIF'],
+            });
+            const filename = `intro-aanmeldingen-${dateStr}.csv`;
+            ctx.setAudit({
+                resource: { type: 'intro_export', id: 'signups', label: 'Intro-aanmeldingen' },
+                metadata: { export_type: 'signups', row_count: data.length },
+            });
+            return { success: true, csv, filename, rowCount: data.length };
+        }
+
+        const rows = await getIntroParentSignupsInternal();
+        const data = rows.map((p) => ({
+            Voornaam: p.first_name || '',
+            Achternaam: p.last_name || '',
+            Email: p.email || '',
+            Telefoon: p.phone_number || '',
+            Motivatie: p.motivation || '',
+        }));
+        const csv = serializeCsvObjects(data, {
+            headers: ['Voornaam', 'Achternaam', 'Email', 'Telefoon', 'Motivatie'],
+        });
+        const filename = `intro-ouders-${dateStr}.csv`;
+        ctx.setAudit({
+            resource: { type: 'intro_export', id: 'parents', label: 'Intro-ouders' },
+            metadata: { export_type: 'parents', row_count: data.length },
+        });
+        return { success: true, csv, filename, rowCount: data.length };
+    },
+});
+
+export async function exportIntroCsvAction(
+    type: 'signups' | 'parents'
+): Promise<CsvExportResult | ActionFailureResult> {
+    return executeExportIntroCsv({ type });
 }

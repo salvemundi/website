@@ -3,9 +3,15 @@
 import { db, schema } from '@salvemundi/db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { withBeheerAction } from '@/server/actions/action-wrapper';
+import { withBeheerAction, type ActionFailureResult } from '@/server/actions/action-wrapper';
 import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import { isSignupScopedToEvent } from '@/server/internal/activiteiten/activity-bola.utils';
+import {
+    getActivityByIdInternal,
+    getActivitySignupsInternal,
+} from '@/server/queries/activiteiten/beheer-activiteiten.queries';
+import { canExportFeature } from '@/shared/lib/permissions';
+import { serializeCsvObjects, type CsvExportResult } from '@/shared/lib/utils/csv';
 import {
     deleteEventSignupDb,
     updateEventSignupDb,
@@ -436,4 +442,153 @@ export async function findSignupByTokenAction(
     token: string
 ): Promise<{ success: boolean; data?: NonNullable<SignupByTokenRow>; error?: string }> {
     return executeFindSignupByToken(token);
+}
+
+const exportActivitySignupsSchema = z.object({
+    eventId: z.coerce.number().int().positive(),
+    paymentFilter: z.enum(['all', 'paid', 'open']).optional().default('all'),
+    membershipFilter: z.enum(['all', 'member', 'guest']).optional().default('all'),
+    searchQuery: z.string().max(200).optional().default(''),
+});
+
+type ExportActivitySignupsInput = z.input<typeof exportActivitySignupsSchema>;
+type ExportActivitySignupsParsed = z.output<typeof exportActivitySignupsSchema>;
+
+const executeExportActivitySignupsCsv = withBeheerAction<
+    ExportActivitySignupsInput,
+    ExportActivitySignupsParsed,
+    CsvExportResult | ActionFailureResult
+>({
+    actionName: 'beheer-activiteiten-signups.exportActivitySignupsCsvAction',
+    feature: 'activiteiten',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen commissieleiders van de eigen commissie en het beheer mogen aanmeldingen exporteren.',
+    schema: exportActivitySignupsSchema,
+    validationErrorMessage: 'Ongeldige exportparameters.',
+    fallbackErrorMessage: 'Exporteren van aanmeldingen mislukt.',
+    audit: { action: 'activiteiten.export.downloaded' },
+    handler: async ({ eventId, paymentFilter, membershipFilter, searchQuery }, ctx) => {
+        try {
+            await verifyActivityBOLA(eventId, { requireLeader: true });
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : 'Geen toegang.' };
+        }
+
+        const eventData = await getActivityByIdInternal(String(eventId));
+        if (!eventData) {
+            return { success: false, error: 'Activiteit niet gevonden.' };
+        }
+
+        if (
+            !canExportFeature(ctx.user.committees, 'activiteiten', {
+                resourceCommitteeId: eventData.committee_id,
+            })
+        ) {
+            return {
+                success: false,
+                error: 'Alleen commissieleiders van de eigen commissie en het beheer mogen aanmeldingen exporteren.',
+            };
+        }
+
+        const dbSignups = await getActivitySignupsInternal(String(eventId));
+
+        type InternalSignupRow = (typeof dbSignups)[number];
+        const resolveName = (s: InternalSignupRow): string => {
+            if (s.directus_relations && typeof s.directus_relations === 'object') {
+                const rel = s.directus_relations as { first_name?: string; last_name?: string };
+                const full = `${rel.first_name ?? ''} ${rel.last_name ?? ''}`.trim();
+                if (full) return full;
+            }
+            return s.participant_name || 'Onbekend';
+        };
+        const resolveEmail = (s: InternalSignupRow): string => {
+            if (s.directus_relations && typeof s.directus_relations === 'object') {
+                const rel = s.directus_relations as { email?: string };
+                if (rel.email) return rel.email;
+            }
+            return s.participant_email || '-';
+        };
+        const resolvePhone = (s: InternalSignupRow): string => {
+            if (s.directus_relations && typeof s.directus_relations === 'object') {
+                const rel = s.directus_relations as { phone_number?: string | null };
+                if (rel.phone_number) return rel.phone_number;
+            }
+            return s.participant_phone || '-';
+        };
+
+        const dedupedMap = new Map<string, InternalSignupRow>();
+        for (const signup of dbSignups) {
+            const relId =
+                signup.directus_relations && typeof signup.directus_relations === 'object'
+                    ? (signup.directus_relations as { id?: string }).id
+                    : undefined;
+            const emailKey = resolveEmail(signup).toLowerCase();
+            const idKey = relId || emailKey;
+            const key = idKey === '-' ? (signup.participant_name || String(signup.id)) : idKey;
+
+            const existing = dedupedMap.get(key);
+            if (!existing) {
+                dedupedMap.set(key, signup);
+            } else if (signup.payment_status === 'paid' && existing.payment_status !== 'paid') {
+                dedupedMap.set(key, signup);
+            }
+        }
+
+        const queryLower = searchQuery.trim().toLowerCase();
+        const filtered = Array.from(dedupedMap.values())
+            .sort((a, b) => {
+                if (a.is_member && !b.is_member) return -1;
+                if (!a.is_member && b.is_member) return 1;
+                return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+            })
+            .filter((signup) => {
+                if (paymentFilter !== 'all' && (signup.payment_status || 'open') !== paymentFilter) return false;
+                if (membershipFilter === 'member' && !signup.is_member) return false;
+                if (membershipFilter === 'guest' && signup.is_member) return false;
+                if (!queryLower) return true;
+                return (
+                    resolveName(signup).toLowerCase().includes(queryLower) ||
+                    resolveEmail(signup).toLowerCase().includes(queryLower) ||
+                    resolvePhone(signup).toLowerCase().includes(queryLower)
+                );
+            });
+
+        const rows = filtered.map((signup) => {
+            const createdAt = signup.created_at ? new Date(signup.created_at) : null;
+            const formattedDate =
+                createdAt && !Number.isNaN(createdAt.getTime())
+                    ? `${createdAt.getDate().toString().padStart(2, '0')}-${(createdAt.getMonth() + 1).toString().padStart(2, '0')}-${createdAt.getFullYear()} ${createdAt.getHours().toString().padStart(2, '0')}:${createdAt.getMinutes().toString().padStart(2, '0')}`
+                    : 'Onbekend';
+
+            return {
+                Naam: resolveName(signup),
+                Email: resolveEmail(signup),
+                Telefoon: resolvePhone(signup),
+                Status: signup.payment_status || 'open',
+                Bedrag: typeof signup.amount_paid === 'number' ? signup.amount_paid.toFixed(2) : '',
+                'Checked In': signup.checked_in ? 'Ja' : 'Nee',
+                Inschrijfdatum: formattedDate,
+            };
+        });
+
+        const sanitizedEventName = (eventData.name || 'Activiteit').replace(/[^a-z0-9]/gi, '_');
+        const dateStr = new Date().toISOString().split('T')[0];
+        const filename = `Aanmeldingen_${sanitizedEventName}_${dateStr}.csv`;
+        const csv = serializeCsvObjects(rows, {
+            headers: ['Naam', 'Email', 'Telefoon', 'Status', 'Bedrag', 'Checked In', 'Inschrijfdatum'],
+        });
+
+        ctx.setAudit({
+            resource: { type: 'event', id: String(eventId), label: eventData.name || `Activiteit #${eventId}` },
+            metadata: { event_id: eventId, row_count: rows.length, payment_filter: paymentFilter, membership_filter: membershipFilter },
+        });
+
+        return { success: true, csv, filename, rowCount: rows.length };
+    },
+});
+
+export async function exportActivitySignupsCsvAction(
+    input: ExportActivitySignupsInput
+): Promise<CsvExportResult | ActionFailureResult> {
+    return executeExportActivitySignupsCsv(input);
 }

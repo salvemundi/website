@@ -17,6 +17,7 @@ import {
 import type { TripSignup } from '@salvemundi/validations';
 import { parseBoolean } from '@salvemundi/validations';
 import { toISODate, formatShortDate } from '@/lib/utils/date-utils';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import {
     Input,
     Textarea,
@@ -42,6 +43,7 @@ export default function StandardSignupForm({
     section = 'all',
     compact = true,
 }: StandardSignupFormProps) {
+    const { canExport } = useGuardAccess();
     const content = (
         <Stack gap={compact ? 'lg' : 'xl'}>
             {(section === 'all' ||
@@ -126,16 +128,18 @@ export default function StandardSignupForm({
                                             { value: 'id_card', label: 'Identiteitskaart (ID)' },
                                         ]}
                                     />
-                                    <Input
-                                        label="Document Nummer"
-                                        name="document_number"
-                                        defaultValue={
-                                            initialData?.document_number ||
-                                            signup.document_number ||
-                                            ''
-                                        }
-                                        placeholder="ID of Paspoort nr"
-                                    />
+                                    {canExport && (
+                                        <Input
+                                            label="Document Nummer"
+                                            name="document_number"
+                                            defaultValue={
+                                                initialData?.document_number ||
+                                                signup.document_number ||
+                                                ''
+                                            }
+                                            placeholder="ID of Paspoort nr"
+                                        />
+                                    )}
                                 </>
                             )}
                     </SimpleGrid>

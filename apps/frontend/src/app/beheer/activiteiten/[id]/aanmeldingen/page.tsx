@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Button, Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { getEnrichedSession } from '@/server/auth/auth-utils';
-import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { notFound } from 'next/navigation';
 import Link from '@/components/ui/Link';
 import ActiviteitAanmeldingenIsland, { type Signup, type BeheerEvent } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
@@ -10,7 +9,8 @@ import {
     getActivityByIdInternal,
     getActivitySignupsInternal
 } from '@/server/queries/activiteiten/beheer-activiteiten.queries';
-import { canAccess } from '@/shared/lib/permissions';
+import { hasActivityCommitteeAccess } from '@/server/internal/activiteiten/activity-bola.utils';
+import { canExportFeature } from '@/shared/lib/permissions';
 
 export const metadata: Metadata = {
     title: 'Activiteit Aanmeldingen | SV Salve Mundi'
@@ -20,23 +20,14 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
     const resolvedParams = await params;
     const id = resolvedParams.id;
 
-    const session = await getEnrichedSession();
-    if (!session) return <BeheerUnauthorized title="Activiteit Aanmeldingen" />;
-
-    const user = session.user;
-    const hasAccess = !!user.permissions?.includes('activiteiten');
+    const { user } = await guardBeheerPage('activiteiten');
 
     const eventData = await getActivityByIdInternal(id);
-
     if (!eventData) return notFound();
 
-    if (!hasAccess) {
-        return (
-            <BeheerUnauthorized
-                title="Activiteit Aanmeldingen"
-                description="Je hebt geen rechten om deze aanmeldingen te bekijken. Dit gedeelte is alleen voor commissieleden, bestuur of ICT."
-            />
-        );
+    const userCommittees = user.committees;
+    if (!hasActivityCommitteeAccess(userCommittees, eventData.committee_id)) {
+        return notFound();
     }
 
     const event: BeheerEvent = {
@@ -62,11 +53,11 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
         directus_relations: s.directus_relations as unknown as Signup['directus_relations']
     }));
 
-    const userCommittees = user.committees ?? [];
-    const canCheckIn =
-        canAccess(userCommittees, 'commissies') ||
-        (eventData.committee_id !== null &&
-            userCommittees.some((committee) => Number(committee.id) === Number(eventData.committee_id)));
+    const canCheckIn = hasActivityCommitteeAccess(userCommittees, eventData.committee_id);
+    const canAccessEdit = hasActivityCommitteeAccess(userCommittees, eventData.committee_id, { requireLeader: true });
+    const canExport = canExportFeature(userCommittees, 'activiteiten', {
+        resourceCommitteeId: eventData.committee_id,
+    });
 
     const totalSignups = signups.length;
     const checkedInCount = signups.filter(s => s.checked_in).length;
@@ -118,8 +109,9 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
                 <ActiviteitAanmeldingenIsland
                     event={event}
                     initialSignups={signups}
-                    canAccessEdit={!!user.permissions?.includes('activiteiten:edit')}
+                    canAccessEdit={canAccessEdit}
                     canCheckIn={canCheckIn}
+                    canExport={canExport}
                 />
             </Stack>
         </Container>

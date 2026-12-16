@@ -6,10 +6,10 @@ import type { Trip, TripActivity, TripGroup, TripSignup, TripSignupActivity } fr
 import ReisFilters from '@/components/beheer/reis/ReisFilters';
 import ReisTable from '@/components/beheer/reis/ReisTable';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { downloadCSV } from '@/lib/utils/export';
+import { triggerCsvDownload } from '@/lib/utils/export';
 import BeheerReisSignupModalIsland from './BeheerReisSignupModalIsland';
 import { getPaymentStatus, getStatusBadge } from '@/lib/reis/trip-beheer.utils';
-import { generateReisCSVData } from '@/lib/reis/trip-export';
+import { exportTripSignupsCsvAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { useTripActions } from '@/hooks/use-trip-actions';
 
 interface BeheerReisTableIslandProps {
@@ -25,7 +25,6 @@ export default function BeheerReisTableIsland({
     initialSignups = [],
     initialSignupActivities = {},
     allTripActivities = [],
-    tripGroups = [],
     trip,
 }: BeheerReisTableIslandProps) {
     const { showToast } = useBeheerToast();
@@ -44,6 +43,7 @@ export default function BeheerReisTableIsland({
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [roleFilter, setRoleFilter] = useState<string>('all');
+    const [isExporting, setIsExporting] = useState(false);
     const [mounted, setMounted] = useState(false);
     const [selectedSignupId, setSelectedSignupId] = useState<number | null>(null);
     const [isEditing, setIsEditing] = useState(false);
@@ -117,15 +117,30 @@ export default function BeheerReisTableIsland({
         })
         .sort((a, b) => b.id - a.id);
 
-    const downloadCSVExport = () => {
-        if (filteredSignups.length === 0) return;
+    const downloadCSVExport = async () => {
+        if (filteredSignups.length === 0 || isExporting) return;
+        setIsExporting(true);
         try {
-            const csvData = generateReisCSVData(filteredSignups, initialSignupActivities, trip, tripGroups);
-            const date = new Date().toISOString().split('T')[0];
-            downloadCSV(csvData, `reis-aanmeldingen-${trip.name || 'export'}-${date}.csv`);
+            const res = await exportTripSignupsCsvAction({
+                tripId: trip.id,
+                searchQuery,
+                statusFilter,
+                roleFilter,
+            });
+            if (!res.success) {
+                showToast(res.error || 'Export mislukt.', 'error');
+                return;
+            }
+            if (res.rowCount === 0) {
+                showToast('Geen aanmeldingen om te exporteren.', 'info');
+                return;
+            }
+            triggerCsvDownload(res.csv, res.filename);
             showToast('CSV bestand succesvol gegenereerd', 'success');
         } catch {
             showToast('Export mislukt.', 'error');
+        } finally {
+            setIsExporting(false);
         }
     };
 
@@ -138,7 +153,8 @@ export default function BeheerReisTableIsland({
                 onStatusChange={setStatusFilter}
                 roleFilter={roleFilter}
                 onRoleChange={setRoleFilter}
-                onDownloadCSV={downloadCSVExport}
+                onDownloadCSV={() => { void downloadCSVExport(); }}
+                isExporting={isExporting}
                 tripId={trip.id}
             />
 

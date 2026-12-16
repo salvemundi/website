@@ -1,5 +1,6 @@
 import { Download, Users, Heart, Calendar, ShieldCheck, Users2, Images } from 'lucide-react';
 import { Badge, Box, Button, Group, Select, Stack, Tabs } from '@mantine/core';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import IntroStudentSignupToggleIsland from './IntroStudentSignupToggleIsland';
 import IntroParentSignupToggleIsland from './IntroParentSignupToggleIsland';
 
@@ -9,6 +10,7 @@ interface IntroFiltersProps {
     activeTab: TabType;
     onTabChange: (tab: TabType) => void;
     onExport: () => void;
+    isExporting?: boolean;
     counts: Record<TabType, number>;
     studentSignupsOpen: boolean;
     parentSignupsOpen: boolean;
@@ -18,10 +20,12 @@ export default function IntroFilters({
     activeTab,
     onTabChange,
     onExport,
+    isExporting = false,
     counts,
     studentSignupsOpen,
     parentSignupsOpen
 }: IntroFiltersProps) {
+    const { canExport } = useGuardAccess();
     const tabs = [
         { id: 'signups', label: 'Aanmeldingen', count: counts.signups, icon: Users },
         { id: 'parents', label: 'Ouders', count: counts.parents, icon: Heart },
@@ -42,11 +46,13 @@ export default function IntroFilters({
                 {activeTab === 'parents' && (
                     <IntroParentSignupToggleIsland initialOpen={parentSignupsOpen} />
                 )}
-                {(activeTab === 'signups' || activeTab === 'parents') && (
+                {canExport && (activeTab === 'signups' || activeTab === 'parents') && (
                     <Button
                         type="button"
                         size="sm"
                         onClick={onExport}
+                        loading={isExporting}
+                        disabled={isExporting}
                         leftSection={<Download size={16} />}
                     >
                         Exporteer CSV

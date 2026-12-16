@@ -3,6 +3,7 @@
 import { Search, Download, Mail, Compass, BedDouble } from 'lucide-react';
 import Link from 'next/link';
 import { Button, Group, Paper, Select, TextInput } from '@mantine/core';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 
 interface ReisFiltersProps {
     searchQuery: string;
@@ -12,6 +13,7 @@ interface ReisFiltersProps {
     roleFilter: string;
     onRoleChange: (value: string) => void;
     onDownloadCSV: () => void;
+    isExporting?: boolean;
     tripId: number;
 }
 
@@ -38,8 +40,11 @@ export default function ReisFilters({
     roleFilter,
     onRoleChange,
     onDownloadCSV,
+    isExporting = false,
     tripId
 }: ReisFiltersProps) {
+    const { canExport } = useGuardAccess();
+
     return (
         <Paper withBorder p="sm">
             <Group gap="sm" wrap="wrap" align="center">
@@ -98,15 +103,19 @@ export default function ReisFilters({
                     >
                         Mailen
                     </Button>
-                    <Button
-                        type="button"
-                        color="success"
-                        size="sm"
-                        onClick={onDownloadCSV}
-                        leftSection={<Download size={14} />}
-                    >
-                        Exporteer CSV
-                    </Button>
+                    {canExport && (
+                        <Button
+                            type="button"
+                            color="success"
+                            size="sm"
+                            onClick={onDownloadCSV}
+                            loading={isExporting}
+                            disabled={isExporting}
+                            leftSection={<Download size={14} />}
+                        >
+                            Exporteer CSV
+                        </Button>
+                    )}
                 </Group>
             </Group>
         </Paper>

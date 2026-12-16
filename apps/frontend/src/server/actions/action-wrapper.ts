@@ -103,6 +103,7 @@ interface BeheerQueryContext {
     userId: string;
     isLeader: boolean;
     canToggleVisibility: boolean;
+    canExport: boolean;
 }
 
 export interface BeheerActionContext extends BeheerQueryContext {
@@ -438,6 +439,7 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
                 userId: beheerAccess.user.id,
                 isLeader: beheerAccess.isLeader,
                 canToggleVisibility: beheerAccess.canToggleVisibility,
+                canExport: beheerAccess.canExport,
                 setAudit,
                 reportFailure: logAuditFailure,
             });
@@ -524,6 +526,7 @@ export function withBeheerQueryAction<TRaw, TParsed, TResult>(
                 userId: access.user.id,
                 isLeader: access.isLeader,
                 canToggleVisibility: access.canToggleVisibility,
+                canExport: access.canExport,
             });
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);

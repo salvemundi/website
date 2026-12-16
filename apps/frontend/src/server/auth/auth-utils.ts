@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers";
 import { type schema } from "@salvemundi/db";
 import { auth } from "@/server/auth/auth";
 import {
+    canExportFeature,
     canToggleBeheerVisibility,
     checkFeatureAccess,
     getPermissions,
@@ -36,6 +37,7 @@ export interface BeheerFeatureAccess {
     user: BeheerUser;
     isLeader: boolean;
     canToggleVisibility: boolean;
+    canExport: boolean;
     impersonatedBy: LogImpersonator | null;
 }
 
@@ -172,6 +174,7 @@ export async function requireBeheerFeature(feature: BeheerFeature): Promise<Behe
     }
 
     const canToggleVisibility = canToggleBeheerVisibility(user.committees, feature);
+    const canExport = canExportFeature(user.committees, feature);
     const impersonatedBy: LogImpersonator | null = impersonation
         ? {
               id: impersonation.id || null,
@@ -179,7 +182,7 @@ export async function requireBeheerFeature(feature: BeheerFeature): Promise<Behe
           }
         : null;
 
-    return { user, isLeader, canToggleVisibility, impersonatedBy };
+    return { user, isLeader, canToggleVisibility, canExport, impersonatedBy };
 }
 
 async function fetchEnrichedSession(requestHeaders?: Headers): Promise<ExtendedSession | null> {

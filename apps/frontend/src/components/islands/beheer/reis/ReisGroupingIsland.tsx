@@ -22,8 +22,9 @@ import type { Trip, TripGroup, TripGroupType, TripSignup } from '@salvemundi/val
 import BackButton from '@/components/ui/BackButton';
 import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { downloadCSV } from '@/lib/utils/export';
-import { generateTripGroupingCSVData } from '@/lib/reis/trip-export';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
+import { triggerCsvDownload } from '@/lib/utils/export';
+import { exportTripGroupingCsvAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import {
     assignTripGroupAction,
     createTripGroupAction,
@@ -48,6 +49,8 @@ export default function ReisGroupingIsland({
     initialSignups,
 }: ReisGroupingIslandProps) {
     const { showToast } = useBeheerToast();
+    const { canExport } = useGuardAccess();
+    const [isExporting, setIsExporting] = useState(false);
     const isBusTrip = Boolean(trip.is_bus_trip);
 
     const [activeTab, setActiveTab] = useState<TripGroupType>('room');
@@ -271,15 +274,26 @@ export default function ReisGroupingIsland({
         }
     };
 
-    const handleExportGroupingCSV = () => {
-        const rows = generateTripGroupingCSVData(groups, signups, isBusTrip);
-        if (rows.length === 0) {
-            showToast('Geen indeling of deelnemers om te exporteren.', 'info');
-            return;
+    const handleExportGroupingCSV = async () => {
+        if (!canExport || isExporting) return;
+        setIsExporting(true);
+        try {
+            const res = await exportTripGroupingCsvAction(trip.id);
+            if (!res.success) {
+                showToast(res.error || 'Exporteren mislukt.', 'error');
+                return;
+            }
+            if (res.rowCount === 0) {
+                showToast('Geen indeling of deelnemers om te exporteren.', 'info');
+                return;
+            }
+            triggerCsvDownload(res.csv, res.filename);
+            showToast('Indelings-CSV succesvol gegenereerd', 'success');
+        } catch {
+            showToast('Exporteren mislukt.', 'error');
+        } finally {
+            setIsExporting(false);
         }
-        const date = new Date().toISOString().split('T')[0];
-        downloadCSV(rows, `reis-indeling-${trip.name || 'export'}-${date}.csv`);
-        showToast('Indelings-CSV succesvol gegenereerd', 'success');
     };
 
     return (
@@ -316,15 +330,19 @@ export default function ReisGroupingIsland({
                         >
                             Indeling mailen
                         </Button>
-                        <Button
-                            type="button"
-                            color="success"
-                            size="sm"
-                            leftSection={<Download size={14} />}
-                            onClick={handleExportGroupingCSV}
-                        >
-                            Exporteer Indeling (CSV)
-                        </Button>
+                        {canExport && (
+                            <Button
+                                type="button"
+                                color="success"
+                                size="sm"
+                                loading={isExporting}
+                                disabled={isExporting}
+                                leftSection={<Download size={14} />}
+                                onClick={() => { void handleExportGroupingCSV(); }}
+                            >
+                                Exporteer Indeling (CSV)
+                            </Button>
+                        )}
                         <Button
                             type="button"
                             size="sm"

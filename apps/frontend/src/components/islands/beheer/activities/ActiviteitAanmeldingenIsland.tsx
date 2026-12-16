@@ -14,13 +14,17 @@ import {
     ThemeIcon,
     Title,
 } from '@mantine/core';
-import { deleteSignupAction, toggleCheckInAction } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-signups.actions';
+import {
+    deleteSignupAction,
+    exportActivitySignupsCsvAction,
+    toggleCheckInAction,
+} from '@/server/actions/beheer/activiteiten/beheer-activiteiten-signups.actions';
 import ManualSignupModal from './ManualSignupModal';
 import EventMailModal from './EventMailModal';
 import { useRouter } from 'next/navigation';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { getSignupName, getSignupEmail, getSignupPhone } from '@/lib/activities/activity-signup.utils';
-import { exportSignupsToCSV } from '@/lib/activities/activity-export';
+import { triggerCsvDownload } from '@/lib/utils/export';
 import ActivitySignupTable from '@/components/beheer/activities/ActivitySignupTable';
 
 export interface Signup {
@@ -67,12 +71,14 @@ export default function ActiviteitAanmeldingenIsland({
     event,
     initialSignups = [],
     canAccessEdit = false,
-    canCheckIn = canAccessEdit
+    canCheckIn = canAccessEdit,
+    canExport = false,
 }: {
     event: BeheerEvent;
     initialSignups: Signup[];
     canAccessEdit?: boolean;
     canCheckIn?: boolean;
+    canExport?: boolean;
 }) {
     const router = useRouter();
     const { showToast } = useBeheerToast();
@@ -83,6 +89,7 @@ export default function ActiviteitAanmeldingenIsland({
     const [isManualModalOpen, setIsManualModalOpen] = useState(false);
     const [isMailModalOpen, setIsMailModalOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState<number | null>(null);
+    const [isExporting, setIsExporting] = useState(false);
 
     const [optimisticSignups, setOptimisticSignups] = useOptimistic(
         initialSignups,
@@ -165,6 +172,32 @@ export default function ActiviteitAanmeldingenIsland({
         setIsDeleting(null);
     }
 
+    async function handleExport() {
+        if (!canExport || isExporting) return;
+        setIsExporting(true);
+        try {
+            const res = await exportActivitySignupsCsvAction({
+                eventId: Number(event.id),
+                paymentFilter,
+                membershipFilter,
+                searchQuery,
+            });
+            if (!res.success) {
+                showToast(res.error || 'Exporteren mislukt.', 'error');
+                return;
+            }
+            if (res.rowCount === 0) {
+                showToast('Geen aanmeldingen om te exporteren.', 'info');
+                return;
+            }
+            triggerCsvDownload(res.csv, res.filename);
+        } catch {
+            showToast('Exporteren mislukt.', 'error');
+        } finally {
+            setIsExporting(false);
+        }
+    }
+
     return (
         <Stack gap="lg" w="100%">
             <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
@@ -177,14 +210,17 @@ export default function ActiviteitAanmeldingenIsland({
                     >
                         Scanner
                     </Button>
-                    <Button
-                        type="button"
-                        onClick={() => exportSignupsToCSV(filteredSignups, event.name)}
-                        disabled={filteredSignups.length === 0}
-                        leftSection={<Download size={15} />}
-                    >
-                        Exporteer
-                    </Button>
+                    {canExport && (
+                        <Button
+                            type="button"
+                            onClick={() => { void handleExport(); }}
+                            disabled={filteredSignups.length === 0 || isExporting}
+                            loading={isExporting}
+                            leftSection={<Download size={15} />}
+                        >
+                            Exporteer
+                        </Button>
+                    )}
                     {canAccessEdit && (
                         <Button
                             type="button"

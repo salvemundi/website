@@ -5,6 +5,7 @@ import { Group, NativeSelect, Stack, Text, Title } from '@mantine/core';
 import type { TripSignup } from '@salvemundi/validations';
 import { parseBoolean } from '@salvemundi/validations';
 import { toISODate, formatShortDate } from '@/lib/utils/date-utils';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import {
     HorizontalInput,
     HorizontalDate,
@@ -60,6 +61,7 @@ export default function CockpitSignupForm({
     isBusTrip,
     section = 'all',
 }: CockpitSignupFormProps) {
+    const { canExport } = useGuardAccess();
     return (
         <Stack gap="md">
             {(section === 'all' || section === 'personal' || section === 'personal_basic') && (
@@ -136,15 +138,17 @@ export default function CockpitSignupForm({
                                         { value: 'id_card', label: 'ID Kaart' },
                                     ]}
                                 />
-                                <HorizontalInput
-                                    label="ID Nummer"
-                                    name="document_number"
-                                    defaultValue={
-                                        initialData?.document_number ||
-                                        signup.document_number ||
-                                        ''
-                                    }
-                                />
+                                {canExport && (
+                                    <HorizontalInput
+                                        label="ID Nummer"
+                                        name="document_number"
+                                        defaultValue={
+                                            initialData?.document_number ||
+                                            signup.document_number ||
+                                            ''
+                                        }
+                                    />
+                                )}
                                 <HorizontalDate
                                     label="Vervaldatum"
                                     name="document_expiry_date"

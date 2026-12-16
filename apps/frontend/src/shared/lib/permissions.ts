@@ -88,6 +88,47 @@ export function canToggleBeheerVisibility(committees: Committee[] | undefined, f
     return isLeader || isIctMember(committees) || isBoardMember(committees);
 }
 
+export interface ExportFeatureOptions {
+    resourceCommitteeId?: number | string | null;
+}
+
+export function canExportFeature(
+    committees: Committee[] | undefined | null,
+    feature: BeheerFeature,
+    options?: ExportFeatureOptions
+): boolean {
+    if (!Array.isArray(committees) || committees.length === 0) return false;
+    if (isIctMember(committees)) return true;
+
+    const allowed = featureAccessMap.get(feature);
+    if (!allowed) return false;
+
+    const isBoardWithAccess = committees.some((c) =>
+        Boolean(c.azure_group_id && isBoardGroupId(c.azure_group_id) && allowed.includes(c.azure_group_id))
+    );
+    if (isBoardWithAccess) return true;
+
+    if (options && 'resourceCommitteeId' in options) {
+        const numericResourceCommitteeId = Number(options.resourceCommitteeId);
+        if (!Number.isInteger(numericResourceCommitteeId) || numericResourceCommitteeId <= 0) {
+            return false;
+        }
+
+        return committees.some((c) =>
+            Boolean(
+                c.is_leader &&
+                    c.azure_group_id &&
+                    allowed.includes(c.azure_group_id) &&
+                    Number(c.id) === numericResourceCommitteeId
+            )
+        );
+    }
+
+    return committees.some((c) =>
+        Boolean(c.is_leader && c.azure_group_id && allowed.includes(c.azure_group_id))
+    );
+}
+
 export function canManageCamera(committees: Committee[] | undefined): boolean {
     return checkFeatureAccess(committees, 'camera').isLeader;
 }

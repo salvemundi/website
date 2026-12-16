@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { tripSignupSchema, type TripSignup, type TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { withBeheerAction, type ActionFieldErrors } from '@/server/actions/action-wrapper';
+import { withBeheerAction, type ActionFailureResult, type ActionFieldErrors } from '@/server/actions/action-wrapper';
 import {
     fetchAllTripSignupsDb,
     fetchTripSignupByIdDb,
@@ -16,19 +16,34 @@ import {
     type EnrichedTripSignupActivity,
 } from '@/server/internal/reis/reis-signup-db.utils';
 import { fetchTripByIdDb } from '@/server/internal/reis/reis-trip-db.utils';
+import { fetchTripGroupsDb } from '@/server/internal/reis/reis-group-db.utils';
+import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
+import {
+    buildReisSignupsCsv,
+    buildTripGroupingCsv,
+    sanitizeTripSignupForAccess,
+} from '@/server/internal/reis/reis-export.utils';
+import { canExportFeature } from '@/shared/lib/permissions';
+import type { CsvExportResult } from '@/shared/lib/utils/csv';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export async function getTripSignups(tripId: number): Promise<TripSignup[]> {
-    await requireBeheerFeature('reis');
-    return fetchAllTripSignupsDb(tripId);
+    const { user } = await requireBeheerFeature('reis');
+    const canViewSensitiveDocs = canExportFeature(user.committees, 'reis');
+    const signups = await fetchAllTripSignupsDb(tripId);
+    return canViewSensitiveDocs
+        ? signups
+        : signups.map((s) => sanitizeTripSignupForAccess(s, false));
 }
 
 export async function getTripSignup(id: number): Promise<TripSignup | null> {
-    await requireBeheerFeature('reis');
-    return fetchTripSignupByIdDb(id);
+    const { user } = await requireBeheerFeature('reis');
+    const canViewSensitiveDocs = canExportFeature(user.committees, 'reis');
+    const signup = await fetchTripSignupByIdDb(id);
+    return signup ? sanitizeTripSignupForAccess(signup, canViewSensitiveDocs) : null;
 }
 
 const executeUpdateSignupStatus = withBeheerAction<
@@ -178,6 +193,9 @@ const executeUpdateTripSignup = withBeheerAction<FormData, FormData, UpdateTripS
         }
 
         const rawData = Object.fromEntries(formData.entries());
+        const canEditSensitiveDocs = canExportFeature(ctx.user.committees, 'reis');
+        const rawDocEntry = formData.get('document_number');
+        const rawDocNumber = typeof rawDocEntry === 'string' ? rawDocEntry.trim() : '';
         const data = {
             first_name: rawData.first_name as string,
             last_name: rawData.last_name as string,
@@ -191,6 +209,9 @@ const executeUpdateTripSignup = withBeheerAction<FormData, FormData, UpdateTripS
             role: rawData.role as string,
             allergies: rawData.allergies as string,
             special_notes: rawData.special_notes as string,
+            ...(canEditSensitiveDocs && formData.has('document_number')
+                ? { document_number: rawDocNumber === '' ? null : rawDocNumber }
+                : {}),
         };
 
         const validated = tripSignupSchema.partial().safeParse(data);
@@ -203,8 +224,12 @@ const executeUpdateTripSignup = withBeheerAction<FormData, FormData, UpdateTripS
             };
         }
 
+        const updatePayload = canEditSensitiveDocs
+            ? validated.data
+            : (({ document_number: _omitted, ...rest }) => rest)(validated.data);
+
         const existing = await fetchTripSignupByIdDb(id);
-        const success = await updateTripSignupDb(id, validated.data);
+        const success = await updateTripSignupDb(id, updatePayload);
         if (!success) throw new Error('Database update mislukt');
 
         const firstName = validated.data.first_name ?? existing?.first_name ?? '';
@@ -320,4 +345,132 @@ export async function getTripSignupActivitiesAction(tripId: number): Promise<Enr
         );
         throw new Error('Kon reisactiviteiten niet ophalen uit de database.');
     }
+}
+
+const exportTripSignupsSchema = z.object({
+    tripId: z.coerce.number().int().positive(),
+    searchQuery: z.string().max(200).optional().default(''),
+    statusFilter: z.string().max(50).optional().default('all'),
+    roleFilter: z.string().max(50).optional().default('all'),
+});
+
+type ExportTripSignupsInput = z.input<typeof exportTripSignupsSchema>;
+type ExportTripSignupsParsed = z.output<typeof exportTripSignupsSchema>;
+
+const executeExportTripSignupsCsv = withBeheerAction<
+    ExportTripSignupsInput,
+    ExportTripSignupsParsed,
+    CsvExportResult | ActionFailureResult
+>({
+    actionName: 'beheer-reis-signups.exportTripSignupsCsvAction',
+    feature: 'reis',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de reisleiding, bestuur of ICT mogen reisgegevens exporteren.',
+    schema: exportTripSignupsSchema,
+    validationErrorMessage: 'Ongeldige exportparameters.',
+    fallbackErrorMessage: 'Exporteren van reisaanmeldingen mislukt.',
+    audit: { action: 'reis.export.downloaded' },
+    handler: async ({ tripId, searchQuery, statusFilter, roleFilter }, ctx) => {
+        if (!canExportFeature(ctx.user.committees, 'reis')) {
+            return { success: false, error: 'Alleen de reisleiding, bestuur of ICT mogen reisgegevens exporteren.' };
+        }
+
+        const [trip, signups, allSignupSelections, tripGroups] = await Promise.all([
+            fetchTripByIdDb(tripId),
+            fetchAllTripSignupsDb(tripId),
+            fetchTripSignupActivitiesDb(tripId),
+            fetchTripGroupsDb(tripId),
+        ]);
+
+        if (!trip) {
+            return { success: false, error: 'Reis niet gevonden.' };
+        }
+
+        const queryLower = searchQuery.trim().toLowerCase();
+        const filtered = signups
+            .filter((signup) => {
+                if (statusFilter !== 'all' && signup.status !== statusFilter) return false;
+                if (roleFilter === 'crew' && signup.role !== 'crew') return false;
+                if (roleFilter === 'participant' && signup.role === 'crew') return false;
+                if (roleFilter === 'driver' && !signup.willing_to_drive) return false;
+                if (!queryLower) return true;
+
+                const fullName = `${signup.first_name} ${signup.last_name}`.toLowerCase();
+                return (
+                    fullName.includes(queryLower) ||
+                    (signup.email || '').toLowerCase().includes(queryLower) ||
+                    (signup.phone_number || '').toLowerCase().includes(queryLower)
+                );
+            })
+            .sort((a, b) => b.id - a.id);
+
+        const activitiesMap = groupActivitiesBySignup(filtered, allSignupSelections);
+        const { csv, rowCount } = buildReisSignupsCsv(filtered, activitiesMap, tripGroups);
+        const date = new Date().toISOString().split('T')[0];
+        const filename = `reis-aanmeldingen-${trip.name || 'export'}-${date}.csv`;
+
+        ctx.setAudit({
+            resource: { type: 'trip', id: String(tripId), label: trip.name || `Reis #${tripId}` },
+            metadata: { export_type: 'signups', trip_id: tripId, row_count: rowCount },
+        });
+
+        return { success: true, csv, filename, rowCount };
+    },
+});
+
+export async function exportTripSignupsCsvAction(
+    input: ExportTripSignupsInput
+): Promise<CsvExportResult | ActionFailureResult> {
+    return executeExportTripSignupsCsv(input);
+}
+
+const exportTripGroupingSchema = z.object({
+    tripId: z.coerce.number().int().positive(),
+});
+
+const executeExportTripGroupingCsv = withBeheerAction<
+    { tripId: number },
+    { tripId: number },
+    CsvExportResult | ActionFailureResult
+>({
+    actionName: 'beheer-reis-signups.exportTripGroupingCsvAction',
+    feature: 'reis',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de reisleiding, bestuur of ICT mogen de reisindeling exporteren.',
+    schema: exportTripGroupingSchema,
+    validationErrorMessage: 'Ongeldige reis-ID.',
+    fallbackErrorMessage: 'Exporteren van reisindeling mislukt.',
+    audit: { action: 'reis.export.downloaded' },
+    handler: async ({ tripId }, ctx) => {
+        if (!canExportFeature(ctx.user.committees, 'reis')) {
+            return { success: false, error: 'Alleen de reisleiding, bestuur of ICT mogen de reisindeling exporteren.' };
+        }
+
+        const [trip, signups, groups] = await Promise.all([
+            fetchTripByIdDb(tripId),
+            fetchAllTripSignupsDb(tripId),
+            fetchTripGroupsDb(tripId),
+        ]);
+
+        if (!trip) {
+            return { success: false, error: 'Reis niet gevonden.' };
+        }
+
+        const { csv, rowCount } = buildTripGroupingCsv(groups, signups, trip);
+        const date = new Date().toISOString().split('T')[0];
+        const filename = `reis-indeling-${trip.name || 'export'}-${date}.csv`;
+
+        ctx.setAudit({
+            resource: { type: 'trip', id: String(tripId), label: trip.name || `Reis #${tripId}` },
+            metadata: { export_type: 'grouping', trip_id: tripId, row_count: rowCount },
+        });
+
+        return { success: true, csv, filename, rowCount };
+    },
+});
+
+export async function exportTripGroupingCsvAction(
+    tripId: number
+): Promise<CsvExportResult | ActionFailureResult> {
+    return executeExportTripGroupingCsv({ tripId });
 }

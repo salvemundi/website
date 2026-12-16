@@ -30,6 +30,7 @@ import {
     Title,
 } from '@mantine/core';
 import { safeConsoleError } from '@/server/utils/logger';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 
 interface SignupViewProps {
     signup: TripSignup;
@@ -50,6 +51,7 @@ const formatFullDate = (d: Date) => {
 };
 
 export default function SignupView({ signup, isBusTrip }: SignupViewProps) {
+    const { canExport } = useGuardAccess();
     const getStatusInfo = (status: string | null | undefined) => {
         switch (status) {
             case 'confirmed':
@@ -147,7 +149,11 @@ export default function SignupView({ signup, isBusTrip }: SignupViewProps) {
                                 <Divider />
                                 <ViewField
                                     label="ID Nummer"
-                                    value={signup.document_number || 'Niet opgegeven'}
+                                    value={
+                                        canExport
+                                            ? signup.document_number || 'Niet opgegeven'
+                                            : 'Alleen zichtbaar voor reisleiding'
+                                    }
                                     icon={Briefcase}
                                 />
                                 <Divider />

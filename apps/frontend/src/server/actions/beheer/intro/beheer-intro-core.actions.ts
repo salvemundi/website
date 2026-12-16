@@ -7,6 +7,8 @@ import * as gallery from './beheer-intro-gallery.actions';
 import * as settings from './beheer-intro-settings.actions';
 import * as groups from './beheer-intro-groups.actions';
 import { type IntroSignup, type IntroParentSignup, type IntroPlanningItem, type IntroConfidant, type IntroGalleryItem, type IntroGroup } from '@salvemundi/validations/schema/intro.zod';
+import type { ActionFailureResult } from '@/server/actions/action-wrapper';
+import type { CsvExportResult } from '@/shared/lib/utils/csv';
 
 export async function getIntroSignups(): Promise<IntroSignup[]> {
     return signups.getIntroSignups();
@@ -164,4 +166,10 @@ export async function deleteIntroGalleryItem(
     id: number
 ): Promise<{ success: boolean; error?: string }> {
     return gallery.deleteIntroGalleryItem(id);
+}
+
+export async function exportIntroCsvAction(
+    type: 'signups' | 'parents'
+): Promise<CsvExportResult | ActionFailureResult> {
+    return signups.exportIntroCsvAction(type);
 }
