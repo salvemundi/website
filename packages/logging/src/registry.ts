@@ -1642,6 +1642,51 @@ export const EVENT_REGISTRY = {
     'beheer_kroegentocht_scanner_toggled',
     'Kroegentocht-scanner gewijzigd'
   ),
+  'activiteiten.export.downloaded': defineEvent(
+    'activiteiten.export.downloaded',
+    'audit',
+    'activiteiten',
+    'info',
+    'success',
+    'beheer_activiteiten_export_downloaded',
+    'Activiteit-aanmeldingen geëxporteerd (CSV)'
+  ),
+  'reis.export.downloaded': defineEvent(
+    'reis.export.downloaded',
+    'audit',
+    'reis',
+    'info',
+    'success',
+    'beheer_reis_export_downloaded',
+    'Reisgegevens geëxporteerd (CSV)'
+  ),
+  'intro.export.downloaded': defineEvent(
+    'intro.export.downloaded',
+    'audit',
+    'intro',
+    'info',
+    'success',
+    'beheer_intro_export_downloaded',
+    'Introductiegegevens geëxporteerd (CSV)'
+  ),
+  'kroegentocht.export.downloaded': defineEvent(
+    'kroegentocht.export.downloaded',
+    'audit',
+    'kroegentocht',
+    'info',
+    'success',
+    'beheer_kroegentocht_export_downloaded',
+    'Kroegentocht-groepsindeling geëxporteerd (CSV)'
+  ),
+  'leden.export.downloaded': defineEvent(
+    'leden.export.downloaded',
+    'audit',
+    'leden',
+    'info',
+    'success',
+    'beheer_leden_export_downloaded',
+    'Ledenoverzicht geëxporteerd (CSV)'
+  ),
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventAction = keyof typeof EVENT_REGISTRY;

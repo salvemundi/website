@@ -1,6 +1,8 @@
 'use server';
 
 import * as events from './beheer-kroegentocht-event.actions';
+import type { ActionFailureResult } from '@/server/actions/action-wrapper';
+import type { CsvExportResult } from '@/shared/lib/utils/csv';
 import * as signups from './beheer-kroegentocht-signup.actions';
 import * as settings from './beheer-kroegentocht-settings.actions';
 import { type PubCrawlEvent, type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
@@ -119,8 +121,10 @@ export async function syncPubCrawlGoogleSheet(
     return signups.syncPubCrawlGoogleSheet(eventId);
 }
 
-export async function getPubCrawlGroupsCsvRows(eventId: number): Promise<(string | number)[][]> {
-    return signups.getPubCrawlGroupsCsvRows(eventId);
+export async function exportPubCrawlGroupsCsvAction(
+    eventId: number
+): Promise<CsvExportResult | ActionFailureResult> {
+    return signups.exportPubCrawlGroupsCsvAction(eventId);
 }
 
 export async function getPubCrawlTicketsByEvent(

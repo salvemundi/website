@@ -23,12 +23,13 @@ import {
     updateGroup,
     deleteGroup,
     addGroupLeader,
-    removeGroupLeader
+    removeGroupLeader,
+    exportIntroCsvAction,
 } from '@/server/actions/beheer/intro/beheer-intro-core.actions';
 import { type IntroSignup as IntroSignupRow, type IntroParentSignup as IntroParentRow } from '@salvemundi/validations/schema/intro.zod';
 import { Stack } from '@mantine/core';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { downloadCSV } from '@/lib/utils/export';
+import { triggerCsvDownload } from '@/lib/utils/export';
 import IntroSignupsTab from './intro/IntroSignupsTab';
 import IntroParentsTab from './intro/IntroParentsTab';
 import IntroPlanningTab from './intro/IntroPlanningTab';
@@ -309,28 +310,26 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
         }
     };
 
-    const handleExport = () => {
-        const dateStr = new Date().toISOString().split('T')[0];
+    const [isExporting, setIsExporting] = useState(false);
 
-        if (activeTab === 'signups') {
-            const data = signups.map(s => ({
-                Voornaam: s.first_name,
-                Achternaam: s.last_name,
-                Email: s.email,
-                Telefoon: s.phone_number,
-                Geboortedatum: s.date_of_birth || '',
-                'Favoriete GIF': s.favorite_gif || ''
-            }));
-            downloadCSV(data, `intro-aanmeldingen-${dateStr}.csv`);
-        } else if (activeTab === 'parents') {
-            const data = parents.map(p => ({
-                Voornaam: p.first_name || '',
-                Achternaam: p.last_name || '',
-                Email: p.email || '',
-                Telefoon: p.phone_number || '',
-                Motivatie: p.motivation || ''
-            }));
-            downloadCSV(data, `intro-ouders-${dateStr}.csv`);
+    const handleExport = async () => {
+        if ((activeTab !== 'signups' && activeTab !== 'parents') || isExporting) return;
+        setIsExporting(true);
+        try {
+            const res = await exportIntroCsvAction(activeTab);
+            if (!res.success) {
+                showToast(res.error || 'Exporteren mislukt.', 'error');
+                return;
+            }
+            if (res.rowCount === 0) {
+                showToast('Geen gegevens om te exporteren.', 'info');
+                return;
+            }
+            triggerCsvDownload(res.csv, res.filename);
+        } catch {
+            showToast('Exporteren mislukt.', 'error');
+        } finally {
+            setIsExporting(false);
         }
     };
 
@@ -339,7 +338,8 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
             <IntroFilters
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
-                onExport={handleExport}
+                onExport={() => { void handleExport(); }}
+                isExporting={isExporting}
                 counts={{
                     signups: signups.length,
                     parents: parents.length,
@@ -359,7 +359,7 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
                         signups={signups}
                         onDelete={handleDeleteSignup}
                         onUpdate={handleUpdateSignup}
-                        onExport={handleExport}
+                        onExport={() => { void handleExport(); }}
                         deletingId={deletingSignupId}
                     />
                 )}
@@ -368,7 +368,7 @@ export default function IntroManagementIsland({ initialSignups, initialParents, 
                         parents={parents}
                         onDelete={handleDeleteParent}
                         onUpdate={handleUpdateParentSignup}
-                        onExport={handleExport}
+                        onExport={() => { void handleExport(); }}
                         deletingId={deletingParentId}
                     />
                 )}

@@ -13,7 +13,9 @@ import {
     deletePubCrawlSignupDb,
 } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { withBeheerAction } from '@/server/actions/action-wrapper';
+import { withBeheerAction, type ActionFailureResult } from '@/server/actions/action-wrapper';
+import { canExportFeature } from '@/shared/lib/permissions';
+import { serializeCsvRows, type CsvExportResult } from '@/shared/lib/utils/csv';
 import { safeConsoleError } from '@/server/utils/logger';
 import {
     scheduleKroegSheetSync,
@@ -453,9 +455,17 @@ const executeSyncPubCrawlGoogleSheet = withBeheerAction<
 >({
     actionName: 'beheer-kroegentocht-signup.syncPubCrawlGoogleSheet',
     feature: 'kroegentocht',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de feestcommissieleiding, bestuur of ICT mogen de Google Sheet synchroniseren.',
     fallbackErrorMessage: 'Synchroniseren met Google Sheet mislukt',
     audit: { action: 'kroegentocht.sheet.synced' },
     handler: async (eventId, ctx) => {
+        if (!canExportFeature(ctx.user.committees, 'kroegentocht')) {
+            return {
+                success: false,
+                error: 'Alleen de feestcommissieleiding, bestuur of ICT mogen de Google Sheet synchroniseren.',
+            };
+        }
         const url = await getKroegSheetUrl(eventId).catch(() => null);
         try {
             const res = await syncKroegSheetNow(eventId);
@@ -507,9 +517,63 @@ export async function syncPubCrawlGoogleSheet(
     return executeSyncPubCrawlGoogleSheet(eventId);
 }
 
-export async function getPubCrawlGroupsCsvRows(eventId: number): Promise<(string | number)[][]> {
-    await requireBeheerFeature('kroegentocht');
-    return getKroegGroupRowsForCsv(eventId);
+const exportPubCrawlCsvSchema = z.object({
+    eventId: z.coerce.number().int().positive(),
+});
+
+const executeExportPubCrawlGroupsCsv = withBeheerAction<
+    { eventId: number },
+    { eventId: number },
+    CsvExportResult | ActionFailureResult
+>({
+    actionName: 'beheer-kroegentocht-signup.exportPubCrawlGroupsCsvAction',
+    feature: 'kroegentocht',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de feestcommissieleiding, bestuur of ICT mogen kroegentochtgegevens exporteren.',
+    schema: exportPubCrawlCsvSchema,
+    validationErrorMessage: 'Ongeldig kroegentocht-ID.',
+    fallbackErrorMessage: 'Exporteren van kroegentocht-groepen mislukt.',
+    audit: { action: 'kroegentocht.export.downloaded' },
+    handler: async ({ eventId }, ctx) => {
+        if (!canExportFeature(ctx.user.committees, 'kroegentocht')) {
+            return {
+                success: false,
+                error: 'Alleen de feestcommissieleiding, bestuur of ICT mogen kroegentochtgegevens exporteren.',
+            };
+        }
+
+        const eventRow = (
+            await db
+                .select({ name: schema.pub_crawl_events.name })
+                .from(schema.pub_crawl_events)
+                .where(eq(schema.pub_crawl_events.id, eventId))
+                .limit(1)
+        ).at(0);
+
+        if (!eventRow) {
+            return { success: false, error: 'Kroegentocht niet gevonden.' };
+        }
+
+        const rows = await getKroegGroupRowsForCsv(eventId);
+        // Puntkomma als scheidingsteken: opent direct goed in Nederlandse Excel.
+        const csv = serializeCsvRows(rows, { delimiter: ';', lineEnding: '\r\n' });
+        const safeName = (eventRow.name || `event-${eventId}`).replace(/[^a-z0-9]/gi, '-').toLowerCase();
+        const dateStr = new Date().toISOString().split('T')[0];
+        const filename = `kroegentocht-${safeName}-${dateStr}.csv`;
+
+        ctx.setAudit({
+            resource: { type: 'pub_crawl_event', id: String(eventId), label: eventRow.name || `Kroegentocht #${eventId}` },
+            metadata: { event_id: eventId, row_count: rows.length },
+        });
+
+        return { success: true, csv, filename, rowCount: rows.length };
+    },
+});
+
+export async function exportPubCrawlGroupsCsvAction(
+    eventId: number
+): Promise<CsvExportResult | ActionFailureResult> {
+    return executeExportPubCrawlGroupsCsv({ eventId });
 }
 
 export interface BeheerPubCrawlTicket {

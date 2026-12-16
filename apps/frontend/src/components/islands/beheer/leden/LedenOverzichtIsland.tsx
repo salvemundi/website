@@ -2,8 +2,10 @@
 
 import { useState, useMemo, useTransition } from 'react';
 import { Stack } from '@mantine/core';
-import { downloadCSV } from '@/lib/utils/export';
+import { triggerCsvDownload } from '@/lib/utils/export';
 import { sendMembershipReminderAction } from '@/server/actions/beheer/leden/beheer-leden-membership.actions';
+import { exportLedenCsvAction } from '@/server/actions/beheer/leden/beheer-leden-export.actions';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import LedenFilters from './LedenFilters';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import LedenTable from './LedenTable';
@@ -36,9 +38,11 @@ export default function LedenOverzichtIsland({
     initialMembers = [],
 }: LedenOverzichtIslandProps) {
     const { showToast } = useBeheerToast();
+    const { canExport } = useGuardAccess();
     const [isPending] = useTransition();
     const [searchQuery, setSearchQuery] = useState('');
     const [isSendingReminder, setIsSendingReminder] = useState(false);
+    const [isExporting, setIsExporting] = useState(false);
     const [activeTab, setActiveTab] = useState<'active' | 'inactive'>('active');
 
     const members = initialMembers;
@@ -84,15 +88,25 @@ export default function LedenOverzichtIsland({
         })();
     };
 
-    const exportToCSV = () => {
-        const dateStr = new Date().toISOString().split('T')[0];
-        const data = filteredMembers.map((m) => ({
-            Naam: `${m.first_name} ${m.last_name}`,
-            Email: m.email,
-            'Lidmaatschap Tot': formatDate(m.membership_expiry),
-            Status: isActiveMember(m) ? 'Actief' : 'Niet Actief',
-        }));
-        downloadCSV(data, `Leden_${dateStr}.csv`);
+    const exportToCSV = async () => {
+        if (!canExport || isExporting) return;
+        setIsExporting(true);
+        try {
+            const res = await exportLedenCsvAction({ activeTab, searchQuery });
+            if (!res.success) {
+                showToast(res.error || 'Exporteren mislukt.', 'error');
+                return;
+            }
+            if (res.rowCount === 0) {
+                showToast('Geen leden om te exporteren.', 'info');
+                return;
+            }
+            triggerCsvDownload(res.csv, res.filename);
+        } catch {
+            showToast('Exporteren mislukt.', 'error');
+        } finally {
+            setIsExporting(false);
+        }
     };
 
     return (
@@ -103,7 +117,8 @@ export default function LedenOverzichtIsland({
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
                 isPending={isPending}
-                onExport={exportToCSV}
+                onExport={canExport ? () => { void exportToCSV(); } : undefined}
+                isExporting={isExporting}
                 onReminder={handleSendReminder}
                 isSendingReminder={isSendingReminder}
             />

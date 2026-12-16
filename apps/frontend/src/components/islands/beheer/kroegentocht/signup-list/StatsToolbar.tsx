@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import {
     Beer,
     Building2,
@@ -75,6 +76,7 @@ export default function StatsToolbar({
     onAddParticipant,
     hasSignups,
 }: StatsToolbarProps) {
+    const { canExport } = useGuardAccess();
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
     const isAllSelected = enabledGroups.length === groupNames.length + 1;
@@ -179,52 +181,56 @@ export default function StatsToolbar({
                             </Button>
                         )}
 
-                        <Button
-                            type="button"
-                            size="xs"
-                            onClick={onExportCsv}
-                            loading={isExporting}
-                            title="Groepsindeling downloaden als CSV (zelfde indeling als de Google Sheet)"
-                            leftSection={<Download size={16} />}
-                        >
-                            {isExporting ? 'Exporteren...' : 'Exporteer CSV'}
-                        </Button>
-
-                        <Group gap="xs" wrap="nowrap">
+                        {canExport && (
                             <Button
                                 type="button"
                                 size="xs"
-                                color="success"
-                                onClick={onSyncSheet}
-                                loading={syncState.status === 'syncing'}
-                                title={
-                                    syncState.message ??
-                                    'Wijzigingen worden 5 minuten na de laatste aanpassing automatisch naar de sheet gezet. Klik om nu direct te syncen.'
-                                }
-                                leftSection={
-                                    syncState.status === 'syncing' ? (
-                                        <RefreshCw size={16} />
-                                    ) : (
-                                        <Sheet size={16} />
-                                    )
-                                }
+                                onClick={onExportCsv}
+                                loading={isExporting}
+                                title="Groepsindeling downloaden als CSV (zelfde indeling als de Google Sheet)"
+                                leftSection={<Download size={16} />}
                             >
-                                {syncLabel}
+                                {isExporting ? 'Exporteren...' : 'Exporteer CSV'}
                             </Button>
-                            {syncState.url && (
-                                <ActionIcon
-                                    component="a"
-                                    href={syncState.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    size="md"
-                                    title="Open Google Sheet"
-                                    aria-label="Open Google Sheet"
+                        )}
+
+                        {canExport && (
+                            <Group gap="xs" wrap="nowrap">
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    color="success"
+                                    onClick={onSyncSheet}
+                                    loading={syncState.status === 'syncing'}
+                                    title={
+                                        syncState.message ??
+                                        'Wijzigingen worden 5 minuten na de laatste aanpassing automatisch naar de sheet gezet. Klik om nu direct te syncen.'
+                                    }
+                                    leftSection={
+                                        syncState.status === 'syncing' ? (
+                                            <RefreshCw size={16} />
+                                        ) : (
+                                            <Sheet size={16} />
+                                        )
+                                    }
                                 >
-                                    <ExternalLink size={16} />
-                                </ActionIcon>
-                            )}
-                        </Group>
+                                    {syncLabel}
+                                </Button>
+                                {syncState.url && (
+                                    <ActionIcon
+                                        component="a"
+                                        href={syncState.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        size="md"
+                                        title="Open Google Sheet"
+                                        aria-label="Open Google Sheet"
+                                    >
+                                        <ExternalLink size={16} />
+                                    </ActionIcon>
+                                )}
+                            </Group>
+                        )}
                     </Group>
                 </Group>
 

@@ -11,9 +11,10 @@ import {
     updatePubCrawlEventGroups,
     createManualPubCrawlSignup,
     syncPubCrawlGoogleSheet,
-    getPubCrawlGroupsCsvRows,
+    exportPubCrawlGroupsCsvAction,
     getPubCrawlTicketsByEvent,
 } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
+import { triggerCsvDownload } from '@/lib/utils/export';
 import StatsToolbar from './signup-list/StatsToolbar';
 import SignupTableView from './signup-list/SignupTableView';
 import SignupGroupsView from './signup-list/SignupGroupsView';
@@ -71,7 +72,6 @@ function getParticipants(signup: ExtendedSignup): Participant[] {
 export default function SignupList({
     signups,
     eventId,
-    eventName,
     onDelete,
     onEdit,
     eventGroups = [],
@@ -343,25 +343,15 @@ export default function SignupList({
 
     const [isExporting, setIsExporting] = useState(false);
     const exportCsv = async () => {
+        if (isExporting) return;
         setIsExporting(true);
         try {
-            const rows = await getPubCrawlGroupsCsvRows(Number(eventId));
-            const esc = (v: string | number) => {
-                const str = String(v);
-                return /[";\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-            };
-            // Puntkomma als scheidingsteken: opent direct goed in Nederlandse Excel.
-            const csv = rows.map((r) => r.map(esc).join(';')).join('\r\n');
-            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            const safeName = eventName.replace(/[^a-z0-9]/gi, '-').toLowerCase();
-            link.href = url;
-            link.download = `kroegentocht-${safeName}-${new Date().toLocaleDateString('sv-SE')}.csv`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            URL.revokeObjectURL(url);
+            const res = await exportPubCrawlGroupsCsvAction(Number(eventId));
+            if (!res.success) {
+                alert(res.error || 'Exporteren mislukt.');
+                return;
+            }
+            triggerCsvDownload(res.csv, res.filename);
         } catch (error) {
             safeConsoleError('[SignupList.tsx][exportCsv]', error);
             alert('Exporteren mislukt. Probeer het opnieuw.');
