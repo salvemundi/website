@@ -11,7 +11,7 @@ import { BRAND_COLORS } from '@/lib/config/theme';
 import './globals.css';
 
 import { getDocumenten } from '@/server/actions/public/website.actions';
-import { getCommittees } from '@/server/actions/public/committees.actions';
+import { getCachedPublicCommittees } from '@/server/queries/commissies/public-committees.cache';
 import { getCachedDisabledRoutes } from '@/lib/config/feature-flags';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
@@ -51,12 +51,6 @@ const getLayoutAuthState = cache(async (): Promise<LayoutAuthState> => {
 const getCachedFooterDocuments = unstable_cache(
     async () => getDocumenten(),
     ['layout:footer:documents'],
-    { revalidate: 300 }
-);
-
-const getCachedFooterCommittees = unstable_cache(
-    async () => getCommittees(),
-    ['layout:footer:committees'],
     { revalidate: 300 }
 );
 
@@ -202,14 +196,14 @@ async function HeaderWrapper() {
 async function FooterWrapper() {
     let documents: Awaited<ReturnType<typeof getDocumenten>> = [];
     let disabledRoutes: string[] = [];
-    let committees: Awaited<ReturnType<typeof getCommittees>> = [];
+    let committees: Awaited<ReturnType<typeof getCachedPublicCommittees>> = [];
     const authState = await getLayoutAuthState();
 
     try {
         const results = await Promise.all([
             getCachedFooterDocuments(),
             getCachedDisabledRoutes(),
-            getCachedFooterCommittees(),
+            getCachedPublicCommittees(),
         ]);
         documents = results[0];
         disabledRoutes = results[1];

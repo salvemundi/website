@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
+import { revalidatePublicCommitteesCache } from '@/server/queries/commissies/public-committees.cache';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const AZURE_MGMT_URL = process.env.AZURE_MANAGEMENT_SERVICE_URL;
@@ -71,6 +72,7 @@ const executeManageAzureMembership = withBeheerAction({
         revalidatePath(`/beheer/leden/${encodeURIComponent(emailSlug)}`);
         revalidateTag(`user_${directusUserId}`, 'max');
         revalidateTag(`user_committees_${directusUserId}`, 'max');
+        revalidatePublicCommitteesCache();
         await invalidateUserSessionsCache(directusUserId);
 
         const memberLabel = `${firstRevalRow?.first_name ?? ''} ${firstRevalRow?.last_name ?? ''}`.trim() || directusUserId;

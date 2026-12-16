@@ -53,6 +53,7 @@ export interface SyncContext {
 
 export const SYNC_REDIS_KEY = 'v7:sync:status';
 export const SYNC_ABORT_KEY = 'v7:sync:abort';
+export const PUBLIC_COMMITTEES_CACHE_TAG = 'public-committees';
 
 if (!process.env.AZURE_ACTIVE_LID_GROUP_ID) {
     throw new Error('Missing AZURE_ACTIVE_LID_GROUP_ID');

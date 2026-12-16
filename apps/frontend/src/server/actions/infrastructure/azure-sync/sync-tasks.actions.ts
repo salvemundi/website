@@ -6,6 +6,7 @@ import { revalidateTag, revalidatePath } from 'next/cache';
 import { azureSyncRunSchema, type AzureSyncRunOptions } from '@salvemundi/validations';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { checkSyncAccess, AZURE_SYNC_URL, INTERNAL_TOKEN } from '@/server/actions/infrastructure/azure-sync/sync-access';
+import { revalidatePublicCommitteesCache } from '@/server/queries/commissies/public-committees.cache';
 import { DEFAULT_SYNC_FIELDS, type SyncActionResult } from '@/shared/types/sync';
 
 interface SyncServiceErrorResponse {
@@ -173,6 +174,7 @@ export async function triggerUserSyncAction(entraId: string, options?: AzureSync
         if (emailSlug) revalidatePath(`/beheer/leden/${encodeURIComponent(emailSlug)}`);
         revalidateTag(`user_${cleanEntraId}`, 'max');
         revalidatePath('/beheer/commissies');
+        revalidatePublicCommitteesCache();
 
         const isSelf = actor.entra_id === cleanEntraId || (targetUser !== undefined && actor.id === targetUser.id);
         if (isSelf) {
