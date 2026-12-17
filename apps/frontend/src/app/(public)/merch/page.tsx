@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Container, Stack, Text, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import WebshopCatalogIsland from '@/components/islands/webshop/WebshopCatalogIsland';
-import { getCatalogProducts } from '@/server/actions/public/webshop.actions';
+import { getCatalogProducts } from '@/server/queries/webshop/public-webshop.queries';
 
 export const dynamic = 'force-dynamic';
 

@@ -2,14 +2,12 @@
 
 import {
     type PubCrawlTicket,
-    pubCrawlEventSchema,
     pubCrawlTicketSchema,
     pubCrawlSignupInputSchema
 } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { z } from 'zod';
 
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { unstable_cache as cacheTag } from 'next/cache';
 
 import { safeConsoleError } from '@/server/utils/logger';
 import { resolveActionOrigin } from '@/server/utils/request-utils';
@@ -48,44 +46,6 @@ async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: 
         clearTimeout(id);
         throw error;
     }
-}
-
-export async function getKroegentochtEvent() {
-    return await cacheTag(
-        async () => {
-            const { toLocalISOString } = await import('@/lib/utils/date-utils');
-            const today = toLocalISOString(new Date()) as string;
-
-            const events = await fetchPubCrawlEventsDb();
-            const nearestEvents = [...events].sort((a, b) => {
-                const dateA = a.date ? new Date(a.date).getTime() : 0;
-                const dateB = b.date ? new Date(b.date).getTime() : 0;
-                return dateA - dateB;
-            });
-
-            const event = nearestEvents.find((e) => (e.date ?? '') >= today);
-
-            if (!event) {
-                return null;
-            }
-
-            if (!event.email) event.email = 'feest@salvemundi.nl';
-            event.price = 1;
-            event.max_tickets_per_person = 10;
-
-            const parsed = pubCrawlEventSchema.safeParse(event);
-            if (!parsed.success) {
-                safeConsoleError('[kroegentocht.actions.ts][getKroegentochtEvent] Validation failed:', parsed.error.format());
-                return null;
-            }
-            return parsed.data;
-        },
-        ['kroegentocht-active-event'],
-        {
-            tags: ['kroegentocht-event', 'kroegentocht-events'],
-            revalidate: 3600
-        }
-    )();
 }
 
 export async function getKroegentochtTickets(): Promise<PubCrawlTicket[]> {

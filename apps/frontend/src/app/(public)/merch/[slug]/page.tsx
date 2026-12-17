@@ -6,7 +6,7 @@ import { Container, Group, SimpleGrid, Stack } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import WebshopGalleryIsland from '@/components/islands/webshop/WebshopGalleryIsland';
 import WebshopProductDetailIsland from '@/components/islands/webshop/WebshopProductDetailIsland';
-import { getProductBySlug } from '@/server/actions/public/webshop.actions';
+import { getProductBySlug } from '@/server/queries/webshop/public-webshop.queries';
 import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 

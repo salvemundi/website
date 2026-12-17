@@ -14,7 +14,7 @@ import { fetchUserCommitteesDb, type Committee } from '@/server/internal/leden/l
 import { getRedis } from '@/server/auth/redis-client';
 import { randomUUID } from 'crypto';
 import { normalizeDate } from '@/lib/utils/date-utils';
-import { getReisSiteSettings, getUpcomingTrips } from './reis-queries.actions';
+import { getReisSiteSettings, getUpcomingTrips } from '@/server/queries/reis/public-reis.queries';
 
 const getMailUrl = () => process.env.MAIL_SERVICE_URL;
 
@@ -212,19 +212,5 @@ export async function createTripSignup(data: ReisSignupForm, tripId: number): Pr
         if (currentToken === lockToken) {
             await redis.del(lockKey);
         }
-    }
-}
-
-export async function revalidateReisAction() {
-    try {
-        const { revalidatePath, revalidateTag } = await import('next/cache');
-        revalidateTag('reis-status', 'max');
-
-        revalidatePath('/reis');
-        revalidatePath('/beheer/reis');
-        return { success: true };
-    } catch (error: unknown) {
-        safeConsoleError(`[trip-mutations.actions.ts][revalidateReisAction] Failed to revalidate reis:`, error);
-        return { success: false };
     }
 }

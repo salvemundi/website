@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { Box } from '@mantine/core';
-import { getTripSignupByToken } from '@/server/actions/events/reis/reis-payment.actions';
+import { getTripSignupByToken } from '@/server/queries/reis/public-reis.queries';
 import ReisPaymentFlowIsland from '@/components/islands/reis/ReisPaymentFlowIsland';
 import { TripAccessDenied, TripWaitlisted } from '@/components/ui/reis/ReisPaymentStates';
 

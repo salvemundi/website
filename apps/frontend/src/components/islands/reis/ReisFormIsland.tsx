@@ -10,7 +10,6 @@ import { ReisRegistrationForm } from './ReisRegistrationForm';
 import { RefreshCcw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ActionIcon, Card, Group, Stack, Title } from '@mantine/core';
-import { revalidateReisAction } from '@/server/actions/events/reis/reis-public.actions';
 import { type EnrichedUser } from '@/types/auth';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -46,7 +45,6 @@ export function ReisFormIsland({
     const handleRefresh = async () => {
         setRefreshing(true);
         try {
-            await revalidateReisAction();
             await authClient.getSession();
             router.refresh();
         } catch (error) {

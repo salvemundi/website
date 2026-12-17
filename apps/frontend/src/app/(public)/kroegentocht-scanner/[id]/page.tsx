@@ -1,5 +1,5 @@
 import { Container, Stack, Text, Title } from '@mantine/core';
-import { getPubCrawlScanner } from '@/server/actions/events/kroegentocht/kroegentocht-scanner.actions';
+import { getPubCrawlScanner } from '@/server/queries/kroegentocht/public-kroegentocht.queries';
 import KroegentochtScannerIsland from '@/components/islands/kroegentocht/KroegentochtScannerIsland';
 
 export const dynamic = 'force-dynamic';

@@ -6,12 +6,12 @@ import { getImageUrl } from '@/lib/utils/image-utils';
 import { stripHtmlToText } from '@/lib/utils/html-utils';
 import { DiscordIcon } from '@/shared/icons/social';
 import { ROUTES } from '@/lib/config/routes';
-import type { Club } from '@salvemundi/validations/schema/clubs.zod';
+import type { PublicClub } from '@/server/queries/clubs/public-clubs.utils';
 
 import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
 
 interface ClubCardProps {
-    club: Club;
+    club: PublicClub;
     index?: number;
     isActiveMember?: boolean;
 }
@@ -79,43 +79,46 @@ export const ClubCard = ({ club, index = 0, isActiveMember = false }: ClubCardPr
                     )}
                 </Stack>
 
-                {(club.whatsapp_link || club.discord_link) && (
+                {(club.has_whatsapp || club.has_discord) && (
                     <Stack gap="xs" mt="auto">
-                        {club.whatsapp_link && (
-                            isActiveMember ? (
-                                <Button
-                                    component="a"
-                                    href={club.whatsapp_link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    fullWidth
-                                    leftSection={<MessageCircle size={16} />}
-                                >
-                                    WhatsApp groep
-                                </Button>
-                            ) : (
-                                <Button
-                                    component={Link}
-                                    href={ROUTES.MEMBERSHIP}
-                                    fullWidth
-                                    leftSection={<Lock size={16} />}
-                                    title="Alleen zichtbaar voor leden met een actief lidmaatschap"
-                                >
-                                    Alleen voor leden
-                                </Button>
-                            )
-                        )}
+                        {isActiveMember ? (
+                            <>
+                                {club.whatsapp_link && (
+                                    <Button
+                                        component="a"
+                                        href={club.whatsapp_link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        fullWidth
+                                        leftSection={<MessageCircle size={16} />}
+                                    >
+                                        WhatsApp groep
+                                    </Button>
+                                )}
 
-                        {club.discord_link && (
+                                {club.discord_link && (
+                                    <Button
+                                        component="a"
+                                        href={club.discord_link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        fullWidth
+                                        leftSection={<DiscordIcon width={16} height={16} />}
+                                    >
+                                        Discord
+                                    </Button>
+                                )}
+                            </>
+                        ) : (
                             <Button
-                                component="a"
-                                href={club.discord_link}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                component={Link}
+                                href={ROUTES.MEMBERSHIP}
+                                variant="outline"
                                 fullWidth
-                                leftSection={<DiscordIcon width={16} height={16} />}
+                                leftSection={<Lock size={16} />}
+                                title="Alleen zichtbaar voor leden met een actief lidmaatschap"
                             >
-                                Discord
+                                Alleen voor leden
                             </Button>
                         )}
                     </Stack>

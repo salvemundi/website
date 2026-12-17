@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { Card, Center, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { getPreorderStatus, syncPreorderPaymentStatus } from '@/server/actions/public/webshop.actions';
+import { getPreorderStatus, syncPreorderPaymentStatus } from '@/server/queries/webshop/public-webshop.queries';
 
 export const metadata: Metadata = {
     title: 'Bestelstatus | Webshop | Salve Mundi'

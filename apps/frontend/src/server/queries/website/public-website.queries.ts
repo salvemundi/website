@@ -1,5 +1,4 @@
-'use server';
-
+import 'server-only';
 
 import { documentenSchema, type Document } from '@salvemundi/validations/schema/website.zod';
 import { db } from '@salvemundi/db';
@@ -30,13 +29,13 @@ export async function getDocumenten(): Promise<Document[]> {
         const parsed = documentenSchema.safeParse(mappedData);
 
         if (!parsed.success) {
-            safeConsoleError(`[website.actions.ts][getDocumenten] Zod validation failed:`, parsed.error);
+            safeConsoleError('[public-website.queries.ts][getDocumenten] Zod validation failed:', parsed.error);
             return [];
         }
 
         return parsed.data;
     } catch (error) {
-        safeConsoleError(`[website.actions.ts][getDocumenten] Error while fetching documents:`, error);
+        safeConsoleError('[public-website.queries.ts][getDocumenten] Error while fetching documents:', error);
         return [];
     }
 }

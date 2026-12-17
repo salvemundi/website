@@ -47,7 +47,7 @@ export async function getCoboEventByIdDb(id: number): Promise<CoboEvent | null> 
     }
 }
 
-import { getCommitteeBySlug } from '@/server/actions/public/committees.actions';
+import { getCommitteeBySlug } from '@/server/queries/commissies/public-committees.queries';
 
 export async function getActiveBoardMembersDb(coboId: number): Promise<CoboBoardPreference[]> {
     try {

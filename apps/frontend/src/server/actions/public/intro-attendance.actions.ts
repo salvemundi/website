@@ -21,7 +21,6 @@ import {
     getUserLedGroupIdsInternal,
     getGroupAttendanceForDateInternal,
     getAttendanceSummaryForDateInternal,
-    getIntroAttendanceVisibleInternal,
     getMemberNotesInternal,
     getMemberAttendanceLogInternal
 } from '@/server/queries/intro/beheer-intro.queries';
@@ -47,10 +46,6 @@ async function assertGroupAccess(groupId: number): Promise<void> {
     if (!isCrew && !ledGroupIds.includes(groupId)) {
         throw new Error('Je hebt geen toegang tot dit groepje');
     }
-}
-
-export async function getIntroAttendanceVisible(): Promise<boolean> {
-    return getIntroAttendanceVisibleInternal();
 }
 
 export async function getAttendanceGroupsForUser(): Promise<IntroGroupWithDetails[]> {

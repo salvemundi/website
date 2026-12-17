@@ -1,7 +1,7 @@
 // OG-image route voor de commissie detailpagina (Refactored)
 import { ImageResponse } from 'next/og';
 import { BRAND_COLORS } from '@/lib/config/theme';
-import { getCommitteeBySlug } from '@/server/actions/public/committees.actions';
+import { getCommitteeBySlug } from '@/server/queries/commissies/public-committees.queries';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
