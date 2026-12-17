@@ -1,6 +1,6 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { useState, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Info } from 'lucide-react';
@@ -9,11 +9,9 @@ import {
     Center,
     Container,
     Group,
-    Paper,
     SimpleGrid,
     Stack,
     Text,
-    Title,
 } from '@mantine/core';
 import {
     deleteTrip,
@@ -119,17 +117,12 @@ export default function ReisSettingsIsland({
     };
 
     return (
-        <>
-            <Paper shadow="xs" py="md">
-                <Container size="xl" py={0}>
-                    <Group justify="space-between" wrap="wrap" gap="md">
-                        <Group gap="md">
-                            <BackButton href="/beheer/reis" />
-                            <Title order={1} size="h3" c="brand">
-                                Reis Instellingen
-                            </Title>
-                        </Group>
-
+        <Container size="xl" py="xl">
+            <Stack gap="xl">
+                <PageHeader
+                    title="Reis Instellingen"
+                    backHref="/beheer/reis"
+                    actions={
                         <Group gap="md" wrap="wrap">
                             <BeheerVisibilityToggle
                                 isVisible={settings.show}
@@ -145,11 +138,8 @@ export default function ReisSettingsIsland({
                                 Nieuwe Reis
                             </Button>
                         </Group>
-                    </Group>
-                </Container>
-            </Paper>
-
-            <Container size="xl" py="xl">
+                    }
+                />
                 {(isAdding || editingTrip) && (
                     <ReisForm
                         editingTrip={editingTrip}
@@ -186,7 +176,7 @@ export default function ReisSettingsIsland({
                         )}
                     </SimpleGrid>
                 )}
-            </Container>
-        </>
+            </Stack>
+        </Container>
     );
 }

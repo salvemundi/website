@@ -34,7 +34,7 @@ const pijlers: Pijler[] = [
 
 export function WhySalveMundiSection() {
     return (
-        <Container component="section">
+        <Container component="section" py={0}>
             <Stack gap="xl">
                 <Title order={2} ta="center" fz={{ base: '2rem', md: '3rem' }}>
                     Waarom Salve Mundi?

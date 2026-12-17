@@ -22,7 +22,7 @@ export default async function PizzaPage() {
     const overview = await getPizzaOverview();
 
     return (
-        <PublicPageShell title="Pizza-rondes">
+        <PublicPageShell>
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <PageHeader title="Pizza-rondes" backHref="/profiel" />

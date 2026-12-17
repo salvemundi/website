@@ -15,7 +15,7 @@ export function ActiviteitenSection({ activities = [], count = 4 }: Activiteiten
     const hasActivities = displayActivities.length > 0;
 
     return (
-        <Container component="section" id="kalender">
+        <Container component="section" id="kalender" py={0}>
             <Stack gap="xl">
                 <Stack gap="xs" align="center">
                     <Title order={2} ta="center" fz={{ base: '2rem', md: '3rem' }}>

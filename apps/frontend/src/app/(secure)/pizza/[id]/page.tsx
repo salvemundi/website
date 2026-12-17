@@ -28,7 +28,7 @@ export default async function PizzaRoundPage({ params }: { params: Promise<{ id:
     const favorites = detail.round.isOpen ? await getPizzaFavorites() : undefined;
 
     return (
-        <PublicPageShell title={detail.round.title}>
+        <PublicPageShell>
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <PageHeader title={detail.round.title} backHref="/pizza" />

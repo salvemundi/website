@@ -1,6 +1,6 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { Fragment, useState, useTransition } from 'react';
 import { ClipboardList, Copy, ChevronDown, ChevronUp } from 'lucide-react';
 import {
@@ -16,7 +16,6 @@ import {
     Stack,
     Table,
     Text,
-    Title,
 } from '@mantine/core';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import {
@@ -70,19 +69,9 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
     };
 
     return (
-        <>
-            <Paper shadow="xs" py="md">
-                <Container size="xl" py={0}>
-                    <Group gap="md">
-                        <BackButton href="/beheer/webshop" />
-                        <Title order={1} size="h3" c="brand">
-                            Webshop Bestellingen
-                        </Title>
-                    </Group>
-                </Container>
-            </Paper>
-
-            <Container size="xl" py="lg">
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <PageHeader title="Webshop Bestellingen" backHref="/beheer/webshop" />
                 <Card p={0} shadow="md" style={{ overflow: 'hidden' }}>
                     {preorders.length === 0 ? (
                         <Center py={80}>
@@ -233,7 +222,7 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                         </Table.ScrollContainer>
                     )}
                 </Card>
-            </Container>
-        </>
+            </Stack>
+        </Container>
     );
 }

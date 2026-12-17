@@ -28,7 +28,7 @@ export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
         : 'Sluit je aan bij onze community van studenten en maak het meeste van je studententijd. Voor slechts €20 per jaar krijg je toegang tot alle activiteiten met korting!';
 
     return (
-        <Container component="section" size="md">
+        <Container component="section" size="md" py={0}>
             <Card p={{ base: 'md', sm: 'xl' }}>
                 <Stack align="center" gap="lg">
                     <Title order={2} ta="center" fz={{ base: '1.75rem', md: '2.5rem' }}>
@@ -41,7 +41,7 @@ export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
                         <Button component={Link} href="/lidmaatschap" size="lg">
                             {buttonText}
                         </Button>
-                        <Button component={Link} href="/contact" size="lg">
+                        <Button component={Link} href="/contact" size="lg" variant="outline">
                             Neem contact op
                         </Button>
                     </Group>

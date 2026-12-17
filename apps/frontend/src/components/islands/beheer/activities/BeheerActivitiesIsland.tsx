@@ -4,7 +4,7 @@ import { useState, useMemo, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
     Button,
     Container,
@@ -13,7 +13,6 @@ import {
     Paper,
     Stack,
     Text,
-    Title,
 } from '@mantine/core';
 
 import ActivityCard from './ActivityCard';
@@ -93,43 +92,40 @@ export default function BeheerActivitiesIsland({
     return (
         <Container size="xl" py="xl">
             <Stack gap="xl">
-                <Group justify="space-between" align="center" wrap="wrap" gap="md">
-                    <Group gap="md" align="center">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Activiteiten Beheer
-                        </Title>
-                    </Group>
+                <PageHeader
+                    title="Activiteiten Beheer"
+                    backHref="/beheer"
+                    actions={
+                        <Group gap="md" wrap="wrap">
+                            <Paper withBorder px="md" py="xs">
+                                <Group gap="md" wrap="nowrap">
+                                    <Stack gap={2} align="center" px={4}>
+                                        <Text size="xs" c="dimmed" fw={600} lh={1}>Aankomend</Text>
+                                        <Text size="sm" fw={700} lh={1}>{stats.upcoming}</Text>
+                                    </Stack>
+                                    <Divider orientation="vertical" />
+                                    <Stack gap={2} align="center" px={4}>
+                                        <Text size="xs" c="dimmed" fw={600} lh={1}>Totale activiteiten</Text>
+                                        <Text size="sm" fw={700} lh={1}>{stats.total}</Text>
+                                    </Stack>
+                                    <Divider orientation="vertical" />
+                                    <Stack gap={2} align="center" px={4}>
+                                        <Text size="xs" c="dimmed" fw={600} lh={1}>Aanmeldingen</Text>
+                                        <Text size="sm" fw={700} lh={1}>{stats.signups}</Text>
+                                    </Stack>
+                                </Group>
+                            </Paper>
 
-                    <Group gap="md" wrap="wrap">
-                        <Paper withBorder px="md" py="xs">
-                            <Group gap="md" wrap="nowrap">
-                                <Stack gap={2} align="center" px={4}>
-                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Aankomend</Text>
-                                    <Text size="sm" fw={700} lh={1}>{stats.upcoming}</Text>
-                                </Stack>
-                                <Divider orientation="vertical" />
-                                <Stack gap={2} align="center" px={4}>
-                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Totale activiteiten</Text>
-                                    <Text size="sm" fw={700} lh={1}>{stats.total}</Text>
-                                </Stack>
-                                <Divider orientation="vertical" />
-                                <Stack gap={2} align="center" px={4}>
-                                    <Text size="xs" c="dimmed" fw={600} lh={1}>Aanmeldingen</Text>
-                                    <Text size="sm" fw={700} lh={1}>{stats.signups}</Text>
-                                </Stack>
-                            </Group>
-                        </Paper>
-
-                        <Button
-                            component={Link}
-                            href="/beheer/activiteiten/nieuw"
-                            leftSection={<Plus size={16} />}
-                        >
-                            Nieuwe Activiteit
-                        </Button>
-                    </Group>
-                </Group>
+                            <Button
+                                component={Link}
+                                href="/beheer/activiteiten/nieuw"
+                                leftSection={<Plus size={16} />}
+                            >
+                                Nieuwe Activiteit
+                            </Button>
+                        </Group>
+                    }
+                />
 
                 <ActivityFilters
                     searchQuery={searchQuery}

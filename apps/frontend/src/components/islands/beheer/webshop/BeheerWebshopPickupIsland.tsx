@@ -1,6 +1,6 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { useMemo, useState, useTransition } from 'react';
 import { ClipboardCheck, CheckCircle2, Package, Search } from 'lucide-react';
 import {
@@ -192,23 +192,14 @@ export default function BeheerWebshopPickupIsland({ initialPreorders }: Props) {
 
     return (
         <>
-            <Paper shadow="xs" py="md">
-                <Container size="xl" py={0}>
-                    <Group gap="md">
-                        <BackButton href="/beheer/webshop" />
-                        <Title order={1} size="h3" c="brand">
-                            Afhaallijst
-                        </Title>
-                    </Group>
-                </Container>
-            </Paper>
-
             {/* Extra bottom padding on mobile so the fixed search bar never covers the last order. */}
             <Container size="xl" pt="lg" pb={{ base: 96, sm: 'lg' }}>
                 <Stack gap="lg">
-                    <Text size="sm" c="dimmed">
-                        {openCount} van de {preorders.length} bestellingen nog niet opgehaald.
-                    </Text>
+                    <PageHeader
+                        title="Afhaallijst"
+                        subtitle={`${openCount} van de ${preorders.length} bestellingen nog niet opgehaald.`}
+                        backHref="/beheer/webshop"
+                    />
 
                     {groups.length > 0 && (
                         <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md">

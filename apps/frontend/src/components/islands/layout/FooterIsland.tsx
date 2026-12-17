@@ -148,6 +148,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                     component={Link}
                                     href={ROUTES.COMMITTEES}
                                     size="xs"
+                                    variant="light"
                                 >
                                     Alle commissies bekijken
                                 </Button>
@@ -182,6 +183,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                         component={Link}
                                         href={ROUTES.SAFE_HAVENS}
                                         size="xs"
+                                        variant="light"
                                     >
                                         Safe Havens
                                     </Button>

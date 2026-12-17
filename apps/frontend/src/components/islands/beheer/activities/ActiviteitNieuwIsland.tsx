@@ -3,16 +3,14 @@
 import { useOptimistic, useActionState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, X } from 'lucide-react';
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
     Box,
     Button,
     Container,
     Grid,
-    Group,
     SimpleGrid,
     Stack,
-    Title,
 } from '@mantine/core';
 import { createActivityAction } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
@@ -124,6 +122,7 @@ export default function ActiviteitNieuwIsland({
             </Button>
             <Button
                 type="button"
+                variant="outline"
                 size="md"
                 fullWidth
                 onClick={() => router.back()}
@@ -137,12 +136,7 @@ export default function ActiviteitNieuwIsland({
     return (
         <Container size="xl" py="xl" pb={80}>
             <Stack gap="xl">
-                <Group gap="md" align="center">
-                    <BackButton href="/beheer/activiteiten" />
-                    <Title order={1} size="h2" c="brand">
-                        Nieuwe activiteit
-                    </Title>
-                </Group>
+                <PageHeader title="Nieuwe activiteit" backHref="/beheer/activiteiten" />
 
                 <Box component="form" action={formAction}>
                     <Stack gap="lg">

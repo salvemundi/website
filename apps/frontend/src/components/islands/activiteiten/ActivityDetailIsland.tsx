@@ -8,6 +8,7 @@ import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { type Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { buildCommitteeEmail, formatActivityDateTime } from '@/shared/lib/activity-utils';
 import MediaAsset from '@/components/ui/media/MediaAsset';
+import BackButton from '@/components/ui/BackButton';
 
 interface ActivityDetailIslandProps {
     activity?: Activiteit;
@@ -32,52 +33,60 @@ export default function ActivityDetailIsland({ activity, isLoggedIn = false, chi
     );
 
     return (
-        <Box w="100%" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-            {activity?.afbeelding_id ? (
-                <Box pos="relative" h="45vh" mih={400} w="100%" style={{ overflow: 'hidden' }}>
-                    <MediaAsset
-                        asset={activity.afbeelding_id}
-                        alt={activity.name}
-                        fill
-                        priority
-                        className="object-cover"
-                    />
+        <Container size="xl" py="xl">
+            <Stack gap="xl">
+                <Group>
+                    <BackButton href="/activiteiten" title="Terug naar activiteiten" />
+                </Group>
+
+                {activity?.afbeelding_id ? (
                     <Box
-                        pos="absolute"
-                        inset={0}
-                        style={{
-                            background: 'linear-gradient(to top, var(--mantine-color-body), color-mix(in srgb, var(--mantine-color-body) 40%, transparent), transparent)',
-                        }}
-                    />
-                    <Container size="xl" pos="absolute" bottom={0} left={0} right={0} pb="xl">
-                        <Stack gap="sm" maw={768}>
-                            <Box>
-                                <Badge size="lg">
-                                    {activity.committee_name || 'Algemene Activiteit'}
-                                </Badge>
-                            </Box>
-                            <Title order={1} fz={{ base: '2.25rem', md: '4.5rem' }} lh={1.08}>
-                                {activity.name}
-                            </Title>
-                        </Stack>
-                    </Container>
-                </Box>
-            ) : (
-                <Container size="xl" w="100%" pt="xl" pb="md">
+                        pos="relative"
+                        h="45vh"
+                        mih={360}
+                        w="100%"
+                        style={{ overflow: 'hidden', borderRadius: 'var(--mantine-radius-lg)' }}
+                    >
+                        <MediaAsset
+                            asset={activity.afbeelding_id}
+                            alt={activity.name}
+                            fill
+                            priority
+                            className="object-cover"
+                        />
+                        <Box
+                            pos="absolute"
+                            inset={0}
+                            style={{
+                                background: 'linear-gradient(to top, var(--mantine-color-body), color-mix(in srgb, var(--mantine-color-body) 40%, transparent), transparent)',
+                            }}
+                        />
+                        <Box pos="absolute" bottom={0} left={0} right={0} p={{ base: 'md', md: 'xl' }}>
+                            <Stack gap="sm" maw={768}>
+                                <Box>
+                                    <Badge size="lg">
+                                        {activity.committee_name || 'Algemene Activiteit'}
+                                    </Badge>
+                                </Box>
+                                <Title order={1} fz={{ base: '2.25rem', md: '4rem' }} lh={1.08}>
+                                    {activity.name}
+                                </Title>
+                            </Stack>
+                        </Box>
+                    </Box>
+                ) : (
                     <Stack gap="sm">
                         <Box>
                             <Badge size="lg">
                                 {activity?.committee_name || 'Algemene Activiteit'}
                             </Badge>
                         </Box>
-                        <Title order={1} fz={{ base: '2.25rem', md: '4.5rem' }} lh={1.08}>
+                        <Title order={1} fz={{ base: '2.25rem', md: '4rem' }} lh={1.08}>
                             {activity?.name}
                         </Title>
                     </Stack>
-                </Container>
-            )}
+                )}
 
-            <Container size="xl" w="100%" py="xl">
                 <Grid gap="xl" align="stretch">
                     <GridCol span={{ base: 12, lg: 6 }}>
                         <Stack gap="lg">
@@ -165,7 +174,7 @@ export default function ActivityDetailIsland({ activity, isLoggedIn = false, chi
                         </Card>
                     </GridCol>
                 </Grid>
-            </Container>
-        </Box>
+            </Stack>
+        </Container>
     );
 }

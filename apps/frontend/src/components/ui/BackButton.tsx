@@ -11,6 +11,7 @@ export interface BackButtonProps {
     label?: ReactNode;
     title?: string;
     size?: ButtonProps['size'];
+    variant?: ButtonProps['variant'];
     fullWidth?: boolean;
     mt?: ButtonProps['mt'];
     w?: ButtonProps['w'];
@@ -22,6 +23,7 @@ export default function BackButton({
     label = 'Terug',
     title,
     size = 'sm',
+    variant = 'subtle',
     fullWidth,
     mt,
     w,
@@ -35,6 +37,7 @@ export default function BackButton({
                 href={href}
                 title={title}
                 size={size}
+                variant={variant}
                 fullWidth={fullWidth}
                 mt={mt}
                 w={w}
@@ -50,6 +53,7 @@ export default function BackButton({
             type="button"
             title={title}
             size={size}
+            variant={variant}
             fullWidth={fullWidth}
             mt={mt}
             w={w}

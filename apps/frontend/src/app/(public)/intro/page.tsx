@@ -56,7 +56,7 @@ const IntroInfoStudent = () => (
                 <Group gap="sm" align="flex-start" wrap="nowrap">
                     <Text fw={900} c="brand">03</Text>
                     <Text c="dimmed">
-                        <Text span fw={700}>Gezelligheid boven alles:</Text> Geen ontgroening, maar een warm welkom bij dè studievereniging van Fontys ICT.
+                        <Text span fw={700}>Gezelligheid boven alles:</Text> Geen ontgroening, maar een warm welkom bij dé studievereniging van Fontys ICT.
                     </Text>
                 </Group>
             </Stack>
@@ -140,9 +140,9 @@ export default async function IntroPage() {
                         <Card>
                             <Group justify="space-between" wrap="nowrap" gap="md">
                                 <Group gap="md" wrap="nowrap">
-                                    <ThemeIcon size="lg">
+                                    <Text span c="brand" lh={1} aria-hidden="true">
                                         <CalendarClock size={22} />
-                                    </ThemeIcon>
+                                    </Text>
                                     <Stack gap={2}>
                                         <Text fw={900} size="lg">
                                             Bekijk de planning van de introweek
@@ -152,9 +152,9 @@ export default async function IntroPage() {
                                         </Text>
                                     </Stack>
                                 </Group>
-                                <ThemeIcon size="lg">
+                                <Text span c="dimmed" lh={1} aria-hidden="true">
                                     <ArrowRight size={18} />
-                                </ThemeIcon>
+                                </Text>
                             </Group>
                         </Card>
                     </Anchor>

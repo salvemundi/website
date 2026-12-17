@@ -1,6 +1,6 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { useState, useTransition, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Layers, Plus } from 'lucide-react';
@@ -13,7 +13,6 @@ import {
     SimpleGrid,
     Stack,
     Text,
-    Title,
 } from '@mantine/core';
 import {
     deleteTripActivity,
@@ -114,28 +113,16 @@ export default function ReisActivitiesIsland({
     };
 
     return (
-        <>
-            {!editingActivity && (
-                <Paper shadow="xs" py="md">
-                    <Container size="xl" py={0}>
-                        <Group gap="md">
-                            <BackButton href="/beheer/reis" />
-                            <Stack gap={0}>
-                                <Title order={1} size="h3" c="brand">
-                                    Reis Activiteiten — {tripName}
-                                </Title>
-                                <Text size="xs" c="dimmed">
-                                    Beheer activiteiten en inschrijvingen per activiteit
-                                </Text>
-                            </Stack>
-                        </Group>
-                    </Container>
-                </Paper>
-            )}
-
-            <Container size="xl" py="lg">
-                <Stack gap="xl">
-                    {!editingActivity && (
+        <Container size="xl" py="lg">
+            <Stack gap="xl">
+                {!editingActivity && (
+                    <PageHeader
+                        title={`Reis Activiteiten — ${tripName}`}
+                        subtitle="Beheer activiteiten en inschrijvingen per activiteit"
+                        backHref="/beheer/reis"
+                    />
+                )}
+                {!editingActivity && (
                         <Group justify="space-between" wrap="wrap" gap="md">
                             <Select
                                 size="sm"
@@ -216,8 +203,7 @@ export default function ReisActivitiesIsland({
                             onClose={() => setViewingSignupsId(null)}
                         />
                     )}
-                </Stack>
-            </Container>
-        </>
+            </Stack>
+        </Container>
     );
 }

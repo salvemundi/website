@@ -34,10 +34,7 @@ export default async function CoboWachtlijstPage() {
 
     if (!isEnabled) {
         return (
-            <PublicPageShell
-                title="Wachtlijst CoBo"
-                description="Wachtlijst van besturen/gasten."
-            >
+            <PublicPageShell>
                 <Container size="sm" py="xl">
                     <Card padding="xl">
                         <Stack align="center" ta="center" gap="md">
@@ -59,10 +56,7 @@ export default async function CoboWachtlijstPage() {
 
     if (!activeCobo) {
         return (
-            <PublicPageShell
-                title="Wachtlijst CoBo"
-                description="Wachtlijst van besturen/gasten."
-            >
+            <PublicPageShell>
                 <Container size="sm" py="xl">
                     <Card padding="xl">
                         <Stack align="center" ta="center" gap="md">
@@ -85,10 +79,7 @@ export default async function CoboWachtlijstPage() {
     const guestBoards = await getCoboGuestBoardsDb(activeCobo.id);
 
     return (
-        <PublicPageShell
-            title={`Live Wachtlijst: ${activeCobo.title || 'CoBo'}`}
-            description="Realtime live volgorde van feliciterende besturen en verenigingen."
-        >
+        <PublicPageShell>
             <Container size="md" py="xl">
                 <Stack gap="lg">
                     <Group>

@@ -8,6 +8,7 @@ import { SponsorsSection } from '@/components/ui/layout/SponsorsSection';
 import { PwaInstallIsland } from '@/components/islands/layout/PwaInstallIsland';
 
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { PublicSection } from '@/shared/ui/PublicSection';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -63,15 +64,25 @@ async function HomeContent() {
 
     return (
         <>
-            <HeroIsland
-                banners={banners}
-                activiteiten={activities}
-                initialIsAuthenticated={Boolean(session?.user)}
-            />
-            <ActiviteitenSection activities={activities} />
-            <WhySalveMundiSection />
-            <JoinSectionIsland serverUser={session?.user ?? null} />
-            <SponsorsSection sponsors={sponsors} />
+            <PublicSection pt={{ base: 'sm', md: 'lg' }}>
+                <HeroIsland
+                    banners={banners}
+                    activiteiten={activities}
+                    initialIsAuthenticated={Boolean(session?.user)}
+                />
+            </PublicSection>
+            <PublicSection>
+                <ActiviteitenSection activities={activities} />
+            </PublicSection>
+            <PublicSection>
+                <WhySalveMundiSection />
+            </PublicSection>
+            <PublicSection>
+                <JoinSectionIsland serverUser={session?.user ?? null} />
+            </PublicSection>
+            <PublicSection>
+                <SponsorsSection sponsors={sponsors} />
+            </PublicSection>
             <PwaInstallIsland />
         </>
     );

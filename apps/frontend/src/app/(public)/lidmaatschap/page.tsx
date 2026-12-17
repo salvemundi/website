@@ -35,9 +35,7 @@ export default async function MembershipPage() {
     const baseAmount = isCommitteeMember ? 10.00 : 20.00;
 
     return (
-        <PublicPageShell
-            title={isGuest ? 'Word Lid!' : 'Mijn Lidmaatschap'}
-        >
+        <PublicPageShell>
             {isGuest ? (
                 <Container size="xl" py="xl">
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
