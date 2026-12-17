@@ -8,7 +8,6 @@ export { BRAND_COLORS } from './brand';
 export { salveMundiCssResolver } from './resolver';
 
 const FONT_FAMILY = 'var(--font-poppins)';
-const FONT_FAMILY_MONOSPACE = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 
 export const salveMundiTheme = createTheme({
     white: BRAND_COLORS.lightSurface,
@@ -16,7 +15,7 @@ export const salveMundiTheme = createTheme({
     colors: themeColors,
     primaryColor: 'brand',
     fontFamily: FONT_FAMILY,
-    fontFamilyMonospace: FONT_FAMILY_MONOSPACE,
+    fontFamilyMonospace: FONT_FAMILY,
     headings: {
         fontFamily: FONT_FAMILY,
         fontWeight: '900',
