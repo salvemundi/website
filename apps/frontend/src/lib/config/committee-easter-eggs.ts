@@ -1,5 +1,5 @@
 /**
- * Easter egg: right-clicking a committee's picture on its public page swaps it
+ * Easter egg: clicking (left or right) a committee's picture on its public page swaps it
  * for the image below. Keyed by `committees.commissie_token`.
  *
  * Value: a Directus file ID (upload the image under Files in Directus and copy

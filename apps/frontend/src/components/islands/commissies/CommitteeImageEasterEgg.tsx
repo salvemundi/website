@@ -10,13 +10,15 @@ interface CommitteeImageEasterEggProps {
     style?: CSSProperties;
 }
 
-/** Committee picture that swaps to a second image on right-click. */
+/** Committee picture that swaps to a second image on left- or right-click. */
 export default function CommitteeImageEasterEgg({ src, alternateSrc, alt, style }: CommitteeImageEasterEggProps) {
     const [showAlternate, setShowAlternate] = useState(false);
 
+    const toggle = () => setShowAlternate((current) => !current);
+
     const handleContextMenu = (event: MouseEvent<HTMLImageElement>) => {
         event.preventDefault();
-        setShowAlternate((current) => !current);
+        toggle();
     };
 
     return (
@@ -27,6 +29,7 @@ export default function CommitteeImageEasterEgg({ src, alternateSrc, alt, style 
             className="object-contain"
             style={style}
             priority
+            onClick={toggle}
             onContextMenu={handleContextMenu}
         />
     );
