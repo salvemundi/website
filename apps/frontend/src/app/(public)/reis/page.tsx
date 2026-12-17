@@ -1,9 +1,9 @@
 import { connection } from 'next/server';
 import { Lock, ShieldCheck, Mail, Info, ExternalLink } from 'lucide-react';
 import { Anchor, Box, Card, Container, Flex, Group, SimpleGrid, Stack, Text, ThemeIcon, Title, VisuallyHidden } from '@mantine/core';
-import { getReisSiteSettings, getUpcomingTrips, getUserTripSignup, getTripParticipantsCount, getCurrentUserProfileAction, getLatestPastTrip } from '@/server/actions/events/reis/reis-public.actions';
-import { getParticipantTripGroupsAction } from '@/server/actions/events/reis/reis-groups.actions';
-import { getDocumenten } from '@/server/actions/public/website.actions';
+import { getReisSiteSettings, getUpcomingTrips, getUserTripSignup, getTripParticipantsCount, getCurrentUserProfileAction, getLatestPastTrip } from '@/server/queries/reis/public-reis.queries';
+import { getParticipantTripGroupsAction } from '@/server/queries/reis/public-reis.queries';
+import { getDocumenten } from '@/server/queries/website/public-website.queries';
 import { ReisFormIsland } from '@/components/islands/reis/ReisFormIsland';
 import { ReisInfoIsland } from '@/components/islands/reis/ReisInfoIsland';
 import { getEnrichedSession } from '@/server/auth/auth-utils';

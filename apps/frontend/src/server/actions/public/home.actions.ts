@@ -16,7 +16,7 @@ import {
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
 import { getActivitiesInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
-import { getUpcomingTrips } from "@/server/actions/events/reis/reis-public.actions";
+import { getUpcomingTrips } from "@/server/queries/reis/public-reis.queries";
 import { getDisabledRoutes } from '@/lib/config/feature-flags';
 import { safeConsoleError } from '@/server/utils/logger';
 

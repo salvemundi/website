@@ -10,7 +10,7 @@ import { MantineAppProvider } from '@/components/providers/MantineAppProvider';
 import { BRAND_COLORS } from '@/lib/config/theme';
 import './globals.css';
 
-import { getDocumenten } from '@/server/actions/public/website.actions';
+import { getDocumenten } from '@/server/queries/website/public-website.queries';
 import { getCachedPublicCommittees } from '@/server/queries/commissies/public-committees.cache';
 import { getCachedDisabledRoutes } from '@/lib/config/feature-flags';
 import { getEnrichedSession } from '@/server/auth/auth-utils';

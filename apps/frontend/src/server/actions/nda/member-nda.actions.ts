@@ -12,7 +12,7 @@ import { sendNdaMail } from '@/server/actions/beheer/nda/nda-mail.utils';
 import { getNdaSettingsInternal } from '@/server/queries/nda/beheer-nda.queries';
 import { ndaSignatureLayoutSchema } from '@salvemundi/validations';
 
-export async function isNdaSystemActive(): Promise<boolean> {
+async function isNdaSystemActive(): Promise<boolean> {
     const settings = await getNdaSettingsInternal();
     return settings.isActive;
 }

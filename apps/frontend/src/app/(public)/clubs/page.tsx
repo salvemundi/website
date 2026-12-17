@@ -3,9 +3,7 @@ import { connection } from 'next/server';
 import { Container, Divider, Stack, Text, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import ClubsList from '@/components/ui/clubs/ClubsList';
-import { getClubs } from '@/server/actions/public/clubs.actions';
-import { isActiveMember as checkActiveMember } from '@salvemundi/validations';
-import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { getPublicClubs } from '@/server/queries/clubs/public-clubs.queries';
 
 export const metadata: Metadata = {
     title: 'Clubs | SV Salve Mundi',
@@ -14,13 +12,7 @@ export const metadata: Metadata = {
 
 export default async function ClubsPage() {
     await connection();
-    const [clubs, session] = await Promise.all([
-        getClubs(),
-        getEnrichedSession()
-    ]);
-
-    const currentUser = session?.user ?? null;
-    const isActiveMember = checkActiveMember(currentUser);
+    const { clubs, isActiveMember } = await getPublicClubs();
 
     return (
         <PublicPageShell>

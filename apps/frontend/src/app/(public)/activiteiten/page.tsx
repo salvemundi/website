@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { Box, Center, Container, Stack, VisuallyHidden } from '@mantine/core';
 import ActivitiesBannerIsland from '@/components/islands/activiteiten/ActivitiesBannerIsland';
 import ActivitiesProviderIsland from '@/components/islands/activiteiten/ActivitiesProviderIsland';
-import { getActivities } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
+import { getActivities } from '@/server/queries/activiteiten/public-activiteiten.queries';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { generateCalendarToken } from '@/server/auth/calendar-token';
 import { getActivityStartTimestamp } from '@/shared/lib/utils/date';

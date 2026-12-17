@@ -1,7 +1,7 @@
 import Link from '@/components/ui/Link';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { Button, Card, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { verifySubmission } from '@/server/actions/vacancies/vacancies-submission.actions';
+import { verifySubmission } from '@/server/queries/vacancies/public-vacancies.queries';
 
 export const dynamic = 'force-dynamic';
 

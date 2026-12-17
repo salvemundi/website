@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Container, Group, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { getCoboBeheerSettings } from '@/server/actions/beheer/cobo/beheer-cobo.actions';
+import { getCoboBeheerSettings } from '@/server/queries/beheer/feature-flags.queries';
 import {
     getCoboEventsDb,
     getLatestActiveCoboDb,

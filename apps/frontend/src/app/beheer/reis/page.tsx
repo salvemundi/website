@@ -7,13 +7,13 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
 import BeheerReisTableIsland from '@/components/islands/beheer/reis/BeheerReisTableIsland';
 import ReisVisibilityToggle from '@/components/islands/beheer/reis/ReisVisibilityToggle';
-import { getReisSiteSettings } from '@/server/actions/events/reis/reis-public.actions';
+import { getReisSiteSettings } from '@/server/queries/reis/public-reis.queries';
 import { getBeheerTrips, getBeheerTripById } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import { getTripSignups, getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
 import { getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
-import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
+import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import { safeConsoleError } from '@/server/utils/logger';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 

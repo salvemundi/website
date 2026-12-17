@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import { unstable_cache } from 'next/cache';
 import { isActiveMember } from '@salvemundi/validations';
@@ -33,13 +33,13 @@ async function fetchSafeHavensFromDirectus(isAuthenticated: boolean): Promise<Sa
 
         const parsed = safeHavensSchema.safeParse(mappedData);
         if (!parsed.success) {
-            safeConsoleError('[safe-haven.actions.ts][fetchSafeHavensFromDirectus] Validation failed:', parsed.error);
+            safeConsoleError('[public-safe-havens.queries.ts][fetchSafeHavensFromDirectus] Validation failed:', parsed.error);
             return [];
         }
 
         return parsed.data;
     } catch (error: unknown) {
-        safeConsoleError('[safe-haven.actions.ts][fetchSafeHavensFromDirectus] Failed to fetch safe havens:', error);
+        safeConsoleError('[public-safe-havens.queries.ts][fetchSafeHavensFromDirectus] Failed to fetch safe havens:', error);
         throw new Error('Kon Safe Havens niet ophalen');
     }
 }

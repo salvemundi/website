@@ -14,6 +14,7 @@ import {
     type TransactionLookupRow,
 } from '@/server/internal/activiteiten/signup-status.utils';
 import { type SignupStatusResult } from './types';
+import { checkRateLimit } from '@/server/utils/ratelimit';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -52,6 +53,11 @@ export async function getSignupStatus(
     noStore();
 
     try {
+        const rateLimitResult = await checkRateLimit('signup-status', 30, 60, 'Te veel verzoeken.');
+        if (!rateLimitResult.success) {
+            return { status: 'error' };
+        }
+
         return await resolveSignupStatus(id, transactionId, {
             isValidToken: isValidFinanceStatusId,
             fetchFinanceStatus: async (token) => {
