@@ -38,7 +38,7 @@ const AUDIENCE_OPTIONS: Array<{
     {
         value: 'guests_only',
         label: 'Alleen gasten',
-        description: 'Gasten zonder Salve Mundi-account (aanbetaald & actief) — handig om hun persoonlijke link toe te sturen.',
+        description: 'Gasten zonder Salve Mundi-account (aanbetaald & actief), handig om hun persoonlijke link toe te sturen.',
     },
     {
         value: 'assigned_only',

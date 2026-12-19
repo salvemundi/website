@@ -60,7 +60,7 @@ export default async function ReisMailPage({ searchParams }: PageProps) {
         <Container size="xl" py="lg">
             <Stack gap="lg">
                 <PageHeader
-                    title={`Reis Mail — ${activeTrip.name}`}
+                    title={`Reis Mail - ${activeTrip.name}`}
                     subtitle="Verstuur bulk e-mails naar groepen reizigers"
                     backHref="/beheer/reis"
                     actions={

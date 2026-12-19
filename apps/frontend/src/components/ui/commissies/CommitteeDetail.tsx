@@ -31,7 +31,7 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                             </Title>
 
                             <Text size="lg" c="dimmed" maw={640}>
-                                {committee.description || `De ${cleanedName} van Salve Mundi zet zich dagelijks in om de vereniging naar een hoger niveau te tillen en memorabele momenten te creëren voor al onze leden.`}
+                                {committee.description || `De ${cleanedName} organiseert activiteiten en regelt zaken achter de schermen voor de leden van Salve Mundi.`}
                             </Text>
 
                             <Group gap="md" wrap="wrap">

@@ -136,7 +136,7 @@ export class OrderRepository {
                     phone_number: input.phoneNumber,
                     status: 'awaiting_deposit',
                     subtotal_amount: formattedSubtotal,
-                    // No deposit concept anymore — the full price is charged upfront. This column stays
+                    // No deposit concept anymore; the full price is charged upfront. This column stays
                     // notNull in the DB, so it's kept equal to the subtotal rather than dropped.
                     deposit_amount: formattedSubtotal,
                     terms_accepted: input.termsAccepted,

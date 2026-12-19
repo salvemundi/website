@@ -19,6 +19,6 @@ export function parseNlDate(input: string): string | null {
 }
 
 export function formatCameraEventOptionLabel(ev: CameraEventOption): string {
-    const suffix = ev.status === 'draft' ? ' – concept' : ev.status === 'scheduled' ? ' – gepland' : '';
+    const suffix = ev.status === 'draft' ? ' - concept' : ev.status === 'scheduled' ? ' - gepland' : '';
     return `${ev.name} (${formatDate(ev.start_date, 'd MMM yyyy')})${suffix}`;
 }

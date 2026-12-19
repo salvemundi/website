@@ -51,7 +51,7 @@ export default function ImpersonationBanner({ targetName, impersonatorName, comm
                             </Text>
                             {committees.length > 0 && (
                                 <Text size="sm" truncate="end" visibleFrom="md">
-                                    – ({committees.join(', ')})
+                                    - ({committees.join(', ')})
                                 </Text>
                             )}
                         </Group>

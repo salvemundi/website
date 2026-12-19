@@ -377,7 +377,7 @@ export default function AlertsTab({
                         {groups.length === 0 && (
                             <Table.Tr>
                                 <Table.Td colSpan={7}>
-                                    <Text py="xl" ta="center" size="sm" c="dimmed" fs="italic">Geen meldingen — alles in orde.</Text>
+                                    <Text py="xl" ta="center" size="sm" c="dimmed" fs="italic">Geen meldingen, alles in orde.</Text>
                                 </Table.Td>
                             </Table.Tr>
                         )}

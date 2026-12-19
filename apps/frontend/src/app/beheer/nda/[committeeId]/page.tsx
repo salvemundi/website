@@ -24,7 +24,7 @@ export default async function BeheerNdaCommitteePage({ params }: { params: Promi
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <PageHeader title={`NDA — ${detail.committee.name}`} backHref="/beheer/nda" />
+                <PageHeader title={`NDA - ${detail.committee.name}`} backHref="/beheer/nda" />
 
                 <NdaCommitteeDetailIsland detail={detail} />
             </Stack>

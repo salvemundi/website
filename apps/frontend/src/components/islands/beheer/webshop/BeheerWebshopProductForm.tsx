@@ -182,7 +182,7 @@ export default function BeheerWebshopProductForm({
         fd.set('type', type);
         fd.set('slug', slug);
 
-        // Every size is available in every color — generate the full combo list instead of
+        // Every size is available in every color; generate the full combo list instead of
         // making the editor type each size/color pair by hand.
         const variants =
             type === 'clothing'
@@ -500,7 +500,7 @@ export default function BeheerWebshopProductForm({
                         <Divider />
                         <Stack gap="md">
                             <Text size="xs" c="dimmed">
-                                Elke maat is in elke kleur verkrijgbaar — er wordt automatisch een variant aangemaakt voor elke combinatie.
+                                Elke maat is in elke kleur verkrijgbaar; er wordt automatisch een variant aangemaakt voor elke combinatie.
                             </Text>
                             <TagsInput
                                 label="Maten *"

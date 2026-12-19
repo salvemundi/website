@@ -62,7 +62,7 @@ const STATUS_LABEL_MAP = new Map<string, string>(Object.entries(STATUS_LABEL));
 const PHOTO_STATUS_LABEL_MAP = new Map<string, string>(Object.entries(CAMERA_PHOTO_STATUS_LABEL));
 
 function formatScheduleOptionLabel(opt: CameraScheduleEventOption): string {
-    const suffix = opt.status === 'draft' ? ' – concept' : opt.status === 'scheduled' ? ' – gepland' : '';
+    const suffix = opt.status === 'draft' ? ' - concept' : opt.status === 'scheduled' ? ' - gepland' : '';
     const dateRange =
         opt.end_date !== opt.start_date
             ? `${formatDate(opt.start_date, 'd MMM')} – ${formatDate(opt.end_date, 'd MMM yyyy')}`

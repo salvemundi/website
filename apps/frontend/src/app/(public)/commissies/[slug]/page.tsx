@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
     return {
         title: `${committee.name} | Salve Mundi`,
-        description: committee.description || 'Ontdek deze commissie en wat zij doen voor de vereniging.'
+        description: committee.description || 'Lees meer over deze commissie en wat zij doet voor Salve Mundi.'
     };
 }
 

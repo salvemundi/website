@@ -48,8 +48,8 @@ export default function KroegentochtScannerSettings({ eventId }: { eventId: numb
                         pending
                             ? 'Laden…'
                             : enabled
-                              ? 'Scanner actief — deactiveren'
-                              : 'Scanner inactief — activeren'
+                              ? 'Scanner actief - deactiveren'
+                              : 'Scanner inactief - activeren'
                     }
                     onChange={() => {
                         setPending(true);

@@ -219,7 +219,7 @@ export default function NdaCommitteeDetailIsland({ detail }: Props) {
                             )}
                             {!template?.document && !uploadError && (
                                 <Text size="xs" c="dimmed" maw={380}>
-                                    Upload de NDA-PDF zoals ondertekend door de secretaris en voorzitter — het document moet de handtekeningen van beiden al bevatten.
+                                    Upload de NDA-PDF zoals ondertekend door de secretaris en voorzitter. Het document moet de handtekeningen van beiden al bevatten.
                                 </Text>
                             )}
                         </Stack>

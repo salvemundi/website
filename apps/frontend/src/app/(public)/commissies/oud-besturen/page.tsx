@@ -16,7 +16,7 @@ const getCachedBoardHistory = unstable_cache(
 
 export const metadata: Metadata = {
     title: 'Bestuursgeschiedenis | Salve Mundi',
-    description: 'Ontdek de mensen die Salve Mundi door de jaren heen hebben gevormd en geleid.'
+    description: 'Overzicht van alle oud-besturen die Salve Mundi door de jaren heen hebben geleid.'
 };
 
 export default async function BoardHistoryPage() {

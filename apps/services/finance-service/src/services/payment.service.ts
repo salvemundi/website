@@ -306,7 +306,7 @@ export class PaymentService {
             const effectiveResourceType = registrationType || (isContribution ? 'membership' : 'transaction');
             const effectiveResourceId = registrationId !== undefined && registrationId !== null ? String(registrationId) : paymentId;
             const resourceLabel = transaction.product_name
-                ? `${transaction.product_name} — ${payerName}`
+                ? `${transaction.product_name} - ${payerName}`
                 : registrationId
                     ? `${contextStr} #${registrationId}`
                     : `${contextStr} ${paymentId}`;
