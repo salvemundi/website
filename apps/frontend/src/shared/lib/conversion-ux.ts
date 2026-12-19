@@ -65,6 +65,7 @@ export type HeroGuestResolution =
         activity: HeroActivityCandidate;
         discount: MemberDiscountInfo | null;
         socialProof: string | null;
+        hasSkippedEarlierEvent: boolean;
     }
     | {
         mode: 'fallback';
@@ -289,18 +290,19 @@ export function resolveHeroGuestState(params: {
         };
     }
 
-    const publicUpcoming = params.upcomingEvents.filter(
+    const upcomingNonPast = params.upcomingEvents.filter((event) => !isActivityPast(event, now));
+    const publicUpcoming = upcomingNonPast.filter(
         (event) => isGuestSafePublicEvent(event) && !isActivityClosedOrPast(event, now)
     );
 
-    const discountedEvent = publicUpcoming.find(
-        (event) => getMemberDiscountInfo(event.price_members, event.price_non_members, event.only_members) !== null
-    );
-
-    const chosenEvent = discountedEvent ?? publicUpcoming.at(0) ?? null;
+    const chosenEvent = publicUpcoming.at(0) ?? null;
     if (!chosenEvent) {
         return { mode: 'fallback' };
     }
+
+    const earliestUpcoming = upcomingNonPast.at(0) ?? null;
+    const hasSkippedEarlierEvent =
+        earliestUpcoming !== null && String(earliestUpcoming.id) !== String(chosenEvent.id);
 
     return {
         mode: 'activity',
@@ -315,6 +317,7 @@ export function resolveHeroGuestState(params: {
             thresholdType: chosenEvent.signup_counter_threshold_type,
             thresholdValue: chosenEvent.signup_counter_threshold_value,
         }),
+        hasSkippedEarlierEvent,
     };
 }
 
