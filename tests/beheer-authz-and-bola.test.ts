@@ -76,6 +76,10 @@ mock.module('@/server/utils/media', () => ({
     uploadToDirectus: mock(async () => ({ success: true, id: null })),
 }));
 mock.module('@/server/internal/activiteiten/activiteiten-db.utils', () => ({
+    ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES: 15,
+    activeEventSignupWhere: mock(() => null),
+    activeEventSignupCountSubquery: mock(() => null),
+    countActiveEventSignupsDb: mock(async () => 0),
     deleteEventDb: mock(async () => true),
     deleteEventSignupDb: mockDeleteEventSignupDb,
     updateEventSignupDb: mock(async () => true),
