@@ -5,6 +5,7 @@ import { connection } from 'next/server';
 import { Wine, Calendar, Clock, MapPin, Mail, ScrollText } from 'lucide-react';
 import { Card, Container, Grid, GridCol, Group, List, ListItem, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { MetadataList } from '@/shared/ui/MetadataList';
 import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import {
     getLatestActiveCoboDb,
@@ -36,10 +37,7 @@ export default async function CoboPage() {
 
     if (!isEnabled) {
         return (
-            <PublicPageShell
-                title="Constitutieborrel"
-                description="Vier de constitutie van het nieuwe bestuur samen met Salve Mundi en zusterverenigingen."
-            >
+            <PublicPageShell>
                 <Container size="sm" py="xl">
                     <Card padding="xl">
                         <Stack align="center" ta="center" gap="md">
@@ -61,10 +59,7 @@ export default async function CoboPage() {
 
     if (!activeCobo) {
         return (
-            <PublicPageShell
-                title="Constitutieborrel"
-                description="Vier de constitutie van het nieuwe bestuur samen met Salve Mundi en zusterverenigingen."
-            >
+            <PublicPageShell>
                 <Container size="sm" py="xl">
                     <Card padding="xl">
                         <Stack align="center" ta="center" gap="md">
@@ -92,10 +87,7 @@ export default async function CoboPage() {
     const formattedDate = activeCobo.date ? formatDate(activeCobo.date, 'd MMMM yyyy HH:mm') : 'Datum volgt';
 
     return (
-        <PublicPageShell
-            title={activeCobo.title || 'Constitutieborrel'}
-            description={activeCobo.description || 'Vier de constitutie van het nieuwe bestuur samen met Salve Mundi en zusterverenigingen.'}
-        >
+        <PublicPageShell>
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     <Grid gap="xl" align="flex-start">
@@ -115,49 +107,26 @@ export default async function CoboPage() {
                                             Evenement Details
                                         </Title>
 
-                                        <Stack gap="md">
-                                            <Group gap="md" wrap="nowrap">
-                                                <ThemeIcon size="lg">
-                                                    <Clock size={20} />
-                                                </ThemeIcon>
-                                                <Stack gap={2}>
-                                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-                                                        Datum &amp; Tijd
-                                                    </Text>
-                                                    <Text size="sm" fw={500}>
-                                                        {formattedDate}
-                                                    </Text>
-                                                </Stack>
-                                            </Group>
-
-                                            <Group gap="md" wrap="nowrap">
-                                                <ThemeIcon size="lg">
-                                                    <MapPin size={20} />
-                                                </ThemeIcon>
-                                                <Stack gap={2}>
-                                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-                                                        Locatie
-                                                    </Text>
-                                                    <Text size="sm" fw={500}>
-                                                        {activeCobo.location || 'Borrelbar Eindhoven'}
-                                                    </Text>
-                                                </Stack>
-                                            </Group>
-
-                                            <Group gap="md" wrap="nowrap">
-                                                <ThemeIcon size="lg">
-                                                    <Mail size={20} />
-                                                </ThemeIcon>
-                                                <Stack gap={2}>
-                                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-                                                        Contact
-                                                    </Text>
-                                                    <Text size="sm" fw={500}>
-                                                        cobo@salvemundi.nl
-                                                    </Text>
-                                                </Stack>
-                                            </Group>
-                                        </Stack>
+                                        <MetadataList
+                                            cols={1}
+                                            items={[
+                                                {
+                                                    label: 'Datum & Tijd',
+                                                    value: formattedDate,
+                                                    icon: <Clock size={16} />,
+                                                },
+                                                {
+                                                    label: 'Locatie',
+                                                    value: activeCobo.location || 'Borrelbar Eindhoven',
+                                                    icon: <MapPin size={16} />,
+                                                },
+                                                {
+                                                    label: 'Contact',
+                                                    value: 'cobo@salvemundi.nl',
+                                                    icon: <Mail size={16} />,
+                                                },
+                                            ]}
+                                        />
                                     </Stack>
                                 </Card>
 

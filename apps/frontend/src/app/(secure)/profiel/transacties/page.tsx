@@ -21,7 +21,7 @@ export default async function TransactiesPage() {
     const transactions = await getUserTransactions();
 
     return (
-        <PublicPageShell title="Transacties">
+        <PublicPageShell>
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <PageHeader title="Transacties" backHref="/profiel" />

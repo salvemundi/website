@@ -89,7 +89,7 @@ export function HeroIsland({
             : guestResolution;
 
     return (
-        <Container component="section" id="home">
+        <Container component="section" id="home" py={0}>
             <Grid gap="xl" align="center">
                 <GridCol span={{ base: 12, md: 7 }}>
                     <Stack gap="xl">

@@ -486,6 +486,7 @@ export default function KroegentochtEventForm({ event }: KroegentochtEventFormPr
                         <Button
                             component={Link}
                             href="/beheer/kroegentocht"
+                            variant="outline"
                             size="md"
                             leftSection={<ArrowLeft size={16} />}
                         >

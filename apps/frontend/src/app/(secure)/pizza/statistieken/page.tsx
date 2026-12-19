@@ -22,7 +22,7 @@ export default async function PizzaStatsPage() {
     const stats = await getPizzaStats();
 
     return (
-        <PublicPageShell title="Pizza-statistieken">
+        <PublicPageShell>
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <PageHeader title="Pizza-statistieken" backHref="/pizza" />

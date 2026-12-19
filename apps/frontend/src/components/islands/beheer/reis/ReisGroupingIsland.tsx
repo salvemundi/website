@@ -19,7 +19,7 @@ import {
     Title,
 } from '@mantine/core';
 import type { Trip, TripGroup, TripGroupType, TripSignup } from '@salvemundi/validations';
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
@@ -299,60 +299,57 @@ export default function ReisGroupingIsland({
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href={`/beheer/reis?tripId=${trip.id}`} />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                {trip.name ?? 'Reis'} - Indeling
-                            </Title>
-                            <Group gap="xs" wrap="wrap">
-                                <Badge color={trip.allow_group_selection ? 'success' : 'accent'} variant="light">
-                                    {trip.allow_group_selection
-                                        ? 'Deelnemerkeuze open'
-                                        : 'Deelnemerkeuze gesloten'}
-                                </Badge>
-                                <Badge color="brand" variant="light" leftSection={<Users size={12} />}>
-                                    {totalAssigned} / {activeSignups.length} ingedeeld (cap. {totalCapacity})
-                                </Badge>
-                            </Group>
-                        </Stack>
-                    </Group>
-
-                    <Group gap="xs" wrap="wrap">
-                        <BeheerReisSwitcher trips={trips} activeTripId={trip.id} />
-                        <Button
-                            type="button"
-                            variant="light"
-                            size="sm"
-                            leftSection={<Mail size={14} />}
-                            onClick={() => setMailModalOpen(true)}
-                        >
-                            Indeling mailen
-                        </Button>
-                        {canExport && (
+                <PageHeader
+                    title={`${trip.name ?? 'Reis'} - Indeling`}
+                    backHref={`/beheer/reis?tripId=${trip.id}`}
+                    badge={
+                        <Group gap="xs" wrap="wrap">
+                            <Badge color={trip.allow_group_selection ? 'success' : 'accent'} variant="light">
+                                {trip.allow_group_selection
+                                    ? 'Deelnemerkeuze open'
+                                    : 'Deelnemerkeuze gesloten'}
+                            </Badge>
+                            <Badge color="brand" variant="light" leftSection={<Users size={12} />}>
+                                {totalAssigned} / {activeSignups.length} ingedeeld (cap. {totalCapacity})
+                            </Badge>
+                        </Group>
+                    }
+                    actions={
+                        <Group gap="xs" wrap="wrap">
+                            <BeheerReisSwitcher trips={trips} activeTripId={trip.id} />
                             <Button
                                 type="button"
-                                color="success"
+                                variant="light"
                                 size="sm"
-                                loading={isExporting}
-                                disabled={isExporting}
-                                leftSection={<Download size={14} />}
-                                onClick={() => { void handleExportGroupingCSV(); }}
+                                leftSection={<Mail size={14} />}
+                                onClick={() => setMailModalOpen(true)}
                             >
-                                Exporteer Indeling (CSV)
+                                Indeling mailen
                             </Button>
-                        )}
-                        <Button
-                            type="button"
-                            size="sm"
-                            leftSection={<Plus size={14} />}
-                            onClick={openCreateModal}
-                        >
-                            Nieuwe {typeLabel}
-                        </Button>
-                    </Group>
-                </Group>
+                            {canExport && (
+                                <Button
+                                    type="button"
+                                    color="success"
+                                    size="sm"
+                                    loading={isExporting}
+                                    disabled={isExporting}
+                                    leftSection={<Download size={14} />}
+                                    onClick={() => { void handleExportGroupingCSV(); }}
+                                >
+                                    Exporteer Indeling (CSV)
+                                </Button>
+                            )}
+                            <Button
+                                type="button"
+                                size="sm"
+                                leftSection={<Plus size={14} />}
+                                onClick={openCreateModal}
+                            >
+                                Nieuwe {typeLabel}
+                            </Button>
+                        </Group>
+                    }
+                />
 
                 <Tabs
                     value={effectiveTab}

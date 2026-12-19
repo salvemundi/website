@@ -1,8 +1,6 @@
-import BackButton from '@/components/ui/BackButton';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { type Metadata } from 'next';
-import { Container, Group } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/queries/activiteiten/public-activiteiten.queries';
 import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
@@ -93,14 +91,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
     }
 
     return (
-        <>
-            <Container size="xl" pt="xl" pb={0}>
-                <Group>
-                    <BackButton href="/activiteiten" title="Terug naar activiteiten" />
-                </Group>
-            </Container>
-
-            <ActivityDetailIsland activity={activity} isLoggedIn={!!session?.user}>
+        <ActivityDetailIsland activity={activity} isLoggedIn={!!session?.user}>
                 <ActiviteitSignupIsland
                     eventId={Number(activity.id)}
                     price={Number(price)}
@@ -119,6 +110,5 @@ async function ActivityContent({ params, searchParams }: PageProps) {
                     isMember={isMember}
                 />
             </ActivityDetailIsland>
-        </>
     );
 }

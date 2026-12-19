@@ -34,7 +34,7 @@ export default async function ProfielPage() {
     const pendingNdaCount = ndas.filter((n) => n.status === 'pending').length;
 
     return (
-        <PublicPageShell title="Mijn Profiel">
+        <PublicPageShell>
             <Container size="xl" py="xl">
                 <Stack gap="lg">
                     {wrappedVisible && (

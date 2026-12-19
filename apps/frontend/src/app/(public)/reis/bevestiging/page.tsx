@@ -20,7 +20,7 @@ export default async function TripConfirmationPage({ searchParams }: PageProps) 
 
     if (!token) {
         return (
-            <PublicPageShell title="Bevestiging" hideHeader={true}>
+            <PublicPageShell>
                 <Container size="xs" py="xl">
                     <Center mih="70vh">
                         <Card w="100%" padding="xl">
@@ -49,7 +49,7 @@ export default async function TripConfirmationPage({ searchParams }: PageProps) 
     const isPaid = initialStatus === 'paid';
 
     return (
-        <PublicPageShell title="Betaling Status" hideHeader={true}>
+        <PublicPageShell>
             <Container size="sm" py="xl">
                 <Center mih="75vh">
                     {isPaid ? (

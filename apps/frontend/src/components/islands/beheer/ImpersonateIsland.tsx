@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Key, Save, Shield, Trash } from 'lucide-react';
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
     Alert,
     Badge,
@@ -79,26 +79,23 @@ export default function ImpersonateIsland({ activeToken, impersonatedName, imper
     return (
         <Container size="sm">
             <Stack gap="lg">
-                <Group justify="space-between" align="center" wrap="wrap" gap="md">
-                    <Group gap="sm" align="center">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Test Modus
-                        </Title>
-                    </Group>
-
-                    {activeToken && (
-                        <Button
-                            type="button"
-                            color="error"
-                            onClick={handleClear}
-                            loading={isPending}
-                            leftSection={<Trash size={16} />}
-                        >
-                            Stop Testen
-                        </Button>
-                    )}
-                </Group>
+                <PageHeader
+                    title="Test Modus"
+                    backHref="/beheer"
+                    actions={
+                        activeToken ? (
+                            <Button
+                                type="button"
+                                color="error"
+                                onClick={handleClear}
+                                loading={isPending}
+                                leftSection={<Trash size={16} />}
+                            >
+                                Stop Testen
+                            </Button>
+                        ) : undefined
+                    }
+                />
 
                 {activeToken && (
                     <Alert color="accent" title="Actieve Sessie" icon={<Shield size={18} />}>

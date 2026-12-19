@@ -38,9 +38,7 @@ export default async function MembershipPage() {
     const paybackActivities = isGuest ? await getCachedMembershipPaybackActivities() : [];
 
     return (
-        <PublicPageShell
-            title={isGuest ? 'Word Lid!' : 'Mijn Lidmaatschap'}
-        >
+        <PublicPageShell>
             {isGuest ? (
                 <Container size="xl" py="xl">
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">

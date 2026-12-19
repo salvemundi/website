@@ -1,8 +1,7 @@
 'use client';
 
 import { Building2, MapPin, Calendar, Banknote, Clock, Briefcase, Mail, Globe, Phone } from 'lucide-react';
-import { Anchor, AspectRatio, Badge, Box, Button, Card, Container, Divider, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import BackButton from '@/components/ui/BackButton';
+import { Anchor, AspectRatio, Badge, Box, Button, Card, Divider, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import DocumentAsset from '@/components/ui/media/DocumentAsset';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
@@ -20,13 +19,7 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
     const isInternship = vacancy.type === 'internship';
 
     return (
-        <Container size="md" p={0}>
-            <Stack gap="lg">
-                <Box>
-                    <BackButton href="/bijbanenbank" />
-                </Box>
-
-                <Card padding={0} shadow="lg" withBorder style={{ overflow: 'hidden' }}>
+        <Card padding={0} shadow="lg" withBorder style={{ overflow: 'hidden' }}>
                     {vacancy.image && (
                         <AspectRatio ratio={16 / 9} w="100%" pos="relative">
                             <Box pos="relative" w="100%" h="100%">
@@ -180,9 +173,7 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
                                 </Anchor>
                             )}
                         </Group>
-                    </Stack>
-                </Card>
-            </Stack>
-        </Container>
+                </Stack>
+            </Card>
     );
 }

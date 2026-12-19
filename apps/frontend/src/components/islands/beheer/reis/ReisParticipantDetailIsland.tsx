@@ -1,6 +1,6 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { useState, useTransition, useActionState, useEffect } from 'react';
 import { Save, Trash, ArrowLeft, CheckCircle2, Shield, User, CreditCard, BedDouble, Bus } from 'lucide-react';
 import Link from '@/components/ui/Link';
@@ -13,13 +13,11 @@ import {
     Divider,
     Grid,
     Group,
-    Paper,
     SimpleGrid,
     Stack,
     Text,
     TextInput,
     ThemeIcon,
-    Title,
 } from '@mantine/core';
 import {
     updateTripSignup,
@@ -171,23 +169,13 @@ export default function ReisParticipantDetailIsland({
     const selectedTrip = trips.find((t) => t.id === initialSignup.trip_id);
 
     return (
-        <>
-            <Paper shadow="xs" py="md">
-                <Container size="xl" py={0}>
-                    <Group justify="space-between" wrap="wrap" gap="md">
-                        <Group gap="md">
-                            <BackButton href="/beheer/reis" />
-                            <Stack gap={0}>
-                                <Title order={1} size="h3" c="brand">
-                                    {initialSignup.first_name} {initialSignup.last_name}
-                                </Title>
-                                <Text size="xs" c="dimmed">
-                                    Beheer details voor deze reiziger aan{' '}
-                                    {selectedTrip?.name || 'de reis'}
-                                </Text>
-                            </Stack>
-                        </Group>
-
+        <Container size="xl" py="xl">
+            <Stack gap="xl">
+                <PageHeader
+                    title={`${initialSignup.first_name} ${initialSignup.last_name}`}
+                    subtitle={`Beheer details voor deze reiziger aan ${selectedTrip?.name || 'de reis'}`}
+                    backHref="/beheer/reis"
+                    actions={
                         <Button
                             type="button"
                             color="error"
@@ -199,13 +187,9 @@ export default function ReisParticipantDetailIsland({
                         >
                             Verwijderen
                         </Button>
-                    </Group>
-                </Container>
-            </Paper>
-
-            <Container size="xl" py="xl">
-                <Stack gap="xl">
-                    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
+                    }
+                />
+                <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
                         {beheerStats.map((stat) => (
                             <Card key={stat.label} p="md" shadow="xs">
                                 <Group gap="xs">
@@ -335,6 +319,7 @@ export default function ReisParticipantDetailIsland({
                                         <Group gap="sm" wrap="nowrap">
                                             <Button
                                                 type="button"
+                                                variant="outline"
                                                 flex={1}
                                                 size="md"
                                                 onClick={() => router.push('/beheer/reis')}
@@ -360,8 +345,7 @@ export default function ReisParticipantDetailIsland({
                             </Grid.Col>
                         </Grid>
                     </Box>
-                </Stack>
-            </Container>
-        </>
+            </Stack>
+        </Container>
     );
 }

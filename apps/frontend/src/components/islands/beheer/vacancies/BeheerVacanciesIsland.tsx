@@ -1,6 +1,6 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -14,12 +14,10 @@ import {
     Container,
     Group,
     Modal,
-    Paper,
     Stack,
     Tabs,
     Text,
     Textarea,
-    Title,
 } from '@mantine/core';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import {
@@ -135,40 +133,36 @@ export default function BeheerVacanciesIsland({ vacancies, submissions }: Beheer
 
     return (
         <Box w="100%">
-            <Paper shadow="xs" py="md">
-                <Container size="xl" py={0}>
-                    <Group justify="space-between" wrap="wrap" gap="md">
-                        <Group gap="md">
-                            <BackButton href="/beheer" />
-                            <Title order={1} size="h3" c="brand">
-                                Bijbanenbank Beheer
-                            </Title>
-                        </Group>
-                        <Group gap="xs" wrap="wrap">
-                            <Button
-                                type="button"
-                                size="sm"
-                                leftSection={<Link2 size={16} />}
-                                onClick={() => {
-                                    void handleCopySubmissionLink();
-                                }}
-                            >
-                                Aanmeldlink kopiëren
-                            </Button>
-                            <Button
-                                component={Link}
-                                href="/beheer/bijbanenbank/nieuw"
-                                size="sm"
-                                leftSection={<Plus size={16} />}
-                            >
-                                Nieuwe Vacature
-                            </Button>
-                        </Group>
-                    </Group>
-                </Container>
-            </Paper>
-
             <Container size="xl" py="lg">
+                <Box mb="lg">
+                    <PageHeader
+                        title="Bijbanenbank Beheer"
+                        backHref="/beheer"
+                        actions={
+                            <Group gap="xs" wrap="wrap">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    leftSection={<Link2 size={16} />}
+                                    onClick={() => {
+                                        void handleCopySubmissionLink();
+                                    }}
+                                >
+                                    Aanmeldlink kopiëren
+                                </Button>
+                                <Button
+                                    component={Link}
+                                    href="/beheer/bijbanenbank/nieuw"
+                                    size="sm"
+                                    leftSection={<Plus size={16} />}
+                                >
+                                    Nieuwe Vacature
+                                </Button>
+                            </Group>
+                        }
+                    />
+                </Box>
                 <Tabs
                     value={tab}
                     onChange={(val) => setTab((val as Tab | null) ?? 'vacatures')}

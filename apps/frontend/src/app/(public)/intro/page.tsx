@@ -147,9 +147,9 @@ export default async function IntroPage() {
                         <Card>
                             <Group justify="space-between" wrap="nowrap" gap="md">
                                 <Group gap="md" wrap="nowrap">
-                                    <ThemeIcon size="lg">
+                                    <Text span c="brand" lh={1} aria-hidden="true">
                                         <CalendarClock size={22} />
-                                    </ThemeIcon>
+                                    </Text>
                                     <Stack gap={2}>
                                         <Text fw={900} size="lg">
                                             Bekijk de planning van de introweek
@@ -159,9 +159,9 @@ export default async function IntroPage() {
                                         </Text>
                                     </Stack>
                                 </Group>
-                                <ThemeIcon size="lg">
+                                <Text span c="dimmed" lh={1} aria-hidden="true">
                                     <ArrowRight size={18} />
-                                </ThemeIcon>
+                                </Text>
                             </Group>
                         </Card>
                     </Anchor>

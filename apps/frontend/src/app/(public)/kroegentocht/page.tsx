@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
-import { Info, MapPin, Calendar, Clock, Users, Mail } from 'lucide-react';
-import { Card, Container, Grid, GridCol, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { MapPin, Calendar, Clock, Users, Mail } from 'lucide-react';
+import { Box, Card, Container, Divider, Grid, GridCol, Stack, Text, ThemeIcon, Title, VisuallyHidden } from '@mantine/core';
 import { getKroegentochtTickets } from '@/server/actions/events/kroegentocht/kroegentocht-public.actions';
 import { getKroegentochtEvent, getMyKroegentochtTickets } from '@/server/queries/kroegentocht/public-kroegentocht.queries';
 import { type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
@@ -9,6 +9,7 @@ import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { formatDate } from '@/shared/lib/utils/date';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { MetadataList } from '@/shared/ui/MetadataList';
 import KroegentochtFormIsland from '@/components/islands/kroegentocht/KroegentochtFormIsland';
 import KroegentochtTicketsIsland from '@/components/islands/kroegentocht/KroegentochtTicketsIsland';
 import { KroegentochtMyTicketsCard } from '@/components/islands/kroegentocht/KroegentochtTicketLinks';
@@ -64,17 +65,12 @@ async function RegistrationSection() {
             </GridCol>
 
             <GridCol span={{ base: 12, lg: 6 }}>
-                <Stack gap="lg">
-                    <Card component="section" padding="xl">
-                        <Stack gap="md">
-                            <Group gap="sm">
-                                <ThemeIcon size="lg">
-                                    <Info size={20} />
-                                </ThemeIcon>
-                                <Title order={2} size="h3" c="brand">
-                                    Over de Kroegentocht
-                                </Title>
-                            </Group>
+                <Stack gap="xl" py={{ base: 0, lg: 'xs' }}>
+                    <Box component="section">
+                        <Stack gap="sm">
+                            <Title order={2} size="h3" c="brand">
+                                Over de Kroegentocht
+                            </Title>
                             <Stack gap="sm">
                                 {event.description ? (
                                     event.description.split('\n').map((p: string, i: number) => (
@@ -83,7 +79,7 @@ async function RegistrationSection() {
                                 ) : (
                                     <>
                                         <Text c="dimmed">
-                                            De jaarlijkse Kroegentocht is een van de grootste activiteiten die tweemaal per jaar wordt georganiseerd!
+                                            De Kroegentocht is een van de grootste activiteiten van Salve Mundi.
                                         </Text>
                                         <Text c="dimmed">
                                             Dit is een fantastische kans om verschillende kroegen te bezoeken, nieuwe mensen te ontmoeten en een onvergetelijke avond te beleven met andere studenten en verenigingen.
@@ -92,92 +88,75 @@ async function RegistrationSection() {
                                 )}
                             </Stack>
                         </Stack>
-                    </Card>
+                    </Box>
 
-                    <Card component="section" padding="xl">
-                        <Stack gap="lg">
-                            <Group gap="sm">
-                                <ThemeIcon size="lg">
-                                    <Calendar size={20} />
-                                </ThemeIcon>
-                                <Title order={2} size="h3" c="brand">
-                                    Activiteit Details
-                                </Title>
-                            </Group>
+                    <Divider />
 
-                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                                <Group align="flex-start" gap="sm" wrap="nowrap">
-                                    <ThemeIcon size="md">
-                                        <Clock size={16} />
-                                    </ThemeIcon>
-                                    <Stack gap={2}>
-                                        <Text size="xs" fw={600} c="dimmed">Datum</Text>
-                                        <Text fw={700}>{formattedDate}</Text>
-                                    </Stack>
-                                </Group>
-
-                                <Group align="flex-start" gap="sm" wrap="nowrap">
-                                    <ThemeIcon size="md">
-                                        <MapPin size={16} />
-                                    </ThemeIcon>
-                                    <Stack gap={2}>
-                                        <Text size="xs" fw={600} c="dimmed">Locatie</Text>
-                                        <Text fw={700}>Stratumseind</Text>
-                                    </Stack>
-                                </Group>
-
-                                <Group align="flex-start" gap="sm" wrap="nowrap">
-                                    <ThemeIcon size="md">
-                                        <Users size={16} />
-                                    </ThemeIcon>
-                                    <Stack gap={2}>
-                                        <Text size="xs" fw={600} c="dimmed">Organisatie</Text>
-                                        <Text fw={700}>Salve Mundi / FPSA</Text>
-                                    </Stack>
-                                </Group>
-
-                                <Group align="flex-start" gap="sm" wrap="nowrap">
-                                    <ThemeIcon size="md">
-                                        <Mail size={16} />
-                                    </ThemeIcon>
-                                    <Stack gap={2} miw={0}>
-                                        <Text size="xs" fw={600} c="dimmed">Contact</Text>
-                                        <Text fw={700} c="brand">
-                                            <ObfuscatedEmail email={event.email || 'ict@salvemundi.nl'} showIcon={false} />
-                                        </Text>
-                                    </Stack>
-                                </Group>
-                            </SimpleGrid>
+                    <Box component="section">
+                        <Stack gap="md">
+                            <Title order={2} size="h3" c="brand">
+                                Activiteit Details
+                            </Title>
+                            <MetadataList
+                                items={[
+                                    {
+                                        label: 'Datum',
+                                        value: formattedDate,
+                                        icon: <Clock size={16} />,
+                                    },
+                                    {
+                                        label: 'Locatie',
+                                        value: 'Stratumseind',
+                                        icon: <MapPin size={16} />,
+                                    },
+                                    {
+                                        label: 'Organisatie',
+                                        value: 'Salve Mundi / FPSA',
+                                        icon: <Users size={16} />,
+                                    },
+                                    {
+                                        label: 'Contact',
+                                        value: (
+                                            <Text span fw={600} c="brand">
+                                                <ObfuscatedEmail email={event.email || 'ict@salvemundi.nl'} showIcon={false} />
+                                            </Text>
+                                        ),
+                                        icon: <Mail size={16} />,
+                                    },
+                                ]}
+                            />
                         </Stack>
-                    </Card>
+                    </Box>
 
-                    <Card component="section" padding="xl">
-                        <Stack gap="lg">
+                    <Divider />
+
+                    <Box component="section">
+                        <Stack gap="md">
                             <Title order={2} size="h3" c="brand">
                                 Belangrijke Info
                             </Title>
-                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                                <Stack gap={4}>
-                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">Lidmaatschap</Text>
-                                    <Text size="sm" fw={500}>
-                                        Je hoeft <Text span fw={700}>geen lid</Text> te zijn om deel te nemen.
-                                    </Text>
-                                </Stack>
-                                <Stack gap={4}>
-                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">Bevestiging</Text>
-                                    <Text size="sm" fw={500}>
-                                        Je ontvangt een bevestigingsmail na inschrijving.
-                                    </Text>
-                                </Stack>
-                                <Stack gap={4}>
-                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">Leeftijd</Text>
-                                    <Text size="sm" fw={500}>
-                                        Minimumleeftijd voor deelname is 18 jaar.
-                                    </Text>
-                                </Stack>
-                            </SimpleGrid>
+                            <MetadataList
+                                items={[
+                                    {
+                                        label: 'Lidmaatschap',
+                                        value: (
+                                            <>
+                                                Je hoeft <Text span fw={700}>geen lid</Text> te zijn om deel te nemen.
+                                            </>
+                                        ),
+                                    },
+                                    {
+                                        label: 'Bevestiging',
+                                        value: 'Je ontvangt een bevestigingsmail na inschrijving.',
+                                    },
+                                    {
+                                        label: 'Leeftijd',
+                                        value: 'Minimumleeftijd voor deelname is 18 jaar.',
+                                    },
+                                ]}
+                            />
                         </Stack>
-                    </Card>
+                    </Box>
                 </Stack>
             </GridCol>
         </Grid>
@@ -196,10 +175,8 @@ export default async function KroegentochtPage() {
     const myTickets = await getMyKroegentochtTickets();
 
     return (
-        <PublicPageShell
-            title="Kroegentocht"
-            description="DÉ activiteit van het jaar! Ga langs de leukste kroegen van Eindhoven met je medestudenten."
-        >
+        <PublicPageShell>
+            <VisuallyHidden component="h1">Kroegentocht</VisuallyHidden>
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     {user?.email && tickets.length > 0 && (
