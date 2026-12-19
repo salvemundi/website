@@ -68,7 +68,7 @@ export const metadata: Metadata = {
         default: 'Salve Mundi | Studievereniging Fontys ICT',
         template: '%s | Salve Mundi'
     },
-    description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Ontdek onze activiteiten, commissies en word lid!',
+    description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Bekijk onze activiteiten, commissies en word lid!',
     keywords: ['Fontys ICT', 'Studievereniging', 'Eindhoven', 'Salve Mundi', 'Studenten'],
     authors: [{ name: 'Salve Mundi ICT Commissie' }],
     creator: 'Salve Mundi',
@@ -112,7 +112,7 @@ export const metadata: Metadata = {
         url: 'https://salvemundi.nl',
         siteName: 'Salve Mundi',
         title: 'Salve Mundi | Studievereniging Fontys ICT',
-        description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Ontdek onze activiteiten, commissies en word lid!',
+        description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Bekijk onze activiteiten, commissies en word lid!',
     },
     twitter: {
         card: 'summary_large_image',

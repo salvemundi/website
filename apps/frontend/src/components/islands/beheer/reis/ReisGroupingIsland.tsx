@@ -300,7 +300,7 @@ export default function ReisGroupingIsland({
         <Container size="xl" py="lg">
             <Stack gap="lg">
                 <PageHeader
-                    title={`${trip.name ?? 'Reis'} — Indeling`}
+                    title={`${trip.name ?? 'Reis'} - Indeling`}
                     backHref={`/beheer/reis?tripId=${trip.id}`}
                     badge={
                         <Group gap="xs" wrap="wrap">

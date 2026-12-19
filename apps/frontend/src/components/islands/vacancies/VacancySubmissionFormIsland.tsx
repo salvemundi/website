@@ -39,7 +39,7 @@ const PROCESS_STEPS = [
     { icon: <Send size={16} />, text: 'Je vult dit formulier in en verstuurt je aanmelding.' },
     { icon: <Mail size={16} />, text: 'Je ontvangt direct een e-mail met een link om je e-mailadres te bevestigen.' },
     { icon: <ShieldCheck size={16} />, text: 'Na bevestiging beoordeelt het bestuur van Salve Mundi je aanmelding.' },
-    { icon: <Users size={16} />, text: 'Na goedkeuring is je vacature zichtbaar voor ingelogde leden van Salve Mundi — niet voor externe bezoekers van de website.' }
+    { icon: <Users size={16} />, text: 'Na goedkeuring is je vacature zichtbaar voor ingelogde leden van Salve Mundi, niet voor externe bezoekers van de website.' }
 ];
 
 function ProcessExplanation() {
@@ -148,7 +148,7 @@ export default function VacancySubmissionFormIsland() {
                     <Text>
                         We hebben je een e-mail gestuurd met een link om je e-mailadres te bevestigen. Zodra je dit
                         hebt gedaan, beoordeelt het bestuur van Salve Mundi je aanmelding. Na goedkeuring is je
-                        vacature zichtbaar voor ingelogde leden van Salve Mundi — niet voor externe bezoekers van de
+                        vacature zichtbaar voor ingelogde leden van Salve Mundi, niet voor externe bezoekers van de
                         website.
                     </Text>
                 </Stack>

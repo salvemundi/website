@@ -256,7 +256,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                 </Grid>
 
                 <Text size="sm" c="dimmed" ta="center" mt="md">
-                    Copyright © 2026 Salve Mundi — alle rechten voorbehouden.{' '}
+                    Copyright © 2026 Salve Mundi - alle rechten voorbehouden.{' '}
                     <Anchor
                         href="https://github.com/salvemundi/website"
                         target="_blank"

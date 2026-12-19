@@ -40,7 +40,7 @@ export { computeMembershipDays, getDefaultWrappedYear, WRAPPED_SCORE_WEIGHTS };
 
 export const SAMU_WRAPPED_FLAG = 'samu_wrapped';
 
-// Fontys Rachelsmolen, Eindhoven — referentiepunt voor "verste sticker"
+// Fontys Rachelsmolen, Eindhoven (referentiepunt voor "verste sticker")
 const HOME_LAT = 51.4511;
 const HOME_LNG = 5.48;
 const NEIGHBOURHOOD_KM = 1;

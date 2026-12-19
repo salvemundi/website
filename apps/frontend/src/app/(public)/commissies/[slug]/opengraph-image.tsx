@@ -13,7 +13,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     const committee = await getCommitteeBySlug(slug);
     
     const title = committee?.name || 'Commissie';
-    const description = committee?.description || 'Ontdek wat deze commissie doet voor Salve Mundi.';
+    const description = committee?.description || 'Lees meer over wat deze commissie doet voor Salve Mundi.';
 
     return new ImageResponse(
         (

@@ -7,7 +7,7 @@ import { getCachedPublicCommittees } from '@/server/queries/commissies/public-co
 
 export const metadata: Metadata = {
     title: 'Commissies | SV Salve Mundi',
-    description: 'Ontdek onze commissies die SV Salve Mundi draaiende houden.'
+    description: 'Overzicht van alle commissies die SV Salve Mundi draaiende houden.'
 };
 
 export default async function CommissiesPage() {
@@ -23,7 +23,7 @@ export default async function CommissiesPage() {
                             Onze Commissies
                         </Title>
                         <Text size="lg" c="dimmed" maw={640}>
-                            Ontdek onze commissies die SV Salve Mundi draaiende houden.
+                            De commissies die SV Salve Mundi draaiende houden.
                         </Text>
                         <Divider w={96} size="md" color="brand" />
                     </Stack>

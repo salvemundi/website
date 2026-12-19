@@ -1,4 +1,4 @@
-# mcp-service — Samu Bijbel (alleen lezen)
+# mcp-service - Samu Bijbel (alleen lezen)
 
 > **⚠ Niet productieklaar.** Nog niet getest tegen de echte tenant/site (zie "Open punten"). De site is op 2026-11-28 hernoemd van `/sites/bijbel-concept` naar `/sites/bijbel` (site-ID ongewijzigd; het oude adres verwijst door).
 

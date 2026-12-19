@@ -172,7 +172,7 @@ async function buildSheetData(eventId: number) {
     const maxLeaders = Math.max(0, ...groups.map((g) => g.leaders.length));
     const maxRows = Math.max(0, ...columns.map((c) => perGroup.get(c)?.length ?? 0));
     const groupRows: Cell[][] = [
-        [`${eventName} — laatst gesynchroniseerd ${syncedAt}`],
+        [`${eventName} - laatst gesynchroniseerd ${syncedAt}`],
         columns.map((c, i) => (c === 'Niet ingedeeld' ? c : `${i + 1} - ${c}`)),
         columns.map((c) => {
             // Zelfde telling als op de site: deelnemers incl. leiders die zelf hebben ingeschreven.

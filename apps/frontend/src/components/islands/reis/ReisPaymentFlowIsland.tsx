@@ -287,8 +287,8 @@ export default function ReisPaymentFlowIsland({
                                         {step === 'details' && `Vul je gegevens aan voor ${trip.name}`}
                                         {step === 'activities' && 'Kies de extra activiteiten die je wilt doen'}
                                         {step === 'groups' && (trip.is_bus_trip
-                                            ? 'Kies optioneel je kamer en bus — keuzes worden direct opgeslagen'
-                                            : 'Kies optioneel je kamer — keuzes worden direct opgeslagen')}
+                                            ? 'Kies optioneel je kamer en bus. Keuzes worden direct opgeslagen'
+                                            : 'Kies optioneel je kamer. Keuzes worden direct opgeslagen')}
                                         {step === 'summary' && 'Controleer je reissom en selecties'}
                                         {step === 'success' && 'Je keuzes zijn opgeslagen'}
                                     </Text>

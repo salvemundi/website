@@ -19,7 +19,7 @@ const pijlers: Pijler[] = [
     {
         name: 'Studie',
         description:
-            'Samen sta je sterker. We organiseren bijlessen, workshops en bedrijfsbezoeken om jou te helpen excelleren in je studie en carrière.',
+            'Leer medestudenten van Fontys ICT kennen tijdens activiteiten, workshops en bedrijfsbezoeken, en bouw via commissies aan je netwerk en CV.',
         color: 'lightPurple',
         icon: <BookOpen size={22} aria-hidden="true" />,
     },

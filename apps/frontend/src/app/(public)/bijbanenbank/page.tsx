@@ -11,7 +11,7 @@ export const metadata = {
     description: 'Bekijk stages en bijbanen die door bedrijven zijn aangeboden aan leden van Salve Mundi.'
 };
 
-// Anonymous visitors only get the title/image/type — everything else requires a login.
+// Anonymous visitors only get the title/image/type; everything else requires a login.
 function redactForAnonymous(vacancies: VacancyDTO[]): VacancyDTO[] {
     return vacancies.map((vacancy) => ({
         ...vacancy,

@@ -98,7 +98,7 @@ export default function StatsToolbar({
             : syncState.status === 'error'
               ? syncState.message?.startsWith('Geen Google Sheet')
                   ? 'Geen sheet ingesteld'
-                  : 'Sync mislukt – opnieuw'
+                  : 'Sync mislukt - opnieuw'
               : syncState.at
                 ? `Sheet gesynct ${syncState.at.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}`
                 : 'Nu syncen';

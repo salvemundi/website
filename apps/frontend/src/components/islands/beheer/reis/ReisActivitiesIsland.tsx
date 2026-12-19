@@ -117,7 +117,7 @@ export default function ReisActivitiesIsland({
             <Stack gap="xl">
                 {!editingActivity && (
                     <PageHeader
-                        title={`Reis Activiteiten — ${tripName}`}
+                        title={`Reis Activiteiten - ${tripName}`}
                         subtitle="Beheer activiteiten en inschrijvingen per activiteit"
                         backHref="/beheer/reis"
                     />

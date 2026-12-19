@@ -123,10 +123,10 @@ export default function ProfielSignups({
                             Je bent nog niet aangemeld voor activiteiten.
                         </Text>
                         <Text size="sm" c="dimmed">
-                            Bekijk de kalender om aankomende activiteiten te ontdekken
+                            Bekijk de agenda voor aankomende activiteiten
                         </Text>
                         <Button component={Link} href="/activiteiten" size="md" mt="xs">
-                            Ontdek activiteiten
+                            Bekijk activiteiten
                         </Button>
                     </Stack>
                 </Paper>

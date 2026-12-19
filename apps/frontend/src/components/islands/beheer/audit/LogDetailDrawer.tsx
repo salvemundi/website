@@ -164,7 +164,7 @@ export default function LogDetailDrawer({
                     {log.resolved_at && (
                         <Alert color="success" title="Opgelost">
                             {formatDate(log.resolved_at, 'dd-MM-yyyy HH:mm')}{log.resolved_by ? ` door ${log.resolved_by}` : ''}
-                            {log.resolution_note ? ` — ${log.resolution_note}` : ''}
+                            {log.resolution_note ? `: ${log.resolution_note}` : ''}
                         </Alert>
                     )}
 
