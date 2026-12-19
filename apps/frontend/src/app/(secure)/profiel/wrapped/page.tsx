@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import Link from '@/components/ui/Link';
 import BackButton from '@/components/ui/BackButton';
-import { Button, Container, Stack, Text, Title } from '@mantine/core';
+import { Button, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { AlertTriangle, Gift, Heart, Lock } from 'lucide-react';
 import { ROUTES } from '@/lib/config/routes';
 import { getMySamuWrapped } from '@/server/actions/profile/samu-wrapped.actions';
 import SamuWrappedIsland from '@/components/islands/account/wrapped/SamuWrappedIsland';
@@ -32,11 +33,13 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
         return (
             <Container size="xs" py={80}>
                 <Stack align="center" gap="md" ta="center">
-                    <Text fz="h1" lh={1} aria-hidden="true">🔒</Text>
+                    <ThemeIcon size={56} variant="light" color="brand">
+                        <Lock size={28} aria-hidden="true" />
+                    </ThemeIcon>
                     <Title order={1} fz="h2">Verleng eerst je lidmaatschap</Title>
                     <Text c="dimmed">
                         {result.wasMemberInYear
-                            ? `Jouw Samu Wrapped ${result.year} staat klaar! Je lidmaatschap is inmiddels verlopen — verleng je account eerst om jouw jaaroverzicht te bekijken.`
+                            ? `Jouw Samu Wrapped ${result.year} staat klaar! Je lidmaatschap is inmiddels verlopen. Verleng je account eerst om jouw jaaroverzicht te bekijken.`
                             : 'Je lidmaatschap is verlopen. Verleng je account eerst om jouw Samu Wrapped te bekijken.'}
                     </Text>
                     <Button component={Link} href={ROUTES.MEMBERSHIP} mt="sm">Lidmaatschap verlengen</Button>
@@ -50,10 +53,12 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
         return (
             <Container size="xs" py={80}>
                 <Stack align="center" gap="md" ta="center">
-                    <Text fz="h1" lh={1} aria-hidden="true">💜</Text>
+                    <ThemeIcon size={56} variant="light" color="brand">
+                        <Heart size={28} aria-hidden="true" />
+                    </ThemeIcon>
                     <Title order={1} fz="h2">Alleen voor leden</Title>
                     <Text c="dimmed">
-                        Samu Wrapped is exclusief voor leden van Salve Mundi. Word lid en ontdek volgend jaar jouw jaaroverzicht!
+                        Samu Wrapped is exclusief voor leden van Salve Mundi. Word lid en bekijk volgend jaar jouw jaaroverzicht!
                     </Text>
                     <Button component={Link} href={ROUTES.MEMBERSHIP} mt="sm">Lid worden</Button>
                     <BackButton href={ROUTES.ACCOUNT} label="Terug naar profiel" />
@@ -66,7 +71,9 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
         return (
             <Container size="xs" py={80}>
                 <Stack align="center" gap="md" ta="center">
-                    <Text fz="h1" lh={1} aria-hidden="true">⚠️</Text>
+                    <ThemeIcon size={56} variant="light" color="accent">
+                        <AlertTriangle size={28} aria-hidden="true" />
+                    </ThemeIcon>
                     <Title order={1} fz="h2">Er ging iets mis</Title>
                     <Text c="dimmed">
                         We konden jouw Samu Wrapped nu even niet laden. Probeer het over een momentje nog eens.
@@ -82,7 +89,9 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
         return (
             <Container size="xs" py={80}>
                 <Stack align="center" gap="md" ta="center">
-                    <Text fz="h1" lh={1} aria-hidden="true">🎁</Text>
+                    <ThemeIcon size={56} variant="light" color="brand">
+                        <Gift size={28} aria-hidden="true" />
+                    </ThemeIcon>
                     <Title order={1} fz="h2">Samu Wrapped komt eraan</Title>
                     <Text c="dimmed">
                         Aan het einde van het jaar zie je hier jouw persoonlijke jaaroverzicht. Nog even geduld!

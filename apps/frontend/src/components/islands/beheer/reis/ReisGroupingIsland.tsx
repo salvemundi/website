@@ -304,7 +304,7 @@ export default function ReisGroupingIsland({
                         <BackButton href={`/beheer/reis?tripId=${trip.id}`} />
                         <Stack gap={2}>
                             <Title order={1} size="h2" c="brand">
-                                {trip.name ?? 'Reis'} — Indeling
+                                {trip.name ?? 'Reis'} - Indeling
                             </Title>
                             <Group gap="xs" wrap="wrap">
                                 <Badge color={trip.allow_group_selection ? 'success' : 'accent'} variant="light">

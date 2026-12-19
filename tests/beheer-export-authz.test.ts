@@ -204,7 +204,7 @@ mock.module('@/server/internal/kroegentocht/kroegentocht-google-sheet.utils', ()
     syncKroegSheetNow: mock(async () => ({ synced: true })),
     getKroegSheetUrl: mock(async () => 'https://docs.google.com/spreadsheets/d/test/edit'),
     getKroegGroupRowsForCsv: mock(async () => [
-        ['Kroegentocht — geëxporteerd op nu'],
+        ['Kroegentocht - geëxporteerd op nu'],
         ['1 - Groep A'],
         ['=CMD|calc'],
     ]),

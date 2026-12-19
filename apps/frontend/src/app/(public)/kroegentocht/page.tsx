@@ -198,7 +198,7 @@ export default async function KroegentochtPage() {
     return (
         <PublicPageShell
             title="Kroegentocht"
-            description="DÉ activiteit van het jaar! Verken de beste kroegen van Eindhoven met je medestudenten."
+            description="DÉ activiteit van het jaar! Ga langs de leukste kroegen van Eindhoven met je medestudenten."
         >
             <Container size="xl" py="xl">
                 <Stack gap="xl">

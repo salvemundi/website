@@ -236,7 +236,7 @@ export default function WebshopCheckoutIsland({ product, initialUser }: WebshopC
                             <>
                                 {availableSizes.length > 0 && (
                                     <InputWrapper
-                                        label={`Maat${selectedSize ? ` — gekozen: ${selectedSize}` : ''}`}
+                                        label={`Maat${selectedSize ? ` (gekozen: ${selectedSize})` : ''}`}
                                         required
                                         error={sizeError}
                                     >
@@ -268,7 +268,7 @@ export default function WebshopCheckoutIsland({ product, initialUser }: WebshopC
 
                                 {availableColors.length > 0 && (
                                     <InputWrapper
-                                        label={`Kleur${selectedColor ? ` — gekozen: ${selectedColor}` : ''}`}
+                                        label={`Kleur${selectedColor ? ` (gekozen: ${selectedColor})` : ''}`}
                                         required
                                         error={colorError}
                                     >

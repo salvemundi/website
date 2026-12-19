@@ -122,7 +122,7 @@ export default function ReisActivitiesIsland({
                             <BackButton href="/beheer/reis" />
                             <Stack gap={0}>
                                 <Title order={1} size="h3" c="brand">
-                                    Reis Activiteiten — {tripName}
+                                    Reis Activiteiten - {tripName}
                                 </Title>
                                 <Text size="xs" c="dimmed">
                                     Beheer activiteiten en inschrijvingen per activiteit

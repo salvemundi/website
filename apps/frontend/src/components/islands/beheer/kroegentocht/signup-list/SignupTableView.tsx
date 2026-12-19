@@ -1,6 +1,6 @@
 'use client';
 
-import { Edit, FileDown, Mail, Trash } from 'lucide-react';
+import { AlertTriangle, Crown, Edit, FileDown, Mail, Trash } from 'lucide-react';
 import {
     ActionIcon,
     Anchor,
@@ -82,8 +82,8 @@ export default function SignupTableView({
                                             .map((l) => l.name.trim().toLowerCase())
                                     )
                                 );
-                                const crown = (n: string) =>
-                                    leaderNames.has(n.trim().toLowerCase()) ? '👑 ' : '';
+                                const isLeader = (n: string) =>
+                                    leaderNames.has(n.trim().toLowerCase());
 
                                 const tickets = ticketsBySignup[Number(signup.id)] ?? [];
                                 const checkedIn = tickets.filter((t) => t.checkedIn).length;
@@ -103,8 +103,10 @@ export default function SignupTableView({
                                                 >
                                                     <Group gap={6} wrap="nowrap">
                                                         <Mail size={14} />
+                                                        {isLeader(primaryName) && (
+                                                            <Crown size={14} aria-label="Groepsleider" />
+                                                        )}
                                                         <Text span fw={600}>
-                                                            {crown(primaryName)}
                                                             {primaryName}
                                                         </Text>
                                                         <Text span size="xs" c="dimmed">
@@ -116,10 +118,15 @@ export default function SignupTableView({
                                                 {otherNames.length > 0 && (
                                                     <Stack gap={2} pl={20}>
                                                         {otherNames.map((name, i) => (
-                                                            <Text key={i} size="xs" c="dimmed">
-                                                                + {crown(name)}
-                                                                {name}
-                                                            </Text>
+                                                            <Group key={i} gap={4} wrap="nowrap">
+                                                                <Text span size="xs" c="dimmed">+</Text>
+                                                                {isLeader(name) && (
+                                                                    <Crown size={12} aria-label="Groepsleider" />
+                                                                )}
+                                                                <Text span size="xs" c="dimmed">
+                                                                    {name}
+                                                                </Text>
+                                                            </Group>
                                                         ))}
                                                     </Stack>
                                                 )}
@@ -145,15 +152,17 @@ export default function SignupTableView({
                                                         tickets
                                                             .map(
                                                                 (t) =>
-                                                                    `${t.name} ${t.initial}.${t.checkedIn ? ' – ingecheckt' : ''}`
+                                                                    `${t.name} ${t.initial}.${t.checkedIn ? ' - ingecheckt' : ''}`
                                                             )
                                                             .join('\n') || 'Geen tickets'
                                                     }
                                                 >
                                                     {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
                                                     {checkedIn > 0 ? ` · ${checkedIn} ingecheckt` : ''}
-                                                    {mismatch ? ' ⚠' : ''}
                                                 </Text>
+                                                {mismatch && (
+                                                    <AlertTriangle size={14} aria-label="Aantal tickets wijkt af" />
+                                                )}
                                                 {tickets.length > 0 && (
                                                     <ActionIcon
                                                         component="a"

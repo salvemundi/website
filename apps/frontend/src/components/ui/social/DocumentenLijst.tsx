@@ -9,7 +9,7 @@ interface DocumentenLijstProps {
 
 /**
  * Geeft de lijst van downloadbare documenten weer (statuten, avg, etc.).
- * Pure server-component — geen client-state nodig.
+ * Pure server-component, geen client-state nodig.
  */
 export default function DocumentenLijst({ documenten }: DocumentenLijstProps) {
     if (documenten.length === 0) {

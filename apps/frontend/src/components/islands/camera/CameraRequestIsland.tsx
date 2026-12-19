@@ -209,9 +209,9 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
         for (const ev of visibleEvents) {
             const requestSuffix =
                 ev.existing_request_status === 'approved'
-                    ? ' – al gereserveerd'
+                    ? ' - al gereserveerd'
                     : ev.existing_request_status === 'requested'
-                      ? ' – al aangevraagd'
+                      ? ' - al aangevraagd'
                       : '';
             opts.push({
                 value: String(ev.id),

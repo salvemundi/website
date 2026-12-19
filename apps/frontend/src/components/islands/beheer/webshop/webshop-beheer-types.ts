@@ -75,7 +75,7 @@ export interface BeheerPreorder {
     lines: BeheerPreorderLine[];
 }
 
-// Board-only pickup checklist row — a subset of BeheerPreorder, only what's needed to check
+// Board-only pickup checklist row: a subset of BeheerPreorder, only what's needed to check
 // off which member has collected their item.
 export interface BeheerPickupOrder {
     id: number;
