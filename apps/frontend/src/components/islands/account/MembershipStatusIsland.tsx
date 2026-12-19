@@ -2,7 +2,8 @@
 
 import { useTransition } from 'react';
 import { Check } from 'lucide-react';
-import { Alert, Badge, Button, Card, Group, Paper, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Group, Paper, Stack, Text } from '@mantine/core';
+import Link from '@/components/ui/Link';
 import DeletionTimer from '@/components/ui/account/DeletionTimer';
 import { initiateMembershipPaymentAction } from '@/server/actions/profile/membership.actions';
 import type { SignupFormData } from '@salvemundi/validations/schema/membership.zod';
@@ -14,9 +15,14 @@ import type { EnrichedUser } from '@/types/auth';
 interface MembershipStatusIslandProps {
     user: EnrichedUser;
     baseAmount: number;
+    isCommitteeMember?: boolean;
 }
 
-export default function MembershipStatusIsland({ user, baseAmount }: MembershipStatusIslandProps) {
+export default function MembershipStatusIsland({
+    user,
+    baseAmount,
+    isCommitteeMember = false,
+}: MembershipStatusIslandProps) {
     const { showToast } = useBeheerToast();
     const [isPending, startTransition] = useTransition();
     const isExpired = !isActiveMember(user);
@@ -125,6 +131,16 @@ export default function MembershipStatusIsland({ user, baseAmount }: MembershipS
                         )}
                     </Stack>
                 </Card>
+
+                {!isCommitteeMember && (
+                    <Text size="sm" c="dimmed">
+                        Zit je nog niet in een commissie? Vanaf je volgende verlenging betaal je €10/jaar i.p.v. €20 als je actief wordt.{' '}
+                        <Anchor component={Link} href="/commissies" fw={600}>
+                            Bekijk de commissies
+                        </Anchor>
+                        .
+                    </Text>
+                )}
 
                 {canRenew && (
                     <Card padding="lg" ta="center">

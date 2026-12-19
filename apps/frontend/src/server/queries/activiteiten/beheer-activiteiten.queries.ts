@@ -2,8 +2,8 @@ import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { eq, desc, sql, and, or, ilike, type SQL } from 'drizzle-orm';
 import { toLocalISOString } from '@/lib/utils/date-utils';
-import { stripHtml } from '@/shared/lib/text';
 import { activitiesSchema, type Activiteit, type EventSignup } from '@salvemundi/validations/schema/activity.zod';
+import { activeEventSignupCountSubquery } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export interface GetActivitiesOptions {
@@ -23,6 +23,10 @@ export type EventQueryResultRow = {
 function formatEventRow(r: EventQueryResultRow) {
     const item = r.events;
     const safeISO = (d: string | Date | null | undefined, includeTime = false) => toLocalISOString(d, includeTime);
+    const thresholdType: 'count' | 'percentage' | null =
+        item.signup_counter_threshold_type === 'count' || item.signup_counter_threshold_type === 'percentage'
+            ? item.signup_counter_threshold_type
+            : null;
 
     return {
         ...item,
@@ -50,6 +54,10 @@ function formatEventRow(r: EventQueryResultRow) {
         publish_date: safeISO(item.publish_date, true),
         custom_url: item.custom_url,
         one_sign_up_max: item.one_sign_up_max,
+        show_signup_counter: item.show_signup_counter,
+        signup_counter_threshold_type: thresholdType,
+        signup_counter_threshold_value:
+            item.signup_counter_threshold_value !== null ? Number(item.signup_counter_threshold_value) : null,
         created_at: safeISO(item.created_at) || toLocalISOString(new Date()) || new Date().toISOString(),
         updated_at: safeISO(item.updated_at) || toLocalISOString(new Date()) || new Date().toISOString(),
         image: item.image ? (r.image_type ? { id: item.image, type: r.image_type } : item.image) : null,
@@ -57,18 +65,128 @@ function formatEventRow(r: EventQueryResultRow) {
     };
 }
 
-function slimForPublicList(event: ReturnType<typeof formatEventRow>) {
-    const plainDescription = event.description ? stripHtml(event.description) : '';
-    const truncatedDescription = plainDescription.length > 320
-        ? `${plainDescription.slice(0, 320).trimEnd()}...`
-        : plainDescription;
+function formatPublicListRow(row: {
+    id: number;
+    name: string;
+    short_description: string | null;
+    event_date: string;
+    event_date_end: string | null;
+    event_time: string | null;
+    event_time_end: string | null;
+    location: string | null;
+    price_members: string;
+    price_non_members: string;
+    max_sign_ups: number | null;
+    only_members: boolean;
+    one_sign_up_max: boolean;
+    registration_deadline: string | null;
+    status: string | null;
+    publish_date: string | null;
+    custom_url: string | null;
+    committee_id: number | null;
+    image: string | null;
+    show_signup_counter: boolean;
+    signup_counter_threshold_type: string | null;
+    signup_counter_threshold_value: number | null;
+    committee_name: string | null;
+    image_type: string | null;
+}) {
+    const safeISO = (d: string | Date | null | undefined, includeTime = false) => toLocalISOString(d, includeTime);
+    const thresholdType: 'count' | 'percentage' | null =
+        row.signup_counter_threshold_type === 'count' || row.signup_counter_threshold_type === 'percentage'
+            ? row.signup_counter_threshold_type
+            : null;
 
     return {
-        ...event,
-        description: truncatedDescription,
+        id: Number(row.id),
+        name: row.name,
+        description: null,
         description_logged_in: null,
+        contact: null,
+        short_description: row.short_description,
+        location: row.location,
+        event_date: safeISO(row.event_date) || toLocalISOString(new Date()) || new Date().toISOString(),
+        event_date_end: safeISO(row.event_date_end),
+        event_time: row.event_time,
+        event_time_end: row.event_time_end,
+        price_members: row.price_members,
+        price_non_members: row.price_non_members,
+        max_sign_ups: row.max_sign_ups !== null ? Number(row.max_sign_ups) : null,
+        only_members: row.only_members,
+        one_sign_up_max: row.one_sign_up_max,
+        registration_deadline: safeISO(row.registration_deadline, true),
+        status: row.status ?? null,
+        publish_date: safeISO(row.publish_date, true),
+        custom_url: row.custom_url,
+        committee_id: row.committee_id !== null ? Number(row.committee_id) : null,
+        committee_name: row.committee_name,
+        afbeelding_id: row.image ? { id: row.image, type: row.image_type ?? undefined } : null,
         image: null,
+        image_type: row.image_type,
+        show_signup_counter: row.show_signup_counter,
+        signup_counter_threshold_type: thresholdType,
+        signup_counter_threshold_value:
+            row.signup_counter_threshold_value !== null ? Number(row.signup_counter_threshold_value) : null,
     };
+}
+
+export async function getPublicActivityListInternal(
+    options: Pick<GetActivitiesOptions, 'includePast'> = {}
+): Promise<Activiteit[]> {
+    const { includePast = true } = options;
+
+    const filters: SQL<unknown>[] = [eq(schema.events.status, 'published')];
+    if (!includePast) {
+        // 1-day buffer ensures Europe/Amsterdam timezone edge cases are still handled client-side
+        filters.push(
+            sql`COALESCE(${schema.events.event_date_end}, ${schema.events.event_date}) >= (CURRENT_DATE - INTERVAL '1 day')`
+        );
+    }
+
+    const whereClause = filters.length > 1 ? and(...filters) : filters[0];
+
+    const rows = await db
+        .select({
+            id: schema.events.id,
+            name: schema.events.name,
+            short_description: schema.events.short_description,
+            event_date: schema.events.event_date,
+            event_date_end: schema.events.event_date_end,
+            event_time: schema.events.event_time,
+            event_time_end: schema.events.event_time_end,
+            location: schema.events.location,
+            price_members: schema.events.price_members,
+            price_non_members: schema.events.price_non_members,
+            max_sign_ups: schema.events.max_sign_ups,
+            only_members: schema.events.only_members,
+            one_sign_up_max: schema.events.one_sign_up_max,
+            registration_deadline: schema.events.registration_deadline,
+            status: schema.events.status,
+            publish_date: schema.events.publish_date,
+            custom_url: schema.events.custom_url,
+            committee_id: schema.events.committee_id,
+            image: schema.events.image,
+            show_signup_counter: schema.events.show_signup_counter,
+            signup_counter_threshold_type: schema.events.signup_counter_threshold_type,
+            signup_counter_threshold_value: schema.events.signup_counter_threshold_value,
+            committee_name: schema.committees.name,
+            image_type: schema.directus_files.type,
+        })
+        .from(schema.events)
+        .leftJoin(schema.committees, eq(schema.events.committee_id, schema.committees.id))
+        .leftJoin(schema.directus_files, eq(schema.events.image, schema.directus_files.id))
+        .where(whereClause)
+        .orderBy(desc(schema.events.event_date));
+
+    const mappedData = rows.map(formatPublicListRow);
+
+    const parsed = activitiesSchema.safeParse(mappedData);
+    if (!parsed.success) {
+        safeConsoleError('[beheer-activiteiten.queries.ts][getPublicActivityListInternal] ', `Validation Error: ${parsed.error.message}`);
+        return mappedData as Activiteit[];
+    }
+
+    return parsed.data;
 }
 
 export async function getActivitiesInternal(
@@ -76,6 +194,10 @@ export async function getActivitiesInternal(
     options: GetActivitiesOptions = {}
 ): Promise<Activiteit[]> {
     const { includePast = true, forPublicList = false } = options;
+
+    if (onlyPublished && forPublicList) {
+        return getPublicActivityListInternal({ includePast });
+    }
 
     const filters: SQL<unknown>[] = [];
     if (onlyPublished) {
@@ -93,7 +215,7 @@ export async function getActivitiesInternal(
     const rows = await db.select({
         events: schema.events,
         committee_name: schema.committees.name,
-        signup_count: sql<number>`(SELECT COUNT(*) FROM ${schema.event_signups} es WHERE es.event_id = ${schema.events.id} AND (es.payment_status = 'paid' OR (es.payment_status = 'open' AND es.created_at >= NOW() - INTERVAL '15 minutes')))`.mapWith(Number),
+        signup_count: activeEventSignupCountSubquery(),
         image_type: schema.directus_files.type
     })
     .from(schema.events)
@@ -102,10 +224,7 @@ export async function getActivitiesInternal(
     .where(whereClause)
     .orderBy(desc(schema.events.event_date));
 
-    const mappedData = rows.map((row) => {
-        const formatted = formatEventRow(row);
-        return forPublicList ? slimForPublicList(formatted) : formatted;
-    });
+    const mappedData = rows.map((row) => formatEventRow(row));
 
     const parsed = activitiesSchema.safeParse(mappedData);
     if (!parsed.success) {
@@ -120,7 +239,7 @@ export async function getActivityByIdInternal(id: string): Promise<Activiteit | 
     const rows = await db.select({
         events: schema.events,
         committee_name: schema.committees.name,
-        signup_count: sql<number>`(SELECT COUNT(*) FROM ${schema.event_signups} es WHERE es.event_id = ${schema.events.id} AND (es.payment_status = 'paid' OR (es.payment_status = 'open' AND es.created_at >= NOW() - INTERVAL '15 minutes')))`.mapWith(Number),
+        signup_count: activeEventSignupCountSubquery(),
         image_type: schema.directus_files.type
     })
     .from(schema.events)
