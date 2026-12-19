@@ -1,5 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { buildFingerprint, normalizeLogEnvironment, type LogEventInput } from '@salvemundi/logging';
+import {
+    buildFingerprint,
+    normalizeLogEnvironment,
+    type LogEventInput,
+    type LogSeverity,
+    type LogStream,
+} from '@salvemundi/logging';
 
 export type TelemetryCircuitState = 'closed' | 'open' | 'half_open';
 
@@ -272,4 +278,182 @@ export function reportServerConsoleError(
             source_tag: sourceTag,
         },
     });
+}
+
+const MAX_SAFE_HEADER_LENGTH = 255;
+const INVALID_SERVER_ACTIONS_MESSAGE = 'Invalid Server Actions request.';
+
+export type RequestHeadersRecord = Readonly<Record<string, string | string[] | undefined>>;
+
+export interface SafeActionRequestHeaders {
+    origin?: string;
+    host?: string;
+    x_forwarded_host?: string;
+    x_forwarded_proto?: string;
+    sec_fetch_site?: string;
+    content_type?: string;
+    has_next_action: boolean;
+}
+
+export interface RequestErrorTelemetryClassification {
+    stream: LogStream;
+    severity: LogSeverity;
+    skipDedupe: boolean;
+    actionHeaders?: SafeActionRequestHeaders;
+}
+
+function normalizeHeaderValue(raw: string | string[] | undefined): string | undefined {
+    if (typeof raw === 'string') {
+        const trimmed = raw.trim();
+        return trimmed.length > 0 ? trimmed.slice(0, MAX_SAFE_HEADER_LENGTH) : undefined;
+    }
+    if (Array.isArray(raw)) {
+        for (const entry of raw) {
+            const trimmed = entry.trim();
+            if (trimmed.length > 0) {
+                return trimmed.slice(0, MAX_SAFE_HEADER_LENGTH);
+            }
+        }
+    }
+    return undefined;
+}
+
+function normalizeContentType(raw: string | undefined): string | undefined {
+    if (!raw) {
+        return undefined;
+    }
+    const mediaType = (raw.split(';')[0] ?? '').trim().toLowerCase();
+    return mediaType.length > 0 ? mediaType.slice(0, MAX_SAFE_HEADER_LENGTH) : undefined;
+}
+
+export function extractSafeActionHeaders(
+    headers: RequestHeadersRecord | undefined
+): SafeActionRequestHeaders {
+    if (!headers) {
+        return { has_next_action: false };
+    }
+
+    const lowered = new Map<string, string | string[] | undefined>();
+    for (const [key, value] of Object.entries(headers)) {
+        lowered.set(key.toLowerCase(), value);
+    }
+
+    const origin = normalizeHeaderValue(lowered.get('origin'));
+    const host = normalizeHeaderValue(lowered.get('host'));
+    const xForwardedHost = normalizeHeaderValue(lowered.get('x-forwarded-host'));
+    const xForwardedProto = normalizeHeaderValue(lowered.get('x-forwarded-proto'));
+    const secFetchSite = normalizeHeaderValue(lowered.get('sec-fetch-site'));
+    const contentType = normalizeContentType(normalizeHeaderValue(lowered.get('content-type')));
+    const hasNextAction = normalizeHeaderValue(lowered.get('next-action')) !== undefined;
+
+    return {
+        ...(origin ? { origin } : {}),
+        ...(host ? { host } : {}),
+        ...(xForwardedHost ? { x_forwarded_host: xForwardedHost } : {}),
+        ...(xForwardedProto ? { x_forwarded_proto: xForwardedProto } : {}),
+        ...(secFetchSite ? { sec_fetch_site: secFetchSite } : {}),
+        ...(contentType ? { content_type: contentType } : {}),
+        has_next_action: hasNextAction,
+    };
+}
+
+function extractErrorMessageText(error: unknown): string {
+    if (error instanceof Error) {
+        return error.message;
+    }
+    if (typeof error === 'object' && error !== null && 'message' in error) {
+        const message = (error as { message?: unknown }).message;
+        if (typeof message === 'string') {
+            return message;
+        }
+    }
+    return typeof error === 'string' ? error : '';
+}
+
+function parseOriginHostname(rawOrigin: string | undefined): string | null {
+    if (!rawOrigin) {
+        return null;
+    }
+    try {
+        const parsed = new URL(rawOrigin);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return null;
+        }
+        return parsed.hostname.toLowerCase();
+    } catch {
+        return null;
+    }
+}
+
+function collectTrustedHostnames(env: Record<string, string | undefined>): Set<string> {
+    const trusted = new Set<string>();
+    const rawList = env.BETTER_AUTH_TRUSTED_ORIGINS;
+    if (!rawList) {
+        return trusted;
+    }
+
+    for (const part of rawList.split(',')) {
+        const trimmed = part.trim();
+        if (!trimmed) {
+            continue;
+        }
+        try {
+            trusted.add(new URL(trimmed).hostname.toLowerCase());
+        } catch {
+            const withoutPort = (trimmed.split(':')[0] ?? '').trim().toLowerCase();
+            if (withoutPort && !/[\s/\\@?#]/.test(withoutPort)) {
+                trusted.add(withoutPort);
+            }
+        }
+    }
+    return trusted;
+}
+
+function isSalveMundiOrigin(
+    rawOrigin: string | undefined,
+    env: Record<string, string | undefined>
+): boolean {
+    const hostname = parseOriginHostname(rawOrigin);
+    if (!hostname) {
+        return false;
+    }
+    if (hostname === 'salvemundi.nl' || hostname.endsWith('.salvemundi.nl')) {
+        return true;
+    }
+    return collectTrustedHostnames(env).has(hostname);
+}
+
+export function classifyRequestErrorTelemetry(input: {
+    error: unknown;
+    routeType: string;
+    headers?: RequestHeadersRecord;
+    env?: Record<string, string | undefined>;
+}): RequestErrorTelemetryClassification {
+    if (input.routeType !== 'action') {
+        return {
+            stream: 'alert',
+            severity: 'error',
+            skipDedupe: true,
+        };
+    }
+
+    const actionHeaders = extractSafeActionHeaders(input.headers);
+    const errorMessage = extractErrorMessageText(input.error);
+    const isInvalidServerAction = errorMessage.includes(INVALID_SERVER_ACTIONS_MESSAGE);
+
+    if (isInvalidServerAction && !isSalveMundiOrigin(actionHeaders.origin, input.env ?? process.env)) {
+        return {
+            stream: 'telemetry',
+            severity: 'warning',
+            skipDedupe: false,
+            actionHeaders,
+        };
+    }
+
+    return {
+        stream: 'alert',
+        severity: 'error',
+        skipDedupe: true,
+        actionHeaders,
+    };
 }

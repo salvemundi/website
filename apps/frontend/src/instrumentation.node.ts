@@ -35,22 +35,29 @@ export const handleNodeRequestError: Instrumentation.onRequestError = async (err
     }
 
     try {
-        const { dispatchServerTelemetryEvent, isErrorTelemetryEnabled } = await import(
-            '@/server/utils/error-telemetry'
-        );
+        const {
+            classifyRequestErrorTelemetry,
+            dispatchServerTelemetryEvent,
+            isErrorTelemetryEnabled,
+        } = await import('@/server/utils/error-telemetry');
         if (!isErrorTelemetryEnabled()) {
             return;
         }
 
         const cleanPath = stripPathQueryAndHash(request.path);
         const resourceId = context.routePath || cleanPath;
+        const classification = classifyRequestErrorTelemetry({
+            error: err,
+            routeType: context.routeType,
+            headers: request.headers,
+        });
 
         await dispatchServerTelemetryEvent(
             {
                 action: 'systeem.server.error',
-                stream: 'alert',
+                stream: classification.stream,
                 domain: 'systeem',
-                severity: 'error',
+                severity: classification.severity,
                 outcome: 'failure',
                 actorType: 'system',
                 actorLabel: 'Next.js Server',
@@ -66,9 +73,10 @@ export const handleNodeRequestError: Instrumentation.onRequestError = async (err
                     router_kind: context.routerKind,
                     render_source: context.renderSource,
                     ...(digest ? { digest } : {}),
+                    ...(classification.actionHeaders ?? {}),
                 },
             },
-            { skipDedupe: true }
+            { skipDedupe: classification.skipDedupe }
         );
     } catch (telemetryErr: unknown) {
         const message = telemetryErr instanceof Error ? telemetryErr.message : String(telemetryErr);
