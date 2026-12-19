@@ -13,7 +13,7 @@ import {
     removeCommitteeMemberSchema,
 } from '@salvemundi/validations';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { revalidateUserCache } from '@/server/actions/beheer/beheer-utils.actions';
+import { revalidateUserCache } from '@/server/queries/beheer/feature-flags.queries';
 import { invalidateUserSessionsCache } from '@/server/auth/session-utils';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';

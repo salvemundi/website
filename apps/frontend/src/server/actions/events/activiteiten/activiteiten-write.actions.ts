@@ -172,6 +172,9 @@ const executeCreateActivity = withBeheerAction<FormData, FormData, CreateActivit
             };
         }
 
+        const thresholdValue = data.signup_counter_threshold_value;
+        const thresholdType = thresholdValue !== null ? (data.signup_counter_threshold_type ?? 'count') : null;
+
         const insertPayload = {
             name: data.name,
             description: data.description,
@@ -190,6 +193,9 @@ const executeCreateActivity = withBeheerAction<FormData, FormData, CreateActivit
             committee_id: data.committee_id || null,
             contact: data.contact || null,
             only_members: data.only_members,
+            show_signup_counter: data.show_signup_counter,
+            signup_counter_threshold_type: thresholdType,
+            signup_counter_threshold_value: thresholdValue,
             status: data.status === 'scheduled' ? 'published' : data.status,
             publish_date: data.publish_date ? amsterdamToUTC(data.publish_date) : null,
             ...(imageId && { image: imageId }),
@@ -301,6 +307,9 @@ const executeUpdateActivity = withBeheerAction<
             }
         }
 
+        const thresholdValue = data.signup_counter_threshold_value;
+        const thresholdType = thresholdValue !== null ? (data.signup_counter_threshold_type ?? 'count') : null;
+
         const updatePayload = {
             name: data.name,
             event_date: data.event_date,
@@ -310,6 +319,9 @@ const executeUpdateActivity = withBeheerAction<
             price_non_members: data.price_non_members.toString(),
             max_sign_ups: data.max_sign_ups || null,
             only_members: data.only_members,
+            show_signup_counter: data.show_signup_counter,
+            signup_counter_threshold_type: thresholdType,
+            signup_counter_threshold_value: thresholdValue,
             committee_id: data.committee_id || null,
             contact: data.contact || null,
             event_time: data.event_time || null,
@@ -341,6 +353,9 @@ const executeUpdateActivity = withBeheerAction<
                 price_non_members: String(existing.price_non_members),
                 max_sign_ups: existing.max_sign_ups,
                 only_members: existing.only_members,
+                show_signup_counter: existing.show_signup_counter,
+                signup_counter_threshold_type: existing.signup_counter_threshold_type,
+                signup_counter_threshold_value: existing.signup_counter_threshold_value,
                 committee_id: existing.committee_id,
                 contact: existing.contact,
                 event_time: existing.event_time,

@@ -8,9 +8,10 @@ import { getActivityUrl } from '@/shared/lib/utils/activity';
 interface ActiviteitenSectionProps {
     activities?: Activiteit[];
     count?: number;
+    isMember?: boolean;
 }
 
-export function ActiviteitenSection({ activities = [], count = 4 }: ActiviteitenSectionProps) {
+export function ActiviteitenSection({ activities = [], count = 4, isMember = false }: ActiviteitenSectionProps) {
     const displayActivities = activities.slice(0, count);
     const hasActivities = displayActivities.length > 0;
 
@@ -43,6 +44,7 @@ export function ActiviteitenSection({ activities = [], count = 4 }: Activiteiten
                             <ActiviteitCard
                                 key={activity.id}
                                 activity={activity}
+                                isMember={isMember}
                                 href={getActivityUrl({ name: activity.name || '', custom_url: activity.custom_url })}
                             />
                         ))}

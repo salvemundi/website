@@ -3,7 +3,11 @@ import { cookies } from 'next/headers';
 import { Box, Center, Container, Stack, VisuallyHidden } from '@mantine/core';
 import ActivitiesBannerIsland from '@/components/islands/activiteiten/ActivitiesBannerIsland';
 import ActivitiesProviderIsland from '@/components/islands/activiteiten/ActivitiesProviderIsland';
-import { getActivities } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
+import { getActivities } from '@/server/queries/activiteiten/public-activiteiten.queries';
+import {
+    getCachedPublicConversionStats,
+    resolveActivitySignupCount,
+} from '@/server/queries/activiteiten/public-conversion.queries';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { generateCalendarToken } from '@/server/auth/calendar-token';
 import { getActivityStartTimestamp } from '@/shared/lib/utils/date';
@@ -28,10 +32,18 @@ export default async function ActivitiesPage() {
     const showPastCookie = cookieStore.get('activities_show_past')?.value;
     const initialShowPast = showPastCookie === 'true';
 
-    const events = await getActivities({
-        includePast: initialShowPast,
-        forPublicList: true,
-    });
+    const [rawEvents, conversionStats] = await Promise.all([
+        getActivities({
+            includePast: initialShowPast,
+            forPublicList: true,
+        }),
+        getCachedPublicConversionStats(),
+    ]);
+
+    const events = rawEvents.map((event) => ({
+        ...event,
+        signup_count: resolveActivitySignupCount(event.id, conversionStats, event.signup_count),
+    }));
     const now = new Date();
     const serverTime = now.toISOString();
 

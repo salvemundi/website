@@ -15,7 +15,7 @@ import {
     getIntroPlanningImagePublic,
     getIntroInfoBookletPublic,
     incrementIntroQrScanCount
-} from '@/server/actions/public/intro.actions';
+} from '@/server/queries/intro/public-intro.queries';
 
 export const metadata = {
     title: 'QR Code | Salve Mundi Introductie',

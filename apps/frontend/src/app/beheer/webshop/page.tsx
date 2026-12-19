@@ -12,7 +12,7 @@ import {
     getBeheerProductMedia,
     getBeheerProductSales
 } from '@/server/queries/webshop/beheer-webshop.queries';
-import { getWebshopSettings } from '@/server/actions/public/webshop.actions';
+import { getWebshopSettings } from '@/server/queries/webshop/public-webshop.queries';
 import { canAccess } from '@/shared/lib/permissions';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { type BeheerProductSales } from '@/components/islands/beheer/webshop/webshop-beheer-types';

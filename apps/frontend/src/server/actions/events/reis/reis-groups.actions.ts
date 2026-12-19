@@ -11,12 +11,11 @@ import {
     fetchTripGroupsDb,
 } from '@/server/internal/reis/reis-group-db.utils';
 import {
-    getParticipantTripGroupsWithDeps,
     selectParticipantTripGroupWithDeps,
-    type GetParticipantTripGroupsResult,
     type ParticipantGroupActionDeps,
     type SelectParticipantTripGroupResult,
 } from '@/server/internal/reis/reis-participant-groups';
+import { checkRateLimit } from '@/server/utils/ratelimit';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const dbDeps: ParticipantGroupActionDeps = {
@@ -28,25 +27,15 @@ const dbDeps: ParticipantGroupActionDeps = {
     fetchFreshSignup: fetchTripSignupByIdDb,
 };
 
-export async function getParticipantTripGroupsAction(
-    signupId: number,
-    token?: string
-): Promise<GetParticipantTripGroupsResult> {
-    try {
-        return await getParticipantTripGroupsWithDeps(dbDeps, signupId, token);
-    } catch (error: unknown) {
-        safeConsoleError('[reis-groups.actions.ts][getParticipantTripGroupsAction] Error:', error);
-        return {
-            success: false,
-            error: 'Kon de kamer- en busindeling niet ophalen. Probeer het later opnieuw.',
-        };
-    }
-}
-
 export async function selectParticipantTripGroupAction(
     input: SelectParticipantTripGroupInput
 ): Promise<SelectParticipantTripGroupResult> {
     try {
+        const rateLimitResult = await checkRateLimit('reis-select-group', 20, 60, 'Te veel verzoeken. Probeer het over een minuut opnieuw.');
+        if (!rateLimitResult.success) {
+            return { success: false, error: rateLimitResult.error };
+        }
+
         const result = await selectParticipantTripGroupWithDeps(dbDeps, input);
         if (result.success) {
             revalidatePath('/reis');

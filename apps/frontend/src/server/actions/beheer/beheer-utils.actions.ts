@@ -1,7 +1,6 @@
 'use server';
 
 import {
-    requireBeheerFeature,
     resolveBeheerAccess,
     type BeheerAccessResult,
 } from '@/server/auth/auth-utils';
@@ -10,7 +9,7 @@ import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { revalidatePath, revalidateTag, updateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { FLAGS_CACHE_KEY, isAccEnvironment } from '@/lib/config/feature-flags';
 
 const TOGGLEABLE_FEATURES: Record<string, BeheerFeature | undefined> = {
@@ -141,46 +140,4 @@ export async function toggleFeatureFlag(
         pathsToRevalidate,
         requireVisibilityPermission: options?.requireVisibilityPermission ?? true,
     });
-}
-
-export async function getFeatureFlagSettings(routeMatch: string): Promise<{
-    show: boolean;
-    disabled_message: string | null;
-    canToggleVisibility: boolean;
-}> {
-    let canToggleVisibility = false;
-    const featureKey = TOGGLEABLE_FEATURES[routeMatch];
-
-    if (featureKey) {
-        try {
-            const access = await requireBeheerFeature(featureKey);
-            canToggleVisibility = access.canToggleVisibility;
-        } catch {
-            canToggleVisibility = false;
-        }
-    }
-
-    if (isAccEnvironment()) {
-        return { show: true, disabled_message: null, canToggleVisibility };
-    }
-
-    const rows = await db.select({ is_active: schema.feature_flags.is_active, message: schema.feature_flags.message })
-        .from(schema.feature_flags)
-        .where(eq(schema.feature_flags.route_match, routeMatch))
-        .limit(1);
-
-    return rows[0]
-        ? { show: Boolean(rows[0].is_active), disabled_message: rows[0].message, canToggleVisibility }
-        : { show: true, disabled_message: null, canToggleVisibility };
-}
-
-export async function revalidateUserCache(): Promise<void> {
-    updateTag('user-enrichment');
-}
-
-export async function getModuleLayoutContext(routeMatch: string): Promise<{ canToggleVisibility: boolean }> {
-    const flagConfig = await getFeatureFlagSettings(routeMatch);
-    return {
-        canToggleVisibility: flagConfig.canToggleVisibility
-    };
 }

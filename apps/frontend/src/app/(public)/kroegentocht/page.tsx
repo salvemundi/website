@@ -2,7 +2,8 @@ export const dynamic = 'force-dynamic';
 
 import { MapPin, Calendar, Clock, Users, Mail } from 'lucide-react';
 import { Box, Card, Container, Divider, Grid, GridCol, Stack, Text, ThemeIcon, Title, VisuallyHidden } from '@mantine/core';
-import { getKroegentochtEvent, getKroegentochtTickets } from '@/server/actions/events/kroegentocht/kroegentocht-public.actions';
+import { getKroegentochtTickets } from '@/server/actions/events/kroegentocht/kroegentocht-public.actions';
+import { getKroegentochtEvent, getMyKroegentochtTickets } from '@/server/queries/kroegentocht/public-kroegentocht.queries';
 import { type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
@@ -12,7 +13,6 @@ import { MetadataList } from '@/shared/ui/MetadataList';
 import KroegentochtFormIsland from '@/components/islands/kroegentocht/KroegentochtFormIsland';
 import KroegentochtTicketsIsland from '@/components/islands/kroegentocht/KroegentochtTicketsIsland';
 import { KroegentochtMyTicketsCard } from '@/components/islands/kroegentocht/KroegentochtTicketLinks';
-import { getMyKroegentochtTickets } from '@/server/actions/events/kroegentocht/kroegentocht-tickets.actions';
 
 export const metadata = {
     title: 'Kroegentocht | Salve Mundi',

@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import { committeesSchema, type Committee } from '@salvemundi/validations/schema/committees.zod';
 import { db } from '@/lib/database/db';
@@ -46,13 +46,13 @@ export async function getCommittees(): Promise<Committee[]> {
         const parsed = committeesSchema.safeParse(mappedRows);
 
         if (!parsed.success) {
-            safeConsoleError('[committees.actions.ts][getCommittees] Schema validation failed:', parsed.error.format());
+            safeConsoleError('[public-committees.queries.ts][getCommittees] Schema validation failed:', parsed.error.format());
             return [];
         }
 
         return parsed.data;
     } catch (error: unknown) {
-        safeConsoleError('[committees.actions.ts][getCommittees] Failed to fetch committees:', error);
+        safeConsoleError('[public-committees.queries.ts][getCommittees] Failed to fetch committees:', error);
         return [];
     }
 }
@@ -65,7 +65,7 @@ export async function getCommitteeBySlug(slug: string): Promise<Committee | null
             return slugify(cleaned) === slug || c.commissie_token === slug;
         }) || null;
     } catch (error: unknown) {
-        safeConsoleError('[committees.actions.ts][getCommitteeBySlug] Failed to fetch committee by slug:', error);
+        safeConsoleError('[public-committees.queries.ts][getCommitteeBySlug] Failed to fetch committee by slug:', error);
         return null;
     }
 }

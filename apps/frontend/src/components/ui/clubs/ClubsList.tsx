@@ -1,9 +1,9 @@
 import { Card, SimpleGrid, Text } from '@mantine/core';
 import { ClubCard } from '@/components/ui/clubs/ClubCard';
-import { type Club } from '@salvemundi/validations/schema/clubs.zod';
+import type { PublicClub } from '@/server/queries/clubs/public-clubs.utils';
 
 interface ClubsListProps {
-    initialClubs?: Club[];
+    initialClubs?: PublicClub[];
     isActiveMember?: boolean;
 }
 

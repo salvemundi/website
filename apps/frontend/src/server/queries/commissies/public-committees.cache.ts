@@ -1,6 +1,6 @@
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
 import { type Committee } from '@salvemundi/validations/schema/committees.zod';
-import { getCommittees } from '@/server/actions/public/committees.actions';
+import { getCommittees } from '@/server/queries/commissies/public-committees.queries';
 
 const PUBLIC_COMMITTEES_CACHE_TAG = 'public-committees';
 const PUBLIC_COMMITTEES_REVALIDATE_SECONDS = 300;

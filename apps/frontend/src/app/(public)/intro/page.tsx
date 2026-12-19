@@ -16,7 +16,8 @@ import {
     VisuallyHidden
 } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { hasParentSignup, getIntroSignupStatusPublic, getIntroGalleryPublic } from '@/server/actions/public/intro.actions';
+import { hasParentSignup } from '@/server/actions/public/intro.actions';
+import { getIntroSignupStatusPublic, getIntroGalleryPublic } from '@/server/queries/intro/public-intro.queries';
 import { IntroStudentIsland } from '@/components/islands/intro/IntroStudentIsland';
 import { IntroParentIsland } from '@/components/islands/intro/IntroParentIsland';
 import { IntroLightboxIsland } from '@/components/islands/intro/IntroLightboxIsland';

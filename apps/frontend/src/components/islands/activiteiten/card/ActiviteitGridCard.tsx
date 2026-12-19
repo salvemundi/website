@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Calendar, Check, Info, UserPlus } from 'lucide-react';
+import { Calendar, Check, Info, UserPlus, Users } from 'lucide-react';
 import { ActionIcon, AspectRatio, Badge, Box, Card, Center, Divider, Group, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
@@ -14,6 +14,8 @@ interface ActiviteitGridCardProps {
     description: string;
     short_description?: string | null;
     safePrice: string;
+    socialProof?: string | null;
+    memberDiscountLabel?: string | null;
     committeeLabel: string;
     onlyMembers: boolean;
     isPast: boolean;
@@ -33,6 +35,8 @@ export default function ActiviteitGridCard({
     description,
     short_description,
     safePrice,
+    socialProof = null,
+    memberDiscountLabel = null,
     committeeLabel,
     onlyMembers,
     isPast,
@@ -107,6 +111,12 @@ export default function ActiviteitGridCard({
                                 {timeRange}
                             </Text>
                         )}
+                        {socialProof && (
+                            <Group gap="xs" c="dimmed">
+                                <Users size={14} />
+                                <Text size="xs" c="dimmed">{socialProof}</Text>
+                            </Group>
+                        )}
                     </Stack>
 
                     {short_description ? (
@@ -126,6 +136,11 @@ export default function ActiviteitGridCard({
                         <Stack gap={0}>
                             <Text size="xs" fw={700} tt="uppercase" c="dimmed">Prijs</Text>
                             <Text size="lg" fw={700} c="brand">€{safePrice}</Text>
+                            {memberDiscountLabel && (
+                                <Text size="xs" fw={600} c="success">
+                                    {memberDiscountLabel}
+                                </Text>
+                            )}
                         </Stack>
 
                         <Group gap="xs">

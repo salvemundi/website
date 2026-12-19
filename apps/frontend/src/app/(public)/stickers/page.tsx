@@ -1,6 +1,7 @@
 import { Box, Flex, VisuallyHidden } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { getPublicStickers, getStickerLeaderboardTop5 } from '@/server/actions/public/stickers.actions';
+import { getPublicStickers } from '@/server/queries/stickers/public-stickers.queries';
+import { getStickerLeaderboardTop5 } from '@/server/actions/public/stickers.actions';
 import { isActiveMember as checkActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import StickerMapBridge from '@/features/stickers/islands/StickerMapBridge';

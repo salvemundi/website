@@ -16,8 +16,7 @@ import {
     getApprovedOudersForPicker,
     getIntroSignupSettings
 } from '@/server/actions/beheer/intro/beheer-intro-core.actions';
-import { getIntroSettings } from '@/server/actions/public/intro.actions';
-import { getIntroAttendanceVisible } from '@/server/actions/public/intro-attendance.actions';
+import { getIntroSettings, getIntroAttendanceVisible } from '@/server/queries/intro/public-intro.queries';
 import IntroVisibilityIsland from '@/components/islands/beheer/intro/IntroVisibilityIsland';
 import IntroAttendanceVisibilityIsland from '@/components/islands/beheer/intro/IntroAttendanceVisibilityIsland';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';

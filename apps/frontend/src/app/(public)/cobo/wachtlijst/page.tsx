@@ -6,7 +6,7 @@ import { connection } from 'next/server';
 import { Wine, Calendar } from 'lucide-react';
 import { Card, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
+import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import {
     getLatestActiveCoboDb,
     getCoboGuestBoardsDb

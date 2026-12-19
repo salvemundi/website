@@ -5,7 +5,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Anchor, Box, Button, Checkbox, InputWrapper, Paper, Stack, Text, TextInput, ThemeIcon, Title } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { createTripSignup } from '@/server/actions/events/reis/reis-public.actions';
+import { createTripSignup } from '@/server/actions/events/reis/reis-mutations.actions';
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/schema/trip.zod';
 import { PhoneInput } from '@/shared/ui/PhoneInput';

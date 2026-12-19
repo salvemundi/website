@@ -6,7 +6,7 @@ import { Lock, LogIn, ShieldAlert } from 'lucide-react';
 import { Card, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import WebshopCheckoutIsland from '@/components/islands/webshop/WebshopCheckoutIsland';
-import { getProductBySlug } from '@/server/actions/public/webshop.actions';
+import { getProductBySlug } from '@/server/queries/webshop/public-webshop.queries';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { isActiveMember } from '@salvemundi/validations';
 import { isProductSoldOut } from '@/shared/lib/utils/webshop-stock';

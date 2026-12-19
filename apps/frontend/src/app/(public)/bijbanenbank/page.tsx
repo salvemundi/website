@@ -1,6 +1,6 @@
 import { Container, VisuallyHidden } from '@mantine/core';
 import type { VacancyDTO } from '@salvemundi/validations';
-import { getVacancies } from '@/server/actions/vacancies/vacancies-public.actions';
+import { getVacancies } from '@/server/queries/vacancies/public-vacancies.queries';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import BijbanenbankIsland from '@/components/islands/vacancies/BijbanenbankIsland';
 

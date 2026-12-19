@@ -10,7 +10,6 @@ interface ConfirmationIslandProps {
     transactionId: string | null;
     type: string | null;
     initialStatus?: 'loading' | 'paid' | 'open' | 'failed' | 'error';
-    initialUserId?: string | null;
 }
 
 export default function ConfirmationIsland({ transactionId, type, initialStatus }: ConfirmationIslandProps) {

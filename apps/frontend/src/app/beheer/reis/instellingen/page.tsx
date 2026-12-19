@@ -1,6 +1,6 @@
 import { Box } from '@mantine/core';
 import ReisSettingsIsland from '@/components/islands/beheer/reis/ReisSettingsIsland';
-import { getReisSiteSettings } from '@/server/actions/events/reis/reis-public.actions';
+import { getReisSiteSettings } from '@/server/queries/reis/public-reis.queries';
 import { getTrips } from '@/server/queries/reis/beheer-reis.queries';
 import type { Trip } from '@salvemundi/validations';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';

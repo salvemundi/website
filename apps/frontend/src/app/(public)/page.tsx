@@ -19,6 +19,11 @@ export const metadata: Metadata = {
 import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { isActiveMember } from '@salvemundi/validations';
+import {
+    getCachedPublicConversionStats,
+    resolveActivitySignupCount,
+} from '@/server/queries/activiteiten/public-conversion.queries';
 import { safeConsoleError } from '@/server/utils/logger';
 
 const getCachedHomeData = unstable_cache(
@@ -45,10 +50,22 @@ async function HomeContent() {
     let banners: Awaited<ReturnType<typeof getHeroBanners>> = [];
     let activities: Awaited<ReturnType<typeof getUpcomingActiviteiten>> = [];
     let sponsors: Awaited<ReturnType<typeof getSponsors>> = [];
+    let conversionStats: Awaited<ReturnType<typeof getCachedPublicConversionStats>> = {
+        eventSignupCounts: {},
+        pubCrawlTicketCounts: {},
+        intro: {
+            studentSignupsOpen: false,
+            signupCount: 0,
+            startDate: null,
+        },
+    };
     const session = await getEnrichedSession().catch(() => null);
 
     try {
-        [banners, activities, sponsors] = await getCachedHomeData();
+        [[banners, activities, sponsors], conversionStats] = await Promise.all([
+            getCachedHomeData(),
+            getCachedPublicConversionStats(),
+        ]);
     } catch (error) {
         safeConsoleError('[page.tsx][HomeContent] Critical data fetch error:', error);
         
@@ -62,17 +79,26 @@ async function HomeContent() {
         throw new Error(errorMessage);
     }
 
+    const enrichedActivities = activities.map((activity) => ({
+        ...activity,
+        signup_count: resolveActivitySignupCount(activity.id, conversionStats, activity.signup_count),
+    }));
+
     return (
         <>
             <PublicSection pt={{ base: 'sm', md: 'lg' }}>
                 <HeroIsland
                     banners={banners}
-                    activiteiten={activities}
+                    activiteiten={enrichedActivities}
+                    introStatus={conversionStats.intro}
                     initialIsAuthenticated={Boolean(session?.user)}
                 />
             </PublicSection>
             <PublicSection>
-                <ActiviteitenSection activities={activities} />
+                <ActiviteitenSection
+                    activities={enrichedActivities}
+                    isMember={isActiveMember(session?.user)}
+                />
             </PublicSection>
             <PublicSection>
                 <WhySalveMundiSection />

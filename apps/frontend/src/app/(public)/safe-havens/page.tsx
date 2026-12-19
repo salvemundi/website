@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Alert, Button, Card, Container, Grid, GridCol, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
-import { getSafeHavens } from '@/server/actions/public/safe-haven.actions';
+import { getSafeHavens } from '@/server/queries/safe-havens/public-safe-havens.queries';
 import SafeHavenCard from '@/components/ui/social/SafeHavenCard';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';

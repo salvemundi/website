@@ -10,21 +10,23 @@ import { z } from 'zod';
 import {
     reisPaymentEnrichmentSchema,
     type ReisPaymentEnrichment,
-    type TripSignup
 } from '@salvemundi/validations/schema/trip.zod';
-import {
-    type Trip,
-    type TripActivity
-} from '@salvemundi/validations/schema/beheer-trip.zod';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import { fetchSelectedSignupActivitiesDb } from '@/server/internal/reis/reis-signup-db.utils';
 import { validateTripSignupAccess } from '@/server/internal/reis/reis-access';
-import { fetchTripByIdDb } from '@/server/internal/reis/reis-trip-db.utils';
-import { fetchTripActivitiesByTripIdDb } from '@/server/internal/reis/reis-activity-db.utils';
 import { getRedis } from '@/server/auth/redis-client';
+import { checkRateLimit } from '@/server/utils/ratelimit';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
+
+const signupIdSchema = z.number().int().positive();
+const paymentTypeSchema = z.enum(['deposit', 'final']);
+const activitySelectionsSchema = z.array(
+    z.object({
+        activityId: z.number().int().positive(),
+        options: z.record(z.string(), z.unknown()),
+    })
+).max(50);
 
 interface TripPaymentErrorResponse {
     message?: string;
@@ -38,65 +40,20 @@ interface PaymentStatusResponse {
     payment_status: 'paid' | 'open' | 'expired' | 'failed' | 'canceled';
 }
 
-export type GetTripSignupByTokenResult =
-    | {
-          success: true;
-          data: {
-              signup: TripSignup;
-              trip: Trip;
-              allActivities: TripActivity[];
-              selectedActivities: TripActivity[];
-          };
-      }
-    | {
-          success: false;
-          error?: string;
-          data?: undefined;
-      };
-
-export async function getTripSignupByToken(signupId: number, token?: string): Promise<GetTripSignupByTokenResult> {
-    try {
-        const access = await validateTripSignupAccess(signupId, token);
-        if (!access.authorized) return { success: false, error: access.error };
-
-        const signup = access.signup;
-
-        if (!signup.trip_id) return { success: false, error: 'Reisgegevens niet gekoppeld aan inschrijving.' };
-
-        const [trip, allActivities, selectedActivitiesRaw] = await Promise.all([
-            fetchTripByIdDb(signup.trip_id),
-            fetchTripActivitiesByTripIdDb(signup.trip_id),
-            fetchSelectedSignupActivitiesDb(signupId)
-        ]);
-
-        if (!trip) return { success: false, error: 'Reisgegevens niet gevonden.' };
-
-        const activeActivities = allActivities.filter(a => a.is_active);
-        const selectedActivityIds = new Set(selectedActivitiesRaw.map(s => Number(s.trip_activity_id)));
-        const selectedActivities = activeActivities.filter(a => selectedActivityIds.has(a.id));
-
-        return {
-            success: true,
-            data: {
-                signup,
-                trip,
-                allActivities: activeActivities,
-                selectedActivities
-            }
-        };
-
-    } catch (error: unknown) {
-        safeConsoleError('[reis-payment.actions.ts][getTripSignupByToken] Error:', error);
-        return { success: false, error: 'Er is een fout opgetreden bij het ophalen van je gegevens. Probeer het later opnieuw.' };
-    }
-}
-
 export async function updateSignupDetails(
     signupId: number,
     data: ReisPaymentEnrichment,
     token?: string
 ): Promise<{ success: true } | { success: false; error: string; fieldErrors?: Record<string, string[]> }> {
     try {
+        const rateLimitResult = await checkRateLimit('reis-update-details', 20, 60, 'Te veel verzoeken. Probeer het over een minuut opnieuw.');
+        if (!rateLimitResult.success) {
+            return { success: false, error: rateLimitResult.error };
+        }
+        if (!signupIdSchema.safeParse(signupId).success) {
+            return { success: false, error: 'Ongeldige inschrijving.' };
+        }
+
         const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) {
             return { success: false, error: access.error };
@@ -128,6 +85,18 @@ export async function syncSignupActivities(
     token?: string
 ): Promise<{ success: true } | { success: false; error: string }> {
     try {
+        const rateLimitResult = await checkRateLimit('reis-sync-activities', 20, 60, 'Te veel verzoeken. Probeer het over een minuut opnieuw.');
+        if (!rateLimitResult.success) return { success: false, error: rateLimitResult.error };
+
+        if (!signupIdSchema.safeParse(signupId).success) {
+            return { success: false, error: 'Ongeldige inschrijving.' };
+        }
+        const parsedSelections = activitySelectionsSchema.safeParse(selections);
+        if (!parsedSelections.success) {
+            return { success: false, error: 'Ongeldige activiteitenselectie.' };
+        }
+        const safeSelections = parsedSelections.data;
+
         const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) return { success: false, error: access.error };
 
@@ -156,7 +125,7 @@ export async function syncSignupActivities(
             .where(eq(schema.trip_signup_activities.trip_signup_id, signupId));
 
             const toRemove = currentRows
-                .filter(c => !selections.find(s => s.activityId === Number(c.trip_activity_id)))
+                .filter(c => !safeSelections.find(s => s.activityId === Number(c.trip_activity_id)))
                 .map(c => Number(c.id));
 
             if (toRemove.length > 0) {
@@ -164,7 +133,7 @@ export async function syncSignupActivities(
                 await db.delete(schema.trip_signup_activities).where(inArray(schema.trip_signup_activities.id, toRemove));
             }
 
-            for (const s of selections) {
+            for (const s of safeSelections) {
                 const existing = currentRows.find(c => Number(c.trip_activity_id) === s.activityId);
                 if (existing) {
                     await db.update(schema.trip_signup_activities)
@@ -194,6 +163,13 @@ export async function initiateTripPaymentAction(
     token?: string
 ): Promise<{ success: true; checkoutUrl: string } | { success: false; error: string }> {
     try {
+        const rateLimitResult = await checkRateLimit('reis-initiate-payment', 10, 300, 'Te veel betaalpogingen. Probeer het over een paar minuten opnieuw.');
+        if (!rateLimitResult.success) return { success: false, error: rateLimitResult.error };
+
+        if (!signupIdSchema.safeParse(signupId).success || !paymentTypeSchema.safeParse(paymentType).success) {
+            return { success: false, error: 'Ongeldige betaalaanvraag.' };
+        }
+
         const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) return { success: false, error: access.error };
 
@@ -235,6 +211,11 @@ export async function getPaymentStatusAction(
     mollieId: string
 ): Promise<{ success: true; payment_status: PaymentStatusResponse['payment_status'] } | { success: false; error: string }> {
     try {
+        const rateLimitResult = await checkRateLimit('payment-status', 30, 60, 'Te veel verzoeken. Probeer het later opnieuw.');
+        if (!rateLimitResult.success) {
+            return { success: false, error: rateLimitResult.error };
+        }
+
         if (!isValidFinanceStatusId(mollieId)) {
             return { success: false, error: 'Ongeldige betaalreferentie.' };
         }

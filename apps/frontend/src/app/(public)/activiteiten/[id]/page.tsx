@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { type Metadata } from 'next';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
+import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/queries/activiteiten/public-activiteiten.queries';
 import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
 import ActivityDetailIsland from '@/components/islands/activiteiten/ActivityDetailIsland';
 import ActiviteitSignupIsland from '@/components/islands/activiteiten/ActiviteitSignupIsland';

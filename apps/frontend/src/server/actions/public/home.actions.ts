@@ -15,8 +15,8 @@ import {
 
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
-import { getActivitiesInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
-import { getUpcomingTrips } from "@/server/actions/events/reis/reis-public.actions";
+import { getPublicActivityListInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
+import { getUpcomingTrips } from "@/server/queries/reis/public-reis.queries";
 import { getDisabledRoutes } from '@/lib/config/feature-flags';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -46,7 +46,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
     const now = new Date();
 
     const [regularEvents, pubCrawlEvents, tripEvents, disabledRoutes] = await Promise.all([
-        getActivitiesInternal(true),
+        getPublicActivityListInternal({ includePast: false }),
         db.query.pub_crawl_events.findMany({
             where: (events, { gte }) => gte(events.date, today),
             orderBy: (events, { asc }) => [asc(events.date)],
@@ -94,7 +94,10 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
             event_time_end: null,
             custom_url: '/kroegentocht',
             category: 'Feestcommissie',
-            committee_name: 'Feestcommissie'
+            committee_name: 'Feestcommissie',
+            show_signup_counter: true,
+            signup_counter_threshold_type: null,
+            signup_counter_threshold_value: null
         }));
 
     const mappedTrips = disabledRoutes.includes('/reis')
@@ -130,7 +133,10 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
                 event_time_end: null,
                 custom_url: '/reis',
                 category: 'Reiscommissie',
-                committee_name: 'Reiscommissie'
+                committee_name: 'Reiscommissie',
+                show_signup_counter: true,
+                signup_counter_threshold_type: null,
+                signup_counter_threshold_value: null
             };
         });
 

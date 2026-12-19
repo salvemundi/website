@@ -74,7 +74,7 @@ mock.module('@salvemundi/db', () => ({
 }));
 
 const { getActivities, checkUserSignupStatus } = await import(
-    '../apps/frontend/src/server/actions/events/activiteiten/activiteiten-public.actions'
+    '../apps/frontend/src/server/queries/activiteiten/public-activiteiten.queries'
 );
 const { getKroegentochtTickets } = await import(
     '../apps/frontend/src/server/actions/events/kroegentocht/kroegentocht-public.actions'
@@ -95,7 +95,18 @@ function readRepoFile(relativePath: string): string {
 describe('Server-only & Server Action boundary guards (K1, K2, H4, BeheerGuard)', () => {
     const serverOnlyModules = [
         'apps/frontend/src/server/queries/commissies/beheer-commissies.queries.ts',
+        'apps/frontend/src/server/queries/commissies/public-committees.queries.ts',
         'apps/frontend/src/server/queries/nda/beheer-nda.queries.ts',
+        'apps/frontend/src/server/queries/activiteiten/public-activiteiten.queries.ts',
+        'apps/frontend/src/server/queries/beheer/feature-flags.queries.ts',
+        'apps/frontend/src/server/queries/intro/public-intro.queries.ts',
+        'apps/frontend/src/server/queries/kroegentocht/public-kroegentocht.queries.ts',
+        'apps/frontend/src/server/queries/reis/public-reis.queries.ts',
+        'apps/frontend/src/server/queries/safe-havens/public-safe-havens.queries.ts',
+        'apps/frontend/src/server/queries/stickers/public-stickers.queries.ts',
+        'apps/frontend/src/server/queries/vacancies/public-vacancies.queries.ts',
+        'apps/frontend/src/server/queries/webshop/public-webshop.queries.ts',
+        'apps/frontend/src/server/queries/website/public-website.queries.ts',
         'apps/frontend/src/components/ui/beheer/BeheerGuard.tsx',
         'apps/frontend/src/server/actions/beheer/nda/nda-expiry.utils.ts',
     ];
@@ -108,9 +119,9 @@ describe('Server-only & Server Action boundary guards (K1, K2, H4, BeheerGuard)'
         });
     }
 
-    it('reis-queries.actions.ts does not export getTripSignupsInternal', () => {
+    it('public-reis.queries.ts does not export getTripSignupsInternal', () => {
         const source = readRepoFile(
-            'apps/frontend/src/server/actions/events/reis/reis-queries.actions.ts'
+            'apps/frontend/src/server/queries/reis/public-reis.queries.ts'
         );
         expect(source).not.toMatch(/export\s+async\s+function\s+getTripSignupsInternal\b/);
     });

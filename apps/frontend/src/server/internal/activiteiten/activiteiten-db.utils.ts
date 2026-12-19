@@ -1,24 +1,38 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, and, or, count, sql, desc } from 'drizzle-orm';
+import { eq, and, or, count, sql, desc, type SQL } from 'drizzle-orm';
 import { type EventSignup } from '@salvemundi/validations/schema/activity.zod';
+
+export const ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES = 15;
+
+export function activeEventSignupWhere(
+    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
+): SQL<unknown> {
+    return or(
+        eq(schema.event_signups.payment_status, 'paid'),
+        and(
+            eq(schema.event_signups.payment_status, 'open'),
+            sql`${schema.event_signups.created_at} >= NOW() - (${pendingWindowMinutes} || ' minutes')::interval`
+        )
+    ) as SQL<unknown>;
+}
+
+export function activeEventSignupCountSubquery(
+    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
+): SQL<number> {
+    return sql<number>`(SELECT COUNT(*) FROM ${schema.event_signups} es WHERE es.event_id = ${schema.events.id} AND (es.payment_status = 'paid' OR (es.payment_status = 'open' AND es.created_at >= NOW() - (${pendingWindowMinutes} || ' minutes')::interval)))`.mapWith(Number);
+}
 
 export async function countActiveEventSignupsDb(
     eventId: number,
-    pendingWindowMinutes: number = 15
+    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
 ): Promise<number> {
     const result = await db.select({ value: count() })
         .from(schema.event_signups)
         .where(
             and(
                 eq(schema.event_signups.event_id, eventId),
-                or(
-                    eq(schema.event_signups.payment_status, 'paid'),
-                    and(
-                        eq(schema.event_signups.payment_status, 'open'),
-                        sql`${schema.event_signups.created_at} >= NOW() - (${pendingWindowMinutes} || ' minutes')::interval`
-                    )
-                )
+                activeEventSignupWhere(pendingWindowMinutes)
             )
         );
 

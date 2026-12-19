@@ -6,6 +6,11 @@ import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatActivityDateTime } from '@/shared/lib/activity-utils';
 import { isActiveMember } from '@salvemundi/validations';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
+import {
+    getActivitySocialProof,
+    getMemberDiscountInfo,
+    type SignupCounterThresholdType,
+} from '@/shared/lib/conversion-ux';
 
 import ActiviteitGridCard from './card/ActiviteitGridCard';
 import ActiviteitListCard from './card/ActiviteitListCard';
@@ -23,6 +28,13 @@ interface ActiviteitCardProps {
     location?: string | null;
     title?: string;
     price?: number | string;
+    priceMembers?: number | string | null;
+    priceNonMembers?: number | string | null;
+    signupCount?: number | null;
+    maxSignUps?: number | null;
+    showSignupCounter?: boolean | null;
+    thresholdType?: SignupCounterThresholdType | null;
+    thresholdValue?: number | null;
     isPast?: boolean;
     onSignup?: (data: { title: string; date?: string; description: string; price: number }) => void;
     onShowDetails?: () => void;
@@ -48,6 +60,13 @@ const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
     endTime,
     location,
     price,
+    priceMembers,
+    priceNonMembers,
+    signupCount,
+    maxSignUps,
+    showSignupCounter = true,
+    thresholdType = null,
+    thresholdValue = null,
     isPast = false,
     onSignup,
     onShowDetails,
@@ -97,6 +116,18 @@ const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
     };
 
     const safePrice = (Number(price) || 0).toFixed(2);
+    const isClosedOrPast = isPast || deadlinePassed;
+    const isMember = isActiveMember(user);
+    const socialProof = getActivitySocialProof(signupCount, maxSignUps, {
+        showSignupCounter,
+        thresholdType,
+        thresholdValue,
+        isPastOrClosed: isClosedOrPast,
+    });
+    const memberDiscount = getMemberDiscountInfo(priceMembers, priceNonMembers, onlyMembers, {
+        isActiveMember: isMember,
+        isPastOrClosed: isClosedOrPast,
+    });
 
     const cleanCommitteeName = (name?: string) => {
         if (!name) return 'Algemene Activiteit';
@@ -125,6 +156,8 @@ const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
             description={description}
             short_description={short_description}
             safePrice={safePrice}
+            socialProof={socialProof}
+            memberDiscountLabel={memberDiscount?.label ?? null}
             committeeLabel={committeeLabel}
             onlyMembers={onlyMembers}
             isPast={isPast}
@@ -145,6 +178,8 @@ const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
             description={description}
             short_description={short_description}
             safePrice={safePrice}
+            socialProof={socialProof}
+            memberDiscountLabel={memberDiscount?.label ?? null}
             committeeLabel={committeeLabel}
             onlyMembers={onlyMembers}
             isPast={isPast}

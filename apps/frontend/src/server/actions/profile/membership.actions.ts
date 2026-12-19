@@ -174,7 +174,12 @@ export async function initiateMembershipPaymentAction(formData: SignupFormData) 
     }
 }
 
-export async function getTransactionStatusAction(transactionId: string) {
+export async function getTransactionStatusAction(transactionId: string): Promise<{ status: 'paid' | 'open' | 'failed' | 'error' }> {
+    const rateLimitResult = await checkRateLimit('transaction-status', 30, 60, 'Te veel verzoeken. Probeer het later opnieuw.');
+    if (!rateLimitResult.success) {
+        return { status: 'error' };
+    }
+
     const parsed = transactionStatusSchema.safeParse({ id: transactionId });
 
     if (!parsed.success) {
@@ -182,31 +187,33 @@ export async function getTransactionStatusAction(transactionId: string) {
     }
 
     try {
-        const idStr = parsed.data.id;
-        const idNum = Number(idStr);
+        const idStr = parsed.data.id.trim();
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idStr);
+        const isMollieId = /^tr_[a-zA-Z0-9]{6,32}$/.test(idStr);
+
+        if (!isUuid && !isMollieId) {
+            return { status: 'error' };
+        }
 
         const conditions: SQL[] = [];
-        if (!isNaN(idNum)) {
-            conditions.push(eq(schema.transactions.id, idNum));
+        if (isMollieId) {
+            conditions.push(eq(schema.transactions.mollie_id, idStr));
         }
-        conditions.push(eq(schema.transactions.mollie_id, idStr));
         if (isUuid) {
             conditions.push(eq(schema.transactions.access_token, idStr));
         }
 
         const rows = await db.select({
             payment_status: schema.transactions.payment_status,
-            user_id: schema.transactions.user_id
         }).from(schema.transactions).where(or(...conditions)).limit(1);
 
         if (rows.length === 0) return { status: 'error' };
-        const transaction = rows[0] as { payment_status: string; user_id: string | null };
+        const transaction = rows[0] as { payment_status: string };
 
         if (transaction.payment_status === 'paid') {
-            return { status: 'paid', user_id: transaction.user_id };
+            return { status: 'paid' };
         } else if (['failed', 'canceled', 'expired'].includes(transaction.payment_status)) {
-            return { status: 'failed', user_id: transaction.user_id };
+            return { status: 'failed' };
         }
 
         // If status is still 'open' in DB, perform a live check against finance service (Mollie)
@@ -219,9 +226,9 @@ export async function getTransactionStatusAction(transactionId: string) {
                 if (statusRes.ok) {
                     const liveData = await statusRes.json() as { payment_status?: string };
                     if (liveData.payment_status === 'paid') {
-                        return { status: 'paid', user_id: transaction.user_id };
+                        return { status: 'paid' };
                     } else if (liveData.payment_status && ['failed', 'canceled', 'expired'].includes(liveData.payment_status)) {
-                        return { status: 'failed', user_id: transaction.user_id };
+                        return { status: 'failed' };
                     }
                 }
             } catch (liveErr) {
@@ -229,10 +236,10 @@ export async function getTransactionStatusAction(transactionId: string) {
             }
         }
 
-        return { status: 'open', user_id: transaction.user_id };
+        return { status: 'open' };
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
         safeConsoleError('[membership.actions.ts][getTransactionStatusAction] ', `Status check failed: ${typedError.message}`);
-        return { status: 'error', user_id: null };
+        return { status: 'error' };
     }
 }

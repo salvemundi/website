@@ -5,7 +5,8 @@ import { Anchor, Card, Container, Group, Stack, Text, ThemeIcon } from '@mantine
 import { ProfielIsland } from '@/components/islands/account/ProfielIsland';
 import { getMyProfileView, getUserEventSignups, getUserPubCrawlSignups } from '@/server/actions/profile/profiel.actions';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { getIntroAttendanceAccess, getIntroAttendanceVisible } from '@/server/actions/public/intro-attendance.actions';
+import { getIntroAttendanceAccess } from '@/server/actions/public/intro-attendance.actions';
+import { getIntroAttendanceVisible } from '@/server/queries/intro/public-intro.queries';
 import { getMyNdas } from '@/server/actions/nda/member-nda.actions';
 import { getBorrelBarClaimStatus } from '@/server/actions/profile/borrelbar-claim.actions';
 import { getSamuWrappedVisible } from '@/server/actions/profile/samu-wrapped.actions';
