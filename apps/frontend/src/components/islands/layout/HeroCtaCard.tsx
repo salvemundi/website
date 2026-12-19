@@ -26,6 +26,7 @@ export type HeroGuestCardData =
         activity: HeroNextEvent;
         discount: MemberDiscountInfo | null;
         socialProof: string | null;
+        hasSkippedEarlierEvent: boolean;
     }
     | {
         mode: 'fallback';
@@ -174,7 +175,9 @@ export function HeroCtaCard({
                     <Stack gap="sm">
                         <Stack gap={4}>
                             <Text size="xs" fw={700} c="brand" tt="uppercase">
-                                Eerstvolgende activiteit
+                                {guestData.hasSkippedEarlierEvent
+                                    ? 'Eerstvolgende openbare activiteit'
+                                    : 'Eerstvolgende activiteit'}
                             </Text>
                             <Text size="lg" fw={700} lineClamp={2}>
                                 {guestData.activity.name}

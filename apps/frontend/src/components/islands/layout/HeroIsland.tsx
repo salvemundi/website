@@ -85,6 +85,7 @@ export function HeroIsland({
                 activity: toHeroNextEvent(guestResolution.activity),
                 discount: guestResolution.discount,
                 socialProof: guestResolution.socialProof,
+                hasSkippedEarlierEvent: guestResolution.hasSkippedEarlierEvent,
             }
             : guestResolution;
 

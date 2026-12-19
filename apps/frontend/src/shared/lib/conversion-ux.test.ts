@@ -197,7 +197,7 @@ void describe('resolveHeroGuestState', () => {
         assert.equal(aboveThreshold.signupCountLabel, '25 eerstejaars gaan al mee');
     });
 
-    void it('selects next public discounted activity when intro is closed and ignores trips/only_members', () => {
+    void it('selects earliest public event even without member discount and flags skipped trips/only_members', () => {
         const result = resolveHeroGuestState({
             intro: { studentSignupsOpen: false, signupCount: 50, startDate: '2026-08-24' },
             upcomingEvents: sampleEvents,
@@ -205,9 +205,36 @@ void describe('resolveHeroGuestState', () => {
         });
 
         assert.equal(result.mode, 'activity');
-        assert.equal(result.activity.id, 12);
-        assert.equal(result.discount?.savings, 7.5);
-        assert.equal(result.socialProof, 'Nog 8 van 40 plekken');
+        assert.equal(result.activity.id, 11);
+        assert.equal(result.discount, null);
+        assert.equal(result.socialProof, '12 aanmeldingen');
+        assert.equal(result.hasSkippedEarlierEvent, true);
+    });
+
+    void it('does not flag skipped earlier event when the earliest upcoming event is public, and keeps its discount if present', () => {
+        const publicFirstEvents = sampleEvents.filter((e) => !e.only_members);
+        const withoutDiscount = resolveHeroGuestState({
+            intro: { studentSignupsOpen: false, signupCount: 0, startDate: null },
+            upcomingEvents: publicFirstEvents,
+            now,
+        });
+
+        assert.equal(withoutDiscount.mode, 'activity');
+        assert.equal(withoutDiscount.activity.id, 11);
+        assert.equal(withoutDiscount.discount, null);
+        assert.equal(withoutDiscount.hasSkippedEarlierEvent, false);
+
+        const withDiscount = resolveHeroGuestState({
+            intro: { studentSignupsOpen: false, signupCount: 0, startDate: null },
+            upcomingEvents: publicFirstEvents.slice(1),
+            now,
+        });
+
+        assert.equal(withDiscount.mode, 'activity');
+        assert.equal(withDiscount.activity.id, 12);
+        assert.equal(withDiscount.discount?.savings, 7.5);
+        assert.equal(withDiscount.socialProof, 'Nog 8 van 40 plekken');
+        assert.equal(withDiscount.hasSkippedEarlierEvent, false);
     });
 
     void it('returns fallback mode when intro is closed and no public upcoming events exist', () => {
