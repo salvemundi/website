@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Button, Card, Container, Group, Stack, Text, Title } from '@mantine/core';
 import { useAuth } from '@/features/auth/providers/auth-provider';
+import { PublicSection } from '@/shared/ui/PublicSection';
 import { isActiveMember } from '@salvemundi/validations';
 import type { EnrichedUser } from '@/types/auth';
 
@@ -28,25 +29,27 @@ export const JoinSectionIsland: React.FC<JoinSectionIslandProps> = ({
         : 'Sluit je aan bij onze community van studenten en maak het meeste van je studententijd. Voor slechts €20 per jaar krijg je toegang tot alle activiteiten met korting!';
 
     return (
-        <Container component="section" size="md" py={0}>
-            <Card p={{ base: 'md', sm: 'xl' }}>
-                <Stack align="center" gap="lg">
-                    <Title order={2} ta="center" fz={{ base: '1.75rem', md: '2.5rem' }}>
-                        {title}
-                    </Title>
-                    <Text fz={{ base: 'md', sm: 'lg' }} c="dimmed" ta="center" maw={600}>
-                        {description}
-                    </Text>
-                    <Group justify="center" gap="md" wrap="wrap">
-                        <Button component={Link} href="/lidmaatschap" size="lg">
-                            {buttonText}
-                        </Button>
-                        <Button component={Link} href="/contact" size="lg" variant="outline">
-                            Neem contact op
-                        </Button>
-                    </Group>
-                </Stack>
-            </Card>
-        </Container>
+        <PublicSection>
+            <Container component="section" size="md" py={0}>
+                <Card p={{ base: 'md', sm: 'xl' }}>
+                    <Stack align="center" gap="lg">
+                        <Title order={2} ta="center" fz={{ base: '1.75rem', md: '2.5rem' }}>
+                            {title}
+                        </Title>
+                        <Text fz={{ base: 'md', sm: 'lg' }} c="dimmed" ta="center" maw={600}>
+                            {description}
+                        </Text>
+                        <Group justify="center" gap="md" wrap="wrap">
+                            <Button component={Link} href="/lidmaatschap" size="lg">
+                                {buttonText}
+                            </Button>
+                            <Button component={Link} href="/contact" size="lg" variant="outline">
+                                Neem contact op
+                            </Button>
+                        </Group>
+                    </Stack>
+                </Card>
+            </Container>
+        </PublicSection>
     );
 };

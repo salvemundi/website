@@ -103,10 +103,8 @@ async function HomeContent() {
             <PublicSection>
                 <WhySalveMundiSection />
             </PublicSection>
-            <PublicSection>
-                <JoinSectionIsland serverUser={session?.user ?? null} />
-            </PublicSection>
-            <PublicSection>
+            <JoinSectionIsland serverUser={session?.user ?? null} />
+            <PublicSection pb={{ base: 24, md: 40 }}>
                 <SponsorsSection sponsors={sponsors} />
             </PublicSection>
             <PwaInstallIsland />

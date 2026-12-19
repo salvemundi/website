@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import { Box, Center, Container, Stack, VisuallyHidden } from '@mantine/core';
+import { Box, Container, Stack, VisuallyHidden } from '@mantine/core';
 import ActivitiesBannerIsland from '@/components/islands/activiteiten/ActivitiesBannerIsland';
 import ActivitiesProviderIsland from '@/components/islands/activiteiten/ActivitiesProviderIsland';
 import { getActivities } from '@/server/queries/activiteiten/public-activiteiten.queries';
@@ -67,9 +67,7 @@ export default async function ActivitiesPage() {
 
             <Container size="xl" py="xl">
                 <Stack gap="xl">
-                    <Center>
-                        <ActivitiesBannerIsland nextEvent={nextEvent} serverTime={serverTime} />
-                    </Center>
+                    <ActivitiesBannerIsland nextEvent={nextEvent} serverTime={serverTime} />
 
                     <Box>
                         <ActivitiesProviderIsland
