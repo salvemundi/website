@@ -9,8 +9,8 @@ interface PublicSectionProps {
 
 export function PublicSection({
     children,
-    pt = { base: 32, md: 56 },
-    pb = { base: 32, md: 56 },
+    pt = { base: 16, md: 24 },
+    pb = { base: 16, md: 24 },
 }: PublicSectionProps) {
     return (
         <Box pt={pt} pb={pb} w="100%">

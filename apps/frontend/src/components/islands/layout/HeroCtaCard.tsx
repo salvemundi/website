@@ -193,19 +193,19 @@ export function HeroCtaCard({
                         <Group gap="sm" wrap="wrap">
                             <Button
                                 component={Link}
-                                href="/lidmaatschap"
+                                href={activityHref}
                                 variant="filled"
                                 color="brand"
                                 rightSection={<ChevronRight size={16} />}
                             >
-                                Word lid (€20/jr)
+                                Bekijk activiteit
                             </Button>
                             <Button
                                 component={Link}
-                                href={activityHref}
+                                href="/lidmaatschap"
                                 variant="outline"
                             >
-                                Bekijk activiteit
+                                Word lid (€20/jr)
                             </Button>
                         </Group>
                     </Stack>

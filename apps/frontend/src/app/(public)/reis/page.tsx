@@ -134,7 +134,7 @@ export default async function ReisPage() {
             <PublicPageShell>
                 <VisuallyHidden component="h1">Reis</VisuallyHidden>
                 <Container size="xl" py="xl">
-                    <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="xl">
+                    <SimpleGrid cols={{ base: 1, lg: displayTrip ? 2 : 1 }} spacing="xl">
                         <Stack gap="lg">
                             <Card padding="xl">
                                 <Stack align="center" ta="center" gap="md">
@@ -177,8 +177,8 @@ export default async function ReisPage() {
                             </Card>
                         </Stack>
 
-                        <Stack gap="lg">
-                            {displayTrip && (
+                        {displayTrip && (
+                            <Stack gap="lg">
                                 <Card p={0} style={{ overflow: 'hidden' }}>
                                     {displayTripImage && (
                                         <Box pos="relative" h={{ base: 300, sm: 420 }} w="100%" bg="var(--mantine-color-body)">
@@ -209,8 +209,8 @@ export default async function ReisPage() {
                                         </Stack>
                                     </Box>
                                 </Card>
-                            )}
-                        </Stack>
+                            </Stack>
+                        )}
                     </SimpleGrid>
                 </Container>
             </PublicPageShell>
