@@ -2,6 +2,10 @@ import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { and, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
+import {
+    IMAGE_ASSET_PRESETS,
+    type ImageAssetPreset,
+} from '@/lib/utils/image-utils';
 import { canAccess } from '@/shared/lib/permissions';
 import type { EnrichedUser } from '@/types/auth';
 
@@ -9,63 +13,91 @@ export const ASSET_ID_SCHEMA = z
     .string()
     .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
-export const MAX_ASSET_BYTES = 25 * 1024 * 1024; // 25 MB
-export const MAX_SVG_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_ASSET_BYTES = 25 * 1024 * 1024;
+export const MAX_SVG_BYTES = 2 * 1024 * 1024;
 export const MAX_SVG_INPUT_PIXELS = 4096 * 4096;
+export const OVERSIZED_RASTER_CAP_BYTES = 4 * 1024 * 1024;
 
-const ALLOWED_FIT_VALUES = new Set(['cover', 'contain', 'inside', 'outside']);
-const ALLOWED_FORMAT_VALUES = new Set(['auto', 'jpg', 'jpeg', 'png', 'webp', 'avif']);
+const OVERSIZED_RASTER_SOURCE_TYPES = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/tiff',
+    'image/bmp',
+]);
 
-function parseBoundedInt(raw: string, min: number, max: number): string | null {
-    if (!/^\d+$/.test(raw)) return null;
-    const value = Number.parseInt(raw, 10);
-    if (!Number.isSafeInteger(value) || value < min || value > max) return null;
-    return String(value);
+export function isOversizedRasterCapCandidate(contentType: string | null | undefined): boolean {
+    if (!contentType) return false;
+    const normalized = contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+    return OVERSIZED_RASTER_SOURCE_TYPES.has(normalized);
+}
+
+export function buildOversizedRasterCapParams(): URLSearchParams {
+    const params = new URLSearchParams();
+    params.set('width', '2560');
+    params.set('quality', '90');
+    params.set('format', 'webp');
+    params.set('withoutEnlargement', 'true');
+    return params;
+}
+
+export function parseContentLength(headerValue: string | null): number | null {
+    if (!headerValue) return null;
+    const parsed = Number.parseInt(headerValue, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+export function createBoundedPassThroughStream(
+    source: ReadableStream<Uint8Array>,
+    maxBytes: number
+): ReadableStream<Uint8Array> {
+    let total = 0;
+    const limiter = new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>) {
+            total += chunk.byteLength;
+            if (total > maxBytes) {
+                controller.error(new Error('Asset exceeds size limit'));
+                return;
+            }
+            controller.enqueue(chunk);
+        },
+    });
+    return source.pipeThrough(limiter);
+}
+
+export function resolveImageAssetPreset(raw: string | null | undefined): ImageAssetPreset | null {
+    if (!raw) return null;
+    const normalized = raw.trim().toLowerCase();
+    for (const key of IMAGE_ASSET_PRESETS.keys()) {
+        if (key === normalized) return key;
+    }
+    return null;
+}
+
+export function buildPresetTransformParams(preset: ImageAssetPreset): URLSearchParams {
+    const config = IMAGE_ASSET_PRESETS.get(preset);
+    const params = new URLSearchParams();
+    if (!config) return params;
+    params.set('width', String(config.width));
+    params.set('quality', String(config.quality));
+    params.set('format', config.format);
+    params.set('withoutEnlargement', 'true');
+    return params;
 }
 
 export function sanitizeAssetParams(searchParams: URLSearchParams): URLSearchParams {
-    const sanitized = new URLSearchParams();
-
-    for (const [key, value] of searchParams.entries()) {
-        switch (key) {
-            case 'width':
-            case 'height': {
-                const bounded = parseBoundedInt(value, 1, 4096);
-                if (bounded) sanitized.set(key, bounded);
-                break;
-            }
-            case 'quality': {
-                const bounded = parseBoundedInt(value, 1, 100);
-                if (bounded) sanitized.set(key, bounded);
-                break;
-            }
-            case 'fit': {
-                const normalized = value.toLowerCase();
-                if (ALLOWED_FIT_VALUES.has(normalized)) sanitized.set(key, normalized);
-                break;
-            }
-            case 'format': {
-                const normalized = value.toLowerCase();
-                if (ALLOWED_FORMAT_VALUES.has(normalized)) sanitized.set(key, normalized);
-                break;
-            }
-            case 'withoutEnlargement': {
-                const normalized = value.toLowerCase();
-                if (normalized === 'true' || normalized === 'false') {
-                    sanitized.set(key, normalized);
-                }
-                break;
-            }
-            case 'download': {
-                sanitized.set('download', '');
-                break;
-            }
-            default:
-                break;
-        }
+    if (searchParams.has('download')) {
+        const downloadParams = new URLSearchParams();
+        downloadParams.set('download', '');
+        return downloadParams;
     }
 
-    return sanitized;
+    const preset = resolveImageAssetPreset(searchParams.get('preset'));
+    if (preset) {
+        return buildPresetTransformParams(preset);
+    }
+
+    return new URLSearchParams();
 }
 
 /**

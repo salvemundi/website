@@ -25,20 +25,18 @@ export function FallbackLogo({
     return (
         <>
             <Image
-                src={BRAND_CONFIG.logoFallbackLight}
+                src={BRAND_CONFIG.logoLightMode}
                 alt={alt}
                 {...dimensionProps}
                 priority={priority}
                 className={`dark:hidden ${className}`.trim()}
-                unoptimized
             />
             <Image
-                src={BRAND_CONFIG.logoFallbackDark}
+                src={BRAND_CONFIG.logoDarkMode}
                 alt={alt}
                 {...dimensionProps}
                 priority={priority}
                 className={`hidden dark:block ${className}`.trim()}
-                unoptimized
             />
         </>
     );

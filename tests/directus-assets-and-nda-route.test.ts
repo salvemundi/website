@@ -83,6 +83,13 @@ mock.module('@/server/security/directus-assets', () => ({
     MAX_ASSET_BYTES: realDirectusAssets.MAX_ASSET_BYTES,
     MAX_SVG_BYTES: realDirectusAssets.MAX_SVG_BYTES,
     MAX_SVG_INPUT_PIXELS: realDirectusAssets.MAX_SVG_INPUT_PIXELS,
+    OVERSIZED_RASTER_CAP_BYTES: realDirectusAssets.OVERSIZED_RASTER_CAP_BYTES,
+    buildOversizedRasterCapParams: realDirectusAssets.buildOversizedRasterCapParams,
+    buildPresetTransformParams: realDirectusAssets.buildPresetTransformParams,
+    createBoundedPassThroughStream: realDirectusAssets.createBoundedPassThroughStream,
+    isOversizedRasterCapCandidate: realDirectusAssets.isOversizedRasterCapCandidate,
+    parseContentLength: realDirectusAssets.parseContentLength,
+    resolveImageAssetPreset: realDirectusAssets.resolveImageAssetPreset,
     sanitizeAssetParams: realDirectusAssets.sanitizeAssetParams,
     readBoundedResponseBuffer: realDirectusAssets.readBoundedResponseBuffer,
     isPrivateDirectusAsset: mockIsPrivateDirectusAsset,
@@ -169,32 +176,60 @@ describe('authorizeNdaDocumentAccess (horizontal IDOR & role authorization)', ()
     });
 });
 
-describe('sanitizeAssetParams', () => {
-    it('keeps valid bounded params and drops invalid or out-of-range values', () => {
+describe('sanitizeAssetParams and preset whitelist', () => {
+    it('ignores arbitrary width, height, quality, fit, format and unknown preset values', () => {
         const params = new URLSearchParams({
             width: '800',
-            height: '99999',
+            height: '600',
             quality: '85',
             fit: 'cover',
             format: 'webp',
             withoutEnlargement: 'true',
+            key: 'custom',
             evil: '1',
         });
 
-        const result = realDirectusAssets.sanitizeAssetParams(params);
-        expect(result.get('width')).toBe('800');
-        expect(result.get('height')).toBeNull();
-        expect(result.get('quality')).toBe('85');
-        expect(result.get('fit')).toBe('cover');
-        expect(result.get('format')).toBe('webp');
-        expect(result.get('withoutEnlargement')).toBe('true');
-        expect(result.get('evil')).toBeNull();
+        expect(realDirectusAssets.sanitizeAssetParams(params).toString()).toBe('');
 
-        const badFormat = realDirectusAssets.sanitizeAssetParams(
-            new URLSearchParams({ format: 'svg', quality: '0' })
+        for (const unknown of ['ultra-8k', 'card', 'detail', 'hero', 'thumb']) {
+            expect(
+                realDirectusAssets.sanitizeAssetParams(new URLSearchParams({ preset: unknown })).toString()
+            ).toBe('');
+        }
+    });
+
+    it('maps only the 3 whitelisted presets to fixed Directus WebP transform parameters', () => {
+        const expected = [
+            ['avatar', 'width=160&quality=80&format=webp&withoutEnlargement=true'],
+            ['mobile', 'width=1280&quality=82&format=webp&withoutEnlargement=true'],
+            ['blur', 'width=400&quality=75&format=webp&withoutEnlargement=true'],
+        ] as const;
+
+        for (const [preset, query] of expected) {
+            const result = realDirectusAssets.sanitizeAssetParams(
+                new URLSearchParams({ preset, width: '50', quality: '10' })
+            );
+            expect(result.toString()).toBe(query);
+        }
+    });
+
+    it('preserves download and skips transform parameters when download is requested', () => {
+        const result = realDirectusAssets.sanitizeAssetParams(
+            new URLSearchParams({ preset: 'mobile', download: '' })
         );
-        expect(badFormat.get('format')).toBeNull();
-        expect(badFormat.get('quality')).toBeNull();
+        expect(result.toString()).toBe('download=');
+    });
+
+    it('identifies oversized raster cap candidates and excludes WebP, GIF, SVG, PDF and video', () => {
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('image/jpeg')).toBe(true);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('image/png; charset=binary')).toBe(true);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('image/tiff')).toBe(true);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('image/bmp')).toBe(true);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('image/webp')).toBe(false);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('image/gif')).toBe(false);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('image/svg+xml')).toBe(false);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('application/pdf')).toBe(false);
+        expect(realDirectusAssets.isOversizedRasterCapCandidate('video/mp4')).toBe(false);
     });
 });
 
@@ -375,21 +410,194 @@ describe('GET /api/assets/[id]', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('allows public assets and forwards only sanitized query parameters', async () => {
+    it('maps explicit whitelisted preset directly in a single GET without HEAD', async () => {
         const req = makeNextRequest(
-            `http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}?width=600&height=99999&format=webp&evil=1`
+            `http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}?preset=mobile&width=123&evil=1`
         );
         const res = await getPublicAssetRoute(req, {
             params: Promise.resolve({ id: VALID_PUBLIC_UUID }),
         });
 
         expect(res.status).toBe(200);
-        expect(res.headers.get('content-type')).toBe('image/png');
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        const fetchedUrl = String(fetchMock.mock.calls[0]?.[0] ?? '');
-        expect(fetchedUrl).toBe(
-            `http://directus-internal:8055/assets/${VALID_PUBLIC_UUID}?width=600&format=webp`
+        expect(String(fetchMock.mock.calls[0]?.[0] ?? '')).toBe(
+            `http://directus-internal:8055/assets/${VALID_PUBLIC_UUID}?width=1280&quality=82&format=webp&withoutEnlargement=true`
         );
+    });
+
+    it('uses a single GET with zero HEAD calls for normal images, WebP, GIF, PDF and video', async () => {
+        for (const contentType of ['image/png', 'image/webp', 'image/gif', 'application/pdf', 'video/mp4']) {
+            const customFetch = mock(async (_url: string, _init?: RequestInit) => {
+                return new Response(new Uint8Array([0x01, 0x02, 0x03, 0x04]), {
+                    status: 200,
+                    headers: {
+                        'Content-Type': contentType,
+                        'Content-Length': '4',
+                    },
+                });
+            });
+            globalThis.fetch = customFetch as unknown as typeof fetch;
+
+            const req = makeNextRequest(
+                `http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}?width=600&quality=95&evil=1`
+            );
+            const res = await getPublicAssetRoute(req, {
+                params: Promise.resolve({ id: VALID_PUBLIC_UUID }),
+            });
+
+            expect(res.status).toBe(200);
+            expect(res.headers.get('content-type')).toBe(contentType);
+            expect(customFetch).toHaveBeenCalledTimes(1);
+            expect(String(customFetch.mock.calls[0]?.[0] ?? '')).toBe(
+                `http://directus-internal:8055/assets/${VALID_PUBLIC_UUID}`
+            );
+            expect(customFetch.mock.calls[0]?.[1]?.method).toBeUndefined();
+        }
+    });
+
+    it('cancels raw stream and fetches 2560px WebP cap for oversized JPEG/PNG > 4 MB', async () => {
+        let rawCancelled = false;
+        const rawStream = new ReadableStream<Uint8Array>({
+            cancel() {
+                rawCancelled = true;
+            },
+        });
+        const customFetch = mock(async (url: string) => {
+            if (!url.includes('?')) {
+                return new Response(rawStream, {
+                    status: 200,
+                    headers: {
+                        'Content-Type': 'image/jpeg',
+                        'Content-Length': String(29 * 1024 * 1024),
+                    },
+                });
+            }
+            return new Response(new Uint8Array([0x52, 0x49, 0x46, 0x46]), {
+                status: 200,
+                headers: {
+                    'Content-Type': 'image/webp',
+                    'Content-Length': '4',
+                },
+            });
+        });
+        globalThis.fetch = customFetch as unknown as typeof fetch;
+
+        const req = makeNextRequest(`http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}`);
+        const res = await getPublicAssetRoute(req, {
+            params: Promise.resolve({ id: VALID_PUBLIC_UUID }),
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.headers.get('content-type')).toBe('image/webp');
+        expect(rawCancelled).toBe(true);
+        expect(customFetch).toHaveBeenCalledTimes(2);
+        expect(String(customFetch.mock.calls[1]?.[0] ?? '')).toBe(
+            `http://directus-internal:8055/assets/${VALID_PUBLIC_UUID}?width=2560&quality=90&format=webp&withoutEnlargement=true`
+        );
+    });
+
+    it('handles Directus 400 on transform with safe fallback <= 25 MB and 413 when > 25 MB', async () => {
+        const directus400 = JSON.stringify({
+            errors: [{ message: 'Illegal asset transformation.', extensions: { code: 'ILLEGAL_ASSET_TRANSFORMATION' } }],
+        });
+
+        const fallbackAllowedFetch = mock(async (url: string) => {
+            if (url.includes('?')) {
+                return new Response(directus400, { status: 400, headers: { 'Content-Type': 'application/json' } });
+            }
+            return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+                status: 200,
+                headers: { 'Content-Type': 'image/jpeg', 'Content-Length': '3' },
+            });
+        });
+        globalThis.fetch = fallbackAllowedFetch as unknown as typeof fetch;
+
+        const okRes = await getPublicAssetRoute(
+            makeNextRequest(`http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}?preset=mobile`),
+            { params: Promise.resolve({ id: VALID_PUBLIC_UUID }) }
+        );
+        expect(okRes.status).toBe(200);
+        expect(okRes.headers.get('content-type')).toBe('image/jpeg');
+
+        const tooLargeFetch = mock(async (url: string) => {
+            if (url.includes('?')) {
+                return new Response(directus400, { status: 400, headers: { 'Content-Type': 'application/json' } });
+            }
+            return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+                status: 200,
+                headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(29 * 1024 * 1024) },
+            });
+        });
+        globalThis.fetch = tooLargeFetch as unknown as typeof fetch;
+
+        const largeRes = await getPublicAssetRoute(
+            makeNextRequest(`http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}?preset=mobile`),
+            { params: Promise.resolve({ id: VALID_PUBLIC_UUID }) }
+        );
+        expect(largeRes.status).toBe(413);
+        expect(largeRes.headers.get('cache-control')).toBe('no-store');
+
+        const fallbackErrorFetch = mock(async (url: string) => {
+            if (url.includes('?')) {
+                return new Response(directus400, { status: 400, headers: { 'Content-Type': 'application/json' } });
+            }
+            return new Response('Bad Request', { status: 400 });
+        });
+        globalThis.fetch = fallbackErrorFetch as unknown as typeof fetch;
+
+        const unprocessableRes = await getPublicAssetRoute(
+            makeNextRequest(`http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}?preset=mobile`),
+            { params: Promise.resolve({ id: VALID_PUBLIC_UUID }) }
+        );
+        expect(unprocessableRes.status).toBe(422);
+        expect(unprocessableRes.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it('does not retry on TimeoutError, returns 504 with Cache-Control: no-store, and sets no-store on 502', async () => {
+        const timeoutFetch = mock(async () => {
+            const err = new Error('The operation timed out');
+            err.name = 'TimeoutError';
+            throw err;
+        });
+        globalThis.fetch = timeoutFetch as unknown as typeof fetch;
+
+        const timeoutRes = await getPublicAssetRoute(
+            makeNextRequest(`http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}?preset=mobile`),
+            { params: Promise.resolve({ id: VALID_PUBLIC_UUID }) }
+        );
+        expect(timeoutRes.status).toBe(504);
+        expect(timeoutRes.headers.get('cache-control')).toBe('no-store');
+        expect(timeoutFetch).toHaveBeenCalledTimes(1);
+
+        const upstreamForbiddenFetch = mock(async () => new Response('Forbidden', { status: 403 }));
+        globalThis.fetch = upstreamForbiddenFetch as unknown as typeof fetch;
+
+        const badGatewayRes = await getPublicAssetRoute(
+            makeNextRequest(`http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}`),
+            { params: Promise.resolve({ id: VALID_PUBLIC_UUID }) }
+        );
+        expect(badGatewayRes.status).toBe(502);
+        expect(badGatewayRes.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it('rasterizes SVG to PNG via sharp in a single upstream GET', async () => {
+        const svgBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#5A3761"/></svg>');
+        const svgFetch = mock(async () => {
+            return new Response(svgBytes, {
+                status: 200,
+                headers: { 'Content-Type': 'image/svg+xml' },
+            });
+        });
+        globalThis.fetch = svgFetch as unknown as typeof fetch;
+
+        const req = makeNextRequest(`http://localhost:3000/api/assets/${VALID_PUBLIC_UUID}`);
+        const res = await getPublicAssetRoute(req, {
+            params: Promise.resolve({ id: VALID_PUBLIC_UUID }),
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.headers.get('content-type')).toBe('image/png');
+        expect(svgFetch).toHaveBeenCalledTimes(1);
     });
 
     it('fails closed with 500 when INTERNAL_DIRECTUS_URL is missing', async () => {

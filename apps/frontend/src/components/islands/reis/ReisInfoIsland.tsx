@@ -51,6 +51,7 @@ export function ReisInfoIsland({ nextTrip }: ReisInfoIslandProps) {
                                 asset={nextTrip.image}
                                 alt={nextTrip.name ?? 'Reis'}
                                 fill
+                                sizes="(max-width: 1024px) 100vw, 50vw"
                                 objectFit="contain"
                             />
                         </Box>

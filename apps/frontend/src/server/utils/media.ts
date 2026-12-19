@@ -1,6 +1,63 @@
+import sharp from 'sharp';
 import { safeConsoleError } from '@/server/utils/logger';
 
+const MAX_UPLOAD_IMAGE_DIMENSION = 2048;
+const MAX_UPLOAD_IMAGE_PIXELS = 50_000_000;
+const UPLOAD_IMAGE_WEBP_QUALITY = 85;
+
+const OPTIMIZABLE_RASTER_IMAGE_TYPES = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/avif',
+    'image/tiff',
+]);
+
 type UploadResult = { success: true; id: string | null } | { success: false; error: string };
+
+function replaceExtensionWithWebp(filename: string): string {
+    const trimmed = filename.trim() || 'upload';
+    return trimmed.includes('.') ? trimmed.replace(/\.[^.]+$/, '.webp') : `${trimmed}.webp`;
+}
+
+export async function optimizeUploadBuffer(
+    inputBuffer: Buffer,
+    filename: string,
+    mimeType: string
+): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
+    const normalizedMime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
+    if (!OPTIMIZABLE_RASTER_IMAGE_TYPES.has(normalizedMime)) {
+        return { buffer: inputBuffer, filename, mimeType };
+    }
+
+    const metadata = await sharp(inputBuffer, {
+        animated: true,
+        limitInputPixels: MAX_UPLOAD_IMAGE_PIXELS,
+    }).metadata();
+
+    if ((metadata.pages ?? 1) > 1) {
+        return { buffer: inputBuffer, filename, mimeType };
+    }
+
+    const optimizedBuffer = await sharp(inputBuffer, {
+        limitInputPixels: MAX_UPLOAD_IMAGE_PIXELS,
+    })
+        .rotate()
+        .toColorspace('srgb')
+        .resize(MAX_UPLOAD_IMAGE_DIMENSION, MAX_UPLOAD_IMAGE_DIMENSION, {
+            fit: 'inside',
+            withoutEnlargement: true,
+        })
+        .webp({ quality: UPLOAD_IMAGE_WEBP_QUALITY })
+        .toBuffer();
+
+    return {
+        buffer: optimizedBuffer,
+        filename: replaceExtensionWithWebp(filename),
+        mimeType: 'image/webp',
+    };
+}
 
 async function postBlobToDirectus(blob: Blob, filename: string, logLabel: string): Promise<UploadResult> {
     try {
@@ -55,6 +112,7 @@ const ACCEPTED_IMAGE_TYPES = new Set([
     'image/png',
     'image/webp',
     'image/avif',
+    'image/tiff',
     'image/gif',
 ]);
 
@@ -77,10 +135,22 @@ export async function uploadToDirectus(file: File | null, maxSizeBytes: number =
 
     const mimeType = file.type.toLowerCase();
     if (!ACCEPTED_IMAGE_TYPES.has(mimeType) && !ACCEPTED_VIDEO_TYPES.has(mimeType)) {
-        return { success: false, error: "Alleen JPG, PNG, WebP, AVIF, GIF afbeeldingen of MP4/WebM/MOV video's zijn toegestaan." };
+        return { success: false, error: "Alleen JPG, PNG, WebP, AVIF, TIFF, GIF afbeeldingen of MP4/WebM/MOV video's zijn toegestaan." };
     }
 
-    return postFileToDirectus(file, 'uploadToDirectus');
+    try {
+        const arrayBuffer = await file.arrayBuffer();
+        const prepared = await optimizeUploadBuffer(Buffer.from(arrayBuffer), file.name, mimeType);
+        return postBlobToDirectus(
+            new Blob([new Uint8Array(prepared.buffer)], { type: prepared.mimeType }),
+            prepared.filename,
+            'uploadToDirectus'
+        );
+    } catch (error: unknown) {
+        const typedError = error instanceof Error ? error : new Error(String(error));
+        safeConsoleError('[media.ts][uploadToDirectus]', `Optimaliseren van afbeelding mislukt: ${typedError.message}`);
+        return { success: false, error: 'Afbeelding kon niet worden verwerkt.' };
+    }
 }
 
 const ACCEPTED_DOCUMENT_TYPES = [

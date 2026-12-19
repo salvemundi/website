@@ -10,6 +10,7 @@ import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { z } from 'zod';
 import { limitMobileUser } from './limits';
 import { fetchFinancePaymentStatus } from '@/server/integrations/FinanceApiClient';
+import { buildPresetTransformParams } from '@/server/security/directus-assets';
 import { mobilePublicOrigin } from './policy';
 
 const origin = mobilePublicOrigin;
@@ -56,7 +57,8 @@ export async function mobileActivityImage(id: string) {
     const directusURL = process.env.INTERNAL_DIRECTUS_URL || process.env.DIRECTUS_SERVICE_URL;
     const token = process.env.DIRECTUS_STATIC_TOKEN;
     if (!image || !/^[0-9a-f-]{36}$/i.test(image) || !directusURL || !token) throw new MobileError('not_found', 'Afbeelding niet gevonden.', 404);
-    const upstream = await fetch(`${directusURL}/assets/${image}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+    const query = buildPresetTransformParams('mobile').toString();
+    const upstream = await fetch(`${directusURL}/assets/${image}?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
     const contentType = upstream.headers.get('content-type') || '';
     if (!upstream.ok || !contentType.startsWith('image/')) throw new MobileError('not_found', 'Afbeelding niet gevonden.', 404);
     return new Response(await upstream.arrayBuffer(), {

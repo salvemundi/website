@@ -40,7 +40,13 @@ export default function VacancyCard({ vacancy, variant = 'grid', isLoggedIn }: V
                         <AspectRatio ratio={16 / 9} pos="relative">
                             <Box pos="relative" w="100%" h="100%">
                                 {vacancy.image ? (
-                                    <MediaAsset asset={vacancy.image} alt={vacancy.title} fill objectFit="cover" />
+                                    <MediaAsset
+                                        asset={vacancy.image}
+                                        alt={vacancy.title}
+                                        fill
+                                        sizes={isList ? '(max-width: 640px) 100vw, 160px' : '(max-width: 768px) 100vw, 33vw'}
+                                        objectFit="cover"
+                                    />
                                 ) : (
                                     <Center h="100%" style={{ backgroundColor: 'var(--surface-subtle)' }}>
                                         <Text span c="brand" opacity={0.3} lh={1}>
@@ -82,7 +88,13 @@ export default function VacancyCard({ vacancy, variant = 'grid', isLoggedIn }: V
                     <Box w={{ base: '100%', md: isList ? 224 : '100%' }} style={{ flexShrink: 0, overflow: 'hidden' }}>
                         <AspectRatio ratio={16 / 9} h={isList ? '100%' : undefined} pos="relative">
                             <Box pos="relative" w="100%" h="100%">
-                                <MediaAsset asset={vacancy.image} alt={vacancy.title} fill objectFit="cover" />
+                                <MediaAsset
+                                    asset={vacancy.image}
+                                    alt={vacancy.title}
+                                    fill
+                                    sizes={isList ? '(max-width: 768px) 100vw, 224px' : '(max-width: 768px) 100vw, 33vw'}
+                                    objectFit="cover"
+                                />
                             </Box>
                         </AspectRatio>
                     </Box>

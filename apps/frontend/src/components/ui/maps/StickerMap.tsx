@@ -270,6 +270,7 @@ function StickerPopupContent({ sticker, showImage, onShowImage, onClose }: Stick
                             asset={sticker.image}
                             alt="Sticker proof"
                             fill
+                            sizes="(max-width: 640px) 90vw, 320px"
                             className="object-cover"
                         />
                     </Box>

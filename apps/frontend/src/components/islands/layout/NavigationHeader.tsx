@@ -143,6 +143,7 @@ const NavigationHeader = ({
                                 src={BRAND_CONFIG.logoLightMode}
                                 alt="Salve Mundi Logo"
                                 fill
+                                sizes="48px"
                                 className="object-contain dark:hidden"
                                 priority
                             />
@@ -150,6 +151,7 @@ const NavigationHeader = ({
                                 src={BRAND_CONFIG.logoDarkMode}
                                 alt="Salve Mundi Logo"
                                 fill
+                                sizes="48px"
                                 className="hidden object-contain dark:block"
                                 priority
                             />

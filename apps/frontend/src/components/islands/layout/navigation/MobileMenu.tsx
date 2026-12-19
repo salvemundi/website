@@ -75,7 +75,7 @@ export default function MobileMenu({
                         <Group gap="sm" wrap="nowrap">
                             {mounted && (user?.avatar || user?.image) ? (
                                 <Avatar
-                                    src={user.avatar ? getImageUrl(user.avatar) : (user.image || undefined)}
+                                    src={user.avatar ? getImageUrl(user.avatar, 'avatar') : (user.image || undefined)}
                                     alt={user.name || 'Profiel'}
                                     size={40}
                                     color="brand"
@@ -91,12 +91,14 @@ export default function MobileMenu({
                                             src={BRAND_CONFIG.logoLightMode}
                                             alt="Logo"
                                             fill
+                                            sizes="32px"
                                             className="object-contain dark:hidden"
                                         />
                                         <Image
                                             src={BRAND_CONFIG.logoDarkMode}
                                             alt="Logo"
                                             fill
+                                            sizes="32px"
                                             className="hidden object-contain dark:block"
                                         />
                                     </Box>
