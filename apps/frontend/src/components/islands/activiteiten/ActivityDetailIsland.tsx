@@ -51,6 +51,7 @@ export default function ActivityDetailIsland({ activity, isLoggedIn = false, chi
                             asset={activity.afbeelding_id}
                             alt={activity.name}
                             fill
+                            sizes="(max-width: 1280px) 100vw, 1280px"
                             priority
                             className="object-cover"
                         />

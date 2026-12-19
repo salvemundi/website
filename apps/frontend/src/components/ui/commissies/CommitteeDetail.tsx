@@ -76,6 +76,7 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                                     src={getImageUrl(committee.image)}
                                     alt={cleanedName}
                                     fill
+                                    sizes="(max-width: 768px) 100vw, 420px"
                                     className="object-contain"
                                     style={{ filter: 'drop-shadow(0 20px 40px color-mix(in srgb, var(--mantine-color-brand-filled) 30%, transparent))' }}
                                     priority
@@ -130,6 +131,7 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                                                 src={getImageUrl(member.user_id.avatar)}
                                                 alt={name}
                                                 fill
+                                                sizes="144px"
                                                 className="object-cover"
                                             />
                                         ) : (

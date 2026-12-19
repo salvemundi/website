@@ -49,6 +49,7 @@ export const BoardYearCard = ({ board }: BoardYearCardProps) => {
                                 src={getImageUrl(board.image)}
                                 alt={board.naam || 'Bestuur'}
                                 fill
+                                sizes="(max-width: 1024px) 100vw, 42vw"
                                 className="object-cover"
                             />
                         )}
@@ -89,6 +90,7 @@ export const BoardYearCard = ({ board }: BoardYearCardProps) => {
                                                         src={getImageUrl(member.user_id.avatar)}
                                                         alt={name}
                                                         fill
+                                                        sizes="40px"
                                                         className="object-cover"
                                                     />
                                                 </Box>

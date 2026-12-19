@@ -228,6 +228,7 @@ export default function StickersTable({ stickers, onDelete, onApprove }: Sticker
                             asset={selectedImage}
                             alt="Sticker Full"
                             fill
+                            sizes="90vw"
                             objectFit="contain"
                         />
                     </Box>

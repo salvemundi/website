@@ -58,6 +58,9 @@ services:
       PUBLIC_URL: http://localhost:8055
       CORS_ENABLED: "true"
       CORS_ORIGIN: http://localhost:3000
+      ASSETS_CACHE_TTL: "1d"
+      ASSETS_TRANSFORM_MAX_CONCURRENT: "4"
+      ASSETS_TRANSFORM_IMAGE_MAX_DIMENSION: "10000"
       ADMIN_EMAIL: admin@example.com
       ADMIN_PASSWORD: admin
       ADMIN_TOKEN: local-dev-directus-token

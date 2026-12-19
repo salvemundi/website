@@ -23,7 +23,14 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
                     {vacancy.image && (
                         <AspectRatio ratio={16 / 9} w="100%" pos="relative">
                             <Box pos="relative" w="100%" h="100%">
-                                <MediaAsset asset={vacancy.image} alt={vacancy.title} fill objectFit="cover" priority />
+                                <MediaAsset
+                                    asset={vacancy.image}
+                                    alt={vacancy.title}
+                                    fill
+                                    sizes="(max-width: 1280px) 100vw, 1280px"
+                                    objectFit="cover"
+                                    priority
+                                />
                             </Box>
                         </AspectRatio>
                     )}

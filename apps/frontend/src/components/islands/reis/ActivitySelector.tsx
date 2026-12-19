@@ -99,7 +99,13 @@ export default function ActivitySelector({ activities, selectedSelections, onCha
                                         bg="darkBase"
                                         style={{ flexShrink: 0, overflow: 'hidden' }}
                                     >
-                                        <MediaAsset asset={activity.image} alt={activity.name} fill objectFit="contain" />
+                                        <MediaAsset
+                                            asset={activity.image}
+                                            alt={activity.name}
+                                            fill
+                                            sizes="(max-width: 768px) 100vw, 192px"
+                                            objectFit="contain"
+                                        />
                                     </Box>
                                 )}
                                 <Group justify="space-between" align="center" wrap="wrap" gap="md" p="lg" style={{ flex: 1 }}>

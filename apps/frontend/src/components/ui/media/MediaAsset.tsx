@@ -38,12 +38,12 @@ export default function MediaAsset({
     const id = typeof asset === 'string' ? asset : asset.id;
     const type = typeof asset === 'object' ? asset.type : null;
 
-    const url = getImageUrl(id);
-    if (!url) return null;
-
     const isLocalPreview = typeof id === 'string' && (id.startsWith('data:') || id.startsWith('blob:'));
     const isVideo = type?.startsWith('video/') ||
         (typeof id === 'string' && (id.includes('video') || id.match(/\.(mp4|webm|ogg|mov)$/i)));
+
+    const url = getImageUrl(id);
+    if (!url) return null;
 
     const shouldOptimize = !unoptimized && !isLocalPreview;
     const finalAlt = alt || 'Media asset';
