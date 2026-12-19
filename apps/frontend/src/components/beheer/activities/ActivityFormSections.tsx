@@ -2,22 +2,25 @@
 
 import React from 'react';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { Info, Calendar as CalendarIcon, MapPin, Euro, Link as LinkIcon, Upload, X, Eye } from 'lucide-react';
+import { Info, Calendar as CalendarIcon, MapPin, Euro, Link as LinkIcon, Upload, X, Eye, ChevronDown, ChevronUp } from 'lucide-react';
 import {
     ActionIcon,
     Box,
     Button,
     Card,
     Checkbox,
+    Collapse,
     Divider,
     FileButton,
     Group,
     NumberInput,
     Paper,
     Radio,
+    SegmentedControl,
     Select,
     SimpleGrid,
     Stack,
+    Switch,
     Text,
     Textarea,
     TextInput,
@@ -27,6 +30,11 @@ import {
 import { DateInput, DateTimePicker, TimeInput } from '@mantine/dates';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { ActivityBeheer } from '@salvemundi/validations';
+import {
+    ACTIVITY_SIGNUP_THRESHOLD,
+    formatSignupCounterPreview,
+    type SignupCounterThresholdType,
+} from '@/shared/lib/conversion-ux';
 
 function cleanCommitteeName(name: string): string {
     return name.replace(/\s*(\|\||[-–—])\s*SALVE MUNDI\s*$/gi, '').trim();
@@ -362,6 +370,62 @@ export function CapacityCostsSection({
     formErrors?: FormErrorsMap
 }) {
     const [committeeId, setCommitteeId] = React.useState<string>(toInputSafe(initialData?.committee_id));
+    const [maxSignUps, setMaxSignUps] = React.useState<number | string>(
+        toNumberOrUndefined(initialData?.max_sign_ups) ?? ''
+    );
+
+    const rawShowCounter = initialData?.show_signup_counter;
+    const initialShowCounter =
+        rawShowCounter === undefined || rawShowCounter === null
+            ? true
+            : rawShowCounter === true ||
+              rawShowCounter === 'on' ||
+              rawShowCounter === 'true';
+    const initialThresholdType: SignupCounterThresholdType | null =
+        initialData?.signup_counter_threshold_type === 'count' ||
+        initialData?.signup_counter_threshold_type === 'percentage'
+            ? initialData.signup_counter_threshold_type
+            : null;
+    const initialThresholdValue = toNumberOrUndefined(initialData?.signup_counter_threshold_value);
+
+    const [showSignupCounter, setShowSignupCounter] = React.useState<boolean>(initialShowCounter);
+    const [thresholdType, setThresholdType] = React.useState<SignupCounterThresholdType | null>(initialThresholdType);
+    const [thresholdValue, setThresholdValue] = React.useState<number | string>(initialThresholdValue ?? '');
+    const [thresholdOpen, setThresholdOpen] = React.useState<boolean>(
+        initialThresholdType !== null || initialThresholdValue !== undefined
+    );
+
+    const numericMaxSignUps = typeof maxSignUps === 'number' && maxSignUps > 0 ? maxSignUps : null;
+    const effectiveThresholdType: SignupCounterThresholdType =
+        thresholdType === 'percentage' && numericMaxSignUps !== null ? 'percentage' : 'count';
+    const numericThresholdValue =
+        typeof thresholdValue === 'number' && Number.isFinite(thresholdValue) && thresholdValue >= 1
+            ? Math.floor(thresholdValue)
+            : null;
+
+    const handleMaxSignUpsChange = (val: string | number) => {
+        setMaxSignUps(val);
+        const parsed = typeof val === 'number' ? val : Number(val);
+        if ((!Number.isFinite(parsed) || parsed <= 0) && thresholdType === 'percentage') {
+            setThresholdType('count');
+        }
+    };
+
+    const handleResetThreshold = () => {
+        setThresholdType(null);
+        setThresholdValue('');
+    };
+
+    const previewText = formatSignupCounterPreview({
+        maxSignUps: numericMaxSignUps,
+        thresholdType: numericThresholdValue !== null ? effectiveThresholdType : null,
+        thresholdValue: numericThresholdValue,
+    });
+
+    const submittedThresholdType =
+        showSignupCounter && numericThresholdValue !== null ? effectiveThresholdType : '';
+    const submittedThresholdValue =
+        showSignupCounter && numericThresholdValue !== null ? String(numericThresholdValue) : '';
 
     return (
         <Card withBorder padding="lg" h="100%">
@@ -375,7 +439,8 @@ export function CapacityCostsSection({
                         label="Max. deelnemers"
                         min={0}
                         allowDecimal={false}
-                        defaultValue={toNumberOrUndefined(initialData?.max_sign_ups)}
+                        value={maxSignUps}
+                        onChange={handleMaxSignUpsChange}
                         placeholder="Onbeperkt"
                         error={formErrors?.max_sign_ups?.[0]}
                     />
@@ -434,12 +499,127 @@ export function CapacityCostsSection({
                 </SimpleGrid>
 
                 <Paper withBorder p="md" mt="auto">
-                    <Checkbox
-                        id="only_members"
-                        checked={onlyMembers}
-                        onChange={(e) => onOnlyMembersChange(e.currentTarget.checked)}
-                        label="Alleen toegankelijk voor leden"
-                    />
+                    <Stack gap="sm">
+                        <Checkbox
+                            id="only_members"
+                            checked={onlyMembers}
+                            onChange={(e) => onOnlyMembersChange(e.currentTarget.checked)}
+                            label="Alleen toegankelijk voor leden"
+                        />
+
+                        <Divider />
+
+                        <TextInput
+                            display="none"
+                            name="show_signup_counter"
+                            value={showSignupCounter ? 'on' : 'off'}
+                            readOnly
+                        />
+                        <TextInput
+                            display="none"
+                            name="signup_counter_threshold_type"
+                            value={submittedThresholdType}
+                            readOnly
+                        />
+                        <TextInput
+                            display="none"
+                            name="signup_counter_threshold_value"
+                            value={submittedThresholdValue}
+                            readOnly
+                        />
+
+                        <Stack gap="xs">
+                            <Switch
+                                id="show_signup_counter"
+                                checked={showSignupCounter}
+                                onChange={(e) => setShowSignupCounter(e.currentTarget.checked)}
+                                label="Toon aanmeldingsteller op de website"
+                                description={`Standaard zichtbaar vanaf ${ACTIVITY_SIGNUP_THRESHOLD} aanmeldingen (of direct bij Vol).`}
+                            />
+
+                            {showSignupCounter && (
+                                <Box>
+                                    <Button
+                                        type="button"
+                                        variant="subtle"
+                                        size="compact-sm"
+                                        onClick={() => setThresholdOpen((open) => !open)}
+                                        rightSection={thresholdOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                    >
+                                        Drempel aanpassen
+                                    </Button>
+
+                                    <Collapse expanded={thresholdOpen}>
+                                        <Stack gap="sm" pt="sm">
+                                            <SegmentedControl
+                                                size="xs"
+                                                fullWidth
+                                                value={effectiveThresholdType}
+                                                onChange={(val) => {
+                                                    const nextType = val as SignupCounterThresholdType;
+                                                    setThresholdType(nextType);
+                                                    if (nextType === 'percentage' && typeof thresholdValue === 'number' && thresholdValue > 100) {
+                                                        setThresholdValue(100);
+                                                    }
+                                                }}
+                                                data={[
+                                                    { value: 'count', label: 'Aantal mensen' },
+                                                    {
+                                                        value: 'percentage',
+                                                        label: 'Percentage vol',
+                                                        disabled: numericMaxSignUps === null,
+                                                    },
+                                                ]}
+                                            />
+
+                                            {numericMaxSignUps === null && (
+                                                <Text size="xs" c="dimmed">
+                                                    Vul eerst &apos;Max. deelnemers&apos; in om een percentage in te stellen.
+                                                </Text>
+                                            )}
+
+                                            <NumberInput
+                                                id="signup_counter_threshold_value"
+                                                label={effectiveThresholdType === 'percentage' ? 'Percentage vol' : 'Aantal aanmeldingen'}
+                                                placeholder={effectiveThresholdType === 'percentage' ? 'Bijv. 50' : String(ACTIVITY_SIGNUP_THRESHOLD)}
+                                                min={1}
+                                                max={effectiveThresholdType === 'percentage' ? 100 : undefined}
+                                                allowDecimal={false}
+                                                suffix={effectiveThresholdType === 'percentage' ? '%' : undefined}
+                                                value={thresholdValue}
+                                                onChange={(val) => {
+                                                    setThresholdValue(val);
+                                                    if (val !== '' && thresholdType === null) {
+                                                        setThresholdType('count');
+                                                    }
+                                                }}
+                                                error={
+                                                    formErrors?.signup_counter_threshold_value?.[0] ??
+                                                    formErrors?.signup_counter_threshold_type?.[0]
+                                                }
+                                            />
+
+                                            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                                                <Text size="xs" c="dimmed">
+                                                    {previewText}
+                                                </Text>
+                                                {(thresholdType !== null || thresholdValue !== '') && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="subtle"
+                                                        size="compact-xs"
+                                                        onClick={handleResetThreshold}
+                                                    >
+                                                        Herstel standaard ({ACTIVITY_SIGNUP_THRESHOLD} aanmeldingen)
+                                                    </Button>
+                                                )}
+                                            </Group>
+                                        </Stack>
+                                    </Collapse>
+                                </Box>
+                            )}
+                        </Stack>
+                    </Stack>
                 </Paper>
             </Stack>
         </Card>

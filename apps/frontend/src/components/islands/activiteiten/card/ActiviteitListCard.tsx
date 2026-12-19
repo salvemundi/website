@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Calendar } from 'lucide-react';
+import { Calendar, Users } from 'lucide-react';
 import { AspectRatio, Badge, Box, Button, Card, Center, Divider, Flex, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
@@ -15,6 +15,8 @@ interface ActiviteitListCardProps {
     description: string;
     short_description?: string | null;
     safePrice: string;
+    socialProof?: string | null;
+    memberDiscountLabel?: string | null;
     committeeLabel: string;
     onlyMembers: boolean;
     isPast: boolean;
@@ -36,6 +38,8 @@ export default function ActiviteitListCard({
     description,
     short_description,
     safePrice,
+    socialProof = null,
+    memberDiscountLabel = null,
     committeeLabel,
     onlyMembers,
     isPast,
@@ -130,6 +134,16 @@ export default function ActiviteitListCard({
                                 <Text size="xs" fw={500} c="dimmed" maw={180} truncate>
                                     {timeRange ? `${timeRange} • ` : ''}{location || 'Locatie volgt'}
                                 </Text>
+                                {socialProof && (
+                                    <Group gap={4} justify="flex-end" wrap="nowrap">
+                                        <Text span c="dimmed" lh={1}>
+                                            <Users size={13} />
+                                        </Text>
+                                        <Text size="xs" c="dimmed">
+                                            {socialProof}
+                                        </Text>
+                                    </Group>
+                                )}
                             </Stack>
 
                             <Paper p="sm" px="md" withBorder ta="center" miw={84}>
@@ -139,6 +153,11 @@ export default function ActiviteitListCard({
                                 <Text size="lg" fw={900} c="brand">
                                     €{safePrice}
                                 </Text>
+                                {memberDiscountLabel && (
+                                    <Text size="xs" fw={600} c="success">
+                                        {memberDiscountLabel}
+                                    </Text>
+                                )}
                             </Paper>
                         </Group>
                     </Flex>
