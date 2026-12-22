@@ -67,7 +67,7 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
   - `dev`: own database, Redis and Directus with test data. Create test activities, members etc. here. Public.
   - `acceptance`: production database and Directus, Mollie in test mode. Final check with real data; what you change here is live. Not public.
   - `main`: production.
-- CI runs only on PRs to `acceptance` and `main`, not to `dev`: run the checks yourself before a feature PR.
+- CI checks and builds PRs to all three, when paths listed in the workflow change; it deploys only on push.
 
 ## Pitfalls
 
