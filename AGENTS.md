@@ -43,7 +43,7 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 
 - **Admin page**: route in `app/beheer/<x>/` → feature + committees in `permissions-config.ts` → actions through `withBeheerAction`/`withBeheerQueryAction` with that `feature`. The layout only checks for any admin access, so the page's data must check the feature.
 - **Public page**: route in `app/(public)/` → `routes.ts`, else visitors get the login redirect. CDN cache only if the HTML has no user data: `proxy.ts`.
-- **Column or table**: `packages/db/drizzle/schema.ts` → `bun run --filter @salvemundi/db generate` → commit the generated SQL and `meta/` → zod schema → queries and actions. Deploys run the migrations.
+- **Column or table**: `packages/db/drizzle/schema.ts` → `bun run --filter @salvemundi/db generate` → commit the generated SQL and `meta/` → zod schema → queries and actions. Deploys run the migrations, and `acceptance` shares the production database: a migration reaches production at the merge to `acceptance`, so it must work with the code still on `main`.
 - **Audit event**: `packages/logging/src/registry.ts` + the count in `packages/logging/test/registry.test.ts` → `audit` option of `withBeheerAction`.
 - **Mail**: template in `mail-service/src/templates/` → route or event that sends it.
 - **Dependency**: version shared by workspaces → `catalog` in the root `package.json`. Versions younger than a day are refused (`minimumReleaseAge`).
@@ -63,7 +63,10 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 ## Branches
 
 - Branch from `dev` → PR to `dev` → PR `dev` to `acceptance` → PR `acceptance` to `main` (release). Never push directly to these three.
-- Pushes to `main` (production), `acceptance` and `dev` deploy, when paths listed in `v7-stack.yml` change.
+- Each branch deploys on push, when paths listed in `v7-stack.yml` change:
+  - `dev`: own database, Redis and Directus with test data. Create test activities, members etc. here. Public.
+  - `acceptance`: production database and Directus, Mollie in test mode. Final check with real data; what you change here is live. Not public.
+  - `main`: production.
 - CI runs only on PRs to `acceptance` and `main`, not to `dev`: run the checks yourself before a feature PR.
 
 ## Pitfalls
