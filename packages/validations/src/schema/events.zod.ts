@@ -5,12 +5,16 @@ export const BaseEventSchema = z.object({
     timestamp: z.string(),
 });
 
+export const TRIP_PAYMENT_EVENT_TYPES = ['deposit', 'final', 'full'] as const;
+export type TripPaymentEventType = typeof TRIP_PAYMENT_EVENT_TYPES[number];
+
 export const PaymentSuccessEventSchema = BaseEventSchema.extend({
     userId: z.string().nullable().optional(),
     paymentId: z.string(),
     email: z.string().email(),
     registrationId: z.union([z.string(), z.number()]).nullable().optional(),
     registrationType: z.enum(['event_signup', 'pub_crawl_signup', 'trip_signup', 'membership']).optional(),
+    paymentType: z.enum(TRIP_PAYMENT_EVENT_TYPES).nullable().optional(),
     isContribution: z.boolean().optional(),
     isNewMember: z.boolean().optional(),
     qrToken: z.string().nullable().optional(),

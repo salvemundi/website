@@ -23,6 +23,20 @@ export function resolveRegistrationStatusUpdate(params: {
             };
         }
 
+        if (paymentType === 'full') {
+            return {
+                action: 'update',
+                updateData: {
+                    deposit_paid: true,
+                    deposit_paid_at: now,
+                    full_payment_paid: true,
+                    full_payment_paid_at: now,
+                    updated_at: now,
+                },
+                shouldQueueDirectusRetry: false,
+            };
+        }
+
         if (paymentType === 'final') {
             return {
                 action: 'update',

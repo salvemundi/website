@@ -1,5 +1,9 @@
 import { type FastifyInstance } from 'fastify';
-import { type MolliePaymentMetadata } from '@salvemundi/validations';
+import {
+    PaymentSuccessEventSchema,
+    type MolliePaymentMetadata,
+    type TripPaymentEventType,
+} from '@salvemundi/validations';
 import { getMollieClient } from '../services/mollie.service.js';
 import { PaymentService } from '../services/payment.service.js';
 import crypto from 'node:crypto';
@@ -13,6 +17,47 @@ const PRODUCT_TYPE_MAP = new Map<string, string>([
     ['event_signup', 'Activiteit'],
     ['webshop_preorder', 'Webshop']
 ]);
+
+type PaymentEventRegistrationType = 'event_signup' | 'pub_crawl_signup' | 'trip_signup' | 'membership';
+
+const PRODUCT_TYPE_TO_REGISTRATION_TYPE = new Map<string, PaymentEventRegistrationType>([
+    ['Kroegentocht', 'pub_crawl_signup'],
+    ['pub_crawl', 'pub_crawl_signup'],
+    ['pub_crawl_signup', 'pub_crawl_signup'],
+    ['Reis', 'trip_signup'],
+    ['trip', 'trip_signup'],
+    ['trip_signup', 'trip_signup'],
+    ['Activiteit', 'event_signup'],
+    ['event', 'event_signup'],
+    ['event_signup', 'event_signup'],
+    ['membership', 'membership'],
+]);
+
+function resolveApproveRegistrationType(
+    productType: string | null | undefined,
+    tx: { trip_signup: number | null; pub_crawl_signup: number | null; registration: number | null },
+    metadataType?: string
+): PaymentEventRegistrationType | undefined {
+    if (productType) {
+        const mapped = PRODUCT_TYPE_TO_REGISTRATION_TYPE.get(productType);
+        if (mapped) return mapped;
+    }
+    if (metadataType) {
+        const mapped = PRODUCT_TYPE_TO_REGISTRATION_TYPE.get(metadataType);
+        if (mapped) return mapped;
+    }
+    if (tx.trip_signup) return 'trip_signup';
+    if (tx.pub_crawl_signup) return 'pub_crawl_signup';
+    if (tx.registration) return 'event_signup';
+    return undefined;
+}
+
+function normalizeApprovePaymentType(value: string | undefined): TripPaymentEventType | null {
+    if (value === 'deposit' || value === 'final' || value === 'full') {
+        return value;
+    }
+    return null;
+}
 
 export default async function paymentsRoutes(fastify: FastifyInstance) {
     await Promise.resolve();
@@ -198,6 +243,21 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
         if (!mollieId) return reply.status(400).send({ error: 'Missing mollieId' });
 
         try {
+            const txRows = await fastify.db
+                .select()
+                .from(schema.transactions)
+                .where(eq(schema.transactions.mollie_id, mollieId))
+                .limit(1);
+
+            const tx = txRows.at(0);
+            if (!tx) {
+                return reply.status(404).send({ error: 'Transaction not found' });
+            }
+
+            if (tx.payment_status !== 'paid') {
+                return reply.status(400).send({ error: 'Transaction is not paid yet' });
+            }
+
             await fastify.db
                 .update(schema.transactions)
                 .set({
@@ -206,38 +266,32 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
                 })
                 .where(eq(schema.transactions.mollie_id, mollieId));
 
-            const tx = (await fastify.db
-                .select()
-                .from(schema.transactions)
-                .where(eq(schema.transactions.mollie_id, mollieId))
-                .limit(1))[0];
-
-            if (tx.payment_status !== 'paid') {
-                return reply.status(400).send({ error: 'Transaction not found or not paid yet' });
-            }
-
             const mollie = getMollieClient();
             const payment = await mollie.payments.get(mollieId);
-            const metadata = payment.metadata as MolliePaymentMetadata;
+            const rawMetadata: unknown = payment.metadata;
+            const metadata =
+                rawMetadata && typeof rawMetadata === 'object'
+                    ? (rawMetadata as MolliePaymentMetadata)
+                    : ({} as MolliePaymentMetadata);
 
-            const eventData = {
+            const registrationType = resolveApproveRegistrationType(tx.product_type, tx, metadata.registrationType);
+            const eventData = PaymentSuccessEventSchema.parse({
                 event: 'PAYMENT_SUCCESS',
                 userId: tx.user_id,
                 paymentId: tx.mollie_id,
                 email: tx.email || metadata.email,
-                registrationId: tx.registration || tx.trip_signup || tx.pub_crawl_signup,
-                registrationType: tx.product_type === 'pub_crawl' ? 'pub_crawl_signup' :
-                    tx.product_type === 'trip' ? 'trip_signup' :
-                        tx.product_type === 'event' ? 'event_signup' : tx.product_type,
+                registrationId: tx.registration || tx.trip_signup || tx.pub_crawl_signup || null,
+                registrationType,
+                paymentType: normalizeApprovePaymentType(metadata.paymentType),
                 isContribution: tx.product_type === 'membership',
                 isNewMember: !tx.user_id && tx.product_type === 'membership',
                 accessToken: tx.access_token,
-                firstName: tx.first_name || metadata.firstName,
-                lastName: tx.last_name || metadata.lastName,
-                phoneNumber: metadata.phoneNumber,
-                dateOfBirth: metadata.dateOfBirth,
+                firstName: tx.first_name || metadata.firstName || null,
+                lastName: tx.last_name || metadata.lastName || null,
+                phoneNumber: metadata.phoneNumber || null,
+                dateOfBirth: metadata.dateOfBirth || null,
                 timestamp: new Date().toISOString()
-            };
+            });
 
             await fastify.redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(eventData));
             fastify.log.info(`[payments.routes.ts][paymentRoutes] Manually approved and published success event for ${mollieId}`);

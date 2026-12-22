@@ -1,11 +1,22 @@
 import { mailLogger, safeConsoleError, safeConsoleLog } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
+import { ZodError } from 'zod';
+import { ActivitySignupEventSchema, PaymentSuccessEventSchema } from '@salvemundi/validations';
 import { EventHandlers } from './event-handlers.js';
+
+export interface ProcessStreamMessageResult {
+    acked: boolean;
+    reason: 'processed' | 'duplicate' | 'ignored_event' | 'missing_payload' | 'invalid_payload' | 'retryable_error';
+}
 
 export class EventListenerService {
     private static readonly STREAM_KEY = 'v7:events';
     private static readonly GROUP_NAME = 'mail-service-group';
     private static readonly CONSUMER_NAME = 'mail-consumer-1';
+    private static readonly DEDUP_TTL_SECONDS = 24 * 60 * 60;
+    private static readonly PEL_MIN_IDLE_MS = 30_000;
+    private static readonly PEL_RECLAIM_COUNT = 10;
+    private static readonly PEL_RECLAIM_INTERVAL_MS = 30_000;
     private static shouldStop = false;
 
     static async start(redis: Redis) {
@@ -20,59 +31,202 @@ export class EventListenerService {
             }
         }
 
+        let lastReclaimAt = 0;
+        try {
+            await this.reclaimPendingMessages(redis, 0);
+            lastReclaimAt = Date.now();
+        } catch (error: unknown) {
+            const typedError = error instanceof Error ? error : new Error(String(error));
+            safeConsoleError('[event-listener.ts][start] ', `Startup PEL reclaim error: ${typedError.message}`);
+        }
+
         while (!this.shouldStop) {
             try {
+                if (Date.now() - lastReclaimAt >= this.PEL_RECLAIM_INTERVAL_MS) {
+                    try {
+                        await this.reclaimPendingMessages(redis, this.PEL_MIN_IDLE_MS);
+                    } catch (reclaimError: unknown) {
+                        const typedError =
+                            reclaimError instanceof Error ? reclaimError : new Error(String(reclaimError));
+                        safeConsoleError(
+                            '[event-listener.ts][start] ',
+                            `Periodic PEL reclaim error: ${typedError.message}`
+                        );
+                    }
+                    lastReclaimAt = Date.now();
+                }
+
                 const response = (await redis.xreadgroup(
-                    'GROUP', this.GROUP_NAME, this.CONSUMER_NAME,
-                    'COUNT', 1, 'BLOCK', 5000,
-                    'STREAMS', this.STREAM_KEY, '>'
+                    'GROUP',
+                    this.GROUP_NAME,
+                    this.CONSUMER_NAME,
+                    'COUNT',
+                    1,
+                    'BLOCK',
+                    5000,
+                    'STREAMS',
+                    this.STREAM_KEY,
+                    '>'
                 )) as [string, [string, string[]][]][] | null;
 
                 if (response && response.length > 0) {
                     for (const [, messages] of response) {
                         for (const [id, fields] of messages) {
-                            const payloadIdx = fields.indexOf('payload');
-                            if (payloadIdx !== -1 && fields[payloadIdx + 1]) {
-                                const data = {
-                                    payload: fields[payloadIdx + 1]
-                                };
-                                await this.handleEvent(redis, { id, data });
-                            }
-                            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+                            await this.processStreamMessage(redis, id, fields);
                         }
                     }
                 }
             } catch (error: unknown) {
                 const typedError = error instanceof Error ? error : new Error(String(error));
                 safeConsoleError('[event-listener.ts][start] ', `Loop Error: ${typedError.message}`);
-                await new Promise(resolve => setTimeout(resolve, 5000));
+                await new Promise((resolve) => setTimeout(resolve, 5000));
             }
         }
     }
 
-    private static async handleEvent(redis: Redis, message: { id: string; data: Record<string, string> }) {
-        try {
-            if (!message.data.payload) {
-                safeConsoleLog('event-listener.service.ts][handleEvent]', `Message ${message.id} missing payload`);
-                return;
-            }
-            const payload = JSON.parse(message.data.payload) as { event?: string };
-            safeConsoleLog('event-listener.service.ts][handleEvent]', `Received event: ${payload.event}`);
+    static async reclaimPendingMessages(
+        redis: Redis,
+        minIdleMs: number = this.PEL_MIN_IDLE_MS,
+        count: number = this.PEL_RECLAIM_COUNT
+    ): Promise<number> {
+        let processedCount = 0;
+        let cursor = '0-0';
 
-            if (payload.event === 'PAYMENT_SUCCESS') {
-                await EventHandlers.handlePaymentSuccess(redis, payload);
-            } else if (payload.event === 'ACTIVITY_SIGNUP_SUCCESS') {
-                await EventHandlers.handleActivitySignup(redis, payload);
+        do {
+            const rawResult: unknown = await redis.xautoclaim(
+                this.STREAM_KEY,
+                this.GROUP_NAME,
+                this.CONSUMER_NAME,
+                minIdleMs,
+                cursor,
+                'COUNT',
+                count
+            );
+
+            if (!Array.isArray(rawResult) || rawResult.length < 2) {
+                break;
             }
+
+            const [nextCursorRaw, rawEntries] = rawResult as [unknown, unknown];
+            const nextCursor = typeof nextCursorRaw === 'string' ? nextCursorRaw : '0-0';
+            const entries = Array.isArray(rawEntries) ? rawEntries : [];
+
+            for (const entry of entries) {
+                if (!Array.isArray(entry) || entry.length < 2) {
+                    continue;
+                }
+                const [messageId, rawFields] = entry as [unknown, unknown];
+                if (typeof messageId !== 'string' || !Array.isArray(rawFields)) {
+                    continue;
+                }
+                const fields = rawFields.filter((item): item is string => typeof item === 'string');
+                await this.processStreamMessage(redis, messageId, fields);
+                processedCount++;
+            }
+
+            if (entries.length === 0 || nextCursor === '0-0' || nextCursor === cursor) {
+                break;
+            }
+            cursor = nextCursor;
+        } while (!this.shouldStop);
+
+        return processedCount;
+    }
+
+    static async processStreamMessage(
+        redis: Redis,
+        id: string,
+        fields: string[]
+    ): Promise<ProcessStreamMessageResult> {
+        const payloadIdx = fields.indexOf('payload');
+        const rawPayloadStr = payloadIdx !== -1 ? fields[payloadIdx + 1] : undefined;
+
+        if (!rawPayloadStr) {
+            safeConsoleLog('event-listener.service.ts][processStreamMessage]', `Message ${id} missing payload`);
+            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+            return { acked: true, reason: 'missing_payload' };
+        }
+
+        let parsedJson: unknown;
+        try {
+            parsedJson = JSON.parse(rawPayloadStr);
         } catch (error: unknown) {
-            const typedError = error instanceof Error ? error : new Error(String(error));
-            safeConsoleError('[event-listener.ts][handleEvent] ', `Error handling event: ${typedError.message}`);
+            safeConsoleError('[event-listener.ts][processStreamMessage]', `Invalid JSON for message ${id}`);
             await mailLogger.error('mail.message.failed', error, {
                 resourceType: 'redis_stream',
                 resourceId: this.STREAM_KEY,
                 resourceLabel: 'v7:events',
-                metadata: { message_id: message.id, stage: 'event_handler' }
+                metadata: { message_id: id, stage: 'json_parse', permanent: true },
             });
+            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+            return { acked: true, reason: 'invalid_payload' };
+        }
+
+        const eventName =
+            parsedJson && typeof parsedJson === 'object' && 'event' in parsedJson
+                ? (parsedJson as { event?: unknown }).event
+                : undefined;
+
+        if (eventName !== 'PAYMENT_SUCCESS' && eventName !== 'ACTIVITY_SIGNUP_SUCCESS') {
+            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+            return { acked: true, reason: 'ignored_event' };
+        }
+
+        let dedupKey: string;
+        try {
+            if (eventName === 'PAYMENT_SUCCESS') {
+                const validated = PaymentSuccessEventSchema.parse(parsedJson);
+                dedupKey = `mail:event-dedup:PAYMENT_SUCCESS:${validated.paymentId}`;
+            } else {
+                const validated = ActivitySignupEventSchema.parse(parsedJson);
+                dedupKey = `mail:event-dedup:ACTIVITY_SIGNUP_SUCCESS:${String(validated.signupId)}`;
+            }
+        } catch (error: unknown) {
+            const issueCount = error instanceof ZodError ? error.issues.length : 1;
+            safeConsoleError(
+                '[event-listener.ts][processStreamMessage]',
+                `Permanent schema validation failure for ${eventName} message ${id} (${issueCount} issues)`
+            );
+            await mailLogger.error('mail.message.failed', error, {
+                resourceType: 'redis_stream',
+                resourceId: this.STREAM_KEY,
+                resourceLabel: 'v7:events',
+                metadata: { message_id: id, event: eventName, stage: 'schema_validation', permanent: true },
+            });
+            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+            return { acked: true, reason: 'invalid_payload' };
+        }
+
+        const claimed = await redis.set(dedupKey, id, 'EX', this.DEDUP_TTL_SECONDS, 'NX');
+        if (claimed !== 'OK') {
+            safeConsoleLog(
+                'event-listener.service.ts][processStreamMessage]',
+                `Duplicate event ${eventName} (${id}) skipped via idempotency key`
+            );
+            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+            return { acked: true, reason: 'duplicate' };
+        }
+
+        try {
+            safeConsoleLog('event-listener.service.ts][processStreamMessage]', `Processing event: ${eventName}`);
+            if (eventName === 'PAYMENT_SUCCESS') {
+                await EventHandlers.handlePaymentSuccess(redis, parsedJson);
+            } else {
+                await EventHandlers.handleActivitySignup(redis, parsedJson);
+            }
+            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+            return { acked: true, reason: 'processed' };
+        } catch (error: unknown) {
+            await redis.del(dedupKey).catch(() => undefined);
+            const typedError = error instanceof Error ? error : new Error(String(error));
+            safeConsoleError('[event-listener.ts][processStreamMessage] ', `Transient error handling event ${id}: ${typedError.message}`);
+            await mailLogger.error('mail.message.failed', error, {
+                resourceType: 'redis_stream',
+                resourceId: this.STREAM_KEY,
+                resourceLabel: 'v7:events',
+                metadata: { message_id: id, event: eventName, stage: 'event_handler', retryable: true },
+            });
+            return { acked: false, reason: 'retryable_error' };
         }
     }
 
