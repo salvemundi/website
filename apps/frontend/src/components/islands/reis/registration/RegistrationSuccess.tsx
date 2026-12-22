@@ -1,14 +1,17 @@
-import React from 'react';
 import { Check } from 'lucide-react';
 import { Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { type EnrichedUser } from '@/types/auth';
 
 interface RegistrationSuccessProps {
-    currentUser: EnrichedUser | null;
+    isLoggedIn: boolean;
     email?: string;
+    isWaitlist?: boolean;
 }
 
-export function RegistrationSuccess({ currentUser, email }: RegistrationSuccessProps) {
+export function RegistrationSuccess({
+    isLoggedIn,
+    email,
+    isWaitlist = false,
+}: RegistrationSuccessProps) {
     return (
         <Paper
             p="xl"
@@ -19,17 +22,17 @@ export function RegistrationSuccess({ currentUser, email }: RegistrationSuccessP
                 borderColor: 'var(--surface-subtle-border)',
             }}
         >
-            <Stack align="center" gap="md" py="md">
-                <ThemeIcon size="xl">
-                    <Check size={32} strokeWidth={3} />
+            <Stack align="center" gap="md" py="sm">
+                <ThemeIcon size="xl" color={isWaitlist ? 'accent' : 'success'}>
+                    <Check size={28} strokeWidth={3} />
                 </ThemeIcon>
-                <Title order={2} size="h3" c="brand">
-                    Inschrijving Ontvangen!
+                <Title order={3} size="h3" c="brand">
+                    {isWaitlist ? 'Je staat op de wachtlijst' : 'Aanmelding ontvangen'}
                 </Title>
-                <Text c="dimmed">
-                    {currentUser
-                        ? 'Bedankt voor je inschrijving. Je status wordt nu bijgewerkt...'
-                        : `Bedankt voor je inschrijving! Check je mail (${email || 'jouw e-mailadres'}) voor de bevestiging.`}
+                <Text size="sm" c="dimmed" maw={360}>
+                    {isLoggedIn
+                        ? 'Bedankt voor je aanmelding. Je persoonlijke status wordt nu bijgewerkt.'
+                        : `Bedankt voor je aanmelding. Check je mail (${email || 'jouw e-mailadres'}) voor de bevestiging en vervolgstappen.`}
                 </Text>
             </Stack>
         </Paper>

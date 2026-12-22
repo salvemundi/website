@@ -1,28 +1,49 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useEffect, useRef, useState } from 'react';
+import { useForm, Controller, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Anchor, Box, Button, Checkbox, InputWrapper, Paper, Stack, Text, TextInput, ThemeIcon, Title } from '@mantine/core';
+import {
+    Alert,
+    Anchor,
+    Box,
+    Button,
+    Checkbox,
+    Group,
+    InputWrapper,
+    Stack,
+    Text,
+    TextInput,
+} from '@mantine/core';
 import { DateInput } from '@mantine/dates';
+import { notifications } from '@mantine/notifications';
+import { AlertCircle, ArrowRight, Info, LogIn, Users } from 'lucide-react';
 import { createTripSignup } from '@/server/actions/events/reis/reis-mutations.actions';
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/schema/trip.zod';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
-import { useBeheerToast } from '@/hooks/use-beheer-toast';
+import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { formatPhoneNumber } from '@/lib/utils/phone-utils';
 import { toLocalISOString } from '@/lib/utils/date-utils';
-import { AlertCircle, ArrowRight, Calendar } from 'lucide-react';
+import { getLoginCallbackURL } from '@/lib/utils/login-redirect';
+import { authClient } from '@/lib/auth';
+import { isSalveMundiEmail } from '@/lib/reis';
 import { NameConfirmModal } from './shared/NameConfirmModal';
 import { RegistrationSuccess } from './registration/RegistrationSuccess';
-import { RegistrationClosed } from './registration/RegistrationClosed';
-import { type EnrichedUser } from '@/types/auth';
+
+export interface ReisPrefillUser {
+    first_name?: string | null;
+    last_name?: string | null;
+    email?: string | null;
+    phone_number?: string | null;
+    date_of_birth?: string | null;
+}
 
 interface ReisRegistrationFormProps {
-    nextTrip: Trip | null;
-    canSignUp: boolean;
-    registrationStartText: string;
-    currentUser: EnrichedUser | null;
+    nextTrip: Trip;
+    participantsCount: number;
+    isFull: boolean;
+    currentUser: ReisPrefillUser | null;
     onRefresh?: () => void;
     termsFileUrl?: string | null;
 }
@@ -37,19 +58,37 @@ const parseNlDate = (input: string): string | null => {
     return isoMatch ? trimmed : null;
 };
 
+const FIELD_ORDER: ReadonlyArray<keyof ReisSignupForm> = [
+    'first_name',
+    'last_name',
+    'email',
+    'date_of_birth',
+    'phone_number',
+    'terms_accepted',
+];
+
 export function ReisRegistrationForm({
     nextTrip,
-    canSignUp,
-    registrationStartText,
+    participantsCount,
+    isFull,
     currentUser,
     onRefresh,
-    termsFileUrl
+    termsFileUrl,
 }: ReisRegistrationFormProps) {
     const [isSuccess, setIsSuccess] = useState(false);
     const [loading, setLoading] = useState(false);
-    const { showToast } = useBeheerToast();
+    const [loginLoading, setLoginLoading] = useState(false);
     const [showNameConfirm, setShowNameConfirm] = useState(false);
     const [pendingData, setPendingData] = useState<ReisSignupForm | null>(null);
+    const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (refreshTimerRef.current) {
+                clearTimeout(refreshTimerRef.current);
+            }
+        };
+    }, []);
 
     const formatDateForInput = (dateStr?: string | null) => {
         if (!dateStr) return '';
@@ -61,55 +100,95 @@ export function ReisRegistrationForm({
         control,
         handleSubmit,
         watch,
-        formState
+        setFocus,
+        formState: { errors },
     } = useForm<ReisSignupForm>({
         resolver: zodResolver(reisSignupFormSchema),
+        mode: 'onBlur',
+        reValidateMode: 'onChange',
         defaultValues: {
-            trip_id: nextTrip?.id || 0,
-            /*
-             * We intentionally leave the first name empty even if the user is logged in.
-             * This forces the user to look at their passport and type it manually
-             * to prevent mismatches with airline tickets.
-             */
+            trip_id: nextTrip.id,
             first_name: '',
             last_name: currentUser?.last_name || '',
             email: currentUser?.email || '',
             phone_number: formatPhoneNumber(currentUser?.phone_number),
             date_of_birth: formatDateForInput(currentUser?.date_of_birth),
-            terms_accepted: false
-        }
+            terms_accepted: false,
+        },
     });
 
     const firstName = watch('first_name');
-    const { errors } = formState;
+    const watchedEmail = watch('email');
+    const showSalveMundiEmailWarning = !currentUser && isSalveMundiEmail(watchedEmail);
+
+    const handleMicrosoftLogin = async () => {
+        setLoginLoading(true);
+        try {
+            await authClient.signIn.social({
+                provider: 'microsoft',
+                callbackURL: getLoginCallbackURL('/reis'),
+            });
+        } catch {
+            setLoginLoading(false);
+            notifications.show({
+                title: 'Inloggen mislukt',
+                message: 'Probeer het opnieuw of schrijf je alvast in als gast.',
+                color: 'error',
+            });
+        }
+    };
 
     const onSubmit = (data: ReisSignupForm) => {
         setPendingData(data);
         setShowNameConfirm(true);
     };
 
+    const onInvalid = (fieldErrors: FieldErrors<ReisSignupForm>) => {
+        const errorKeys = new Set(Object.keys(fieldErrors));
+        const firstInvalidField = FIELD_ORDER.find((field) => errorKeys.has(field));
+        if (firstInvalidField) {
+            setFocus(firstInvalidField);
+            const element = document.getElementById(`field-${firstInvalidField}`);
+            element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    };
+
     const confirmAndSubmit = async () => {
-        if (!nextTrip || !pendingData) return;
+        if (!pendingData) return;
 
         setShowNameConfirm(false);
         setLoading(true);
         try {
             const result = await createTripSignup(pendingData, nextTrip.id);
             if (!result.success) {
-                showToast(result.message || 'Fout bij inschrijven.', 'error');
+                notifications.show({
+                    title: 'Aanmelden mislukt',
+                    message: result.message || 'Fout bij inschrijven.',
+                    color: 'error',
+                });
             } else {
                 setIsSuccess(true);
-                showToast('Je bent succesvol ingeschreven!', 'success');
+                notifications.show({
+                    title: isFull ? 'Op de wachtlijst geplaatst' : 'Aanmelding ontvangen',
+                    message: isFull
+                        ? 'Je staat op de wachtlijst voor deze reis.'
+                        : 'Je aanmelding is succesvol ontvangen.',
+                    color: 'success',
+                });
 
                 if (currentUser && onRefresh) {
-                    setTimeout(() => {
+                    refreshTimerRef.current = setTimeout(() => {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                         onRefresh();
                     }, 1000);
                 }
             }
         } catch {
-            showToast('Er is een onverwachte fout opgetreden bij het verzenden.', 'error');
+            notifications.show({
+                title: 'Onverwachte fout',
+                message: 'Er is een onverwachte fout opgetreden bij het verzenden.',
+                color: 'error',
+            });
         } finally {
             setLoading(false);
         }
@@ -118,40 +197,11 @@ export function ReisRegistrationForm({
     if (isSuccess) {
         return (
             <RegistrationSuccess
-                currentUser={currentUser}
+                isLoggedIn={Boolean(currentUser)}
                 email={pendingData?.email}
+                isWaitlist={isFull}
             />
         );
-    }
-
-    if (!nextTrip) {
-        return (
-            <Paper
-                p="xl"
-                withBorder
-                ta="center"
-                style={{
-                    backgroundColor: 'var(--surface-subtle)',
-                    borderColor: 'var(--surface-subtle)',
-                }}
-            >
-                <Stack align="center" gap="sm" py="md">
-                    <ThemeIcon size="xl">
-                        <Calendar size={32} />
-                    </ThemeIcon>
-                    <Title order={2} size="h3" c="brand">
-                        Geen reis gepland
-                    </Title>
-                    <Text size="sm" c="dimmed" maw={320}>
-                        Momenteel is er geen reis gepland. Houd deze pagina in de gaten voor nieuwe data!
-                    </Text>
-                </Stack>
-            </Paper>
-        );
-    }
-
-    if (!canSignUp) {
-        return <RegistrationClosed registrationStartText={registrationStartText} />;
     }
 
     return (
@@ -159,41 +209,78 @@ export function ReisRegistrationForm({
             <NameConfirmModal
                 isOpen={showNameConfirm}
                 name={firstName}
-                onConfirm={() => { void confirmAndSubmit(); }}
+                onConfirm={() => {
+                    void confirmAndSubmit();
+                }}
                 onCancel={() => setShowNameConfirm(false)}
             />
 
             <Box
                 component="form"
-                onSubmit={(e) => { void handleSubmit(onSubmit)(e); }}
+                onSubmit={(e) => {
+                    void handleSubmit(onSubmit, onInvalid)(e);
+                }}
                 autoComplete="off"
                 suppressHydrationWarning
             >
                 <Stack gap="md">
-                    <Text size="sm" fw={500} c="dimmed">
-                        Let op: dit is een vrijblijvende aanmelding. De daadwerkelijke betaling volgt later.
-                    </Text>
-
-                    <Stack gap="xs">
-                        <TextInput
-                            id="field-first_name"
-                            label="Voornaam"
-                            required
-                            placeholder="Voornaam"
-                            autoComplete="one-time-code"
-                            error={errors.first_name?.message}
-                            {...register('first_name')}
-                        />
-                        <Alert icon={<AlertCircle size={16} />}>
-                            <Text size="xs" fw={600}>
-                                <Text span fw={700} c="brand">LET OP:</Text> Gebruik je volledige voornaam zoals op je paspoort/ID. Dit is essentieel voor je ticket!
+                    {isFull && (
+                        <Alert color="accent" variant="light" icon={<Users size={16} />} title="Reis is vol (wachtlijst)">
+                            <Text size="xs">
+                                Alle {nextTrip.max_participants} plekken zijn momenteel bezet ({participantsCount} aanmeldingen).
+                                Je kunt je wel aanmelden voor de wachtlijst. Zodra er een plek vrijkomt en je status op Bevestigd wordt gezet, ontvang je bericht.
                             </Text>
                         </Alert>
-                    </Stack>
+                    )}
+
+                    {currentUser ? (
+                        <Alert color="brand" variant="light" icon={<Info size={16} />}>
+                            <Text size="xs">
+                                Je bent ingelogd met je Salve Mundi-account. Je gegevens zijn alvast ingevuld en je status blijft altijd terug te vinden op deze pagina.
+                            </Text>
+                        </Alert>
+                    ) : (
+                        <Alert color="brand" variant="light" icon={<Info size={16} />}>
+                            <Stack gap="xs">
+                                <Text size="xs">
+                                    Heb je een Salve Mundi-account? Log eerst in zodat je jouw status, activiteiten en kamerindeling altijd via je account kunt bekijken in plaats van via losse mail-links. Inschrijven als gast blijft gewoon mogelijk.
+                                </Text>
+                                <Group>
+                                    <Button
+                                        type="button"
+                                        variant="light"
+                                        size="xs"
+                                        loading={loginLoading}
+                                        leftSection={<LogIn size={14} />}
+                                        onClick={() => {
+                                            void handleMicrosoftLogin();
+                                        }}
+                                    >
+                                        Inloggen met Salve Mundi-account
+                                    </Button>
+                                </Group>
+                            </Stack>
+                        </Alert>
+                    )}
+
+                    <Text size="sm" c="dimmed">
+                        Dit is een vrijblijvende aanmelding. De betaling volgt pas zodra je plek is bevestigd.
+                    </Text>
+
+                    <TextInput
+                        id="field-first_name"
+                        label="Voornaam (zoals op paspoort of ID)"
+                        description="Gebruik je volledige voornaam precies zoals op je identiteitsbewijs voor je ticket."
+                        required
+                        placeholder="Volledige voornaam"
+                        autoComplete="one-time-code"
+                        error={errors.first_name?.message}
+                        {...register('first_name')}
+                    />
 
                     <TextInput
                         id="field-last_name"
-                        label="Tussenvoegsel & Achternaam"
+                        label="Tussenvoegsel & achternaam"
                         required
                         placeholder="Achternaam (incl. tussenvoegsel)"
                         autoComplete="off"
@@ -201,17 +288,59 @@ export function ReisRegistrationForm({
                         {...register('last_name')}
                     />
 
-                    <TextInput
-                        id="field-email"
-                        type="email"
-                        label="E-mailadres"
-                        required
-                        placeholder="jouw@email.nl"
-                        autoComplete="off"
-                        data-lpignore="true"
-                        error={errors.email?.message}
-                        {...register('email')}
-                    />
+                    <Stack gap="xs">
+                        <TextInput
+                            id="field-email"
+                            type="email"
+                            label="E-mailadres"
+                            required
+                            placeholder="jouw@email.nl"
+                            autoComplete="off"
+                            data-lpignore="true"
+                            error={errors.email?.message}
+                            {...register('email')}
+                        />
+
+                        {showSalveMundiEmailWarning && (
+                            <Alert
+                                color="accent"
+                                variant="light"
+                                icon={<AlertCircle size={16} />}
+                                title="Salve Mundi-e-mailadres herkend"
+                            >
+                                <Stack gap="xs">
+                                    <Text size="xs">
+                                        Je vult een Salve Mundi-e-mailadres in zonder ingelogd te zijn. Log in met je account voor de beste ervaring. Gaat de inschrijving hard of lukt inloggen niet? Dan kun je gewoon doorgaan als gast.
+                                    </Text>
+                                    <Group gap="xs">
+                                        <Button
+                                            type="button"
+                                            variant="light"
+                                            size="xs"
+                                            loading={loginLoading}
+                                            leftSection={<LogIn size={14} />}
+                                            onClick={() => {
+                                                void handleMicrosoftLogin();
+                                            }}
+                                        >
+                                            Inloggen
+                                        </Button>
+                                    </Group>
+                                    <Text size="xs" c="dimmed">
+                                        Lukt inloggen niet? Mail{' '}
+                                        <Text span c="brand" fw={600}>
+                                            <ObfuscatedEmail email="ict@salvemundi.nl" showIcon={false} size="xs" />
+                                        </Text>{' '}
+                                        of{' '}
+                                        <Text span c="brand" fw={600}>
+                                            <ObfuscatedEmail email="bestuur@salvemundi.nl" showIcon={false} size="xs" />
+                                        </Text>
+                                        .
+                                    </Text>
+                                </Stack>
+                            </Alert>
+                        )}
+                    </Stack>
 
                     <Controller
                         name="date_of_birth"
@@ -223,6 +352,7 @@ export function ReisRegistrationForm({
                                 required
                                 value={field.value || null}
                                 onChange={(val) => field.onChange(val ?? '')}
+                                onBlur={field.onBlur}
                                 valueFormat="DD-MM-YYYY"
                                 dateParser={parseNlDate}
                                 placeholder="dd-mm-jjjj"
@@ -233,8 +363,8 @@ export function ReisRegistrationForm({
                     />
 
                     <InputWrapper
-                        id="field-phone_number"
                         label="Telefoonnummer"
+                        labelProps={{ htmlFor: 'field-phone_number' }}
                         required
                         error={errors.phone_number?.message}
                     >
@@ -247,7 +377,7 @@ export function ReisRegistrationForm({
                                     id="field-phone_number"
                                     placeholder="06 12345678"
                                     autoComplete="off"
-                                    error={!!errors.phone_number}
+                                    error={Boolean(errors.phone_number)}
                                 />
                             )}
                         />
@@ -258,9 +388,10 @@ export function ReisRegistrationForm({
                         control={control}
                         render={({ field }) => (
                             <Checkbox
-                                id="terms_accepted"
+                                id="field-terms_accepted"
                                 checked={field.value}
                                 onChange={(e) => field.onChange(e.currentTarget.checked)}
+                                onBlur={field.onBlur}
                                 error={errors.terms_accepted?.message}
                                 label={
                                     <>
@@ -282,16 +413,27 @@ export function ReisRegistrationForm({
                         )}
                     />
 
-                    <TextInput {...register('website')} display="none" tabIndex={-1} autoComplete="off" suppressHydrationWarning />
+                    <TextInput
+                        {...register('website')}
+                        display="none"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        suppressHydrationWarning
+                    />
 
                     <Button
                         type="submit"
-                        size="lg"
+                        size="md"
+                        fullWidth
                         loading={loading}
                         mt="xs"
                         rightSection={!loading ? <ArrowRight size={18} /> : undefined}
                     >
-                        {loading ? 'Bezig met aanmelden...' : 'Aanmelden voor de reis'}
+                        {loading
+                            ? 'Bezig met aanmelden...'
+                            : isFull
+                                ? 'Aanmelden voor wachtlijst'
+                                : 'Aanmelden voor de reis'}
                     </Button>
                 </Stack>
             </Box>

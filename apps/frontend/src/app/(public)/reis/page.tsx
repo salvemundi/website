@@ -1,24 +1,54 @@
 import { connection } from 'next/server';
-import { Lock, ShieldCheck, Mail, Info, ExternalLink } from 'lucide-react';
-import { Anchor, Box, Card, Container, Flex, Group, SimpleGrid, Stack, Text, ThemeIcon, Title, VisuallyHidden } from '@mantine/core';
-import { getReisSiteSettings, getUpcomingTrips, getUserTripSignup, getTripParticipantsCount, getCurrentUserProfileAction, getLatestPastTrip } from '@/server/queries/reis/public-reis.queries';
-import { getParticipantTripGroupsAction } from '@/server/queries/reis/public-reis.queries';
+import { Calendar, CheckCircle2, Clock, Compass, Lock, Users } from 'lucide-react';
+import { Badge, Box, Container, Grid, GridCol, Overlay, Stack, Text, Title } from '@mantine/core';
+import {
+    getCurrentUserProfileAction,
+    getLatestPastTrip,
+    getParticipantTripGroupsAction,
+    getReisSiteSettings,
+    getTripParticipantsCount,
+    getUpcomingTrips,
+    getUserTripSelectedActivities,
+    getUserTripSignup,
+} from '@/server/queries/reis/public-reis.queries';
 import { getDocumenten } from '@/server/queries/website/public-website.queries';
 import { ReisFormIsland } from '@/components/islands/reis/ReisFormIsland';
 import { ReisInfoIsland } from '@/components/islands/reis/ReisInfoIsland';
+import type { ReisPrefillUser } from '@/components/islands/reis/ReisRegistrationForm';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import type { TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
-import type { EnrichedUser } from '@/types/auth';
 import { formatDate } from '@/shared/lib/utils/date';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { resolveReisPageState, type ReisPageState } from '@/lib/reis';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 
 export const metadata = {
     title: 'Reis | Salve Mundi',
-    description: 'Schrijf je in voor een reis van Salve Mundi!'
+    description: 'Schrijf je in voor de studiereis van Salve Mundi.',
 };
+
+function getHeroBadge(
+    state: ReisPageState,
+    isWaitingForDate: boolean
+): { label: string; color: 'brand' | 'accent' | 'success'; icon: React.ReactNode } {
+    switch (state) {
+        case 'signed_up':
+            return { label: 'Je bent ingeschreven', color: 'success', icon: <CheckCircle2 size={14} /> };
+        case 'full_waitlist':
+            return { label: 'Vol (wachtlijst open)', color: 'accent', icon: <Users size={14} /> };
+        case 'open':
+            return { label: 'Inschrijving open', color: 'success', icon: <Compass size={14} /> };
+        case 'closed':
+            return isWaitingForDate
+                ? { label: 'Binnenkort open', color: 'brand', icon: <Clock size={14} /> }
+                : { label: 'Inschrijving gesloten', color: 'accent', icon: <Lock size={14} /> };
+        case 'no_trip':
+            return { label: 'Reiscommissie', color: 'brand', icon: <Calendar size={14} /> };
+    }
+}
 
 export default async function ReisPage() {
     await connection();
@@ -27,214 +57,210 @@ export default async function ReisPage() {
         getUpcomingTrips(),
         getReisSiteSettings(),
         getEnrichedSession(),
-        getDocumenten()
+        getDocumenten(),
     ]);
 
     const isReisEnabled = siteSettings?.show ?? true;
-    const reisDisabledMessage = siteSettings?.disabled_message || 'De inschrijvingen voor de reis zijn momenteel gesloten.';
+    const reisDisabledMessage =
+        siteSettings?.disabled_message || 'De inschrijvingen voor de reis zijn momenteel gesloten.';
     const nextTrip = trips.length > 0 ? trips[0] : null;
 
     let participantsCount = 0;
     let userSignup: TripSignup | null = null;
-    let currentUserProfile: EnrichedUser | null = null;
+    let currentUserProfile: ReisPrefillUser | null = null;
     let userGroupsData: ParticipantTripGroupsData | null = null;
+    let selectedActivities: TripActivity[] = [];
 
     if (nextTrip) {
         const [count, signup, profileResult] = await Promise.all([
             getTripParticipantsCount(nextTrip.id),
             getUserTripSignup(nextTrip.id),
-            session?.user ? getCurrentUserProfileAction() : Promise.resolve(null)
+            session?.user ? getCurrentUserProfileAction() : Promise.resolve(null),
         ]);
 
         participantsCount = count;
         userSignup = signup;
 
-        if (userSignup?.deposit_paid === true && userSignup.status !== 'cancelled' && userSignup.status !== 'waitlist') {
-            const groupsRes = await getParticipantTripGroupsAction(userSignup.id);
-            if (groupsRes.success) {
+        if (userSignup) {
+            const [groupsRes, activities] = await Promise.all([
+                userSignup.deposit_paid === true &&
+                userSignup.status !== 'cancelled' &&
+                userSignup.status !== 'waitlist'
+                    ? getParticipantTripGroupsAction(userSignup.id)
+                    : Promise.resolve(null),
+                getUserTripSelectedActivities(userSignup.id, nextTrip.id),
+            ]);
+
+            if (groupsRes?.success) {
                 userGroupsData = groupsRes.data;
             }
+            selectedActivities = activities;
         }
 
-        if (profileResult && 'success' in profileResult && profileResult.success && profileResult.data) {
-            currentUserProfile = profileResult.data as unknown as EnrichedUser;
-        } else {
-            currentUserProfile = session?.user ?? null;
+        if (profileResult?.success) {
+            currentUserProfile = {
+                first_name: profileResult.data.first_name,
+                last_name: profileResult.data.last_name,
+                email: profileResult.data.email,
+                phone_number: profileResult.data.phone_number,
+                date_of_birth: profileResult.data.date_of_birth
+                    ? String(profileResult.data.date_of_birth)
+                    : null,
+            };
+        } else if (session?.user) {
+            currentUserProfile = {
+                first_name: session.user.first_name,
+                last_name: session.user.last_name,
+                email: session.user.email,
+                phone_number: session.user.phone_number,
+                date_of_birth: session.user.date_of_birth,
+            };
         }
     }
 
-    const registrationStartDate = nextTrip?.registration_start_date ? new Date(nextTrip.registration_start_date) : null;
     const now = new Date();
+    const { state: pageState, canSignUp, spotsLeft, isWaitingForDate } = resolveReisPageState({
+        nextTrip,
+        isReisEnabled,
+        participantsCount,
+        userSignup,
+        now,
+    });
 
-    const registrationDateReached = Boolean(registrationStartDate && now >= registrationStartDate);
-
-    const canSignUp = Boolean(
-        isReisEnabled &&
-        nextTrip &&
-        !nextTrip.allow_final_payments &&
-        (nextTrip.registration_open || registrationDateReached)
-    );
+    const registrationStartDate = nextTrip?.registration_start_date
+        ? new Date(nextTrip.registration_start_date)
+        : null;
 
     const registrationStartText = !isReisEnabled
         ? reisDisabledMessage
-        : (nextTrip?.allow_final_payments
+        : nextTrip?.allow_final_payments
             ? 'De inschrijvingen zijn gesloten omdat de betalingsfase is begonnen.'
-            : (!canSignUp
-                ? (registrationStartDate && now < registrationStartDate
+            : !canSignUp
+                ? isWaitingForDate && registrationStartDate
                     ? `Inschrijving opent op ${formatDate(registrationStartDate, 'd MMMM yyyy HH:mm')}`
-                    : 'De inschrijvingen voor deze reis zijn momenteel gesloten.')
-                : 'Inschrijving geopend!'));
+                    : 'De inschrijvingen voor deze reis zijn momenteel gesloten.'
+                : 'Inschrijving geopend';
 
     const reisvoorwaardenDoc = documents.find(
-        doc => doc.category?.toLowerCase() === 'reis' ||
-               doc.title.toLowerCase().includes('reisvoorwaarde') ||
-               doc.title.toLowerCase().includes('reisvoorwaarden')
+        (doc) =>
+            doc.category?.toLowerCase() === 'reis' ||
+            doc.title.toLowerCase().includes('reisvoorwaarde') ||
+            doc.title.toLowerCase().includes('reisvoorwaarden')
     );
     const termsFileUrl = reisvoorwaardenDoc?.file ? `/api/assets/${reisvoorwaardenDoc.file}` : null;
 
-    const showClosedLayout = !nextTrip || (!canSignUp && !userSignup);
+    const pastTrip = !nextTrip ? await getLatestPastTrip() : null;
+    const displayTrip = nextTrip || pastTrip;
+    const isPastDisplay = !nextTrip && Boolean(pastTrip);
+    const isReisCommitteeMember = Boolean(
+        session?.user.committees?.some((c) => c.azure_group_id === COMMITTEES.REIS)
+    );
 
-    if (showClosedLayout) {
-        const pastTrip = nextTrip ? null : await getLatestPastTrip();
-
-        const isWaitingForDate = Boolean(
-            nextTrip &&
-            registrationStartDate &&
-            now < registrationStartDate
-        );
-
-        const announcementTitle = isWaitingForDate ? 'Binnenkort Open' : 'Inschrijvingen Gesloten';
-        const announcementMessage = nextTrip ? registrationStartText : reisDisabledMessage;
-
-        const displayTrip = nextTrip || pastTrip;
-        const displayTripImage = displayTrip?.image;
-        const displayTripName = displayTrip?.name;
-        const displayTripDescription = displayTrip?.description;
-        const isPast = !nextTrip;
-
-        const infoItems = [
-            { icon: <ShieldCheck size={20} />, title: 'Lidmaatschap', content: <>Je hoeft <Text span fw={700}>geen lid</Text> te zijn om mee te gaan.</> },
-            { icon: <Mail size={20} />, title: 'Bevestiging', content: <>Je krijgt direct een mail na je inschrijving.</> },
-            { icon: <Info size={20} />, title: 'Leeftijd', content: <>Minimumleeftijd voor deelname is 18 jaar.</> },
-            {
-                icon: <ExternalLink size={20} />,
-                title: 'Vragen?',
-                content: (
-                    <>
-                        Mail ons op{' '}
-                        <Anchor href="mailto:reis@salvemundi.nl" c="brand" fw={700}>
-                            reis@salvemundi.nl
-                        </Anchor>
-                    </>
-                )
-            },
-        ];
-
-        return (
-            <PublicPageShell>
-                <VisuallyHidden component="h1">Reis</VisuallyHidden>
-                <Container size="xl" py="xl">
-                    <SimpleGrid cols={{ base: 1, lg: displayTrip ? 2 : 1 }} spacing="xl">
-                        <Stack gap="lg">
-                            <Card padding="xl">
-                                <Stack align="center" ta="center" gap="md">
-                                    <ThemeIcon size="xl">
-                                        <Lock size={32} />
-                                    </ThemeIcon>
-                                    <Title order={2} c="brand">
-                                        {announcementTitle}
-                                    </Title>
-                                    <Text c="dimmed" maw={480}>
-                                        {announcementMessage}
-                                    </Text>
-                                </Stack>
-                            </Card>
-
-                            <Card padding="xl">
-                                <Stack gap="lg">
-                                    <Title order={3} c="brand">
-                                        Goed om te weten
-                                    </Title>
-
-                                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                                        {infoItems.map((item) => (
-                                            <Group key={item.title} align="flex-start" gap="md" wrap="nowrap">
-                                                <ThemeIcon size="lg">
-                                                    {item.icon}
-                                                </ThemeIcon>
-                                                <Stack gap={2}>
-                                                    <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-                                                        {item.title}
-                                                    </Text>
-                                                    <Text size="sm" fw={500}>
-                                                        {item.content}
-                                                    </Text>
-                                                </Stack>
-                                            </Group>
-                                        ))}
-                                    </SimpleGrid>
-                                </Stack>
-                            </Card>
-                        </Stack>
-
-                        {displayTrip && (
-                            <Stack gap="lg">
-                                <Card p={0} style={{ overflow: 'hidden' }}>
-                                    {displayTripImage && (
-                                        <Box pos="relative" h={{ base: 300, sm: 420 }} w="100%" bg="var(--mantine-color-body)">
-                                            <MediaAsset
-                                                asset={displayTripImage}
-                                                alt={displayTripName ?? 'Reis'}
-                                                fill
-                                                sizes="(max-width: 1024px) 100vw, 50vw"
-                                                objectFit="contain"
-                                            />
-                                        </Box>
-                                    )}
-                                    <Box p="xl">
-                                        <Stack gap="md">
-                                            <Title order={3} c="brand">
-                                                {isPast
-                                                    ? `Hoe was onze vorige Reis${displayTripName ? `: ${displayTripName}` : ''}?`
-                                                    : displayTripName || 'Over de Reis'}
-                                            </Title>
-                                            <Box c="dimmed">
-                                                {displayTripDescription ? (
-                                                    <SafeMarkdown content={displayTripDescription} />
-                                                ) : (
-                                                    <Text c="dimmed">
-                                                        Elk jaar organiseert de Reiscommissie van SV Salve Mundi een geweldige reis naar een prachtige bestemming in Europa. Tijdens deze reizen bezoeken we cultuurrijke locaties, lokale brouwerijen, en organiseren we gezellige activiteiten zoals een pubcrawl door de stad. Houd onze pagina en socials in de gaten voor de bekendmaking van de volgende reis!
-                                                    </Text>
-                                                )}
-                                            </Box>
-                                        </Stack>
-                                    </Box>
-                                </Card>
-                            </Stack>
-                        )}
-                    </SimpleGrid>
-                </Container>
-            </PublicPageShell>
-        );
-    }
+    const heroBadge = getHeroBadge(pageState, isWaitingForDate);
+    const heroTitle = nextTrip?.name || (pastTrip ? 'Salve Mundi Reis' : 'Reis');
+    const heroSubtitle = nextTrip
+        ? nextTrip.is_bus_trip
+            ? 'Georganiseerd door de Reiscommissie (busreis)'
+            : 'Georganiseerd door de Reiscommissie'
+        : 'De jaarlijkse reis van SV Salve Mundi';
 
     return (
         <PublicPageShell>
-            <VisuallyHidden component="h1">Reis</VisuallyHidden>
             <Container size="xl" py="xl">
-                <Flex direction={{ base: 'column', lg: 'row' }} align="flex-start" gap="xl">
-                    <ReisFormIsland
-                        nextTrip={nextTrip}
-                        userSignup={userSignup}
-                        canSignUp={canSignUp}
-                        registrationStartText={registrationStartText}
-                        participantsCount={participantsCount}
-                        initialUser={currentUserProfile}
-                        termsFileUrl={termsFileUrl}
-                        groupsData={userGroupsData}
-                    />
-                    <ReisInfoIsland nextTrip={nextTrip} />
-                </Flex>
+                <Stack gap="xl">
+                    {displayTrip?.image ? (
+                        <Box
+                            pos="relative"
+                            h={{ base: 280, sm: 360, md: 420 }}
+                            w="100%"
+                            style={{ overflow: 'hidden', borderRadius: 'var(--mantine-radius-lg)' }}
+                        >
+                            <MediaAsset
+                                asset={displayTrip.image}
+                                alt={displayTrip.name || 'Salve Mundi Reis'}
+                                fill
+                                sizes="(max-width: 1280px) 100vw, 1280px"
+                                priority
+                                objectFit="cover"
+                            />
+                            <Overlay
+                                gradient="linear-gradient(180deg, rgba(20, 12, 24, 0.2) 0%, rgba(20, 12, 24, 0.82) 100%)"
+                                opacity={1}
+                                zIndex={1}
+                            />
+                            <Box
+                                pos="absolute"
+                                bottom={0}
+                                left={0}
+                                right={0}
+                                p={{ base: 'lg', md: 'xl' }}
+                                style={{ zIndex: 2 }}
+                            >
+                                <Stack gap="xs" maw={760}>
+                                    <Box>
+                                        <Badge size="lg" color={heroBadge.color} leftSection={heroBadge.icon}>
+                                            {heroBadge.label}
+                                        </Badge>
+                                    </Box>
+                                    <Title order={1} fz={{ base: '2rem', md: '3.25rem' }} lh={1.1} c="white">
+                                        {heroTitle}
+                                    </Title>
+                                    <Text size="md" c="white" style={{ opacity: 0.9 }}>
+                                        {heroSubtitle}
+                                    </Text>
+                                </Stack>
+                            </Box>
+                        </Box>
+                    ) : (
+                        <Stack gap="xs">
+                            <Box>
+                                <Badge size="lg" color={heroBadge.color} variant="light" leftSection={heroBadge.icon}>
+                                    {heroBadge.label}
+                                </Badge>
+                            </Box>
+                            <Title order={1} fz={{ base: '2rem', md: '3rem' }} lh={1.1} c="brand">
+                                {heroTitle}
+                            </Title>
+                            <Text size="md" c="dimmed">
+                                {heroSubtitle}
+                            </Text>
+                        </Stack>
+                    )}
+
+                    <Grid gap="xl" align="flex-start">
+                        <GridCol span={{ base: 12, lg: 7 }}>
+                            <ReisInfoIsland
+                                trip={displayTrip}
+                                participantsCount={participantsCount}
+                                isPast={isPastDisplay}
+                                isReisCommitteeMember={isReisCommitteeMember}
+                            />
+                        </GridCol>
+
+                        <GridCol
+                            span={{ base: 12, lg: 5 }}
+                            order={{ base: pageState === 'signed_up' || pageState === 'no_trip' ? -1 : 0, lg: 0 }}
+                            style={{
+                                position: 'sticky',
+                                top: 'calc(var(--header-total-height, 80px) + var(--mantine-spacing-lg))',
+                            }}
+                        >
+                            <ReisFormIsland
+                                pageState={pageState}
+                                isWaitingForDate={isWaitingForDate}
+                                nextTrip={nextTrip}
+                                userSignup={userSignup}
+                                registrationStartText={registrationStartText}
+                                participantsCount={participantsCount}
+                                spotsLeft={spotsLeft}
+                                initialUser={currentUserProfile}
+                                termsFileUrl={termsFileUrl}
+                                groupsData={userGroupsData}
+                                selectedActivities={selectedActivities}
+                            />
+                        </GridCol>
+                    </Grid>
+                </Stack>
             </Container>
         </PublicPageShell>
     );

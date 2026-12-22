@@ -1,122 +1,226 @@
-'use client';
-
-import { Calendar, Info, ShieldCheck, Mail, ExternalLink } from 'lucide-react';
-import { Anchor, Box, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import MediaAsset from '@/components/ui/media/MediaAsset';
+import {
+    Bus,
+    Calendar,
+    Compass,
+    CreditCard,
+    Info,
+    Mail,
+    Plane,
+    ShieldCheck,
+    Users,
+    Wallet,
+} from 'lucide-react';
+import { Card, Divider, NumberFormatter, Paper, Stack, Text, Title } from '@mantine/core';
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
-import { safeConsoleError } from '@/server/utils/logger';
+import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
+import { MetadataList, type MetadataListItem } from '@/shared/ui/MetadataList';
 
 interface ReisInfoIslandProps {
-    nextTrip: Trip | null;
+    trip: Trip | null;
+    participantsCount?: number;
+    isPast?: boolean;
+    isReisCommitteeMember?: boolean;
 }
 
-const formatFullDate = (d: Date) => {
-    try {
-        return new Intl.DateTimeFormat('nl-NL', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric'
-        }).format(d);
-    } catch (error) {
-        safeConsoleError('[ReisInfoIsland.tsx][formatFullDate] ', error);
-        return 'Onbekend';
-    }
-};
+function formatTripDate(dateStr: string | null | undefined): string | null {
+    if (!dateStr) return null;
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return null;
+    return new Intl.DateTimeFormat('nl-NL', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }).format(date);
+}
 
-export function ReisInfoIsland({ nextTrip }: ReisInfoIslandProps) {
-    const nextTripStartDate = nextTrip?.start_date ? new Date(nextTrip.start_date) : null;
-    const nextTripEndDate = nextTrip?.end_date ? new Date(nextTrip.end_date) : null;
+export function ReisInfoIsland({
+    trip,
+    participantsCount = 0,
+    isPast = false,
+    isReisCommitteeMember = false,
+}: ReisInfoIslandProps) {
+    const formattedFromDate = formatTripDate(trip?.start_date);
+    const formattedUntilDate = formatTripDate(trip?.end_date);
 
-    const formattedFromDate = nextTripStartDate && !isNaN(nextTripStartDate.getTime())
-        ? formatFullDate(nextTripStartDate)
-        : null;
+    const dateLabel =
+        formattedFromDate && formattedUntilDate
+            ? formattedFromDate === formattedUntilDate
+                ? formattedFromDate
+                : `${formattedFromDate} t/m ${formattedUntilDate}`
+            : formattedFromDate || 'Wordt aangekondigd';
 
-    const formattedUntilDate = nextTripEndDate && !isNaN(nextTripEndDate.getTime())
-        ? formatFullDate(nextTripEndDate)
-        : null;
+    const basePrice = Number(trip?.base_price ?? 0);
+    const depositAmount = Number(trip?.deposit_amount ?? 0);
+    const crewDiscount = Number(trip?.crew_discount ?? 0);
+    const maxParticipants =
+        trip && typeof trip.max_participants === 'number' && trip.max_participants > 0
+            ? trip.max_participants
+            : null;
+    const spotsLeft =
+        maxParticipants !== null ? Math.max(0, maxParticipants - Math.max(0, participantsCount)) : null;
+
+    const availabilityLabel =
+        maxParticipants === null
+            ? 'Geen limiet ingesteld'
+            : spotsLeft === 0
+                ? 'Vol (wachtlijst open)'
+                : `${spotsLeft} van ${maxParticipants} plekken vrij`;
+
+    const factItems: MetadataListItem[] = trip
+        ? [
+              {
+                  label: 'Datum',
+                  value: dateLabel,
+                  icon: <Calendar size={16} />,
+              },
+              {
+                  label: 'Vervoer',
+                  value: trip.is_bus_trip ? 'Busreis' : 'Vliegreis',
+                  icon: trip.is_bus_trip ? <Bus size={16} /> : <Plane size={16} />,
+              },
+              {
+                  label: 'Totaalprijs',
+                  value: (
+                      <Stack gap={2}>
+                          <NumberFormatter
+                              value={basePrice}
+                              prefix="€ "
+                              decimalScale={2}
+                              fixedDecimalScale
+                              decimalSeparator=","
+                              thousandSeparator="."
+                          />
+                          {isReisCommitteeMember && crewDiscount > 0 && (
+                              <Text size="xs" fw={600} c="success">
+                                  Reiscommissie-korting:{' '}
+                                  <NumberFormatter
+                                      value={crewDiscount}
+                                      prefix="- € "
+                                      decimalScale={2}
+                                      fixedDecimalScale
+                                      decimalSeparator=","
+                                      thousandSeparator="."
+                                  />
+                              </Text>
+                          )}
+                      </Stack>
+                  ),
+                  icon: <Wallet size={16} />,
+              },
+              {
+                  label: 'Aanbetaling',
+                  value:
+                      depositAmount > 0 ? (
+                          <NumberFormatter
+                              value={depositAmount}
+                              prefix="€ "
+                              decimalScale={2}
+                              fixedDecimalScale
+                              decimalSeparator=","
+                              thousandSeparator="."
+                          />
+                      ) : (
+                          'Geen aanbetaling'
+                      ),
+                  icon: <CreditCard size={16} />,
+              },
+              ...(!isPast
+                  ? [
+                        {
+                            label: 'Beschikbaarheid',
+                            value: (
+                                <Text span fw={600} c={spotsLeft === 0 ? 'accent' : undefined}>
+                                    {availabilityLabel}
+                                </Text>
+                            ),
+                            icon: <Users size={16} />,
+                        },
+                    ]
+                  : []),
+          ]
+        : [];
+
+    const practicalItems: MetadataListItem[] = [
+        {
+            label: 'Lidmaatschap',
+            value: (
+                <>
+                    Je hoeft <Text span fw={700}>geen lid</Text> te zijn om mee te gaan.
+                </>
+            ),
+            icon: <ShieldCheck size={16} />,
+        },
+        {
+            label: 'Bevestiging',
+            value: 'Na je aanmelding ontvang je direct een e-mail met de vervolgstappen.',
+            icon: <Mail size={16} />,
+        },
+        {
+            label: 'Leeftijd',
+            value: 'De minimumleeftijd voor deelname is 18 jaar.',
+            icon: <Info size={16} />,
+        },
+        {
+            label: 'Vragen?',
+            value: (
+                <Text span fw={600} c="brand">
+                    <ObfuscatedEmail email="reis@salvemundi.nl" showIcon={false} />
+                </Text>
+            ),
+            icon: <Compass size={16} />,
+        },
+    ];
 
     return (
-        <Stack w={{ base: '100%', lg: '50%' }} gap="xl">
-            {nextTrip && (
-                <Card padding={0} shadow="xl" withBorder style={{ overflow: 'hidden' }}>
-                    {nextTrip.image && (
-                        <Box
-                            pos="relative"
-                            h={{ base: 300, sm: 420 }}
-                            w="100%"
-                            style={{ backgroundColor: 'var(--surface-subtle)' }}
-                        >
-                            <MediaAsset
-                                asset={nextTrip.image}
-                                alt={nextTrip.name ?? 'Reis'}
-                                fill
-                                sizes="(max-width: 1024px) 100vw, 50vw"
-                                objectFit="contain"
-                            />
-                        </Box>
-                    )}
-
-                    <Box p={{ base: 'lg', sm: 'xl' }}>
-                        <Group gap="md" wrap="nowrap">
-                            <ThemeIcon size="xl">
-                                <Calendar size={28} />
-                            </ThemeIcon>
-                            <Text size="xl" fw={700} c="brand">
-                                {formattedFromDate && formattedUntilDate ? (
-                                    formattedFromDate === formattedUntilDate ? formattedFromDate : `${formattedFromDate} – ${formattedUntilDate}`
-                                ) : (
-                                    'Wordt aangekondigd'
-                                )}
-                            </Text>
-                        </Group>
-                    </Box>
-                </Card>
-            )}
-
-            {nextTrip?.description && (
-                <Card padding="xl" shadow="xl" withBorder>
+        <Stack gap="lg">
+            {trip && factItems.length > 0 && (
+                <Card padding="xl" withBorder>
                     <Stack gap="md">
-                        <Title order={3} size="h3" c="brand">
-                            Over de Reis
+                        <Title order={2} size="h3" c="brand">
+                            {isPast ? 'Terugblik op de vorige reis' : 'Belangrijkste gegevens'}
                         </Title>
-                        <SafeMarkdown
-                            content={nextTrip.description}
-                        />
+                        <MetadataList items={factItems} cols={{ base: 1, sm: 2 }} />
                     </Stack>
                 </Card>
             )}
 
-            <Card padding="xl" shadow="xl" withBorder>
-                <Stack gap="lg">
-                    <Title order={3} size="h3" c="brand">
+            {trip && (
+                <Card padding="xl" withBorder>
+                    <Stack gap="md">
+                        <Title order={2} size="h3" c="brand">
+                            {isPast
+                                ? `Hoe was onze vorige reis${trip.name ? `: ${trip.name}` : ''}?`
+                                : 'Over de reis'}
+                        </Title>
+                        {trip.description ? (
+                            <SafeMarkdown content={trip.description} />
+                        ) : (
+                            <Text c="dimmed">
+                                Elk jaar organiseert de Reiscommissie van SV Salve Mundi een reis naar een Europese bestemming.
+                                We bezoeken cultuurrijke plekken, lokale brouwerijen en organiseren gezellige groepsactiviteiten.
+                            </Text>
+                        )}
+                    </Stack>
+                </Card>
+            )}
+
+            <Paper
+                p="xl"
+                withBorder
+                style={{
+                    backgroundColor: 'var(--surface-subtle)',
+                    borderColor: 'var(--surface-subtle-border)',
+                }}
+            >
+                <Stack gap="md">
+                    <Title order={2} size="h4" c="brand">
                         Goed om te weten
                     </Title>
-
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                        {[
-                            { icon: <ShieldCheck size={20} />, title: 'Lidmaatschap', content: <>Je hoeft <Text span fw={700}>geen lid</Text> te zijn om mee te gaan.</> },
-                            { icon: <Mail size={20} />, title: 'Bevestiging', content: <>Je krijgt direct een mail na je inschrijving.</> },
-                            { icon: <Info size={20} />, title: 'Leeftijd', content: <>Minimumleeftijd voor deelname is 18 jaar.</> },
-                            { icon: <ExternalLink size={20} />, title: 'Vragen?', content: <>Mail ons op <Anchor href="mailto:reis@salvemundi.nl" fw={700} c="brand">reis@salvemundi.nl</Anchor></> },
-                        ].map((item, i) => (
-                            <Group key={i} align="flex-start" wrap="nowrap" gap="md">
-                                <ThemeIcon size="lg">
-                                    {item.icon}
-                                </ThemeIcon>
-                                <Stack gap={2}>
-                                    <Text size="xs" fw={700} c="dimmed">
-                                        {item.title}
-                                    </Text>
-                                    <Text size="sm" fw={500}>
-                                        {item.content}
-                                    </Text>
-                                </Stack>
-                            </Group>
-                        ))}
-                    </SimpleGrid>
+                    <Divider />
+                    <MetadataList items={practicalItems} cols={{ base: 1, sm: 2 }} />
                 </Stack>
-            </Card>
+            </Paper>
         </Stack>
     );
 }

@@ -1,5 +1,4 @@
-import { schema } from '@salvemundi/db';
-import { safeConsoleError } from '@/server/utils/logger';
+import type { schema } from '@salvemundi/db';
 
 export type ActivityOption = NonNullable<typeof schema.trip_activities.$inferSelect.options>[number];
 
@@ -11,7 +10,7 @@ export function mapActivityOptionIdToName(optId: string, metaOptions: ActivityOp
 
     if (typeof optId === 'string' && optId.startsWith('opt-')) {
         const indexStr = optId.split('-')[1];
-        const index = parseInt(indexStr);
+        const index = parseInt(indexStr, 10);
 
         if (!isNaN(index) && index >= 0 && index < metaOptions.length) {
             const option = metaOptions.find((_, i) => i === index);
@@ -30,24 +29,43 @@ export function parseActivityOptions(options: unknown): ActivityOption[] {
     if (Array.isArray(options)) return options as ActivityOption[];
     if (typeof options === 'string') {
         try {
-            return JSON.parse(options) as ActivityOption[];
-        } catch (error) {
-            safeConsoleError('[trip-utils.ts][parseActivityOptions] ', error);
+            const parsed = JSON.parse(options) as unknown;
+            return Array.isArray(parsed) ? (parsed as ActivityOption[]) : [];
+        } catch {
             return [];
         }
     }
     return [];
 }
 
+function extractTrueOptions(obj: object): Record<string, boolean> {
+    const result: Record<string, boolean> = {};
+    for (const [key, value] of Object.entries(obj)) {
+        if (value === true) {
+            Object.defineProperty(result, key, {
+                value: true,
+                enumerable: true,
+                writable: true,
+                configurable: true,
+            });
+        }
+    }
+    return result;
+}
+
 export function parseSelectedOptions(selected: unknown): Record<string, boolean> {
     if (!selected) return {};
-    if (typeof selected === 'object' && !Array.isArray(selected)) return selected as Record<string, boolean>;
+    if (typeof selected === 'object' && !Array.isArray(selected)) {
+        return extractTrueOptions(selected);
+    }
     if (typeof selected === 'string') {
         try {
-            const parsed = JSON.parse(selected) as unknown;
-            return (typeof parsed === 'object' && parsed !== null) ? (parsed as Record<string, boolean>) : {};
-        } catch (error) {
-            safeConsoleError('[trip-utils.ts][parseSelectedOptions] ', error);
+            const parsed: unknown = JSON.parse(selected);
+            if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+                return extractTrueOptions(parsed);
+            }
+            return {};
+        } catch {
             return {};
         }
     }

@@ -1,7 +1,6 @@
-import React from 'react';
 import { CreditCard } from 'lucide-react';
-import { Card, Divider, Group, Stack, Text, Title } from '@mantine/core';
-import { TripPricingResult } from '@/lib/reis/pricing';
+import { Card, Divider, Group, NumberFormatter, Stack, Text, Title } from '@mantine/core';
+import { getPaymentSummaryLabels, type TripPricingResult } from '@/lib/reis';
 
 interface PaymentSummaryProps {
     pricing: TripPricingResult;
@@ -10,6 +9,8 @@ interface PaymentSummaryProps {
 }
 
 export function PaymentSummary({ pricing, paymentType, hideHeader = false }: PaymentSummaryProps) {
+    const labels = getPaymentSummaryLabels(paymentType, pricing.depositPaid);
+
     return (
         <Stack gap="xl">
             {!hideHeader && (
@@ -23,40 +24,100 @@ export function PaymentSummary({ pricing, paymentType, hideHeader = false }: Pay
                         </Title>
                     </Group>
                     <Text size="sm" c="dimmed">
-                        Controleer de gegevens voordat we je doorsturen naar Mollie.
+                        Controleer je gegevens en het bedrag voordat je doorgaat naar betalen.
                     </Text>
                     <Divider mt="sm" />
                 </Stack>
             )}
 
             <Stack gap="md">
-                <Card padding="lg" withBorder shadow="md">
+                <Card padding="lg" withBorder shadow="sm">
                     <Stack gap="sm">
-                        <Group justify="space-between">
-                            <Text size="sm" c="dimmed">Basisprijs Reis</Text>
-                            <Text size="sm" fw={700}>€{pricing.base.toFixed(2)}</Text>
+                        <Group justify="space-between" gap="sm" wrap="nowrap">
+                            <Text size="sm" c="dimmed">
+                                Basisprijs reis
+                            </Text>
+                            <Text size="sm" fw={700}>
+                                <NumberFormatter
+                                    value={pricing.base}
+                                    prefix="€ "
+                                    decimalScale={2}
+                                    fixedDecimalScale
+                                    decimalSeparator=","
+                                    thousandSeparator="."
+                                />
+                            </Text>
                         </Group>
+
                         {pricing.discount > 0 && (
-                            <Group justify="space-between">
-                                <Text size="sm" c="success" fs="italic">Crew Korting</Text>
-                                <Text size="sm" fw={700} c="success">-€{pricing.discount.toFixed(2)}</Text>
+                            <Group justify="space-between" gap="sm" wrap="nowrap">
+                                <Text size="sm" c="success">
+                                    Reiscommissie-korting
+                                </Text>
+                                <Text size="sm" fw={700} c="success">
+                                    <NumberFormatter
+                                        value={pricing.discount}
+                                        prefix="- € "
+                                        decimalScale={2}
+                                        fixedDecimalScale
+                                        decimalSeparator=","
+                                        thousandSeparator="."
+                                    />
+                                </Text>
                             </Group>
                         )}
+
                         {pricing.actPrice > 0 && (
-                            <Group justify="space-between">
-                                <Text size="sm" c="dimmed">Optionele Activiteiten</Text>
-                                <Text size="sm" fw={700}>+€{pricing.actPrice.toFixed(2)}</Text>
+                            <Group justify="space-between" gap="sm" wrap="nowrap">
+                                <Text size="sm" c="dimmed">
+                                    Optionele activiteiten
+                                </Text>
+                                <Text size="sm" fw={700}>
+                                    <NumberFormatter
+                                        value={pricing.actPrice}
+                                        prefix="+ € "
+                                        decimalScale={2}
+                                        fixedDecimalScale
+                                        decimalSeparator=","
+                                        thousandSeparator="."
+                                    />
+                                </Text>
                             </Group>
                         )}
+
                         <Divider />
-                        <Group justify="space-between">
-                            <Text size="xs" fw={700} tt="uppercase">Totaalbedrag</Text>
-                            <Text size="xl" fw={700}>€{pricing.total.toFixed(2)}</Text>
+
+                        <Group justify="space-between" gap="sm" wrap="nowrap">
+                            <Text size="xs" fw={700} tt="uppercase">
+                                Totaalbedrag
+                            </Text>
+                            <Text size="xl" fw={700}>
+                                <NumberFormatter
+                                    value={pricing.total}
+                                    prefix="€ "
+                                    decimalScale={2}
+                                    fixedDecimalScale
+                                    decimalSeparator=","
+                                    thousandSeparator="."
+                                />
+                            </Text>
                         </Group>
-                        {paymentType === 'final' && (
-                            <Group justify="space-between">
-                                <Text size="sm" c="success" fs="italic">Reeds voldaan (Aanbetaling)</Text>
-                                <Text size="sm" fw={700} c="success">-€{pricing.deposit.toFixed(2)}</Text>
+
+                        {labels.showDepositDeduction && (
+                            <Group justify="space-between" gap="sm" wrap="nowrap">
+                                <Text size="sm" c="success">
+                                    Reeds voldaan (aanbetaling)
+                                </Text>
+                                <Text size="sm" fw={700} c="success">
+                                    <NumberFormatter
+                                        value={pricing.deposit}
+                                        prefix="- € "
+                                        decimalScale={2}
+                                        fixedDecimalScale
+                                        decimalSeparator=","
+                                        thousandSeparator="."
+                                    />
+                                </Text>
                             </Group>
                         )}
                     </Stack>
@@ -64,19 +125,29 @@ export function PaymentSummary({ pricing, paymentType, hideHeader = false }: Pay
 
                 <Card
                     padding="xl"
-                    shadow="lg"
-                    style={{ backgroundColor: 'var(--mantine-color-brand-filled)', color: 'var(--mantine-color-white)' }}
+                    shadow="md"
+                    style={{
+                        backgroundColor: 'var(--mantine-color-brand-filled)',
+                        color: 'var(--mantine-color-white)',
+                    }}
                 >
-                    <Group justify="space-between" align="flex-end">
-                        <Stack gap={4}>
-                            <Text size="xs" fw={700} tt="uppercase" c="white" style={{ opacity: 0.85 }}>
-                                {paymentType === 'deposit' ? 'Nu te voldoen (Aanbetaling)' : 'Nu te voldoen (Restbetaling)'}
+                    <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
+                        <Stack gap={4} miw={0}>
+                            <Text size="xs" fw={700} tt="uppercase" c="white" style={{ opacity: 0.9 }}>
+                                {labels.dueLabel}
                             </Text>
-                            <Title order={3} fz="3rem" c="white">
-                                €{pricing.toPayNow.toFixed(2)}
+                            <Title order={2} fz={{ base: '2rem', sm: '2.75rem' }} lh={1.1} c="white">
+                                <NumberFormatter
+                                    value={pricing.toPayNow}
+                                    prefix="€ "
+                                    decimalScale={2}
+                                    fixedDecimalScale
+                                    decimalSeparator=","
+                                    thousandSeparator="."
+                                />
                             </Title>
                         </Stack>
-                        <CreditCard size={48} style={{ opacity: 0.3 }} />
+                        <CreditCard size={40} style={{ opacity: 0.3, flexShrink: 0 }} aria-hidden="true" />
                     </Group>
                 </Card>
             </Stack>
