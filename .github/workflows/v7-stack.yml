@@ -61,6 +61,7 @@ on:
     branches:
       - main
       - acceptance
+      - dev
     paths:
       - "apps/frontend/**"
       - "apps/services/finance-service/**"

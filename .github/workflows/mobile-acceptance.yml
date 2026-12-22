@@ -2,7 +2,7 @@ name: Mobile acceptance checks
 
 on:
   pull_request:
-    branches: [acceptance]
+    branches: [acceptance, dev]
     paths:
       - "apps/frontend/src/server/mobile/**"
       - "apps/frontend/src/server/services/**"
