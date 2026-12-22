@@ -62,9 +62,9 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 
 ## Branches
 
-- Feature branch → PR to `acceptance`; `acceptance` → `main` is the release. Never push directly to these.
+- Branch from `dev` → PR to `dev` → PR `dev` to `acceptance` → PR `acceptance` to `main` (release). Never push directly to these three.
 - Pushes to `main` (production), `acceptance` and `dev` deploy, when paths listed in `v7-stack.yml` change.
-- CI runs only on PRs to `acceptance` and `main`: run the checks yourself for a PR to `dev`.
+- CI runs only on PRs to `acceptance` and `main`, not to `dev`: run the checks yourself before a feature PR.
 
 ## Pitfalls
 
