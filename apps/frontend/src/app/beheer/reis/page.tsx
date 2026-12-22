@@ -16,6 +16,7 @@ import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
 import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import { safeConsoleError } from '@/server/utils/logger';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 
 interface BeheerReisPageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -24,14 +25,28 @@ interface BeheerReisPageProps {
 export async function generateMetadata({ searchParams }: BeheerReisPageProps): Promise<Metadata> {
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
-    let title = 'Beheer Reis | SV Salve Mundi';
-    if (tripIdParam) {
-        const tripsRes = await getBeheerTripById(Number(tripIdParam));
-        if (tripsRes?.name) {
-            title = `${tripsRes.name} - Aanmeldingen | SV Salve Mundi`;
-        }
+    const defaultTitle = 'Beheer Reis | SV Salve Mundi';
+
+    if (!tripIdParam) {
+        return { title: defaultTitle };
     }
-    return { title };
+
+    const tripId = Number(tripIdParam);
+    if (!Number.isFinite(tripId) || !Number.isInteger(tripId) || tripId <= 0) {
+        return { title: defaultTitle };
+    }
+
+    try {
+        await requireBeheerFeature('reis');
+        const tripsRes = await getBeheerTripById(tripId);
+        if (tripsRes?.name) {
+            return { title: `${tripsRes.name} - Aanmeldingen | SV Salve Mundi` };
+        }
+    } catch {
+        return { title: defaultTitle };
+    }
+
+    return { title: defaultTitle };
 }
 
 async function loadReisBeheerData(tripIdParam: string | undefined) {

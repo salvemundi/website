@@ -398,9 +398,11 @@ describe('Reis data minimization & server-side exports', () => {
         const signups = await getTripSignups(7);
         expect(signups).toHaveLength(1);
         expect(signups[0]?.document_number).toBeNull();
+        expect('access_token' in (signups[0] ?? {})).toBe(false);
 
         const single = await getTripSignup(501);
         expect(single?.document_number).toBeNull();
+        expect('access_token' in (single ?? {})).toBe(false);
 
         const signupsExport = await exportTripSignupsCsvAction({ tripId: 7 });
         expect(signupsExport.success).toBe(false);
@@ -421,9 +423,11 @@ describe('Reis data minimization & server-side exports', () => {
 
             const signups = await getTripSignups(7);
             expect(signups[0]?.document_number).toBe('NL123456789');
+            expect('access_token' in (signups[0] ?? {})).toBe(false);
 
             const single = await getTripSignup(501);
             expect(single?.document_number).toBe('NL123456789');
+            expect('access_token' in (single ?? {})).toBe(false);
 
             const res = await exportTripSignupsCsvAction({ tripId: 7 });
             expect(res.success).toBe(true);
@@ -435,8 +439,12 @@ describe('Reis data minimization & server-side exports', () => {
             expect(groupRes.success).toBe(true);
         }
 
-        expect(sanitizeTripSignupForAccess(mockTripSignups[0]!, false).document_number).toBeNull();
-        expect(sanitizeTripSignupForAccess(mockTripSignups[0]!, true).document_number).toBe('NL123456789');
+        const nonLeaderSanitized = sanitizeTripSignupForAccess(mockTripSignups[0]!, false);
+        const leaderSanitized = sanitizeTripSignupForAccess(mockTripSignups[0]!, true);
+        expect(nonLeaderSanitized.document_number).toBeNull();
+        expect('access_token' in nonLeaderSanitized).toBe(false);
+        expect(leaderSanitized.document_number).toBe('NL123456789');
+        expect('access_token' in leaderSanitized).toBe(false);
     });
 
     it('never overwrites document_number when a regular REIS member submits an update', async () => {

@@ -129,6 +129,15 @@ export const tripActivitySchema = selectTripActivitiesSchema.extend({
 export type TripActivity = z.infer<typeof tripActivitySchema>;
 export type BeheerTripActivity = TripActivity;
 
+export const TRIP_SIGNUP_ROLES = ['participant', 'crew'] as const;
+export type TripSignupRole = typeof TRIP_SIGNUP_ROLES[number];
+
+export const TRIP_SIGNUP_STATUSES = ['registered', 'waitlist', 'confirmed', 'cancelled'] as const;
+export type TripSignupStatus = typeof TRIP_SIGNUP_STATUSES[number];
+
+export const TRIP_PAYMENT_TYPES = ['deposit', 'final'] as const;
+export type TripPaymentType = typeof TRIP_PAYMENT_TYPES[number];
+
 export const TRIP_GROUP_TYPES = ['room', 'bus'] as const;
 export type TripGroupType = typeof TRIP_GROUP_TYPES[number];
 
@@ -181,6 +190,51 @@ export const sendTripGroupingMailSchema = z.object({
     audience: z.enum(TRIP_GROUP_MAIL_AUDIENCES),
 });
 export type SendTripGroupingMailInput = z.infer<typeof sendTripGroupingMailSchema>;
+
+export const updateTripSignupStatusSchema = z.object({
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    status: z.enum(TRIP_SIGNUP_STATUSES, { message: 'Ongeldige status' }),
+});
+export type UpdateTripSignupStatusInput = z.infer<typeof updateTripSignupStatusSchema>;
+
+export const updateTripSignupActivitiesSchema = z.object({
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    activityIds: z.array(z.coerce.number().int().positive('Ongeldige activiteit')).max(50, 'Maximaal 50 activiteiten toegestaan'),
+});
+export type UpdateTripSignupActivitiesInput = z.infer<typeof updateTripSignupActivitiesSchema>;
+
+export const sendTripPaymentEmailSchema = z.object({
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    paymentType: z.enum(TRIP_PAYMENT_TYPES, { message: 'Ongeldig betaaltype' }),
+});
+export type SendTripPaymentEmailInput = z.infer<typeof sendTripPaymentEmailSchema>;
+
+export const sendBulkTripPaymentEmailsSchema = z.object({
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    signupIds: z
+        .array(z.coerce.number().int().positive('Ongeldige aanmelding'))
+        .min(1, 'Selecteer minimaal één deelnemer')
+        .max(500, 'Maximaal 500 deelnemers per keer'),
+    paymentType: z.enum(TRIP_PAYMENT_TYPES, { message: 'Ongeldig betaaltype' }),
+});
+export type SendBulkTripPaymentEmailsInput = z.infer<typeof sendBulkTripPaymentEmailsSchema>;
+
+export const sendBulkTripEmailSchema = z.object({
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    recipients: z
+        .array(
+            z.object({
+                email: z.email('Ongeldig e-mailadres'),
+                name: z.string().trim().min(1, 'Naam is verplicht').max(200, 'Naam is te lang'),
+            })
+        )
+        .min(1, 'Selecteer minimaal één ontvanger')
+        .max(500, 'Maximaal 500 ontvangers per keer'),
+    subject: z.string().trim().min(1, 'Onderwerp is verplicht').max(200, 'Onderwerp is te lang'),
+    message: z.string().trim().min(1, 'Bericht is verplicht').max(20000, 'Bericht is te lang'),
+});
+export type SendBulkTripEmailInput = z.infer<typeof sendBulkTripEmailSchema>;
 
 export interface TripGroupingMailCandidate {
     id: number;

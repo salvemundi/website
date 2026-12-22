@@ -1,6 +1,6 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, and, desc, ne } from 'drizzle-orm';
+import { eq, and, desc, ne, or, inArray, sql, type SQL } from 'drizzle-orm';
 import type { TripSignup, TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { applyStatusGroupRelease } from './reis-group-assignment';
@@ -55,6 +55,55 @@ export async function fetchUserSignupStatusDb(userIdOrEmail: string, tripId: num
 export async function fetchAllTripSignupsDb(tripId: number): Promise<TripSignup[]> {
     const rows = await db.select().from(schema.trip_signups).where(eq(schema.trip_signups.trip_id, tripId)).orderBy(desc(schema.trip_signups.id));
     return rows.map(sanitizeSignupRow);
+}
+
+export async function hasActiveTripSignupDb(
+    tripId: number,
+    identity: { userId?: string | null; email?: string | null }
+): Promise<boolean> {
+    const normalizedEmail = identity.email?.trim().toLowerCase() ?? '';
+    const userId = identity.userId?.trim() ?? '';
+
+    const identityFilters: SQL[] = [];
+    if (userId) {
+        identityFilters.push(eq(schema.trip_signups.directus_relations, userId));
+    }
+    if (normalizedEmail) {
+        identityFilters.push(sql`lower(${schema.trip_signups.email}) = ${normalizedEmail}`);
+    }
+
+    if (identityFilters.length === 0) return false;
+
+    const identityCondition =
+        identityFilters.length === 1 ? identityFilters[0] : or(...identityFilters);
+
+    const rows = await db
+        .select({ id: schema.trip_signups.id })
+        .from(schema.trip_signups)
+        .where(
+            and(
+                eq(schema.trip_signups.trip_id, tripId),
+                ne(schema.trip_signups.status, 'cancelled'),
+                identityCondition
+            )
+        )
+        .limit(1);
+
+    return rows.length > 0;
+}
+
+export async function countActiveTripParticipantsDb(tripId: number): Promise<number> {
+    const rows = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(schema.trip_signups)
+        .where(
+            and(
+                eq(schema.trip_signups.trip_id, tripId),
+                inArray(schema.trip_signups.status, ['confirmed', 'registered'])
+            )
+        );
+
+    return Number(rows[0]?.count ?? 0);
 }
 
 export async function fetchTripSignupByIdDb(signupId: number): Promise<TripSignup | null> {
