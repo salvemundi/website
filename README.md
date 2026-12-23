@@ -134,6 +134,6 @@ Het project maakt gebruik van GitHub Actions voor geautomatiseerde deployment:
 ## Beveiliging & Bijdragen
 
 - Geen hardcoded fallback-secrets in broncode; alle geheimen worden via environment-variabelen / GitHub Secrets beheerd.
-- Werk via een feature branch en dien een Pull Request in naar `acceptance` voor review door andere developers.
+- Werk via een feature branch vanaf `dev` en dien een Pull Request in naar `dev` voor review door andere developers. Daarna gaat `dev` via een Pull Request naar `acceptance`, en `acceptance` naar `main`.
 
 _Copyright © Salve Mundi_
