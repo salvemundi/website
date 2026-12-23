@@ -9,9 +9,9 @@ import {
     evaluatePaymentPageAccess,
     formatTripCurrency,
     getPaymentSummaryLabels,
-    isEligibleForTripCrewDiscount,
     isSalveMundiEmail,
     resolveReisPageState,
+    resolveTripCrewDiscountDisplay,
 } from './index';
 
 const baseTrip: Trip = {
@@ -296,14 +296,55 @@ void describe('buildLegacyActivityRedirectUrl', () => {
     });
 });
 
-void describe('isEligibleForTripCrewDiscount', () => {
-    void it('toont korting uitsluitend aan ingelogde REIS-commissieleden bij crew_discount > 0', () => {
-        assert.equal(isEligibleForTripCrewDiscount(null, 50), false);
-        assert.equal(isEligibleForTripCrewDiscount([], 50), false);
-        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.BESTUUR }], 50), false);
-        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.ICT }], 50), false);
-        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.REIS }], 0), false);
-        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.REIS }], -10), false);
-        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.REIS }], 50), true);
+void describe('resolveTripCrewDiscountDisplay', () => {
+    void it('verbergt korting voor gasten en bij crew_discount <= 0, toont teaser voor leden en eligible voor REIS-commissieleden', () => {
+        assert.equal(
+            resolveTripCrewDiscountDisplay({ isLoggedIn: false, committees: null, crewDiscount: 50 }),
+            'hidden'
+        );
+        assert.equal(
+            resolveTripCrewDiscountDisplay({
+                isLoggedIn: false,
+                committees: [{ azure_group_id: COMMITTEES.REIS }],
+                crewDiscount: 50,
+            }),
+            'hidden'
+        );
+        assert.equal(
+            resolveTripCrewDiscountDisplay({ isLoggedIn: true, committees: [], crewDiscount: 50 }),
+            'teaser'
+        );
+        assert.equal(
+            resolveTripCrewDiscountDisplay({
+                isLoggedIn: true,
+                committees: [{ azure_group_id: COMMITTEES.BESTUUR }],
+                crewDiscount: 50,
+            }),
+            'teaser'
+        );
+        assert.equal(
+            resolveTripCrewDiscountDisplay({
+                isLoggedIn: true,
+                committees: [{ azure_group_id: COMMITTEES.REIS }],
+                crewDiscount: 50,
+            }),
+            'eligible'
+        );
+        assert.equal(
+            resolveTripCrewDiscountDisplay({
+                isLoggedIn: true,
+                committees: [{ azure_group_id: COMMITTEES.REIS }],
+                crewDiscount: 0,
+            }),
+            'hidden'
+        );
+        assert.equal(
+            resolveTripCrewDiscountDisplay({
+                isLoggedIn: true,
+                committees: [],
+                crewDiscount: -10,
+            }),
+            'hidden'
+        );
     });
 });

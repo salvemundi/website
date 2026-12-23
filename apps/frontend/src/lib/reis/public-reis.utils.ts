@@ -242,12 +242,18 @@ export function buildLegacyActivityRedirectUrl(
     return `/reis/betalen/restbetaling?id=${trimmedId}`;
 }
 
-export function isEligibleForTripCrewDiscount(
-    committees: ReadonlyArray<{ azure_group_id?: string | null }> | null | undefined,
-    crewDiscount: number | string | null | undefined
-): boolean {
-    if (!committees || committees.length === 0) return false;
-    const numericDiscount = Number(crewDiscount ?? 0);
-    if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) return false;
-    return committees.some((c) => c.azure_group_id === COMMITTEES.REIS);
+export type CrewDiscountDisplayMode = 'hidden' | 'eligible' | 'teaser';
+
+export function resolveTripCrewDiscountDisplay(params: {
+    isLoggedIn: boolean;
+    committees: ReadonlyArray<{ azure_group_id?: string | null }> | null | undefined;
+    crewDiscount: number | string | null | undefined;
+}): CrewDiscountDisplayMode {
+    if (!params.isLoggedIn) return 'hidden';
+    const numericDiscount = Number(params.crewDiscount ?? 0);
+    if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) return 'hidden';
+    if (params.committees && params.committees.some((c) => c.azure_group_id === COMMITTEES.REIS)) {
+        return 'eligible';
+    }
+    return 'teaser';
 }

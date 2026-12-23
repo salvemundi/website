@@ -21,7 +21,7 @@ import type { TripActivity } from '@salvemundi/validations/schema/beheer-trip.zo
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
 import { formatDate } from '@/shared/lib/utils/date';
-import { isEligibleForTripCrewDiscount, resolveReisPageState, type ReisPageState } from '@/lib/reis';
+import { resolveReisPageState, resolveTripCrewDiscountDisplay, type ReisPageState } from '@/lib/reis';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 
 export const metadata = {
@@ -151,10 +151,11 @@ export default async function ReisPage() {
     const pastTrip = !nextTrip ? await getLatestPastTrip() : null;
     const displayTrip = nextTrip || pastTrip;
     const isPastDisplay = !nextTrip && Boolean(pastTrip);
-    const isReisCommitteeMember = isEligibleForTripCrewDiscount(
-        session?.user.committees,
-        displayTrip?.crew_discount
-    );
+    const crewDiscountDisplay = resolveTripCrewDiscountDisplay({
+        isLoggedIn: Boolean(session?.user),
+        committees: session?.user.committees,
+        crewDiscount: displayTrip?.crew_discount,
+    });
 
     const heroBadge = getHeroBadge(pageState, isWaitingForDate);
     const heroTitle = nextTrip?.name || (pastTrip ? 'Salve Mundi Reis' : 'Reis');
@@ -236,7 +237,7 @@ export default async function ReisPage() {
                                 trip={displayTrip}
                                 participantsCount={participantsCount}
                                 isPast={isPastDisplay}
-                                isReisCommitteeMember={isReisCommitteeMember}
+                                crewDiscountDisplay={crewDiscountDisplay}
                             />
                         </GridCol>
 

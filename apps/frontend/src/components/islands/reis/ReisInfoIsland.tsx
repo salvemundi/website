@@ -10,8 +10,11 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { Card, Divider, NumberFormatter, Paper, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Card, Divider, NumberFormatter, Paper, Stack, Text, Title } from '@mantine/core';
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
+import Link from '@/components/ui/Link';
+import { ROUTES } from '@/lib/config/routes';
+import type { CrewDiscountDisplayMode } from '@/lib/reis';
 import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { MetadataList, type MetadataListItem } from '@/shared/ui/MetadataList';
@@ -20,7 +23,7 @@ interface ReisInfoIslandProps {
     trip: Trip | null;
     participantsCount?: number;
     isPast?: boolean;
-    isReisCommitteeMember?: boolean;
+    crewDiscountDisplay?: CrewDiscountDisplayMode;
 }
 
 function formatTripDate(dateStr: string | null | undefined): string | null {
@@ -38,7 +41,7 @@ export function ReisInfoIsland({
     trip,
     participantsCount = 0,
     isPast = false,
-    isReisCommitteeMember = false,
+    crewDiscountDisplay = 'hidden',
 }: ReisInfoIslandProps) {
     const formattedFromDate = formatTripDate(trip?.start_date);
     const formattedUntilDate = formatTripDate(trip?.end_date);
@@ -92,7 +95,7 @@ export function ReisInfoIsland({
                               decimalSeparator=","
                               thousandSeparator="."
                           />
-                          {isReisCommitteeMember && crewDiscount > 0 && (
+                          {crewDiscountDisplay === 'eligible' && crewDiscount > 0 && (
                               <Text size="xs" fw={600} c="success">
                                   Reiscommissie-korting: -{' '}
                                   <NumberFormatter
@@ -104,6 +107,25 @@ export function ReisInfoIsland({
                                       decimalSeparator=","
                                       thousandSeparator="."
                                   />
+                              </Text>
+                          )}
+                          {crewDiscountDisplay === 'teaser' && crewDiscount > 0 && (
+                              <Text size="xs" c="dimmed">
+                                  Reiscommissie-korting: -{' '}
+                                  <NumberFormatter
+                                      value={crewDiscount}
+                                      prefix="€ "
+                                      allowNegative={false}
+                                      decimalScale={2}
+                                      fixedDecimalScale
+                                      decimalSeparator=","
+                                      thousandSeparator="."
+                                  />
+                                  . Zin om zelf een reis te organiseren en deze bonus mee te pakken?{' '}
+                                  <Anchor component={Link} href={ROUTES.COMMITTEES} size="xs" fw={600} c="brand">
+                                      Join de Reiscommissie
+                                  </Anchor>
+                                  .
                               </Text>
                           )}
                       </Stack>
