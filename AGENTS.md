@@ -1,6 +1,6 @@
 # Salve Mundi website: agent notes
 
-Shared instructions for every AI agent and editor. `CLAUDE.md` is a symlink to this file: edit only `AGENTS.md`.
+Shared instructions for every AI agent and editor. `CLAUDE.md` only imports this file: edit `AGENTS.md`.
 README.md (Dutch) = setup, stack and local environment. This file = where and how to change things.
 Changes go through a normal PR. Keep it short: only what an agent can't guess, no summaries of code. Moved or renamed something listed here → update it in the same PR.
 
@@ -14,7 +14,10 @@ bun test --isolate ./tests/<x>.test.ts # one test file
 bun run test                           # all tests
 bun run knip                           # unused files, exports, dependencies; CI fails on it
 bun run validate                       # everything incl. frontend build (needs ~4 GB heap)
-bun dev:infra && bun dev:db:init && bun dev:db:seed && bun dev   # local site; pages are empty without the seed
+bun dev:infra                          # local Postgres, Redis, Directus
+bun dev:db:init
+bun dev:db:seed                        # pages are empty without it
+bun dev                                # local site
 ```
 
 Run the `check:fast` of what you touched, the related tests and `knip` before opening a PR.
@@ -22,11 +25,11 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 ## Map
 
 - `apps/frontend/src/`
-  - `app/`: `(public)`, `(secure)` (members), `beheer` (admin), `api`.
+  - `app/`: `(public)`, `(secure)` (members), `beheer` (board and committee management), `api`.
   - `components/islands/<domain>/`: interactive client parts. `components/ui/`, `shared/ui/` (`PageHeader`, `MarkdownEditor`, ...): shared building blocks, look here before writing a new one.
   - `server/actions/`: server actions, wrapped by `action-wrapper.ts`: `withAction` (public), `withMemberAction`, `withBeheerAction`, reads `withQueryAction`, `withBeheerQueryAction`. `server/queries/<domain>/`: database reads.
   - `server/auth/auth-utils.ts`: `requireBeheerFeature(feature)`, `resolveBeheerAccess()`, `getEnrichedSession()`. `server/security/`: `SessionService`, headers.
-  - `shared/lib/permissions-config.ts`: `COMMITTEES`, `FEATURE_ACCESS` = the only source of admin access.
+  - `shared/lib/permissions-config.ts`: `COMMITTEES`, `FEATURE_ACCESS` = the only source of beheer access.
   - `lib/config/`: `routes.ts` (`ROUTES`, `SITE_ROUTES`, `PUBLIC_ROUTES`), `feature-flags.ts`, `theme/` (colors, Mantine theme).
   - `proxy.ts`: login redirect, CSP nonce, CDN cache for `CACHEABLE_PUBLIC_EXACT_PATHS`.
 - `apps/services/`: `finance-service` (Mollie), `mail-service` (templates in `src/templates/`), `azure-sync-service`, `azure-management-service`, `mobile-notification-service` (Node, the others run on Bun), `mcp-service`, `monitoring-service`.
@@ -37,11 +40,11 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 ## Data flow
 
 - Form or button → server action (wrapper: session, permission, rate limit, zod, audit log) → `@salvemundi/db` → revalidate.
-- Payment: Mollie → `app/api/finance/webhook/mollie` → `finance-service` → Redis stream `v7:events` → `event-listener.ts` in `mail-service` and `azure-sync-service`.
+- Payment: Mollie → `app/api/finance/webhook/mollie` → `finance-service` → Redis stream `v7:events` → `src/services/event-listener.ts` in `mail-service` and `azure-sync-service`.
 
 ## Recipes
 
-- **Admin page**: route in `app/beheer/<x>/` → feature + committees in `permissions-config.ts` → actions through `withBeheerAction`/`withBeheerQueryAction` with that `feature`. The layout only checks for any admin access, so the page's data must check the feature.
+- **Beheer page**: route in `app/beheer/<x>/` → feature + committees in `permissions-config.ts` → actions through `withBeheerAction`/`withBeheerQueryAction` with that `feature`. The layout only checks for any beheer access, so the page's data must check the feature.
 - **Public page**: route in `app/(public)/` → `routes.ts`, else visitors get the login redirect. CDN cache only if the HTML has no user data: `proxy.ts`.
 - **Column or table**: `packages/db/drizzle/schema.ts` → `bun run --filter @salvemundi/db generate` → commit the generated SQL and `meta/` → zod schema → queries and actions. Deploys run the migrations, and `acceptance` shares the production database: a migration reaches production at the merge to `acceptance`, so it must work with the code still on `main`.
 - **Audit event**: `packages/logging/src/registry.ts` + the count in `packages/logging/test/registry.test.ts` → `audit` option of `withBeheerAction`.
@@ -52,13 +55,22 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 
 - One central place per concern: extend the existing wrapper, component, config or schema instead of adding a second one.
 - Hard cutover: replace old code and remove it in the same change, no fallbacks or compatibility layers.
-- UI: Mantine components and theme colors, no second component library, no hardcoded colors.
+- UI: Mantine components and theme colors. ESLint rejects raw HTML tags in JSX, `className` and manual `radius` on Mantine components, hex colors and `<Suspense>`.
 - Every server action and API route checks access on the server; hiding a button is not a check. Validate input with zod.
-- Type-safe: no `any`, no `@ts-ignore`, no non-null `!`. Fix lint errors, don't disable the rule.
+- Type-safe: no `any`, no `@ts-ignore`, no non-null `!`. Fix errors and warnings in files you touch, never `eslint-disable`.
 - No `console.*`: `safeConsoleError` or the logger. Never log personal data.
 - No secrets or fallback secrets in code, never commit `.env*` (only the `.env.example` files).
-- User-facing text in Dutch. Admin features are called `beheer`.
+- User-facing text in Dutch.
+- Naming: `beheer` or the exact committee/permission name in new code, never `admin`, `staff` or `moderator`. Exception: the mobile API (`server/mobile/`, `api/mobile/v1/admin/`) already uses `admin`; don't rename it.
+- Tests: `node:test` + `node:assert/strict` in `apps/frontend/src/` and `mobile-notification-service`; elsewhere follow the neighbouring tests (mostly `bun:test`). Changed `packages/`, `server/security/` or `action-wrapper.ts` → `bun run test`.
+- PRs small and about one subject.
 - Commits: conventional with scope, Dutch or English: `fix(camera): ...`.
+
+## Roles
+
+- Guest, member (`isActiveMember()` from `@salvemundi/validations`, checks status and expiry date), committee member, committee leader, board (`BESTUUR`), candidate board (`KANDI`, same permissions as the board), `ICT` (access to everything).
+- Teams (`TEAM_GROUP_IDS`: `WEBSHOP`, `COBO`, `CAMERA`) give access like a committee but don't count as one.
+- `/beheer`: only `ICT` and users with at least one feature in `FEATURE_ACCESS`. Leader-only actions: `isLeader` from `requireBeheerFeature`.
 
 ## Branches
 
@@ -73,5 +85,5 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 
 - `tests/` and `infrastructure/` alone don't trigger CI on a PR; changes in `packages/` do.
 - `sharp` is linked by hand in `apps/frontend/Dockerfile` and smoke-tested there: check that when changing its version.
-- `bun run db:sync` is broken: it calls `packages/db/scripts/normalize-schema.mjs`, which doesn't exist.
+- `bun run db:sync` is broken: it calls `packages/db/scripts/normalize-schema.mjs`, which was never committed (`scripts/` is in `.gitignore`).
 - Microsoft login doesn't work locally without real Entra credentials in `.env.local`.
