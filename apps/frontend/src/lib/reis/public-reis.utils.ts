@@ -1,5 +1,6 @@
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
+import { COMMITTEES } from '@/shared/lib/permissions-config';
 import type { ActivitySelection } from './pricing';
 import { parseSelectedOptions } from './trip-utils';
 
@@ -239,4 +240,14 @@ export function buildLegacyActivityRedirectUrl(
     }
 
     return `/reis/betalen/restbetaling?id=${trimmedId}`;
+}
+
+export function isEligibleForTripCrewDiscount(
+    committees: ReadonlyArray<{ azure_group_id?: string | null }> | null | undefined,
+    crewDiscount: number | string | null | undefined
+): boolean {
+    if (!committees || committees.length === 0) return false;
+    const numericDiscount = Number(crewDiscount ?? 0);
+    if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) return false;
+    return committees.some((c) => c.azure_group_id === COMMITTEES.REIS);
 }

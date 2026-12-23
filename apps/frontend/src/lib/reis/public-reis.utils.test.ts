@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
+import { COMMITTEES } from '@/shared/lib/permissions-config';
 import {
     buildInitialActivitySelections,
     buildLegacyActivityRedirectUrl,
@@ -8,6 +9,7 @@ import {
     evaluatePaymentPageAccess,
     formatTripCurrency,
     getPaymentSummaryLabels,
+    isEligibleForTripCrewDiscount,
     isSalveMundiEmail,
     resolveReisPageState,
 } from './index';
@@ -291,5 +293,17 @@ void describe('buildLegacyActivityRedirectUrl', () => {
         assert.equal(buildLegacyActivityRedirectUrl('123', '   '), '/reis/betalen/restbetaling?id=123');
         assert.equal(buildLegacyActivityRedirectUrl('123', 'bad token'), '/reis/betalen/restbetaling?id=123');
         assert.equal(buildLegacyActivityRedirectUrl('not-a-number', 'tok'), '/reis');
+    });
+});
+
+void describe('isEligibleForTripCrewDiscount', () => {
+    void it('toont korting uitsluitend aan ingelogde REIS-commissieleden bij crew_discount > 0', () => {
+        assert.equal(isEligibleForTripCrewDiscount(null, 50), false);
+        assert.equal(isEligibleForTripCrewDiscount([], 50), false);
+        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.BESTUUR }], 50), false);
+        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.ICT }], 50), false);
+        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.REIS }], 0), false);
+        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.REIS }], -10), false);
+        assert.equal(isEligibleForTripCrewDiscount([{ azure_group_id: COMMITTEES.REIS }], 50), true);
     });
 });

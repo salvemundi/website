@@ -1,6 +1,6 @@
 import { connection } from 'next/server';
 import { Calendar, CheckCircle2, Clock, Compass, Lock, Users } from 'lucide-react';
-import { Badge, Box, Container, Grid, GridCol, Overlay, Stack, Text, Title } from '@mantine/core';
+import { AspectRatio, Badge, Box, Container, Grid, GridCol, Overlay, Stack, Text, Title } from '@mantine/core';
 import {
     getCurrentUserProfileAction,
     getLatestPastTrip,
@@ -21,8 +21,7 @@ import type { TripActivity } from '@salvemundi/validations/schema/beheer-trip.zo
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
 import { formatDate } from '@/shared/lib/utils/date';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
-import { resolveReisPageState, type ReisPageState } from '@/lib/reis';
+import { isEligibleForTripCrewDiscount, resolveReisPageState, type ReisPageState } from '@/lib/reis';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 
 export const metadata = {
@@ -152,8 +151,9 @@ export default async function ReisPage() {
     const pastTrip = !nextTrip ? await getLatestPastTrip() : null;
     const displayTrip = nextTrip || pastTrip;
     const isPastDisplay = !nextTrip && Boolean(pastTrip);
-    const isReisCommitteeMember = Boolean(
-        session?.user.committees?.some((c) => c.azure_group_id === COMMITTEES.REIS)
+    const isReisCommitteeMember = isEligibleForTripCrewDiscount(
+        session?.user.committees,
+        displayTrip?.crew_discount
     );
 
     const heroBadge = getHeroBadge(pageState, isWaitingForDate);
@@ -169,48 +169,51 @@ export default async function ReisPage() {
             <Container size="xl" py="xl">
                 <Stack gap="xl">
                     {displayTrip?.image ? (
-                        <Box
-                            pos="relative"
-                            h={{ base: 280, sm: 360, md: 420 }}
+                        <AspectRatio
+                            ratio={16 / 9}
                             w="100%"
+                            mih={220}
+                            mah={{ base: 280, sm: 400, md: 500 }}
                             style={{ overflow: 'hidden', borderRadius: 'var(--mantine-radius-lg)' }}
                         >
-                            <MediaAsset
-                                asset={displayTrip.image}
-                                alt={displayTrip.name || 'Salve Mundi Reis'}
-                                fill
-                                sizes="(max-width: 1280px) 100vw, 1280px"
-                                priority
-                                objectFit="cover"
-                            />
-                            <Overlay
-                                gradient="linear-gradient(180deg, rgba(20, 12, 24, 0.2) 0%, rgba(20, 12, 24, 0.82) 100%)"
-                                opacity={1}
-                                zIndex={1}
-                            />
-                            <Box
-                                pos="absolute"
-                                bottom={0}
-                                left={0}
-                                right={0}
-                                p={{ base: 'lg', md: 'xl' }}
-                                style={{ zIndex: 2 }}
-                            >
-                                <Stack gap="xs" maw={760}>
-                                    <Box>
-                                        <Badge size="lg" color={heroBadge.color} leftSection={heroBadge.icon}>
-                                            {heroBadge.label}
-                                        </Badge>
-                                    </Box>
-                                    <Title order={1} fz={{ base: '2rem', md: '3.25rem' }} lh={1.1} c="white">
-                                        {heroTitle}
-                                    </Title>
-                                    <Text size="md" c="white" style={{ opacity: 0.9 }}>
-                                        {heroSubtitle}
-                                    </Text>
-                                </Stack>
+                            <Box pos="relative" w="100%" h="100%">
+                                <MediaAsset
+                                    asset={displayTrip.image}
+                                    alt={displayTrip.name || 'Salve Mundi Reis'}
+                                    fill
+                                    sizes="(max-width: 1280px) 100vw, 1280px"
+                                    priority
+                                    objectFit="cover"
+                                />
+                                <Overlay
+                                    gradient="linear-gradient(180deg, rgba(20, 12, 24, 0.2) 0%, rgba(20, 12, 24, 0.82) 100%)"
+                                    opacity={1}
+                                    zIndex={1}
+                                />
+                                <Box
+                                    pos="absolute"
+                                    bottom={0}
+                                    left={0}
+                                    right={0}
+                                    p={{ base: 'md', sm: 'lg', md: 'xl' }}
+                                    style={{ zIndex: 2 }}
+                                >
+                                    <Stack gap="xs" maw={760}>
+                                        <Box>
+                                            <Badge size="lg" color={heroBadge.color} leftSection={heroBadge.icon}>
+                                                {heroBadge.label}
+                                            </Badge>
+                                        </Box>
+                                        <Title order={1} fz={{ base: '1.875rem', md: '3.25rem' }} lh={1.1} c="white">
+                                            {heroTitle}
+                                        </Title>
+                                        <Text size="md" c="white" style={{ opacity: 0.9 }}>
+                                            {heroSubtitle}
+                                        </Text>
+                                    </Stack>
+                                </Box>
                             </Box>
-                        </Box>
+                        </AspectRatio>
                     ) : (
                         <Stack gap="xs">
                             <Box>

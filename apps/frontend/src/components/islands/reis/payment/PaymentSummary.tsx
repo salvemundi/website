@@ -55,9 +55,11 @@ export function PaymentSummary({ pricing, paymentType, hideHeader = false }: Pay
                                     Reiscommissie-korting
                                 </Text>
                                 <Text size="sm" fw={700} c="success">
+                                    -{' '}
                                     <NumberFormatter
                                         value={pricing.discount}
-                                        prefix="- € "
+                                        prefix="€ "
+                                        allowNegative={false}
                                         decimalScale={2}
                                         fixedDecimalScale
                                         decimalSeparator=","
@@ -109,9 +111,11 @@ export function PaymentSummary({ pricing, paymentType, hideHeader = false }: Pay
                                     Reeds voldaan (aanbetaling)
                                 </Text>
                                 <Text size="sm" fw={700} c="success">
+                                    -{' '}
                                     <NumberFormatter
                                         value={pricing.deposit}
-                                        prefix="- € "
+                                        prefix="€ "
+                                        allowNegative={false}
                                         decimalScale={2}
                                         fixedDecimalScale
                                         decimalSeparator=","

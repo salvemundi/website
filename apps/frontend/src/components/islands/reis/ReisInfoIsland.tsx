@@ -86,6 +86,7 @@ export function ReisInfoIsland({
                           <NumberFormatter
                               value={basePrice}
                               prefix="€ "
+                              allowNegative={false}
                               decimalScale={2}
                               fixedDecimalScale
                               decimalSeparator=","
@@ -93,10 +94,11 @@ export function ReisInfoIsland({
                           />
                           {isReisCommitteeMember && crewDiscount > 0 && (
                               <Text size="xs" fw={600} c="success">
-                                  Reiscommissie-korting:{' '}
+                                  Reiscommissie-korting: -{' '}
                                   <NumberFormatter
                                       value={crewDiscount}
-                                      prefix="- € "
+                                      prefix="€ "
+                                      allowNegative={false}
                                       decimalScale={2}
                                       fixedDecimalScale
                                       decimalSeparator=","
