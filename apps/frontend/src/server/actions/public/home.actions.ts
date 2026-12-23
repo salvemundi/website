@@ -111,7 +111,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
                 name: item.name ?? '',
                 description: item.description ?? null,
                 description_logged_in: null,
-                max_sign_ups: null,
+                max_sign_ups: item.max_participants || null,
                 one_sign_up_max: false,
                 committee_id: null,
                 created_at: new Date().toISOString(),
@@ -126,7 +126,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
                 status: 'published',
                 price_members: item.base_price ? String(item.base_price) : '50.00',
                 price_non_members: item.base_price ? String(item.base_price) : '70.00',
-                only_members: true,
+                only_members: false,
                 registration_deadline: item.registration_start_date ?? null,
                 contact: 'Reiscommissie',
                 event_time: null,
@@ -154,7 +154,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
     }
 
     return parsed.data;
-}, ['upcoming_activities_cache'], { tags: ['events', 'pub_crawl_events', 'trips'], revalidate: 3600 });
+}, ['upcoming_activities_cache'], { tags: ['events', 'pub_crawl_events', 'trips', 'feature_flags'], revalidate: 3600 });
 
 export async function getUpcomingActiviteiten(limit: number = 4): Promise<Activiteit[]> {
     const now = new Date();
