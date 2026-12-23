@@ -248,3 +248,33 @@ export async function getTripSignupByToken(signupId: number, token?: string): Pr
         return { success: false, error: 'Er is een fout opgetreden bij het ophalen van je gegevens. Probeer het later opnieuw.' };
     }
 }
+
+export async function resolvePaymentPageSignup(
+    signupId: number | null,
+    token?: string
+): Promise<GetTripSignupByTokenResult> {
+    if (signupId !== null) {
+        return getTripSignupByToken(signupId, token);
+    }
+
+    const session = await getEnrichedSession();
+    if (!session) {
+        return {
+            success: false,
+            error: 'Log in met je Salve Mundi-account of open de persoonlijke betaallink uit je e-mail.',
+        };
+    }
+
+    const upcomingTrips = await getUpcomingTrips();
+    for (const trip of upcomingTrips) {
+        const userSignup = await fetchUserSignupStatusDb(session.user.id, trip.id);
+        if (userSignup && userSignup.status !== 'cancelled') {
+            return getTripSignupByToken(userSignup.id);
+        }
+    }
+
+    return {
+        success: false,
+        error: 'Er is geen actieve reisaanmelding gevonden voor je account.',
+    };
+}

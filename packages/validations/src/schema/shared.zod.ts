@@ -20,8 +20,9 @@ export const dateOfBirthSchema = z.string()
     }, 'Geboortedatum kan niet meer dan 100 jaar geleden zijn.');
 
 export const phoneNumberSchema = z.string()
+    .trim()
     .min(8, 'Telefoonnummer is te kort (bijv. +31 612345678)')
-    .max(16, 'Telefoonnummer is te lang')
+    .max(20, 'Telefoonnummer is te lang')
     .regex(/^\+/, 'Telefoonnummer moet beginnen met + en de landcode (bijv. +31 612345678)')
     .regex(/^\+[1-9][0-9\s\-()]+$/, 'Telefoonnummer mag alleen cijfers bevatten (bijv. +31 612345678)');
 

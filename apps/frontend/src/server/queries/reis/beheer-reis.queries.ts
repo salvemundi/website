@@ -2,13 +2,7 @@ import 'server-only';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { fetchFullTripsDb } from '@/server/internal/reis/reis-trip-db.utils';
 import { fetchTripActivitiesByTripIdDb } from '@/server/internal/reis/reis-activity-db.utils';
-import {
-    tripSchema,
-    type Trip,
-    type TripActivity,
-} from '@salvemundi/validations';
-import { z } from 'zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import type { Trip, TripActivity } from '@salvemundi/validations';
 import { db, schema } from '@salvemundi/db';
 import { eq, desc } from 'drizzle-orm';
 
@@ -16,6 +10,8 @@ export interface TripForMailRow {
     id: number;
     name: string | null;
     start_date: string | null;
+    end_date: string | null;
+    status: string | null;
 }
 
 export interface TripSignupForMailRow {
@@ -31,18 +27,12 @@ export interface TripSignupForMailRow {
 
 export async function getTrips(): Promise<Trip[]> {
     await requireBeheerFeature('reis');
-    const sanitized = await fetchFullTripsDb();
-    const parsed = z.array(tripSchema).safeParse(sanitized);
-    if (!parsed.success) {
-        safeConsoleError('[beheer-reis.queries.ts][getTrips] ', `Validation failed for trips: ${parsed.error.message}`);
-        return sanitized as Trip[];
-    }
-    return parsed.data;
+    return fetchFullTripsDb();
 }
 
 export async function getTripActivities(tripId: number): Promise<TripActivity[]> {
     await requireBeheerFeature('reis');
-    return await fetchTripActivitiesByTripIdDb(tripId) as TripActivity[];
+    return fetchTripActivitiesByTripIdDb(tripId);
 }
 
 export async function getTripsForMail(): Promise<TripForMailRow[]> {
@@ -52,6 +42,8 @@ export async function getTripsForMail(): Promise<TripForMailRow[]> {
             id: schema.trips.id,
             name: schema.trips.name,
             start_date: schema.trips.start_date,
+            end_date: schema.trips.end_date,
+            status: schema.trips.status,
         })
         .from(schema.trips)
         .orderBy(desc(schema.trips.start_date));

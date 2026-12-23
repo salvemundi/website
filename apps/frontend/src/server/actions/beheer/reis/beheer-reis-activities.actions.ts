@@ -2,7 +2,10 @@
 
 import { z } from 'zod';
 import { revalidateTag, revalidatePath } from 'next/cache';
-import { tripActivitySchema } from '@salvemundi/validations';
+import {
+    createTripActivityInputSchema,
+    updateTripActivityInputSchema,
+} from '@salvemundi/validations';
 import { withBeheerAction, type ActionFieldErrors } from '@/server/actions/action-wrapper';
 import {
     createTripActivityDb,
@@ -41,19 +44,25 @@ async function handleImageUpload(formData: FormData): Promise<string | null> {
 }
 
 function parseTripActivityFormData(formData: FormData, newImageId: string | null, isUpdate: boolean) {
-    const maxParticipantsRaw = formData.get('max_participants') as string;
-    const maxSelectionsRaw = formData.get('max_selections') as string;
+    const maxParticipantsEntry = formData.get('max_participants');
+    const maxParticipantsRaw = typeof maxParticipantsEntry === 'string' ? maxParticipantsEntry.trim() : '';
+    const maxSelectionsEntry = formData.get('max_selections');
+    const maxSelectionsRaw = typeof maxSelectionsEntry === 'string' ? maxSelectionsEntry.trim() : '';
+    const priceEntry = formData.get('price');
+    const priceRaw = typeof priceEntry === 'string' ? priceEntry.trim() : '';
+    const displayOrderEntry = formData.get('display_order');
+    const displayOrderRaw = typeof displayOrderEntry === 'string' ? displayOrderEntry.trim() : '';
     const tripIdRaw = formData.get('trip_id');
 
     return {
-        name: formData.get('name') as string,
-        description: formData.get('description') as string,
-        price: formData.get('price') === '' ? null : parseFloat(formData.get('price') as string),
+        name: ((formData.get('name') as string | null) ?? '').trim(),
+        description: (formData.get('description') as string | null) || null,
+        price: priceRaw === '' ? 0 : Number(priceRaw),
         is_active: formData.get('is_active') === 'on' || formData.get('is_active') === 'true',
-        display_order: formData.get('display_order') === '' ? 0 : parseInt(formData.get('display_order') as string),
-        ...(maxParticipantsRaw && maxParticipantsRaw !== '' ? { max_participants: parseInt(maxParticipantsRaw) } : {}),
-        ...(maxSelectionsRaw && maxSelectionsRaw !== '' ? { max_selections: parseInt(maxSelectionsRaw) } : {}),
-        trip_id: tripIdRaw && tripIdRaw !== '' ? parseInt(tripIdRaw as string) : isUpdate ? undefined : null,
+        display_order: displayOrderRaw === '' ? 0 : Number(displayOrderRaw),
+        max_participants: maxParticipantsRaw === '' ? null : Number(maxParticipantsRaw),
+        max_selections: maxSelectionsRaw === '' ? null : Number(maxSelectionsRaw),
+        trip_id: tripIdRaw && tripIdRaw !== '' ? parseInt(tripIdRaw as string, 10) : isUpdate ? undefined : null,
         image: newImageId || (formData.get('existing_image_id') as string) || null,
         options: (() => {
             try {
@@ -78,7 +87,7 @@ const executeCreateTripActivity = withBeheerAction<FormData, FormData, TripActiv
         const newImageId = await handleImageUpload(formData);
         const rawData = parseTripActivityFormData(formData, newImageId, false);
 
-        const validated = tripActivitySchema.omit({ id: true }).safeParse(rawData);
+        const validated = createTripActivityInputSchema.safeParse(rawData);
         if (!validated.success) {
             return {
                 error: 'Sommige velden zijn niet correct ingevuld. Controleer het formulier.',
@@ -126,7 +135,7 @@ const executeUpdateTripActivity = withBeheerAction<FormData, FormData, TripActiv
         const newImageId = await handleImageUpload(formData);
         const rawData = parseTripActivityFormData(formData, newImageId, true);
 
-        const validated = tripActivitySchema.omit({ id: true }).partial().safeParse(rawData);
+        const validated = updateTripActivityInputSchema.safeParse(rawData);
         if (!validated.success) {
             return {
                 error: 'Sommige velden zijn niet correct ingevuld. Controleer het formulier.',

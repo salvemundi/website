@@ -20,6 +20,7 @@ import {
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
+import { parseNlDate } from '@/lib/utils/date-utils';
 import { type ReisPaymentEnrichment } from '@salvemundi/validations/schema/trip.zod';
 import { type Trip } from '@salvemundi/validations';
 
@@ -27,16 +28,6 @@ interface EnrichmentFormProps {
     trip: Trip;
     hideHeader?: boolean;
 }
-
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
-};
 
 export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps) {
     const {
@@ -69,6 +60,7 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                     id="first_name"
                     label="Voornaam (zoals op paspoort of ID)"
                     description="Moet exact overeenkomen met je identiteitsbewijs."
+                    inputWrapperOrder={['label', 'input', 'description', 'error']}
                     required
                     placeholder="Volledige voornaam"
                     autoComplete="one-time-code"
@@ -248,7 +240,7 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                                             Extra koffer?
                                         </Text>
                                         <Text size="xs" c="dimmed">
-                                            Ik wil een grote koffer meenemen.
+                                            Ik wil een grote koffer meenemen (hier kunnen extra kosten voor worden gerekend).
                                         </Text>
                                     </Stack>
                                 </Group>

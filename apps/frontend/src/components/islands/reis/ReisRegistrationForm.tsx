@@ -22,9 +22,9 @@ import { createTripSignup } from '@/server/actions/events/reis/reis-mutations.ac
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/schema/trip.zod';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
+import { toInternationalPhoneNumber } from '@/shared/lib/countries';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
-import { formatPhoneNumber } from '@/lib/utils/phone-utils';
-import { toLocalISOString } from '@/lib/utils/date-utils';
+import { parseNlDate, toLocalISOString } from '@/lib/utils/date-utils';
 import { getLoginCallbackURL } from '@/lib/utils/login-redirect';
 import { authClient } from '@/lib/auth';
 import { isSalveMundiEmail } from '@/lib/reis';
@@ -47,16 +47,6 @@ interface ReisRegistrationFormProps {
     onRefresh?: () => void;
     termsFileUrl?: string | null;
 }
-
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
-};
 
 const FIELD_ORDER: ReadonlyArray<keyof ReisSignupForm> = [
     'first_name',
@@ -111,7 +101,7 @@ export function ReisRegistrationForm({
             first_name: '',
             last_name: currentUser?.last_name || '',
             email: currentUser?.email || '',
-            phone_number: formatPhoneNumber(currentUser?.phone_number),
+            phone_number: toInternationalPhoneNumber(currentUser?.phone_number),
             date_of_birth: formatDateForInput(currentUser?.date_of_birth),
             terms_accepted: false,
         },

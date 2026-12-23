@@ -12,6 +12,7 @@ import { Alert, Badge, Button, Divider, Group, Paper, Stack, Text, Title } from 
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
+import { buildReisPaymentHref } from '@/lib/reis';
 import { AssignedGroupsSummary } from './shared/AssignedGroupsSummary';
 
 interface ReisSignupStatusProps {
@@ -132,10 +133,19 @@ export function ReisSignupStatus({
         groupsData?.currentRoom || (groupsData?.isBusTrip && groupsData.currentBus)
     );
 
-    const tokenQuery = accessToken ? `&t=${encodeURIComponent(accessToken)}` : '';
-    const groupSelectionHref = `/reis/betalen/restbetaling?id=${userSignup.id}&step=groups${tokenQuery}`;
-    const depositHref = `/reis/betalen/aanbetaling?id=${userSignup.id}${tokenQuery}`;
-    const finalHref = `/reis/betalen/restbetaling?id=${userSignup.id}${tokenQuery}`;
+    const groupSelectionHref = buildReisPaymentHref('final', {
+        signupId: userSignup.id,
+        accessToken,
+        step: 'groups',
+    });
+    const depositHref = buildReisPaymentHref('deposit', {
+        signupId: userSignup.id,
+        accessToken,
+    });
+    const finalHref = buildReisPaymentHref('final', {
+        signupId: userSignup.id,
+        accessToken,
+    });
 
     const showDepositAction =
         userSignup.status === 'confirmed' &&

@@ -24,6 +24,7 @@ import {
     type ActivitySelection,
 } from '@/lib/reis';
 import { NameConfirmModal } from './shared/NameConfirmModal';
+import { toInternationalPhoneNumber } from '@/shared/lib/countries';
 import { EnrichmentForm } from './payment/EnrichmentForm';
 import { GroupSelector } from './payment/GroupSelector';
 import { PaymentSummary } from './payment/PaymentSummary';
@@ -140,7 +141,7 @@ export default function ReisPaymentFlowIsland({
         defaultValues: {
             first_name: localSignup.first_name || '',
             last_name: localSignup.last_name || '',
-            phone_number: localSignup.phone_number || '',
+            phone_number: toInternationalPhoneNumber(localSignup.phone_number),
             date_of_birth: toISOStringWithoutTimezone(localSignup.date_of_birth),
             id_document: localSignup.id_document || 'none',
             document_number: localSignup.document_number || '',
@@ -301,7 +302,7 @@ export default function ReisPaymentFlowIsland({
                                             {step === 'details' && 'Reisgegevens'}
                                             {step === 'activities' && 'Optionele activiteiten'}
                                             {step === 'groups' && (trip.is_bus_trip ? 'Kamer & bus' : 'Kamerindeling')}
-                                            {step === 'summary' && 'Betalingssamenvatting'}
+                                            {step === 'summary' && 'Kostenoverzicht'}
                                             {step === 'success' && 'Keuzes opgeslagen'}
                                         </Title>
                                     </Group>
@@ -312,7 +313,7 @@ export default function ReisPaymentFlowIsland({
                                             (trip.is_bus_trip
                                                 ? 'Kies optioneel je kamer en bus. Keuzes worden direct opgeslagen.'
                                                 : 'Kies optioneel je kamer. Keuzes worden direct opgeslagen.')}
-                                        {step === 'summary' && 'Controleer je reissom en selecties'}
+                                        {step === 'summary' && 'Controleer je overzicht'}
                                         {step === 'success' && 'Je keuzes zijn opgeslagen'}
                                     </Text>
                                 </Stack>

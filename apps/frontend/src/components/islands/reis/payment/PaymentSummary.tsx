@@ -20,7 +20,7 @@ export function PaymentSummary({ pricing, paymentType, hideHeader = false }: Pay
                             <CreditCard size={26} />
                         </Text>
                         <Title order={2} size="h2">
-                            Betalingssamenvatting
+                            Kostenoverzicht
                         </Title>
                     </Group>
                     <Text size="sm" c="dimmed">

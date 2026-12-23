@@ -4,6 +4,7 @@ import { Search, Download, Mail, Compass, BedDouble } from 'lucide-react';
 import Link from 'next/link';
 import { Button, Group, Paper, Select, TextInput } from '@mantine/core';
 import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
+import { buildBeheerReisHref } from '@/lib/reis/trip-beheer.utils';
 
 interface ReisFiltersProps {
     searchQuery: string;
@@ -81,7 +82,7 @@ export default function ReisFilters({
                 <Group gap="xs" wrap="wrap" justify="center">
                     <Button
                         component={Link}
-                        href={`/beheer/reis/activiteiten?tripId=${tripId}`}
+                        href={buildBeheerReisHref('/beheer/reis/activiteiten', tripId)}
                         size="sm"
                         leftSection={<Compass size={14} />}
                     >
@@ -89,7 +90,7 @@ export default function ReisFilters({
                     </Button>
                     <Button
                         component={Link}
-                        href={`/beheer/reis/indeling?tripId=${tripId}`}
+                        href={buildBeheerReisHref('/beheer/reis/indeling', tripId)}
                         size="sm"
                         leftSection={<BedDouble size={14} />}
                     >
@@ -97,7 +98,7 @@ export default function ReisFilters({
                     </Button>
                     <Button
                         component={Link}
-                        href="/beheer/reis/mail"
+                        href={buildBeheerReisHref('/beheer/reis/mail', tripId)}
                         size="sm"
                         leftSection={<Mail size={14} />}
                     >

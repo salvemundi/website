@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BedDouble, Bus, Car, Download, Mail, Plus, Users } from 'lucide-react';
 import {
     Alert,
@@ -20,7 +20,9 @@ import {
 } from '@mantine/core';
 import type { Trip, TripGroup, TripGroupType, TripSignup } from '@salvemundi/validations';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
+import { ConfirmModal } from '@/shared/ui/ConfirmModal';
+import BeheerReisSwitcher, { ArchivedTripBanner } from '@/components/ui/beheer/BeheerReisSwitcher';
+import { buildBeheerReisHref, type BeheerTripSummary } from '@/lib/reis/trip-beheer.utils';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import { triggerCsvDownload } from '@/lib/utils/export';
@@ -38,6 +40,8 @@ import ReisGroupingMailModal from './ReisGroupingMailModal';
 interface ReisGroupingIslandProps {
     trips: Trip[];
     trip: Trip;
+    isArchived: boolean;
+    defaultActiveTrip: BeheerTripSummary | null;
     initialGroups: TripGroup[];
     initialSignups: TripSignup[];
 }
@@ -45,6 +49,8 @@ interface ReisGroupingIslandProps {
 export default function ReisGroupingIsland({
     trips,
     trip,
+    isArchived,
+    defaultActiveTrip,
     initialGroups,
     initialSignups,
 }: ReisGroupingIslandProps) {
@@ -56,6 +62,12 @@ export default function ReisGroupingIsland({
     const [activeTab, setActiveTab] = useState<TripGroupType>('room');
     const [groups, setGroups] = useState<TripGroup[]>(initialGroups);
     const [signups, setSignups] = useState<TripSignup[]>(initialSignups);
+    const [groupPendingDelete, setGroupPendingDelete] = useState<TripGroup | null>(null);
+
+    useEffect(() => {
+        setGroups(initialGroups);
+        setSignups(initialSignups);
+    }, [initialGroups, initialSignups, trip.id]);
 
     const [modalOpen, setModalOpen] = useState(false);
     const [mailModalOpen, setMailModalOpen] = useState(false);
@@ -202,17 +214,14 @@ export default function ReisGroupingIsland({
         }
     };
 
-    const handleDeleteGroup = async (group: TripGroup) => {
-        const assignedCount = membersByGroupId.get(group.id)?.length ?? 0;
-        const confirmText =
-            assignedCount > 0
-                ? `Weet je zeker dat je "${group.name}" wilt verwijderen? ${assignedCount} deelnemer(s) komen terug bij Oningedeeld.`
-                : `Weet je zeker dat je "${group.name}" wilt verwijderen?`;
-        if (!confirm(confirmText)) return;
+    const handleConfirmDeleteGroup = async () => {
+        if (!groupPendingDelete) return;
+        const group = groupPendingDelete;
 
         setDeletingGroupId(group.id);
         try {
             const res = await deleteTripGroupAction(group.id);
+            setGroupPendingDelete(null);
             if (!res.success) {
                 showToast(res.error, 'error');
                 return;
@@ -301,7 +310,7 @@ export default function ReisGroupingIsland({
             <Stack gap="lg">
                 <PageHeader
                     title={`${trip.name ?? 'Reis'} - Indeling`}
-                    backHref={`/beheer/reis?tripId=${trip.id}`}
+                    backHref={buildBeheerReisHref('/beheer/reis', trip.id)}
                     badge={
                         <Group gap="xs" wrap="wrap">
                             <Badge color={trip.allow_group_selection ? 'success' : 'accent'} variant="light">
@@ -350,6 +359,10 @@ export default function ReisGroupingIsland({
                         </Group>
                     }
                 />
+
+                {isArchived && (
+                    <ArchivedTripBanner trip={trip} defaultActiveTrip={defaultActiveTrip} />
+                )}
 
                 <Tabs
                     value={effectiveTab}
@@ -473,7 +486,7 @@ export default function ReisGroupingIsland({
                                     void handleToggleLock(g);
                                 }}
                                 onDelete={(g) => {
-                                    void handleDeleteGroup(g);
+                                    setGroupPendingDelete(g);
                                 }}
                                 onAssign={(signupId, targetGroupId) => {
                                     void handleAssign(signupId, targetGroupId);
@@ -508,6 +521,25 @@ export default function ReisGroupingIsland({
                         'success'
                     );
                 }}
+            />
+
+            <ConfirmModal
+                opened={groupPendingDelete !== null}
+                onClose={() => setGroupPendingDelete(null)}
+                onConfirm={() => {
+                    void handleConfirmDeleteGroup();
+                }}
+                title={`${typeLabel === 'kamer' ? 'Kamer' : 'Bus'} verwijderen`}
+                message={
+                    groupPendingDelete
+                        ? (membersByGroupId.get(groupPendingDelete.id)?.length ?? 0) > 0
+                            ? `Weet je zeker dat je "${groupPendingDelete.name}" wilt verwijderen? ${membersByGroupId.get(groupPendingDelete.id)?.length ?? 0} deelnemer(s) komen terug bij Oningedeeld.`
+                            : `Weet je zeker dat je "${groupPendingDelete.name}" wilt verwijderen?`
+                        : ''
+                }
+                confirmLabel="Verwijderen"
+                confirmColor="error"
+                loading={deletingGroupId !== null}
             />
         </Container>
     );

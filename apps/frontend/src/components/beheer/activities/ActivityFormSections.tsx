@@ -28,7 +28,7 @@ import {
     Title,
 } from '@mantine/core';
 import { DateInput, DateTimePicker, TimeInput } from '@mantine/dates';
-import { toLocalISOString } from '@/lib/utils/date-utils';
+import { parseNlDate, toLocalISOString } from '@/lib/utils/date-utils';
 import { ActivityBeheer } from '@salvemundi/validations';
 import {
     ACTIVITY_SIGNUP_THRESHOLD,
@@ -66,16 +66,6 @@ const toNumberOrUndefined = (value: unknown): number | undefined => {
     if (value === null || value === undefined || value === '') return undefined;
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : undefined;
-};
-
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
 };
 
 const toAmsterdamLocalString = (val: string | null): string => {

@@ -2,9 +2,17 @@
 
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
-import { Button, Group, Paper, Select, Stack, Text, ThemeIcon } from '@mantine/core';
+import { Group, Paper, Select, Stack, Text, ThemeIcon } from '@mantine/core';
 
-export function Card({ title, icon, children }: { title: string, icon: ReactNode, children: ReactNode }) {
+export function Card({
+    title,
+    icon,
+    children,
+}: {
+    title: string;
+    icon: ReactNode;
+    children: ReactNode;
+}) {
     return (
         <Paper withBorder p="lg">
             <Stack gap="md">
@@ -26,12 +34,12 @@ export function FilterField({
     label,
     value,
     onChange,
-    options
+    options,
 }: {
-    label: string,
-    value: string,
-    onChange: (fieldValue: string) => void,
-    options: { value: string; label: string }[]
+    label: string;
+    value: string;
+    onChange: (fieldValue: string) => void;
+    options: { value: string; label: string }[];
 }) {
     return (
         <Select
@@ -44,20 +52,6 @@ export function FilterField({
             size="sm"
             allowDeselect={false}
         />
-    );
-}
-
-export function TypeTab({ active, onClick, children }: { active: boolean, onClick: () => void, children: ReactNode }) {
-    return (
-        <Button
-            type="button"
-            variant={active ? 'filled' : 'subtle'}
-            color={active ? 'accent' : undefined}
-            size="xs"
-            onClick={onClick}
-        >
-            {children}
-        </Button>
     );
 }
 

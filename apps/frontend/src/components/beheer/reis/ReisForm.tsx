@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useActionState } from 'react';
+import { useState, useEffect, useActionState, useRef } from 'react';
 import { CalendarIcon, Euro, Info } from 'lucide-react';
 import {
     Alert,
@@ -21,7 +21,7 @@ import { DateInput, DateTimePicker } from '@mantine/dates';
 import type { Trip } from '@salvemundi/validations';
 import ReisFormSidebar from './ReisFormSidebar';
 import { createTrip, updateTrip } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
-import { toISODate } from '@/lib/utils/date-utils';
+import { parseNlDate, toISODate } from '@/lib/utils/date-utils';
 
 interface ActionState {
     success: boolean;
@@ -34,19 +34,9 @@ interface ActionState {
 interface ReisFormProps {
     editingTrip: Trip | null;
     isAdding: boolean;
-    onCancel: () => void;
-    onSuccess: (message: string) => void;
+    onCancel?: () => void;
+    onSuccess: (message: string, createdTripId?: number) => void;
 }
-
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
-};
 
 const toNumberOrUndefined = (value: unknown): number | undefined => {
     if (value === null || value === undefined || value === '') return undefined;
@@ -84,10 +74,17 @@ export default function ReisForm({
 
     const state = editingTrip ? updateState : createState;
     const pending = editingTrip ? isUpdating : isCreating;
+    const lastHandledStateRef = useRef<ActionState | null>(null);
 
     useEffect(() => {
-        if (state?.success) {
-            onSuccess(editingTrip ? 'Reis succesvol bijgewerkt' : 'Reis succesvol aangemaakt');
+        if (state && state !== lastHandledStateRef.current) {
+            lastHandledStateRef.current = state;
+            if (state.success) {
+                onSuccess(
+                    editingTrip ? 'Reis succesvol bijgewerkt' : 'Reis succesvol aangemaakt',
+                    state.id
+                );
+            }
         }
     }, [state, editingTrip, onSuccess]);
 
@@ -208,6 +205,12 @@ export default function ReisForm({
                 <TextInput display="none" name="is_bus_trip" value={isBusTrip ? 'on' : 'off'} readOnly />
                 <TextInput display="none" name="existing_image_id" value={existingImageId || ''} readOnly />
 
+                {state?.error && (
+                    <Alert color="error" icon={<Info size={16} />} mb="lg" title="Opslaan mislukt">
+                        {state.error}
+                    </Alert>
+                )}
+
                 {imageError && (
                     <Alert color="error" icon={<Info size={16} />} mb="lg">
                         {imageError}
@@ -232,7 +235,7 @@ export default function ReisForm({
                                         label="Naam van de reis"
                                         required
                                         autoComplete="off"
-                                        placeholder="Bijv. Skiereis 2025"
+                                        placeholder="Bijv. Studiereis 2026"
                                         defaultValue={(state?.initialData?.name as string | undefined) ?? editingTrip?.name ?? undefined}
                                         error={formErrors.name?.[0]}
                                     />
@@ -285,6 +288,7 @@ export default function ReisForm({
                                                 dateParser={parseNlDate}
                                                 placeholder="dd-mm-jjjj"
                                                 clearable
+                                                error={formErrors.end_date?.[0]}
                                             />
                                         </Box>
                                     </SimpleGrid>

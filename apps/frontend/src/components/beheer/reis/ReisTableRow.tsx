@@ -1,6 +1,18 @@
 'use client';
 
-import { Edit, Trash, ChevronDown, Bus, Briefcase, CheckCircle2, Clock, XCircle, List } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import Link from '@/components/ui/Link';
+import {
+    Edit,
+    Trash,
+    ChevronDown,
+    Bus,
+    Briefcase,
+    CheckCircle2,
+    Clock,
+    XCircle,
+    List,
+} from 'lucide-react';
 import {
     ActionIcon,
     Badge,
@@ -13,53 +25,59 @@ import {
     Stack,
     Text,
 } from '@mantine/core';
-import type { TripSignup, TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
+import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
+import {
+    buildBeheerReisHref,
+    getPaymentStatus,
+    TRIP_SIGNUP_STATUS_OPTIONS,
+} from '@/lib/reis/trip-beheer.utils';
 
 interface ReisTableRowProps {
+    tripId: number;
     signup: TripSignup;
-    isSelected: boolean;
-    onSelect: (signup: TripSignup, edit?: boolean) => void;
-    statusBadge: { label: string; color: string };
-    paymentStatus: { label: string; color: string };
     isStatusLoading: boolean;
     isDeleteLoading: boolean;
-    sendingEmailType: string | null;
-    onStatusChange: (id: number, status: string) => void;
-    onDelete: (id: number) => void;
-    onResendEmail: (id: number, type: 'deposit' | 'final') => void;
-    activities: TripSignupActivity[];
-    allowFinalPayments: boolean;
+    onStatusChange: (signup: TripSignup, status: string) => void;
+    onDelete: (signup: TripSignup) => void;
     isBusTrip?: boolean;
 }
 
-function getPaymentBadgeColor(signup: TripSignup): string {
-    if (signup.full_payment_paid) return 'success';
-    if (signup.deposit_paid) return 'accent';
-    return 'error';
+function renderStatusIcon(status: string, size: number) {
+    switch (status) {
+        case 'confirmed':
+            return <CheckCircle2 size={size} />;
+        case 'waitlist':
+            return <List size={size} />;
+        case 'cancelled':
+            return <XCircle size={size} />;
+        default:
+            return <Clock size={size} />;
+    }
 }
 
 export default function ReisTableRow({
+    tripId,
     signup,
-    isSelected,
-    onSelect,
-    paymentStatus,
     isStatusLoading,
     isDeleteLoading,
     onStatusChange,
     onDelete,
-    isBusTrip = false
+    isBusTrip = false,
 }: ReisTableRowProps) {
+    const router = useRouter();
+    const detailHref = buildBeheerReisHref(`/beheer/reis/deelnemer/${signup.id}`, tripId);
+    const paymentStatus = getPaymentStatus(signup);
+
     return (
         <Card
             withBorder
             padding="md"
             h="100%"
-            onClick={() => onSelect(signup)}
+            onClick={() => router.push(detailHref)}
             style={{
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
-                borderColor: isSelected ? 'var(--mantine-color-accent-filled)' : undefined,
             }}
         >
             <Stack gap="sm" style={{ flex: 1 }}>
@@ -75,14 +93,12 @@ export default function ReisTableRow({
 
                     <Group gap={4} wrap="nowrap">
                         <ActionIcon
-                            type="button"
+                            component={Link}
+                            href={detailHref}
                             size="md"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onSelect(signup, true);
-                            }}
-                            title="Bewerken"
-                            aria-label="Bewerken"
+                            onClick={(e) => e.stopPropagation()}
+                            title="Details & bewerken"
+                            aria-label="Details & bewerken"
                         >
                             <Edit size={15} />
                         </ActionIcon>
@@ -94,7 +110,7 @@ export default function ReisTableRow({
                             loading={isDeleteLoading}
                             onClick={(e) => {
                                 e.stopPropagation();
-                                onDelete(signup.id);
+                                onDelete(signup);
                             }}
                             title="Verwijderen"
                             aria-label="Verwijderen"
@@ -111,7 +127,11 @@ export default function ReisTableRow({
                     <Group justify="space-between" wrap="wrap" gap="xs">
                         <Text size="xs" fw={600} c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>
                             {signup.date_of_birth
-                                ? new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(signup.date_of_birth))
+                                ? new Intl.DateTimeFormat('nl-NL', {
+                                      day: 'numeric',
+                                      month: 'short',
+                                      year: 'numeric',
+                                  }).format(new Date(signup.date_of_birth))
                                 : '-'}
                         </Text>
 
@@ -138,11 +158,11 @@ export default function ReisTableRow({
                     ) : (
                         <StatusDropdown
                             currentStatus={signup.status}
-                            onChange={(val) => onStatusChange(signup.id, val)}
+                            onChange={(val) => onStatusChange(signup, val)}
                         />
                     )}
 
-                    <Badge color={getPaymentBadgeColor(signup)} size="sm">
+                    <Badge color={paymentStatus.color} size="sm">
                         {paymentStatus.label}
                     </Badge>
                 </Group>
@@ -151,35 +171,16 @@ export default function ReisTableRow({
     );
 }
 
-const STATUSES = [
-    {
-        value: 'registered',
-        label: 'Geregistreerd',
-        icon: Clock,
-        color: 'brand',
-    },
-    {
-        value: 'confirmed',
-        label: 'Bevestigd',
-        icon: CheckCircle2,
-        color: 'success',
-    },
-    {
-        value: 'waitlist',
-        label: 'Wachtlijst',
-        icon: List,
-        color: 'accent',
-    },
-    {
-        value: 'cancelled',
-        label: 'Geannuleerd',
-        icon: XCircle,
-        color: 'error',
-    }
-] as const;
-
-function StatusDropdown({ currentStatus, onChange }: { currentStatus: string, onChange: (val: string) => void }) {
-    const current = STATUSES.find(s => s.value === currentStatus) ?? STATUSES[0];
+function StatusDropdown({
+    currentStatus,
+    onChange,
+}: {
+    currentStatus: string;
+    onChange: (val: string) => void;
+}) {
+    const current =
+        TRIP_SIGNUP_STATUS_OPTIONS.find((s) => s.value === currentStatus) ??
+        TRIP_SIGNUP_STATUS_OPTIONS[0];
 
     return (
         <Menu position="top-start" withinPortal shadow="md">
@@ -189,7 +190,7 @@ function StatusDropdown({ currentStatus, onChange }: { currentStatus: string, on
                     size="compact-xs"
                     color={current.color}
                     onClick={(e) => e.stopPropagation()}
-                    leftSection={<current.icon size={12} />}
+                    leftSection={renderStatusIcon(current.value, 12)}
                     rightSection={<ChevronDown size={12} />}
                 >
                     {current.label}
@@ -197,12 +198,12 @@ function StatusDropdown({ currentStatus, onChange }: { currentStatus: string, on
             </Menu.Target>
 
             <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-                {STATUSES.map((s) => {
+                {TRIP_SIGNUP_STATUS_OPTIONS.map((s) => {
                     const isSelected = currentStatus === s.value;
                     return (
                         <Menu.Item
                             key={s.value}
-                            leftSection={<s.icon size={14} />}
+                            leftSection={renderStatusIcon(s.value, 14)}
                             color={isSelected ? s.color : undefined}
                             fw={isSelected ? 700 : 500}
                             onClick={() => onChange(s.value)}

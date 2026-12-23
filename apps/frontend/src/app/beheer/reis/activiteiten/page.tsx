@@ -10,6 +10,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { resolveSelectedBeheerTrip } from '@/lib/reis/trip-beheer.utils';
 
 interface PageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -17,7 +18,8 @@ interface PageProps {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
     const resolvedSearchParams = await searchParams;
-    const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
+    const tripIdParam =
+        typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
     const defaultTitle = 'Reis activiteiten beheer | SV Salve Mundi';
 
     if (!tripIdParam) {
@@ -48,7 +50,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 export default async function ReisActiviteitenPage({ searchParams }: PageProps) {
     await guardBeheerPage('reis');
     const resolvedSearchParams = await searchParams;
-    const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
+    const tripIdParam =
+        typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
 
     const trips = await getTrips();
 
@@ -70,16 +73,15 @@ export default async function ReisActiviteitenPage({ searchParams }: PageProps) 
         );
     }
 
-    const activeTripId = tripIdParam ? Number(tripIdParam) : trips[0].id;
-    const activeTrip = trips.find(t => t.id === activeTripId);
-
-    if (!activeTrip) {
+    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
+    if (resolved.notFound || !resolved.selectedTrip) {
         notFound();
     }
 
+    const activeTrip = resolved.selectedTrip;
     const [activities, allSignups] = await Promise.all([
-        getTripActivities(activeTripId),
-        getTripSignupActivitiesAction(activeTripId)
+        getTripActivities(activeTrip.id),
+        getTripSignupActivitiesAction(activeTrip.id),
     ]);
 
     const signupsByActivity = new Map<number, Signup[]>();
@@ -100,11 +102,13 @@ export default async function ReisActiviteitenPage({ searchParams }: PageProps) 
 
     return (
         <ReisActivitiesIsland
+            key={activeTrip.id}
             initialTrips={trips}
+            activeTrip={activeTrip}
+            isArchived={resolved.isArchived}
+            defaultActiveTrip={resolved.activeTrips[0] ?? null}
             initialActivities={activities}
-            initialSelectedTripId={activeTripId}
             initialSignupsByActivity={signupsByActivityObj}
-            tripName={activeTrip.name || 'Onbekende reis'}
         />
     );
 }

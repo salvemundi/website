@@ -1,7 +1,6 @@
 'use client';
 
-import { PageHeader } from '@/shared/ui/PageHeader';
-import { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Layers, Plus } from 'lucide-react';
 import {
@@ -9,11 +8,13 @@ import {
     Container,
     Group,
     Paper,
-    Select,
     SimpleGrid,
     Stack,
     Text,
 } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { ConfirmModal } from '@/shared/ui/ConfirmModal';
+import BeheerReisSwitcher, { ArchivedTripBanner } from '@/components/ui/beheer/BeheerReisSwitcher';
 import {
     deleteTripActivity,
     createTripActivity,
@@ -23,187 +24,227 @@ import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import ReisActivityCard from './ReisActivityCard';
 import ReisActivityForm from './ReisActivityForm';
 import ReisActivitySignupsModal, { type Signup } from './ReisActivitySignupsModal';
-import { type Trip, type TripActivity } from '@salvemundi/validations';
-import { type ActivityOption } from '@/lib/reis';
+import type { Trip, TripActivity } from '@salvemundi/validations';
+import type { ActivityOption } from '@/lib/reis';
+import { buildBeheerReisHref, type BeheerTripSummary } from '@/lib/reis/trip-beheer.utils';
 
 interface ActivityActionResponse {
     success: boolean;
     error?: string;
+    fieldErrors?: Record<string, string[] | undefined>;
     initialData?: Partial<TripActivity>;
 }
 
 interface Props {
-    initialTrips?: Trip[];
-    initialActivities?: TripActivity[];
-    initialSelectedTripId?: number;
-    initialSignupsByActivity?: Record<number, Signup[]>;
-    tripName?: string;
+    initialTrips: Trip[];
+    activeTrip: Trip;
+    isArchived: boolean;
+    defaultActiveTrip: BeheerTripSummary | null;
+    initialActivities: TripActivity[];
+    initialSignupsByActivity: Record<number, Signup[]>;
 }
 
 export default function ReisActivitiesIsland({
-    initialTrips = [],
-    initialActivities = [],
-    initialSelectedTripId = 0,
-    initialSignupsByActivity = {},
-    tripName = 'Onbekende reis',
+    initialTrips,
+    activeTrip,
+    isArchived,
+    defaultActiveTrip,
+    initialActivities,
+    initialSignupsByActivity,
 }: Props) {
     const router = useRouter();
     const { showToast } = useBeheerToast();
-    const [selectedTripId, setSelectedTripId] = useState<number>(initialSelectedTripId);
     const [activities, setActivities] = useState<TripActivity[]>(initialActivities);
-    const [signupsByActivity] = useState<Map<number, Signup[]>>(
-        () =>
-            new Map(
-                Object.entries(initialSignupsByActivity).map(([key, value]) => [Number(key), value])
-            )
-    );
-
-    const [, startTransition] = useTransition();
+    const [isSaving, setIsSaving] = useState(false);
+    const [isDeleting, startDeleteTransition] = useTransition();
     const [editingActivity, setEditingActivity] = useState<Partial<TripActivity> | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string[] | undefined>>({});
     const [viewingSignupsId, setViewingSignupsId] = useState<number | null>(null);
+    const [deleteActivityId, setDeleteActivityId] = useState<number | null>(null);
+
+    const signupsByActivity = useMemo(
+        () =>
+            new Map<number, Signup[]>(
+                Object.entries(initialSignupsByActivity).map(([key, value]) => [Number(key), value])
+            ),
+        [initialSignupsByActivity]
+    );
 
     useEffect(() => {
         setActivities(initialActivities);
-        setSelectedTripId(initialSelectedTripId);
-    }, [initialActivities, initialSelectedTripId]);
-
-    const handleTripChange = (id: number) => {
-        router.push(`/beheer/reis/activiteiten?tripId=${id}`);
-    };
+    }, [initialActivities]);
 
     const handleSave = async (formData: FormData, options: ActivityOption[]) => {
-        formData.set('options', JSON.stringify(options));
+        setIsSaving(true);
+        setFormError(null);
+        setFormFieldErrors({});
+        try {
+            formData.set('options', JSON.stringify(options));
 
-        let res: ActivityActionResponse;
-        if (editingActivity?.id) {
-            formData.set('id', editingActivity.id.toString());
-            res = (await updateTripActivity(formData)) as ActivityActionResponse;
-        } else {
-            formData.set('trip_id', selectedTripId.toString());
-            res = (await createTripActivity(formData)) as ActivityActionResponse;
-        }
-
-        if (res.success) {
-            showToast(
-                editingActivity?.id ? 'Activiteit bijgewerkt' : 'Activiteit aangemaakt',
-                'success'
-            );
-            setEditingActivity(null);
-            router.refresh();
-        } else {
-            showToast(res.error || 'Fout bij opslaan', 'error');
-            if (res.initialData) {
-                setEditingActivity(res.initialData);
+            let res: ActivityActionResponse;
+            if (editingActivity?.id) {
+                formData.set('id', editingActivity.id.toString());
+                res = (await updateTripActivity(formData)) as ActivityActionResponse;
+            } else {
+                formData.set('trip_id', activeTrip.id.toString());
+                res = (await createTripActivity(formData)) as ActivityActionResponse;
             }
+
+            if (res.success) {
+                showToast(
+                    editingActivity?.id ? 'Activiteit bijgewerkt' : 'Activiteit aangemaakt',
+                    'success'
+                );
+                setEditingActivity(null);
+                setFormError(null);
+                setFormFieldErrors({});
+                router.refresh();
+            } else {
+                const message = res.error || 'Fout bij opslaan';
+                setFormError(message);
+                setFormFieldErrors(res.fieldErrors ?? {});
+                showToast(message, 'error');
+                if (res.initialData) {
+                    setEditingActivity((prev) => ({ ...prev, ...res.initialData }));
+                }
+            }
+        } finally {
+            setIsSaving(false);
         }
     };
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('Weet je zeker dat je deze activiteit wilt verwijderen?')) return;
+    const handleConfirmDelete = () => {
+        if (deleteActivityId === null) return;
+        const targetId = deleteActivityId;
 
-        startTransition(async () => {
-            const res = await deleteTripActivity(id);
+        startDeleteTransition(async () => {
+            const res = await deleteTripActivity(targetId);
+            setDeleteActivityId(null);
             if (res.success) {
-                setActivities((prev) => prev.filter((a) => a.id !== id));
+                setActivities((prev) => prev.filter((a) => a.id !== targetId));
                 showToast('Activiteit verwijderd', 'success');
+                router.refresh();
             } else {
                 showToast(res.error || 'Verwijderen mislukt', 'error');
             }
         });
     };
 
+    const activityPendingDelete =
+        deleteActivityId !== null
+            ? activities.find((a) => a.id === deleteActivityId) ?? null
+            : null;
+
     return (
         <Container size="xl" py="lg">
-            <Stack gap="xl">
+            <Stack gap="lg">
                 {!editingActivity && (
                     <PageHeader
-                        title={`Reis Activiteiten - ${tripName}`}
+                        title={`Reis Activiteiten - ${activeTrip.name || 'Onbekende reis'}`}
                         subtitle="Beheer activiteiten en inschrijvingen per activiteit"
-                        backHref="/beheer/reis"
+                        backHref={buildBeheerReisHref('/beheer/reis', activeTrip.id)}
+                        actions={
+                            <Group gap="xs" wrap="wrap">
+                                <BeheerReisSwitcher
+                                    trips={initialTrips}
+                                    activeTripId={activeTrip.id}
+                                />
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => {
+                                        setFormError(null);
+                                        setFormFieldErrors({});
+                                        setEditingActivity({});
+                                    }}
+                                    leftSection={<Plus size={16} />}
+                                >
+                                    Nieuwe Activiteit
+                                </Button>
+                            </Group>
+                        }
                     />
                 )}
-                {!editingActivity && (
-                        <Group justify="space-between" wrap="wrap" gap="md">
-                            <Select
-                                size="sm"
-                                miw={240}
-                                value={String(selectedTripId)}
-                                onChange={(val) => {
-                                    if (val) handleTripChange(Number(val));
-                                }}
-                                data={initialTrips.map((trip) => ({
-                                    value: String(trip.id),
-                                    label: trip.name || 'Onbekende reis',
-                                }))}
-                                allowDeselect={false}
-                            />
 
-                            <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => setEditingActivity({})}
-                                leftSection={<Plus size={16} />}
-                            >
-                                Nieuwe Activiteit
-                            </Button>
-                        </Group>
-                    )}
+                {!editingActivity && isArchived && (
+                    <ArchivedTripBanner trip={activeTrip} defaultActiveTrip={defaultActiveTrip} />
+                )}
 
-                    {editingActivity && (
-                        <ReisActivityForm
-                            activity={editingActivity}
-                            onSave={handleSave}
-                            onCancel={() => setEditingActivity(null)}
-                            pending={false}
-                        />
-                    )}
+                {editingActivity && (
+                    <ReisActivityForm
+                        activity={editingActivity}
+                        onSave={handleSave}
+                        onCancel={() => {
+                            setEditingActivity(null);
+                            setFormError(null);
+                            setFormFieldErrors({});
+                        }}
+                        pending={isSaving}
+                        error={formError}
+                        fieldErrors={formFieldErrors}
+                    />
+                )}
 
-                    {activities.length === 0 && !editingActivity ? (
-                        <Paper
-                            withBorder
-                            py={80}
-                            style={{ borderStyle: 'dashed' }}
-                            ta="center"
-                        >
-                            <Stack align="center" gap="sm">
-                                <Text span c="dimmed" lh={1}>
-                                    <Layers size={40} />
-                                </Text>
-                                <Text size="md" fw={600} c="dimmed">
-                                    Nog geen activiteiten voor deze reis
-                                </Text>
-                            </Stack>
-                        </Paper>
-                    ) : (
-                        !editingActivity && (
-                            <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="lg">
-                                {activities.map((activity) => (
-                                    <ReisActivityCard
-                                        key={activity.id}
-                                        activity={activity}
-                                        onEdit={setEditingActivity}
-                                        onDelete={(id) => {
-                                            void handleDelete(id);
-                                        }}
-                                        onViewSignups={setViewingSignupsId}
-                                    />
-                                ))}
-                            </SimpleGrid>
-                        )
-                    )}
+                {activities.length === 0 && !editingActivity ? (
+                    <Paper
+                        withBorder
+                        py={80}
+                        style={{ borderStyle: 'dashed' }}
+                        ta="center"
+                    >
+                        <Stack align="center" gap="sm">
+                            <Text span c="dimmed" lh={1}>
+                                <Layers size={40} />
+                            </Text>
+                            <Text size="md" fw={600} c="dimmed">
+                                Nog geen activiteiten voor deze reis
+                            </Text>
+                        </Stack>
+                    </Paper>
+                ) : (
+                    !editingActivity && (
+                        <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="lg">
+                            {activities.map((activity) => (
+                                <ReisActivityCard
+                                    key={activity.id}
+                                    activity={activity}
+                                    onEdit={(act) => {
+                                        setFormError(null);
+                                        setFormFieldErrors({});
+                                        setEditingActivity(act);
+                                    }}
+                                    onDelete={(id) => setDeleteActivityId(id)}
+                                    onViewSignups={setViewingSignupsId}
+                                />
+                            ))}
+                        </SimpleGrid>
+                    )
+                )}
 
-                    {viewingSignupsId && (
-                        <ReisActivitySignupsModal
-                            activityName={
-                                activities.find((a) => a.id === viewingSignupsId)?.name || ''
-                            }
-                            options={activities.find((a) => a.id === viewingSignupsId)?.options}
-                            signups={signupsByActivity.get(viewingSignupsId) ?? []}
-                            loading={false}
-                            onClose={() => setViewingSignupsId(null)}
-                        />
-                    )}
+                {viewingSignupsId && (
+                    <ReisActivitySignupsModal
+                        activityName={
+                            activities.find((a) => a.id === viewingSignupsId)?.name || ''
+                        }
+                        options={activities.find((a) => a.id === viewingSignupsId)?.options}
+                        signups={signupsByActivity.get(viewingSignupsId) ?? []}
+                        loading={false}
+                        onClose={() => setViewingSignupsId(null)}
+                    />
+                )}
             </Stack>
+
+            <ConfirmModal
+                opened={deleteActivityId !== null}
+                onClose={() => setDeleteActivityId(null)}
+                onConfirm={handleConfirmDelete}
+                title="Activiteit verwijderen"
+                message={`Weet je zeker dat je "${activityPendingDelete?.name || 'deze activiteit'}" wilt verwijderen?`}
+                confirmLabel="Verwijderen"
+                confirmColor="error"
+                loading={isDeleting}
+            />
         </Container>
     );
 }

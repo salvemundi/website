@@ -32,6 +32,7 @@ import {
     getMemberAttendanceLog
 } from '@/server/actions/public/intro-attendance.actions';
 import { formatDate } from '@/shared/lib/utils/date';
+import { parseNlDate } from '@/lib/utils/date-utils';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 
 interface Props {
@@ -41,18 +42,6 @@ interface Props {
 }
 
 const todayIso = () => new Date().toISOString().split('T')[0];
-
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        const day = nlMatch[1].padStart(2, '0');
-        const month = nlMatch[2].padStart(2, '0');
-        return `${nlMatch[3]}-${month}-${day}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
-};
 
 const formatTime = (iso: string) => new Intl.DateTimeFormat('nl-NL', {
     timeZone: 'Europe/Amsterdam',
