@@ -2,7 +2,7 @@ import 'server-only';
 
 import { unstable_cache } from 'next/cache';
 import { db, schema } from '@salvemundi/db';
-import { and, asc, count, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, sql } from 'drizzle-orm';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { activeEventSignupWhere } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { safeConsoleError } from '@/server/utils/logger';
@@ -17,6 +17,7 @@ import {
 export interface PublicConversionStats {
     eventSignupCounts: Record<number, number>;
     pubCrawlTicketCounts: Record<number, number>;
+    tripSignupCounts: Record<number, number>;
     intro: PublicIntroStatus;
 }
 
@@ -24,8 +25,14 @@ const PUBLIC_CONVERSION_CACHE_REVALIDATE_SECONDS = 120;
 
 async function fetchPublicConversionStatsInternal(): Promise<PublicConversionStats> {
     try {
-        const [eventCountRows, pubCrawlCountRows, introSettingsRows, introSignupCountRows, introPlanningMinRows] =
-            await Promise.all([
+        const [
+            eventCountRows,
+            pubCrawlCountRows,
+            tripCountRows,
+            introSettingsRows,
+            introSignupCountRows,
+            introPlanningMinRows,
+        ] = await Promise.all([
                 db
                     .select({
                         event_id: schema.event_signups.event_id,
@@ -42,6 +49,14 @@ async function fetchPublicConversionStatsInternal(): Promise<PublicConversionSta
                     .from(schema.pub_crawl_signups)
                     .where(eq(schema.pub_crawl_signups.payment_status, 'paid'))
                     .groupBy(schema.pub_crawl_signups.pub_crawl_event_id),
+                db
+                    .select({
+                        trip_id: schema.trip_signups.trip_id,
+                        signup_count: sql<number>`COUNT(*)::int`,
+                    })
+                    .from(schema.trip_signups)
+                    .where(inArray(schema.trip_signups.status, ['registered', 'confirmed']))
+                    .groupBy(schema.trip_signups.trip_id),
                 db
                     .select({
                         student_signups_open: schema.intro_settings.student_signups_open,
@@ -73,12 +88,19 @@ async function fetchPublicConversionStatsInternal(): Promise<PublicConversionSta
             }
         }
 
+        const tripSignupCounts: Record<number, number> = Object.fromEntries(
+            tripCountRows
+                .filter((row): row is { trip_id: number; signup_count: number } => row.trip_id !== null)
+                .map((row) => [Number(row.trip_id), Number(row.signup_count) || 0])
+        );
+
         const rawStartDate = introPlanningMinRows[0]?.min_date ?? null;
         const normalizedStartDate = rawStartDate ? (toLocalISOString(rawStartDate) ?? rawStartDate.slice(0, 10)) : null;
 
         return {
             eventSignupCounts,
             pubCrawlTicketCounts,
+            tripSignupCounts,
             intro: {
                 studentSignupsOpen: Boolean(introSettingsRows[0]?.student_signups_open),
                 signupCount: Number(introSignupCountRows[0]?.total) || 0,
@@ -90,6 +112,7 @@ async function fetchPublicConversionStatsInternal(): Promise<PublicConversionSta
         return {
             eventSignupCounts: {},
             pubCrawlTicketCounts: {},
+            tripSignupCounts: {},
             intro: {
                 studentSignupsOpen: false,
                 signupCount: 0,
@@ -104,7 +127,7 @@ export const getCachedPublicConversionStats = unstable_cache(
     ['public:conversion-stats'],
     {
         revalidate: PUBLIC_CONVERSION_CACHE_REVALIDATE_SECONDS,
-        tags: ['events', 'pub_crawl_events', 'intro_settings', 'intro_planning'],
+        tags: ['events', 'pub_crawl_events', 'trips', 'reis-status', 'intro_settings', 'intro_planning'],
     }
 );
 
@@ -172,7 +195,7 @@ function getNumericRecordValue(record: Record<number, number>, key: number): num
 
 export function resolveActivitySignupCount(
     activityId: number | string,
-    stats: Pick<PublicConversionStats, 'eventSignupCounts' | 'pubCrawlTicketCounts'>,
+    stats: Pick<PublicConversionStats, 'eventSignupCounts' | 'pubCrawlTicketCounts' | 'tripSignupCounts'>,
     existingCount?: number | null
 ): number | undefined {
     const idStr = String(activityId);
@@ -180,6 +203,13 @@ export function resolveActivitySignupCount(
         const pubCrawlId = Number(idStr.slice('kroeg-'.length));
         if (Number.isFinite(pubCrawlId)) {
             return getNumericRecordValue(stats.pubCrawlTicketCounts, pubCrawlId) ?? 0;
+        }
+    }
+
+    if (idStr.startsWith('trip-')) {
+        const tripId = Number(idStr.slice('trip-'.length));
+        if (Number.isInteger(tripId) && tripId > 0) {
+            return getNumericRecordValue(stats.tripSignupCounts, tripId) ?? 0;
         }
     }
 

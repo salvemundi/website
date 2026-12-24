@@ -12,7 +12,10 @@ export const webshopDropWindowBeheerSchema = insertWebshopDropWindowsSchema.exte
     id: z.coerce.number().int().optional(),
     name: z.string().min(1, 'Naam is verplicht'),
     status: z.enum(['draft', 'open', 'closed']).default('draft'),
-    opens_at: z.preprocess((value) => (value === null || value === undefined || value === '') ? null : String(value as string), z.string().nullable().optional()),
+    opens_at: z.preprocess((value) => {
+        if (value === null || value === undefined || value === '') return null;
+        return typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : null;
+    }, z.string().nullable().optional()),
     closes_at: z.string().min(1, 'Sluitdatum is verplicht'),
 });
 export type WebshopDropWindowBeheer = z.infer<typeof webshopDropWindowBeheerSchema>;
@@ -23,7 +26,11 @@ export const webshopProductBeheerSchema = insertWebshopProductsSchema.extend({
     type: z.enum(['clothing', 'item']),
     name: z.string().min(1, 'Naam is verplicht'),
     slug: z.string().min(1, 'Slug is verplicht').regex(/^[a-z0-9-]+$/, 'Slug mag alleen kleine letters, cijfers en streepjes bevatten'),
-    description: z.preprocess((value) => (value === null || value === undefined) ? value : (value === '' ? null : String(value as string)), z.string().nullable().optional()),
+    description: z.preprocess((value) => {
+        if (value === null || value === undefined) return value;
+        if (value === '') return null;
+        return typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : null;
+    }, z.string().nullable().optional()),
     price: z.coerce.number().positive('Prijs moet groter dan 0 zijn'),
     max_orders: z.preprocess((value) => (value === '' || value === null || value === undefined) ? null : value, z.coerce.number().int().positive('Limiet moet groter dan 0 zijn').nullable()).optional(),
     stock_quantity: z.preprocess((value) => (value === '' || value === null || value === undefined) ? null : value, z.coerce.number().int().nonnegative('Voorraad kan niet negatief zijn').nullable()).optional(),

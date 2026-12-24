@@ -53,6 +53,7 @@ async function HomeContent() {
     let conversionStats: Awaited<ReturnType<typeof getCachedPublicConversionStats>> = {
         eventSignupCounts: {},
         pubCrawlTicketCounts: {},
+        tripSignupCounts: {},
         intro: {
             studentSignupsOpen: false,
             signupCount: 0,
