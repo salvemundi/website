@@ -196,11 +196,16 @@ export async function createTripSignup(
         revalidatePath('/beheer/reis');
 
         const statusDisplay = payload.status === 'waitlist' ? 'Wachtlijst' : 'Geregistreerd (Beoordeling)';
-        const mailUrl = process.env.MAIL_SERVICE_URL?.trim();
+        const mailUrl = process.env.MAIL_SERVICE_URL?.replace(/\/$/, '').trim();
         const internalToken = getInternalToken();
-        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '').trim();
 
         if (mailUrl && internalToken && siteUrl) {
+            const dashboardUrl = `${siteUrl}/reis`;
+            const confirmationUrl = !userId
+                ? `${siteUrl}/reis/bevestiging?id=${signupId}&t=${encodeURIComponent(payload.access_token)}`
+                : dashboardUrl;
+
             fetch(`${mailUrl}/api/mail/send`, {
                 method: 'POST',
                 headers: {
@@ -214,7 +219,11 @@ export async function createTripSignup(
                         firstName: payload.first_name,
                         status: payload.status,
                         statusDisplay,
+                        eventName: lockedTrip.name || `Reis #${tripId}`,
+                        registrationId: signupId,
                         siteUrl,
+                        dashboardUrl,
+                        confirmationUrl,
                     },
                 }),
             }).catch((error: unknown) => {

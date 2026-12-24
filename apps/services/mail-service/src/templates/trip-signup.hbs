@@ -26,7 +26,11 @@
         {{#if confirmationUrl}}
             <a href="{{confirmationUrl}}" class="button" style="margin-bottom: 10px;">Bekijk Live Status</a>
         {{/if}}
-        <a href="https://salvemundi.nl/reis" class="button">Bekijk Reis Dashboard</a>
+        {{#if dashboardUrl}}
+            <a href="{{dashboardUrl}}" class="button">Bekijk Reis Dashboard</a>
+        {{else if siteUrl}}
+            <a href="{{siteUrl}}/reis" class="button">Bekijk Reis Dashboard</a>
+        {{/if}}
     </p>
 
     <p>Heb je nog vragen? Stuur dan gerust een mailtje naar de Reiscommissie via <a href="mailto:reis@salvemundi.nl">reis@salvemundi.nl</a>.</p>
