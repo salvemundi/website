@@ -1,17 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getInternalHeaders } from '@/server/internal/activiteiten/activiteiten.utils';
+import {
+    buildFinanceStatusUrl,
+    isValidFinanceStatusId,
+} from '@/server/integrations/FinanceApiClient';
 
 export async function GET(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
-) {
+): Promise<NextResponse> {
     const { id } = await params;
-    const FINANCE_SERVICE_URL = process.env.FINANCE_SERVICE_URL;
+
+    if (!isValidFinanceStatusId(id)) {
+        return NextResponse.json({ error: 'Ongeldige betaalreferentie.' }, { status: 400 });
+    }
+
+    const financeServiceUrl = process.env.FINANCE_SERVICE_URL?.trim();
+    const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
+
+    if (!financeServiceUrl || !internalToken) {
+        return NextResponse.json({ error: 'Betaalservice niet geconfigureerd.' }, { status: 500 });
+    }
+
+    const targetUrl = buildFinanceStatusUrl(id, financeServiceUrl);
+    if (!targetUrl) {
+        return NextResponse.json({ error: 'Ongeldige betaalreferentie.' }, { status: 400 });
+    }
 
     try {
-        const response = await fetch(`${FINANCE_SERVICE_URL}/api/finance/status/${id}`, {
-            headers: getInternalHeaders(),
-            cache: 'no-store'
+        const response = await fetch(targetUrl.toString(), {
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${internalToken}`,
+            },
+            cache: 'no-store',
         });
 
         if (!response.ok) {
@@ -21,10 +42,9 @@ export async function GET(
         const data = (await response.json()) as { payment_status?: string };
         return NextResponse.json({
             status: data.payment_status || 'open',
-            payment_status: data.payment_status || 'open'
+            payment_status: data.payment_status || 'open',
         });
     } catch {
-
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

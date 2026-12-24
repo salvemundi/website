@@ -3,7 +3,13 @@
 import 'server-only';
 import { z } from 'zod';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { tripSignupSchema, type TripSignup, type TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
+import { tripSignupSchema, type TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
+import {
+    updateTripSignupActivitiesSchema,
+    updateTripSignupStatusSchema,
+    type UpdateTripSignupActivitiesInput,
+    type UpdateTripSignupStatusInput,
+} from '@salvemundi/validations/schema/beheer-trip.zod';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { withBeheerAction, type ActionFailureResult, type ActionFieldErrors } from '@/server/actions/action-wrapper';
 import {
@@ -22,24 +28,23 @@ import {
     buildReisSignupsCsv,
     buildTripGroupingCsv,
     sanitizeTripSignupForAccess,
+    type BeheerTripSignup,
 } from '@/server/internal/reis/reis-export.utils';
 import { canExportFeature } from '@/shared/lib/permissions';
 import type { CsvExportResult } from '@/shared/lib/utils/csv';
 import { db, schema } from '@salvemundi/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
-export async function getTripSignups(tripId: number): Promise<TripSignup[]> {
+export async function getTripSignups(tripId: number): Promise<BeheerTripSignup[]> {
     const { user } = await requireBeheerFeature('reis');
     const canViewSensitiveDocs = canExportFeature(user.committees, 'reis');
     const signups = await fetchAllTripSignupsDb(tripId);
-    return canViewSensitiveDocs
-        ? signups
-        : signups.map((s) => sanitizeTripSignupForAccess(s, false));
+    return signups.map((s) => sanitizeTripSignupForAccess(s, canViewSensitiveDocs));
 }
 
-export async function getTripSignup(id: number): Promise<TripSignup | null> {
+export async function getTripSignup(id: number): Promise<BeheerTripSignup | null> {
     const { user } = await requireBeheerFeature('reis');
     const canViewSensitiveDocs = canExportFeature(user.committees, 'reis');
     const signup = await fetchTripSignupByIdDb(id);
@@ -48,11 +53,13 @@ export async function getTripSignup(id: number): Promise<TripSignup | null> {
 
 const executeUpdateSignupStatus = withBeheerAction<
     { signupId: number; status: string },
-    { signupId: number; status: string },
+    UpdateTripSignupStatusInput,
     { success: true } | { success: false; error: string }
 >({
     actionName: 'beheer-reis-signups.updateSignupStatus',
     feature: 'reis',
+    schema: updateTripSignupStatusSchema,
+    validationErrorMessage: 'Ongeldige status of aanmelding.',
     fallbackErrorMessage: 'Update mislukt',
     audit: { action: 'reis.signup.status_updated' },
     handler: async ({ signupId, status }, ctx) => {
@@ -60,7 +67,7 @@ const executeUpdateSignupStatus = withBeheerAction<
         if (!signup) return { success: false, error: 'Aanmelding niet gevonden' };
 
         const oldStatus = signup.status;
-        const success = await updateTripSignupDb(signupId, { status: status as TripSignup['status'] });
+        const success = await updateTripSignupDb(signupId, { status });
         if (!success) throw new Error('Database update mislukt');
 
         const signupLabel = `${signup.first_name || ''} ${signup.last_name || ''}`.trim() || `Aanmelding #${signupId}`;
@@ -72,17 +79,16 @@ const executeUpdateSignupStatus = withBeheerAction<
         });
 
         if (status === 'confirmed' && oldStatus !== 'confirmed' && signup.email) {
-            const mailUrl = process.env.MAIL_SERVICE_URL;
+            const mailUrl = process.env.MAIL_SERVICE_URL?.trim();
             const token = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
+            const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+            const isGuest = !signup.directus_relations;
 
-            if (mailUrl && token) {
+            if (mailUrl && token && siteUrl && (!isGuest || signup.access_token)) {
                 const trip = signup.trip_id ? await fetchTripByIdDb(signup.trip_id) : null;
                 const tripName = trip?.name;
-
-                const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-                const isGuest = !signup.directus_relations;
                 const dashboardUrl = isGuest
-                    ? `${siteUrl}/reis/betalen/aanbetaling?id=${signupId}&t=${signup.access_token}`
+                    ? `${siteUrl}/reis/betalen/aanbetaling?id=${signupId}&t=${encodeURIComponent(signup.access_token ?? '')}`
                     : `${siteUrl}/reis`;
 
                 fetch(`${mailUrl}/api/mail/send`, {
@@ -104,10 +110,14 @@ const executeUpdateSignupStatus = withBeheerAction<
                     }),
                 }).catch((error) => {
                     safeConsoleError(
-                        `[trip-signups.actions.ts][updateSignupStatus] Failed to send status update email for trip ${signup.trip_id} signup ${signupId}:`,
+                        `[beheer-reis-signups.actions.ts][updateSignupStatus] Failed to send status update email for trip ${signup.trip_id} signup ${signupId}:`,
                         error
                     );
                 });
+            } else {
+                safeConsoleError(
+                    `[beheer-reis-signups.actions.ts][updateSignupStatus] Skipping status email for signup ${signupId}: missing mail config or guest token`
+                );
             }
         }
 
@@ -283,42 +293,73 @@ export async function getSignupActivities(signupId: number): Promise<TripSignupA
 
 const executeUpdateSignupActivities = withBeheerAction<
     { signupId: number; activityIds: number[] },
-    { signupId: number; activityIds: number[] },
+    UpdateTripSignupActivitiesInput,
     { success: true } | { success: false; error: string }
 >({
     actionName: 'beheer-reis-signups.updateSignupActivities',
     feature: 'reis',
+    schema: updateTripSignupActivitiesSchema,
+    validationErrorMessage: 'Ongeldige aanmelding of activiteiten.',
     fallbackErrorMessage: 'Interne serverfout',
     audit: { action: 'reis.signup.activities_updated' },
     handler: async ({ signupId, activityIds }, ctx) => {
-        const current = await fetchSelectedSignupActivitiesDb(signupId);
-        const currentActivityIds = current.map((a) => Number(a.trip_activity_id)).filter(Boolean);
-        const toDelete = current.filter(
-            (a) => a.trip_activity_id && !activityIds.includes(Number(a.trip_activity_id))
-        );
+        const existingSignup = await fetchTripSignupByIdDb(signupId);
+        if (!existingSignup || !existingSignup.trip_id) {
+            return { success: false, error: 'Aanmelding niet gevonden.' };
+        }
 
-        for (const item of toDelete) {
-            if (item.id) {
-                await db.delete(schema.trip_signup_activities).where(eq(schema.trip_signup_activities.id, item.id));
+        const uniqueActivityIds = Array.from(new Set(activityIds));
+        if (uniqueActivityIds.length > 0) {
+            const validActivities = await db
+                .select({ id: schema.trip_activities.id })
+                .from(schema.trip_activities)
+                .where(
+                    and(
+                        eq(schema.trip_activities.trip_id, existingSignup.trip_id),
+                        inArray(schema.trip_activities.id, uniqueActivityIds)
+                    )
+                );
+
+            if (validActivities.length !== uniqueActivityIds.length) {
+                return {
+                    success: false,
+                    error: 'Een of meer gekozen activiteiten horen niet bij deze reis.',
+                };
             }
         }
 
-        const toAdd = activityIds.filter((id) => !currentActivityIds.includes(id));
-        for (const activityId of toAdd) {
-            await db.insert(schema.trip_signup_activities).values({
-                trip_signup_id: signupId,
-                trip_activity_id: activityId,
-            });
-        }
+        const current = await fetchSelectedSignupActivitiesDb(signupId);
+        const currentActivityIds = current.map((a) => Number(a.trip_activity_id)).filter(Boolean);
+        const toDeleteIds = current
+            .filter((a) => a.trip_activity_id && !uniqueActivityIds.includes(Number(a.trip_activity_id)))
+            .map((a) => a.id)
+            .filter((id): id is number => typeof id === 'number');
+        const toAddIds = uniqueActivityIds.filter((id) => !currentActivityIds.includes(id));
 
-        const existingSignup = await fetchTripSignupByIdDb(signupId).catch(() => null);
-        const signupLabel = existingSignup
-            ? `${existingSignup.first_name || ''} ${existingSignup.last_name || ''}`.trim() || `Aanmelding #${signupId}`
-            : `Aanmelding #${signupId}`;
+        await db.transaction(async (tx) => {
+            if (toDeleteIds.length > 0) {
+                await tx
+                    .delete(schema.trip_signup_activities)
+                    .where(inArray(schema.trip_signup_activities.id, toDeleteIds));
+            }
+
+            if (toAddIds.length > 0) {
+                await tx.insert(schema.trip_signup_activities).values(
+                    toAddIds.map((activityId) => ({
+                        trip_signup_id: signupId,
+                        trip_activity_id: activityId,
+                    }))
+                );
+            }
+        });
+
+        const signupLabel =
+            `${existingSignup.first_name || ''} ${existingSignup.last_name || ''}`.trim() || `Aanmelding #${signupId}`;
         ctx.setAudit({
             resource: { type: 'trip_signup', id: String(signupId), label: signupLabel },
             before: { activity_ids: currentActivityIds },
-            after: { activity_ids: activityIds },
+            after: { activity_ids: uniqueActivityIds },
+            metadata: { trip_id: existingSignup.trip_id },
         });
 
         revalidatePath('/beheer/reis');

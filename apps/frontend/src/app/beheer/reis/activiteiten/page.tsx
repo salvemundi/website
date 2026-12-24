@@ -6,10 +6,10 @@ import type { Signup } from '@/components/islands/beheer/reis/ReisActivitySignup
 import { getTrips, getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { notFound } from 'next/navigation';
 import { getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
-import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
 
 interface PageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -18,24 +18,31 @@ interface PageProps {
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
     const resolvedSearchParams = await searchParams;
     const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
+    const defaultTitle = 'Reis activiteiten beheer | SV Salve Mundi';
 
-    let title = 'Reis activiteiten beheer | SV Salve Mundi';
-
-    if (tripIdParam) {
-        try {
-            const trip = await db.query.trips.findFirst({
-                where: eq(schema.trips.id, Number(tripIdParam)),
-                columns: { name: true }
-            });
-            if (trip && trip.name) {
-                title = `${trip.name} - Activiteiten | SV Salve Mundi`;
-            }
-        } catch (error) {
-            safeConsoleError('[page.tsx][generateMetadata] ', error);
-        }
+    if (!tripIdParam) {
+        return { title: defaultTitle };
     }
 
-    return { title };
+    const tripId = Number(tripIdParam);
+    if (!Number.isFinite(tripId) || !Number.isInteger(tripId) || tripId <= 0) {
+        return { title: defaultTitle };
+    }
+
+    try {
+        await requireBeheerFeature('reis');
+        const trip = await db.query.trips.findFirst({
+            where: eq(schema.trips.id, tripId),
+            columns: { name: true },
+        });
+        if (trip?.name) {
+            return { title: `${trip.name} - Activiteiten | SV Salve Mundi` };
+        }
+    } catch {
+        return { title: defaultTitle };
+    }
+
+    return { title: defaultTitle };
 }
 
 export default async function ReisActiviteitenPage({ searchParams }: PageProps) {

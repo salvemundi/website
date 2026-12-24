@@ -69,7 +69,8 @@ const serwist = new Serwist({
         ] }) },
     {
       matcher: ({ url }) => {
-        return url.pathname.startsWith('/lidmaatschap') ||
+        return url.pathname.startsWith('/reis') ||
+               url.pathname.startsWith('/lidmaatschap') ||
                url.pathname.startsWith('/profiel') ||
                url.pathname.startsWith('/beheer') ||
                (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/assets/')) ||

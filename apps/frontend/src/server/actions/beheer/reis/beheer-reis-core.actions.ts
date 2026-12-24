@@ -259,6 +259,8 @@ const executeToggleReisVisibility = withBeheerAction<
 >({
     actionName: 'beheer-reis-core.toggleReisVisibility',
     feature: 'reis',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de reisleiding, bestuur of ICT mogen de zichtbaarheid van de reismodule wijzigen.',
     fallbackErrorMessage: 'Bijwerken mislukt',
     audit: { action: 'reis.trip.visibility_toggled' },
     handler: async (_input, ctx) => {

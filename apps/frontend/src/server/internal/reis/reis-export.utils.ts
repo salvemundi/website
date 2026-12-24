@@ -5,13 +5,16 @@ import { getPaymentStatus, getStatusBadge } from '@/lib/reis/trip-beheer.utils';
 import { serializeCsvObjects } from '@/shared/lib/utils/csv';
 import { safeConsoleError } from '@/server/utils/logger';
 
+export type BeheerTripSignup = Omit<TripSignup, 'access_token'>;
+
 export function sanitizeTripSignupForAccess(
     signup: TripSignup,
     canViewSensitiveDocs: boolean
-): TripSignup {
-    if (canViewSensitiveDocs) return signup;
+): BeheerTripSignup {
+    const { access_token: _omittedAccessToken, ...safeSignup } = signup;
+    if (canViewSensitiveDocs) return safeSignup;
     return {
-        ...signup,
+        ...safeSignup,
         document_number: null,
     };
 }

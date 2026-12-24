@@ -1,41 +1,57 @@
 'use server';
 
 import 'server-only';
-import { headers } from 'next/headers';
+import { randomUUID } from 'crypto';
 import { revalidatePath } from 'next/cache';
 import {
     reisSignupFormSchema,
-    type ReisSignupForm
+    type ReisSignupForm,
 } from '@salvemundi/validations/schema/trip.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { safeConsoleError } from '@/server/utils/logger';
-import { fetchAllTripSignupsDb, insertTripSignupDb } from '@/server/internal/reis/reis-signup-db.utils';
+import {
+    countActiveTripParticipantsDb,
+    hasActiveTripSignupDb,
+    insertTripSignupDb,
+} from '@/server/internal/reis/reis-signup-db.utils';
 import { fetchUserCommitteesDb, type Committee } from '@/server/internal/leden/leden-db.utils';
 import { getRedis } from '@/server/auth/redis-client';
-import { randomUUID } from 'crypto';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { getReisSiteSettings, getUpcomingTrips } from '@/server/queries/reis/public-reis.queries';
+import { COMMITTEES } from '@/shared/lib/permissions-config';
 
-const getMailUrl = () => process.env.MAIL_SERVICE_URL;
+const RELEASE_LOCK_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+    return redis.call("del", KEYS[1])
+else
+    return 0
+end
+`;
 
-const getServiceHeaders = (): HeadersInit => {
+const getInternalToken = (): string | null => {
     const token = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
-    if (!token) throw new Error('INTERNAL_SERVICE_TOKEN is missing');
-    return {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
-    };
+    return token || null;
 };
 
-export async function createTripSignup(data: ReisSignupForm, tripId: number): Promise<{ success: boolean; message?: string }> {
+export async function createTripSignup(
+    data: ReisSignupForm,
+    tripId: number
+): Promise<{ success: boolean; message?: string }> {
     const { checkRateLimit } = await import('@/server/utils/ratelimit');
-    const rateLimitResult = await checkRateLimit('trip-signup', 10, 600, 'Te veel aanmeldingen vanaf dit IP-adres. Probeer het over een kwartier opnieuw.');
+    const rateLimitResult = await checkRateLimit(
+        'trip-signup',
+        10,
+        600,
+        'Te veel aanmeldingen vanaf dit IP-adres. Probeer het over een kwartier opnieuw.'
+    );
     if (!rateLimitResult.success) return rateLimitResult;
 
-    // Normalize DD-MM-YYYY to YYYY-MM-DD before validation
-    data.date_of_birth = normalizeDate(data.date_of_birth) || data.date_of_birth;
+    const normalizedInput: ReisSignupForm = {
+        ...data,
+        date_of_birth: normalizeDate(data.date_of_birth) || data.date_of_birth,
+    };
 
-    const parsed = reisSignupFormSchema.safeParse(data);
+    const parsed = reisSignupFormSchema.safeParse(normalizedInput);
     if (!parsed.success) {
         return { success: false, message: 'Ongeldige invoer. Controleer de velden en probeer het opnieuw.' };
     }
@@ -45,10 +61,13 @@ export async function createTripSignup(data: ReisSignupForm, tripId: number): Pr
     }
 
     const session = await getEnrichedSession();
+    const userId = session?.user.id;
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
 
-    const [existingSignups, siteSettings] = await Promise.all([
-        fetchAllTripSignupsDb(tripId),
-        getReisSiteSettings()
+    const [alreadySignedUp, siteSettings, trips] = await Promise.all([
+        hasActiveTripSignupDb(tripId, { userId, email: normalizedEmail }),
+        getReisSiteSettings(),
+        getUpcomingTrips(),
     ]);
 
     const isReisEnabled = siteSettings?.show ?? true;
@@ -56,101 +75,98 @@ export async function createTripSignup(data: ReisSignupForm, tripId: number): Pr
         return { success: false, message: 'Inschrijvingen voor de reis zijn momenteel gesloten.' };
     }
 
-    const userId = session?.user.id;
-    if (userId) {
-        const existing = existingSignups.find(s => s.directus_relations === userId && s.status !== 'cancelled');
-        if (existing) {
-            return { success: false, message: 'Je bent al aangemeld voor deze reis.' };
-        }
+    if (alreadySignedUp) {
+        return { success: false, message: 'Je bent al aangemeld voor deze reis.' };
     }
 
-    const trips = await getUpcomingTrips();
-    const targetTrip = trips.find(t => t.id === tripId);
+    const targetTrip = trips.find((t) => t.id === tripId);
     if (!targetTrip) {
         return { success: false, message: 'Reis niet gevonden.' };
     }
 
     const now = new Date();
-    const registrationStartDate = targetTrip.registration_start_date ? new Date(targetTrip.registration_start_date) : null;
-
+    const registrationStartDate = targetTrip.registration_start_date
+        ? new Date(targetTrip.registration_start_date)
+        : null;
     const isRegistrationDateReached = Boolean(registrationStartDate && now >= registrationStartDate);
-
     const canSignUp = (targetTrip.registration_open || isRegistrationDateReached) && !targetTrip.allow_final_payments;
 
     if (!canSignUp) {
         if (targetTrip.allow_final_payments) {
-            return { success: false, message: 'De inschrijving voor deze reis is gesloten omdat de betalingsfase is begonnen.' };
+            return {
+                success: false,
+                message: 'De inschrijving voor deze reis is gesloten omdat de betalingsfase is begonnen.',
+            };
         }
         const dateText = registrationStartDate ? ` op ${registrationStartDate.toLocaleString('nl-NL')}` : '';
         return { success: false, message: `De inschrijving voor deze reis is nog niet geopend${dateText}.` };
     }
 
-
     const userCommittees = userId ? await fetchUserCommitteesDb(userId) : [];
-    const isReisCommitteeMember = userCommittees.some((c: Committee) => c.azure_group_id === '4c027a6d-0307-4aee-b719-23d67bcd0959'); // Reiscommissie UUID
+    const isReisCommitteeMember = userCommittees.some((c: Committee) => c.azure_group_id === COMMITTEES.REIS);
 
     const redis = await getRedis();
     const lockKey = `lock:trip:${tripId}:signup`;
-    const lockToken = Math.random().toString(36).substring(2);
+    const lockToken = randomUUID();
     let lockAcquired = false;
 
-    // Retry mechanism for the lock (spin-lock with backoff)
     for (let i = 0; i < 10; i++) {
-        const result = await redis.set(lockKey, lockToken, 'PX', 10000, 'NX'); // 10s TTL
+        const result = await redis.set(lockKey, lockToken, 'PX', 10000, 'NX');
         if (result === 'OK') {
             lockAcquired = true;
             break;
         }
-        await new Promise(resolve => setTimeout(resolve, 200 + Math.random() * 300));
+        await new Promise((resolve) => setTimeout(resolve, 200 + Math.random() * 300));
     }
 
     if (!lockAcquired) {
-        return { success: false, message: 'De server is momenteel erg druk. Probeer het over een paar seconden opnieuw.' };
+        return {
+            success: false,
+            message: 'De server is momenteel erg druk. Probeer het over een paar seconden opnieuw.',
+        };
     }
 
     try {
-        const [existingSignups, siteSettings] = await Promise.all([
-            fetchAllTripSignupsDb(tripId),
-            getReisSiteSettings()
+        const [lockedAlreadySignedUp, lockedParticipantsCount, lockedSiteSettings, lockedTrips] = await Promise.all([
+            hasActiveTripSignupDb(tripId, { userId, email: normalizedEmail }),
+            countActiveTripParticipantsDb(tripId),
+            getReisSiteSettings(),
+            getUpcomingTrips(),
         ]);
 
-        const isReisEnabled = siteSettings?.show ?? true;
-        if (!isReisEnabled) {
+        if (!(lockedSiteSettings?.show ?? true)) {
             return { success: false, message: 'Inschrijvingen voor de reis zijn momenteel gesloten.' };
         }
 
-        if (userId) {
-            const existing = existingSignups.find(s => s.directus_relations === userId && s.status !== 'cancelled');
-            if (existing) {
-                return { success: false, message: 'Je bent al aangemeld voor deze reis.' };
-            }
+        if (lockedAlreadySignedUp) {
+            return { success: false, message: 'Je bent al aangemeld voor deze reis.' };
         }
 
-        const trips = await getUpcomingTrips();
-        const targetTrip = trips.find(t => t.id === tripId);
-        if (!targetTrip) {
+        const lockedTrip = lockedTrips.find((t) => t.id === tripId);
+        if (!lockedTrip) {
             return { success: false, message: 'Reis niet gevonden.' };
         }
 
-        const now = new Date();
-        const registrationStartDate = targetTrip.registration_start_date ? new Date(targetTrip.registration_start_date) : null;
+        const lockedNow = new Date();
+        const lockedRegStart = lockedTrip.registration_start_date
+            ? new Date(lockedTrip.registration_start_date)
+            : null;
+        const lockedRegReached = Boolean(lockedRegStart && lockedNow >= lockedRegStart);
+        const lockedCanSignUp = (lockedTrip.registration_open || lockedRegReached) && !lockedTrip.allow_final_payments;
 
-        const registrationDateReached = Boolean(registrationStartDate && now >= registrationStartDate);
-
-        const canSignUp = (targetTrip.registration_open || registrationDateReached) && !targetTrip.allow_final_payments;
-
-        if (!canSignUp) {
+        if (!lockedCanSignUp) {
             return { success: false, message: 'De inschrijving voor deze reis is momenteel niet geopend.' };
         }
 
-        const participantsCount = existingSignups.filter(s => s.status === 'confirmed' || s.status === 'registered').length;
-        const shouldBeWaitlisted = targetTrip.max_participants ? participantsCount >= targetTrip.max_participants : false;
+        const shouldBeWaitlisted = lockedTrip.max_participants
+            ? lockedParticipantsCount >= lockedTrip.max_participants
+            : false;
 
         const payload = {
             trip_id: Number(tripId),
             first_name: parsed.data.first_name,
             last_name: parsed.data.last_name,
-            email: parsed.data.email,
+            email: normalizedEmail,
             phone_number: parsed.data.phone_number,
             date_of_birth: parsed.data.date_of_birth,
             terms_accepted: parsed.data.terms_accepted,
@@ -160,16 +176,16 @@ export async function createTripSignup(data: ReisSignupForm, tripId: number): Pr
             deposit_paid: false,
             full_payment_paid: false,
             access_token: randomUUID(),
-            created_at: new Date().toISOString()
+            created_at: new Date().toISOString(),
         };
 
-        let signupId;
+        let signupId: number | null;
         try {
             signupId = await insertTripSignupDb(payload);
         } catch (error: unknown) {
             const typedError = error instanceof Error ? error : new Error(String(error));
             if ((typedError as { code?: string }).code === '23505') {
-                return { success: true };
+                return { success: false, message: 'Je bent al aangemeld voor deze reis.' };
             }
             throw error;
         }
@@ -180,37 +196,51 @@ export async function createTripSignup(data: ReisSignupForm, tripId: number): Pr
         revalidatePath('/beheer/reis');
 
         const statusDisplay = payload.status === 'waitlist' ? 'Wachtlijst' : 'Geregistreerd (Beoordeling)';
-        const h = await headers();
-        const host = h.get('host') || 'localhost:3000';
-        const proto = h.get('x-forwarded-proto') || 'https';
-        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || `${proto}://${host}`;
+        const mailUrl = process.env.MAIL_SERVICE_URL?.trim();
+        const internalToken = getInternalToken();
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
 
-        fetch(`${getMailUrl()}/api/mail/send`, {
-            method: 'POST',
-            headers: getServiceHeaders(),
-            body: JSON.stringify({
-                templateId: 'trip-signup',
-                to: payload.email,
-                data: {
-                    firstName: payload.first_name,
-                    status: payload.status,
-                    statusDisplay: statusDisplay,
-                    siteUrl: siteUrl
-                }
-            })
-        }).catch((error: unknown) => {
-            safeConsoleError(`[trip-mutations.actions.ts][createTripSignup] Failed to send trip signup email:`, error);
-        });
+        if (mailUrl && internalToken && siteUrl) {
+            fetch(`${mailUrl}/api/mail/send`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${internalToken}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    templateId: 'trip-signup',
+                    to: payload.email,
+                    data: {
+                        firstName: payload.first_name,
+                        status: payload.status,
+                        statusDisplay,
+                        siteUrl,
+                    },
+                }),
+            }).catch((error: unknown) => {
+                safeConsoleError(
+                    '[reis-mutations.actions.ts][createTripSignup] Failed to send trip signup email:',
+                    error
+                );
+            });
+        } else {
+            safeConsoleError(
+                '[reis-mutations.actions.ts][createTripSignup] Skipping confirmation email: missing MAIL_SERVICE_URL, INTERNAL_SERVICE_TOKEN or NEXT_PUBLIC_SITE_URL'
+            );
+        }
 
         return { success: true };
     } catch (error: unknown) {
-        safeConsoleError(`[trip-mutations.actions.ts][createTripSignup] Failed to create trip signup for trip ${tripId}:`, error);
-        const message = error instanceof Error ? error.message : 'Interne serverfout tijdens inschrijving.';
-        return { success: false, message: message };
+        safeConsoleError(
+            `[reis-mutations.actions.ts][createTripSignup] Failed to create trip signup for trip ${tripId}:`,
+            error
+        );
+        return { success: false, message: 'Interne serverfout tijdens inschrijving.' };
     } finally {
-        const currentToken = await redis.get(lockKey);
-        if (currentToken === lockToken) {
-            await redis.del(lockKey);
+        try {
+            await redis.eval(RELEASE_LOCK_LUA, 1, lockKey, lockToken);
+        } catch (error: unknown) {
+            safeConsoleError('[reis-mutations.actions.ts][createTripSignup] Failed to release lock:', error);
         }
     }
 }
