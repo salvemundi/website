@@ -19,11 +19,11 @@ export function NameConfirmModal({ isOpen, name, onConfirm, onCancel }: NameConf
             size="md"
             title={
                 <Group gap="xs">
-                    <ThemeIcon size="md">
+                    <ThemeIcon size="md" variant="light" color="brand">
                         <AlertCircle size={18} />
                     </ThemeIcon>
                     <Text size="xs" fw={700} tt="uppercase">
-                        Naam Bevestigen
+                        Naam bevestigen
                     </Text>
                 </Group>
             }
@@ -51,7 +51,7 @@ export function NameConfirmModal({ isOpen, name, onConfirm, onCancel }: NameConf
 
                 <Stack gap={4}>
                     <Text size="md" c="dimmed">
-                        Komt dit <Text span fw={700} fs="italic" c="var(--mantine-color-text)">exact</Text> overeen met de naam op je paspoort of ID-kaart?
+                        Komt dit <Text span fw={700} c="var(--mantine-color-text)">exact</Text> overeen met de naam op je paspoort of ID-kaart?
                     </Text>
                     <Text size="xs" c="dimmed">
                         Een typefout kan leiden tot problemen bij de gate!
@@ -70,6 +70,7 @@ export function NameConfirmModal({ isOpen, name, onConfirm, onCancel }: NameConf
                     </Button>
                     <Button
                         type="button"
+                        variant="outline"
                         fullWidth
                         size="md"
                         onClick={onCancel}

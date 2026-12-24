@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Box } from '@mantine/core';
 import { getParticipantTripGroupsAction, getTripSignupByToken } from '@/server/queries/reis/public-reis.queries';
 import ReisPaymentFlowIsland from '@/components/islands/reis/ReisPaymentFlowIsland';
 import { TripAccessDenied, TripWaitlisted, TripAlreadyPaid } from '@/components/ui/reis/ReisPaymentStates';
+import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { evaluatePaymentPageAccess } from '@/lib/reis';
 
 export const metadata: Metadata = {
-    title: 'Restbetaling Reis | Salve Mundi'
+    title: 'Restbetaling Reis | Salve Mundi',
 };
 
 interface PageProps {
@@ -18,7 +19,7 @@ export default async function RestbetalingPage({ searchParams }: PageProps) {
     const signupId = params.id ? parseInt(params.id, 10) : null;
     const token = params.t;
 
-    if (!signupId || Number.isNaN(signupId)) return notFound();
+    if (!signupId || Number.isNaN(signupId) || signupId <= 0) return notFound();
 
     const res = await getTripSignupByToken(signupId, token);
 
@@ -26,22 +27,28 @@ export default async function RestbetalingPage({ searchParams }: PageProps) {
         return <TripAccessDenied error={res.error} />;
     }
 
-    const { signup, trip, allActivities, selectedActivities } = res.data;
+    const { signup, trip, allActivities, initialActivitySelections } = res.data;
+    const access = evaluatePaymentPageAccess({
+        paymentType: 'final',
+        signup,
+        trip,
+    });
 
-    if (signup.status === 'waitlist') {
+    if (access.action === 'waitlist') {
         return <TripWaitlisted />;
     }
 
-    if (signup.status === 'cancelled') {
-        return <TripAccessDenied error="Je aanmelding voor deze reis is geannuleerd." />;
+    if (access.action === 'denied') {
+        return <TripAccessDenied error={access.error} />;
     }
 
-    const groupsRes = signup.deposit_paid === true
-        ? await getParticipantTripGroupsAction(signupId, token)
-        : null;
+    const groupsRes =
+        signup.deposit_paid === true
+            ? await getParticipantTripGroupsAction(signupId, token)
+            : null;
     const groupsData = groupsRes?.success ? groupsRes.data : null;
 
-    if (signup.full_payment_paid) {
+    if (access.action === 'already_paid') {
         return (
             <TripAlreadyPaid
                 tripName={trip.name || 'deze reis'}
@@ -53,17 +60,17 @@ export default async function RestbetalingPage({ searchParams }: PageProps) {
     }
 
     return (
-        <Box w="100%">
+        <PublicPageShell>
             <ReisPaymentFlowIsland
                 signup={signup}
                 trip={trip}
                 allActivities={allActivities}
-                selectedActivities={selectedActivities}
+                initialActivitySelections={initialActivitySelections}
                 paymentType="final"
                 token={token}
                 initialGroupsData={groupsData}
                 initialStep={params.step === 'groups' ? 'groups' : undefined}
             />
-        </Box>
+        </PublicPageShell>
     );
 }
