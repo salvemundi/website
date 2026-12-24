@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getParticipantTripGroupsAction, getTripSignupByToken } from '@/server/queries/reis/public-reis.queries';
+import { getParticipantTripGroupsAction, resolvePaymentPageSignup } from '@/server/queries/reis/public-reis.queries';
 import ReisPaymentFlowIsland from '@/components/islands/reis/ReisPaymentFlowIsland';
 import { TripAccessDenied, TripWaitlisted, TripAlreadyPaid } from '@/components/ui/reis/ReisPaymentStates';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
@@ -16,12 +16,15 @@ interface PageProps {
 
 export default async function RestbetalingPage({ searchParams }: PageProps) {
     const params = await searchParams;
-    const signupId = params.id ? parseInt(params.id, 10) : null;
+    const hasIdParam = params.id !== undefined && params.id.trim() !== '';
+    const signupId = hasIdParam ? Number(params.id) : null;
     const token = params.t;
 
-    if (!signupId || Number.isNaN(signupId) || signupId <= 0) return notFound();
+    if (hasIdParam && (!Number.isInteger(signupId) || (signupId ?? 0) <= 0)) {
+        return notFound();
+    }
 
-    const res = await getTripSignupByToken(signupId, token);
+    const res = await resolvePaymentPageSignup(signupId, token);
 
     if (!res.success) {
         return <TripAccessDenied error={res.error} />;
@@ -44,7 +47,7 @@ export default async function RestbetalingPage({ searchParams }: PageProps) {
 
     const groupsRes =
         signup.deposit_paid === true
-            ? await getParticipantTripGroupsAction(signupId, token)
+            ? await getParticipantTripGroupsAction(signup.id, token)
             : null;
     const groupsData = groupsRes?.success ? groupsRes.data : null;
 

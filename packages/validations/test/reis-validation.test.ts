@@ -3,10 +3,17 @@ import {
     createReisPaymentEnrichmentSchema,
     reisPaymentEnrichmentSchema,
 } from '../src/schema/trip.zod';
+import { phoneNumberSchema } from '../src/schema/shared.zod';
 import {
+    createTripActivityInputSchema,
+    createTripInputSchema,
     sendBulkTripEmailSchema,
     sendBulkTripPaymentEmailsSchema,
     sendTripPaymentEmailSchema,
+    tripActivityOptionSchema,
+    tripSchema,
+    updateTripActivityInputSchema,
+    updateTripInputSchema,
     updateTripSignupActivitiesSchema,
     updateTripSignupStatusSchema,
 } from '../src/schema/beheer-trip.zod';
@@ -100,6 +107,15 @@ describe('createReisPaymentEnrichmentSchema', () => {
         });
         expect(result.success).toBe(false);
     });
+
+    it('accepts international phone numbers with spaces and rejects numbers without leading +', () => {
+        expect(phoneNumberSchema.safeParse('+31 6 36598109').success).toBe(true);
+        expect(phoneNumberSchema.safeParse('+31 636598109').success).toBe(true);
+        expect(phoneNumberSchema.safeParse('+31 6 12 34 56 78').success).toBe(true);
+        expect(phoneNumberSchema.safeParse('+32 470 12 34 56').success).toBe(true);
+        expect(phoneNumberSchema.safeParse('6 36598109').success).toBe(false);
+        expect(phoneNumberSchema.safeParse('0636598109').success).toBe(false);
+    });
 });
 
 describe('beheer-trip action schemas', () => {
@@ -147,5 +163,110 @@ describe('beheer-trip action schemas', () => {
                 message: 'Hallo',
             }).success
         ).toBe(false);
+    });
+
+    it('accepts a valid trip with end_date >= start_date and non-negative prices/capacities', () => {
+        const validTrip = {
+            name: 'Studiereis 2026',
+            start_date: '2026-10-10',
+            end_date: '2026-10-17',
+            max_participants: 45,
+            max_crew: 6,
+            base_price: 499.5,
+            crew_discount: 50,
+            deposit_amount: 100,
+        };
+
+        expect(createTripInputSchema.safeParse(validTrip).success).toBe(true);
+        expect(tripSchema.safeParse({ ...validTrip, id: 1 }).success).toBe(true);
+        expect(
+            createTripInputSchema.safeParse({ ...validTrip, end_date: '2026-10-10' }).success
+        ).toBe(true);
+    });
+
+    it('rejects end_date < start_date, negative capacities, negative prices, and negative option price', () => {
+        const baseTrip = {
+            name: 'Studiereis 2026',
+            start_date: '2026-10-17',
+            end_date: '2026-10-10',
+            max_participants: 40,
+            base_price: 400,
+            deposit_amount: 100,
+        };
+
+        const badDate = createTripInputSchema.safeParse(baseTrip);
+        expect(badDate.success).toBe(false);
+
+        const badUpdateDate = updateTripInputSchema.safeParse({
+            start_date: '2026-10-17',
+            end_date: '2026-10-10',
+        });
+        expect(badUpdateDate.success).toBe(false);
+
+        expect(
+            createTripInputSchema.safeParse({
+                ...baseTrip,
+                end_date: '2026-10-20',
+                max_participants: -1,
+            }).success
+        ).toBe(false);
+
+        expect(
+            createTripInputSchema.safeParse({
+                ...baseTrip,
+                end_date: '2026-10-20',
+                max_crew: -2,
+            }).success
+        ).toBe(false);
+
+        expect(
+            createTripInputSchema.safeParse({
+                ...baseTrip,
+                end_date: '2026-10-20',
+                base_price: -10,
+            }).success
+        ).toBe(false);
+
+        expect(
+            tripActivityOptionSchema.safeParse({ id: 'opt-1', name: 'Lunch', price: -5 }).success
+        ).toBe(false);
+
+        expect(
+            tripActivityOptionSchema.safeParse({ id: 'opt-1', name: 'Lunch', price: 12.5 }).success
+        ).toBe(true);
+    });
+
+    it('accepts creating and updating a trip activity with empty max_participants, price 0, no options, and no timestamps', () => {
+        const createRes = createTripActivityInputSchema.safeParse({
+            name: 'test',
+            description: null,
+            price: 0,
+            is_active: true,
+            display_order: 0,
+            max_participants: null,
+            max_selections: null,
+            trip_id: 7,
+            image: null,
+            options: [],
+        });
+        expect(createRes.success).toBe(true);
+
+        const updateRes = updateTripActivityInputSchema.safeParse({
+            name: 'test',
+            price: 0,
+            max_participants: null,
+            options: [],
+        });
+        expect(updateRes.success).toBe(true);
+
+        const blankNameRes = createTripActivityInputSchema.safeParse({
+            name: '   ',
+            price: 0,
+            is_active: true,
+            display_order: 0,
+            max_participants: null,
+            options: [],
+        });
+        expect(blankNameRes.success).toBe(false);
     });
 });

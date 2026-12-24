@@ -29,18 +29,21 @@ function getToastColor(type: ToastType): string {
 export function useBeheerToast() {
     const [toast, setToast] = useState<Toast | null>(null);
 
-    const showToast = useCallback((message: string, type: ToastType = 'info', duration: number = 5000) => {
-        const id = Math.random().toString(36).substring(2, 9);
-        setToast({ id, message, type });
+    const showToast = useCallback(
+        (message: string, type: ToastType = 'info', duration: number = 5000, toastId?: string) => {
+            const id = toastId ?? `${type}:${message}`;
+            setToast({ id, message, type });
 
-        notifications.show({
-            id,
-            message,
-            color: getToastColor(type),
-            loading: type === 'loading',
-            autoClose: type === 'loading' ? false : duration > 0 ? duration : false,
-        });
-    }, []);
+            notifications.show({
+                id,
+                message,
+                color: getToastColor(type),
+                loading: type === 'loading',
+                autoClose: type === 'loading' ? false : duration > 0 ? duration : false,
+            });
+        },
+        []
+    );
 
     const hideToast = useCallback(() => {
         setToast(null);

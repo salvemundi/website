@@ -15,7 +15,15 @@ import {
     fetchFullTripsDb,
     fetchTripByIdDb,
 } from '@/server/internal/reis/reis-trip-db.utils';
-import { tripSchema, type Trip } from '@salvemundi/validations';
+import {
+    createTripInputSchema,
+    updateTripInputSchema,
+    type Trip,
+} from '@salvemundi/validations';
+import {
+    parseOptionalFormBoolean,
+    parseRequiredFormBoolean,
+} from '@/lib/reis/trip-beheer.utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
@@ -49,27 +57,55 @@ async function handleImageUpload(formData: FormData): Promise<string | null> {
 }
 
 function parseTripFormData(rawData: Record<string, FormDataEntryValue>, newImageId: string | null, isUpdate: boolean) {
+    const parseBool = (key: string, defaultValue = false): boolean | undefined =>
+        isUpdate ? parseOptionalFormBoolean(rawData, key) : parseRequiredFormBoolean(rawData, key, defaultValue);
+
+    const hasKey = (key: string): boolean => Object.prototype.hasOwnProperty.call(rawData, key);
+
+    const parseNumberField = (key: string, fallback: number): number | undefined => {
+        if (!hasKey(key)) return isUpdate ? undefined : fallback;
+        const val = rawData[key];
+        if (typeof val !== 'string' || val.trim() === '') return isUpdate ? undefined : fallback;
+        const parsed = Number(val);
+        return Number.isFinite(parsed) ? parsed : fallback;
+    };
+
+    const parseNullableIntField = (key: string): number | null | undefined => {
+        if (!hasKey(key)) return isUpdate ? undefined : null;
+        const val = rawData[key];
+        if (typeof val !== 'string' || val.trim() === '') return null;
+        const parsed = Number(val);
+        return Number.isFinite(parsed) ? parsed : null;
+    };
+
+    const imageValue =
+        newImageId ||
+        (hasKey(isUpdate ? 'existing_image_id' : 'image')
+            ? ((rawData[isUpdate ? 'existing_image_id' : 'image'] as string) || null)
+            : isUpdate
+              ? undefined
+              : null);
+
     return {
-        name: rawData.name as string,
-        description: (rawData.description as string) || null,
-        registration_open: rawData.registration_open === 'on' || rawData.registration_open === 'true',
-        is_bus_trip: rawData.is_bus_trip === 'on' || rawData.is_bus_trip === 'true',
-        allow_final_payments: rawData.allow_final_payments === 'on' || rawData.allow_final_payments === 'true',
-        allow_deposit_payments: rawData.allow_deposit_payments === 'on' || rawData.allow_deposit_payments === 'true',
-        allow_group_selection: rawData.allow_group_selection === 'on' || rawData.allow_group_selection === 'true',
-        show_group_members:
-            'show_group_members' in rawData
-                ? rawData.show_group_members === 'on' || rawData.show_group_members === 'true'
-                : true,
-        max_participants: parseInt(rawData.max_participants as string) || 0,
-        max_crew: parseInt(rawData.max_crew as string) || null,
-        base_price: parseFloat(rawData.base_price as string) || 0,
-        crew_discount: parseFloat(rawData.crew_discount as string) || 0,
-        deposit_amount: parseFloat(rawData.deposit_amount as string) || 0,
-        start_date: rawData.start_date || null,
-        registration_start_date: amsterdamToUTC(rawData.registration_start_date as string) || null,
-        image: newImageId || (rawData[isUpdate ? 'existing_image_id' : 'image'] as string) || null,
-        end_date: (rawData.end_date as string) || null,
+        ...(hasKey('name') || !isUpdate ? { name: rawData.name as string } : {}),
+        ...(hasKey('description') || !isUpdate ? { description: (rawData.description as string) || null } : {}),
+        registration_open: parseBool('registration_open', false),
+        is_bus_trip: parseBool('is_bus_trip', false),
+        allow_final_payments: parseBool('allow_final_payments', false),
+        allow_deposit_payments: parseBool('allow_deposit_payments', false),
+        allow_group_selection: parseBool('allow_group_selection', false),
+        show_group_members: parseBool('show_group_members', true),
+        max_participants: parseNumberField('max_participants', 0),
+        max_crew: parseNullableIntField('max_crew'),
+        base_price: parseNumberField('base_price', 0),
+        crew_discount: parseNumberField('crew_discount', 0),
+        deposit_amount: parseNumberField('deposit_amount', 0),
+        ...(hasKey('start_date') || !isUpdate ? { start_date: (rawData.start_date as string) || null } : {}),
+        ...(hasKey('end_date') || !isUpdate ? { end_date: (rawData.end_date as string) || null } : {}),
+        ...(hasKey('registration_start_date') || !isUpdate
+            ? { registration_start_date: amsterdamToUTC(rawData.registration_start_date as string) || null }
+            : {}),
+        ...(imageValue !== undefined ? { image: imageValue } : {}),
         ...(isUpdate ? {} : { status: 'published' }),
     };
 }
@@ -94,7 +130,7 @@ const executeCreateTrip = withBeheerAction<FormData, FormData, CreateTripResult>
         const rawData = Object.fromEntries(formData.entries());
         const data = parseTripFormData(rawData, newImageId, false);
 
-        const validated = tripSchema.omit({ id: true }).safeParse(data);
+        const validated = createTripInputSchema.safeParse(data);
         if (!validated.success) {
             return {
                 success: false,
@@ -149,7 +185,7 @@ const executeUpdateTrip = withBeheerAction<FormData, FormData, UpdateTripResult>
         const rawData = Object.fromEntries(formData.entries());
         const data = parseTripFormData(rawData, newImageId, true);
 
-        const validated = tripSchema.omit({ id: true }).partial().safeParse(data);
+        const validated = updateTripInputSchema.safeParse(data);
         if (!validated.success) {
             return {
                 success: false,
@@ -159,16 +195,17 @@ const executeUpdateTrip = withBeheerAction<FormData, FormData, UpdateTripResult>
             };
         }
 
-        const rawImageUpdate = validated.data.image;
-        const imageIdUpdate: string | null = typeof rawImageUpdate === 'string' ? rawImageUpdate : null;
+        const { image: rawImageUpdate, ...restValidated } = validated.data;
+        const imageIdUpdate: string | null | undefined =
+            rawImageUpdate === undefined ? undefined : typeof rawImageUpdate === 'string' ? rawImageUpdate : null;
         const existing = await fetchTripByIdDb(id);
         const success = await updateTripDb(id, {
-            ...validated.data,
-            image: imageIdUpdate,
-            base_price: validated.data.base_price !== undefined ? String(validated.data.base_price) : undefined,
-            crew_discount: validated.data.crew_discount !== undefined ? String(validated.data.crew_discount) : undefined,
+            ...restValidated,
+            ...(imageIdUpdate !== undefined ? { image: imageIdUpdate } : {}),
+            base_price: restValidated.base_price !== undefined ? String(restValidated.base_price) : undefined,
+            crew_discount: restValidated.crew_discount !== undefined ? String(restValidated.crew_discount) : undefined,
             deposit_amount:
-                validated.data.deposit_amount !== undefined ? String(validated.data.deposit_amount) : undefined,
+                restValidated.deposit_amount !== undefined ? String(restValidated.deposit_amount) : undefined,
         });
         if (!success) throw new Error('Database update failed');
 

@@ -15,7 +15,29 @@ const coerceBoolean = (defaultValue: boolean) =>
         return Boolean(value);
     }, z.boolean());
 
-export const tripSchema = selectTripsSchema.extend({
+const normalizeComparableDate = (value: string | null | undefined): string | null => {
+    if (!value) return null;
+    const trimmed = value.trim();
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+    return match ? match[1] : null;
+};
+
+const validateTripDateRange = (
+    data: { start_date?: string | null; end_date?: string | null },
+    ctx: z.RefinementCtx
+): void => {
+    const start = normalizeComparableDate(data.start_date);
+    const end = normalizeComparableDate(data.end_date);
+    if (start && end && end < start) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['end_date'],
+            message: 'Einddatum mag niet vóór de startdatum liggen.',
+        });
+    }
+};
+
+const tripBaseSchema = selectTripsSchema.extend({
     id: z.coerce.number().int(),
     description: z.preprocess((value) => {
         if (value === null || value === undefined || value === '') return null;
@@ -57,15 +79,26 @@ export const tripSchema = selectTripsSchema.extend({
         if (typeof value === 'number' || typeof value === 'boolean') return String(value);
         return null;
     }, z.string().nullable().optional()),
+    status: z.string().nullable().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
     registration_open: coerceBoolean(false).optional(),
+    is_bus_trip: coerceBoolean(false).optional(),
+    allow_final_payments: coerceBoolean(false).optional(),
+    allow_deposit_payments: coerceBoolean(false).optional(),
     allow_group_selection: coerceBoolean(false).optional(),
     show_group_members: coerceBoolean(true).optional(),
-    max_participants: z.coerce.number().int(),
-    base_price: z.coerce.number().nonnegative().optional().nullable(),
-    crew_discount: z.coerce.number().nonnegative().optional().nullable(),
-    deposit_amount: z.coerce.number().nonnegative().optional().nullable(),
+    max_participants: z.coerce.number().int().nonnegative('Maximaal aantal deelnemers mag niet negatief zijn'),
+    max_crew: z.coerce.number().int().nonnegative('Maximaal aantal crew mag niet negatief zijn').nullable().optional(),
+    base_price: z.coerce.number().nonnegative('Totale prijs mag niet negatief zijn').optional().nullable(),
+    crew_discount: z.coerce.number().nonnegative('Crewkorting mag niet negatief zijn').optional().nullable(),
+    deposit_amount: z.coerce.number().nonnegative('Aanbetaling mag niet negatief zijn').optional().nullable(),
     location: z.string().nullable().optional(),
 });
+
+export const tripSchema = tripBaseSchema.superRefine(validateTripDateRange);
+export const createTripInputSchema = tripBaseSchema.omit({ id: true }).superRefine(validateTripDateRange);
+export const updateTripInputSchema = tripBaseSchema.omit({ id: true }).partial().superRefine(validateTripDateRange);
 
 export type Trip = z.infer<typeof tripSchema>;
 export type BeheerTrip = Trip;
@@ -73,7 +106,7 @@ export type BeheerTrip = Trip;
 export const tripActivityOptionSchema = z.object({
     id: z.string().optional().nullable(),
     name: z.string().optional().nullable(),
-    price: z.coerce.number().optional().nullable(),
+    price: z.coerce.number().nonnegative('Optieprijs mag niet negatief zijn').optional().nullable(),
 });
 export type TripActivityOption = z.infer<typeof tripActivityOptionSchema>;
 
@@ -104,7 +137,7 @@ export const tripActivitySchema = selectTripActivitiesSchema.extend({
             type: z.string().nullable().optional()
         })
     ]).nullable().optional()),
-    max_participants: z.coerce.number().int().nullable().optional(),
+    max_participants: z.coerce.number().int().nonnegative('Maximaal aantal deelnemers mag niet negatief zijn').nullable().optional(),
     is_active: z.preprocess((value) => {
         if (value === undefined || value === null) return true;
         if (typeof value === 'boolean') return value;
@@ -124,7 +157,16 @@ export const tripActivitySchema = selectTripActivitiesSchema.extend({
         return Array.isArray(value) ? value : [];
     }, z.array(tripActivityOptionSchema).optional().nullable()),
     max_selections: z.coerce.number().int().nullable().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
 });
+
+export const createTripActivityInputSchema = tripActivitySchema
+    .omit({ id: true })
+    .extend({
+        name: z.string().trim().min(1, 'Naam is verplicht'),
+    });
+export const updateTripActivityInputSchema = tripActivitySchema.omit({ id: true }).partial();
 
 export type TripActivity = z.infer<typeof tripActivitySchema>;
 export type BeheerTripActivity = TripActivity;

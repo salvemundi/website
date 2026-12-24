@@ -7,6 +7,7 @@ import { getTripSignups } from '@/server/actions/beheer/reis/beheer-reis-signups
 import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
 import ReisGroupingIsland from '@/components/islands/beheer/reis/ReisGroupingIsland';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
+import { resolveSelectedBeheerTrip } from '@/lib/reis/trip-beheer.utils';
 
 interface ReisIndelingPageProps {
     searchParams: Promise<{ tripId?: string | string[] }>;
@@ -24,6 +25,7 @@ export async function generateMetadata({ searchParams }: ReisIndelingPageProps):
 export default async function ReisIndelingPage({ searchParams }: ReisIndelingPageProps) {
     await guardBeheerPage('reis');
     const { tripId } = await searchParams;
+    const tripIdParam = typeof tripId === 'string' ? tripId : undefined;
     const trips = await getBeheerTrips();
 
     if (trips.length === 0) {
@@ -43,13 +45,12 @@ export default async function ReisIndelingPage({ searchParams }: ReisIndelingPag
         );
     }
 
-    const activeTripId = typeof tripId === 'string' ? Number(tripId) : trips[0].id;
-    const activeTrip = trips.find((t) => t.id === activeTripId);
-
-    if (!activeTrip) {
+    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
+    if (resolved.notFound || !resolved.selectedTrip) {
         notFound();
     }
 
+    const activeTrip = resolved.selectedTrip;
     const [signups, groups] = await Promise.all([
         getTripSignups(activeTrip.id),
         getTripGroupsAction(activeTrip.id),
@@ -57,8 +58,11 @@ export default async function ReisIndelingPage({ searchParams }: ReisIndelingPag
 
     return (
         <ReisGroupingIsland
+            key={activeTrip.id}
             trips={trips}
             trip={activeTrip}
+            isArchived={resolved.isArchived}
+            defaultActiveTrip={resolved.activeTrips[0] ?? null}
             initialGroups={groups}
             initialSignups={signups}
         />

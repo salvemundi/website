@@ -1,102 +1,69 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Stack } from '@mantine/core';
-import type { Trip, TripActivity, TripGroup, TripSignup, TripSignupActivity } from '@salvemundi/validations';
+import type { Trip, TripSignup } from '@salvemundi/validations';
 import ReisFilters from '@/components/beheer/reis/ReisFilters';
 import ReisTable from '@/components/beheer/reis/ReisTable';
+import { ConfirmModal } from '@/shared/ui/ConfirmModal';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { triggerCsvDownload } from '@/lib/utils/export';
-import BeheerReisSignupModalIsland from './BeheerReisSignupModalIsland';
-import { getPaymentStatus, getStatusBadge } from '@/lib/reis/trip-beheer.utils';
 import { exportTripSignupsCsvAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { useTripActions } from '@/hooks/use-trip-actions';
+import {
+    getStatusChangeConfirmMessage,
+    shouldConfirmStatusChange,
+} from '@/lib/reis/trip-beheer.utils';
 
 interface BeheerReisTableIslandProps {
-    title?: string;
     initialSignups: TripSignup[];
-    initialSignupActivities: Record<number, TripSignupActivity[]>;
-    allTripActivities: TripActivity[];
-    tripGroups: TripGroup[];
     trip: Trip;
 }
 
+type PendingConfirmAction =
+    | { type: 'delete'; signup: TripSignup }
+    | { type: 'status'; signup: TripSignup; nextStatus: string };
+
 export default function BeheerReisTableIsland({
     initialSignups = [],
-    initialSignupActivities = {},
-    allTripActivities = [],
     trip,
 }: BeheerReisTableIslandProps) {
     const { showToast } = useBeheerToast();
 
-    const {
-        signups,
-        sendingEmailTo,
-        actionStates,
-        isPending,
-        handleStatusChange,
-        handleDelete,
-        handleResendPaymentEmail,
-        handleSave: handleSaveAction,
-    } = useTripActions(initialSignups, trip, showToast);
+    const { signups, actionStates, handleStatusChange, handleDelete } = useTripActions(
+        initialSignups,
+        showToast
+    );
 
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [roleFilter, setRoleFilter] = useState<string>('all');
     const [isExporting, setIsExporting] = useState(false);
-    const [mounted, setMounted] = useState(false);
-    const [selectedSignupId, setSelectedSignupId] = useState<number | null>(null);
-    const [isEditing, setIsEditing] = useState(false);
-    const [selectedActivities, setSelectedActivities] = useState<number[]>([]);
-    const formRef = React.useRef<HTMLFormElement>(null);
+    const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmAction | null>(null);
 
-    const selectedSignup =
-        selectedSignupId !== null ? signups.find((s) => s.id === selectedSignupId) || null : null;
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
-
-    const openSignup = (signup: TripSignup, edit: boolean = false) => {
-        setSelectedSignupId(signup.id);
-        setIsEditing(edit);
-        const activities = initialSignupActivities[signup.id] ?? [];
-        setSelectedActivities(activities.map((a) => Number(a.trip_activity_id || 0)));
-    };
-
-    const handleToggleActivity = (id: number) => {
-        setSelectedActivities((prev) =>
-            prev.includes(id) ? prev.filter((aid) => aid !== id) : [...prev, id]
-        );
-    };
-
-    const handleSave = (formData: FormData) => {
-        if (!selectedSignup) return;
-        handleSaveAction(selectedSignup.id, formData, selectedActivities, () => {
-            setIsEditing(false);
-        });
-    };
-
-    const handleSaveSync = (formData: FormData) => {
-        handleSave(formData);
-    };
-
-    const handleStatusChangeSync = (id: number, status: string) => {
-        handleStatusChange(id, status);
-    };
-
-    const handleDeleteSync = (id: number) => {
-        handleDelete(id, () => setSelectedSignupId(null));
-    };
-
-    const handleDeleteSelectedSync = () => {
-        if (selectedSignup) {
-            handleDelete(selectedSignup.id, () => setSelectedSignupId(null));
+    const requestStatusChange = (signup: TripSignup, nextStatus: string) => {
+        if (signup.status === nextStatus) return;
+        if (shouldConfirmStatusChange(signup.status, nextStatus)) {
+            setPendingConfirm({ type: 'status', signup, nextStatus });
+            return;
         }
+        handleStatusChange(signup.id, nextStatus);
     };
 
-    const handleResendPaymentEmailSync = (id: number, type: 'deposit' | 'final') => {
-        handleResendPaymentEmail(id, type);
+    const requestDelete = (signup: TripSignup) => {
+        setPendingConfirm({ type: 'delete', signup });
+    };
+
+    const handleConfirmAction = () => {
+        if (!pendingConfirm) return;
+        const current = pendingConfirm;
+        setPendingConfirm(null);
+
+        if (current.type === 'delete') {
+            handleDelete(current.signup.id);
+        } else {
+            handleStatusChange(current.signup.id, current.nextStatus);
+        }
     };
 
     const filteredSignups = signups
@@ -144,6 +111,15 @@ export default function BeheerReisTableIsland({
         }
     };
 
+    const confirmTitle =
+        pendingConfirm?.type === 'delete' ? 'Aanmelding verwijderen' : 'Status wijzigen';
+    const confirmMessage =
+        pendingConfirm?.type === 'delete'
+            ? `Weet je zeker dat je de aanmelding van ${pendingConfirm.signup.first_name} ${pendingConfirm.signup.last_name} wilt verwijderen?`
+            : pendingConfirm?.type === 'status'
+              ? getStatusChangeConfirmMessage(pendingConfirm.nextStatus)
+              : '';
+
     return (
         <Stack gap="lg" w="100%">
             <ReisFilters
@@ -153,48 +129,31 @@ export default function BeheerReisTableIsland({
                 onStatusChange={setStatusFilter}
                 roleFilter={roleFilter}
                 onRoleChange={setRoleFilter}
-                onDownloadCSV={() => { void downloadCSVExport(); }}
+                onDownloadCSV={() => {
+                    void downloadCSVExport();
+                }}
                 isExporting={isExporting}
                 tripId={trip.id}
             />
 
             <ReisTable
+                tripId={trip.id}
                 filteredSignups={filteredSignups}
-                selectedSignupId={selectedSignup?.id || null}
-                onOpenSignup={openSignup}
-                getStatusBadge={getStatusBadge}
-                getPaymentStatus={getPaymentStatus}
                 actionStates={actionStates}
-                sendingEmailTo={sendingEmailTo}
-                onStatusChange={handleStatusChangeSync}
-                onDelete={handleDeleteSync}
-                onResendEmail={handleResendPaymentEmailSync}
-                signupActivitiesMap={initialSignupActivities}
-                allowFinalPayments={!!trip.allow_final_payments}
+                onStatusChange={requestStatusChange}
+                onDelete={requestDelete}
                 isBusTrip={!!trip.is_bus_trip}
             />
 
-            {mounted && (
-                <BeheerReisSignupModalIsland
-                    isOpen={!!selectedSignup}
-                    isEditing={isEditing}
-                    isPending={isPending}
-                    selectedSignup={selectedSignup}
-                    trip={trip}
-                    allTripActivities={allTripActivities}
-                    selectedActivities={selectedActivities}
-                    sendingEmailTo={sendingEmailTo}
-                    formRef={formRef}
-                    onClose={() =>
-                        isEditing ? setIsEditing(false) : setSelectedSignupId(null)
-                    }
-                    onToggleEdit={() => setIsEditing(!isEditing)}
-                    onDelete={handleDeleteSelectedSync}
-                    onSave={handleSaveSync}
-                    onToggleActivity={handleToggleActivity}
-                    onResendEmail={handleResendPaymentEmailSync}
-                />
-            )}
+            <ConfirmModal
+                opened={pendingConfirm !== null}
+                onClose={() => setPendingConfirm(null)}
+                onConfirm={handleConfirmAction}
+                title={confirmTitle}
+                message={confirmMessage}
+                confirmLabel={pendingConfirm?.type === 'delete' ? 'Verwijderen' : 'Wijzigen'}
+                confirmColor={pendingConfirm?.type === 'delete' ? 'error' : 'accent'}
+            />
         </Stack>
     );
 }

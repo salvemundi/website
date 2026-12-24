@@ -35,6 +35,7 @@ import type { CsvExportResult } from '@/shared/lib/utils/csv';
 import { db, schema } from '@salvemundi/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { normalizeDate } from '@/lib/utils/date-utils';
+import { parseOptionalFormBoolean } from '@/lib/reis/trip-beheer.utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
 export async function getTripSignups(tripId: number): Promise<BeheerTripSignup[]> {
@@ -206,19 +207,33 @@ const executeUpdateTripSignup = withBeheerAction<FormData, FormData, UpdateTripS
         const canEditSensitiveDocs = canExportFeature(ctx.user.committees, 'reis');
         const rawDocEntry = formData.get('document_number');
         const rawDocNumber = typeof rawDocEntry === 'string' ? rawDocEntry.trim() : '';
+        const willingToDrive = parseOptionalFormBoolean(rawData, 'willing_to_drive');
+        const depositPaid = parseOptionalFormBoolean(rawData, 'deposit_paid');
+        const fullPaymentPaid = parseOptionalFormBoolean(rawData, 'full_payment_paid');
+        const extraLuggage = parseOptionalFormBoolean(rawData, 'extra_luggage');
+
         const data = {
-            first_name: rawData.first_name as string,
-            last_name: rawData.last_name as string,
-            email: rawData.email as string,
-            phone_number: rawData.phone_number as string,
-            willing_to_drive: rawData.willing_to_drive === 'on' || rawData.willing_to_drive === 'true',
-            deposit_paid: rawData.deposit_paid === 'on' || rawData.deposit_paid === 'true',
-            full_payment_paid: rawData.full_payment_paid === 'on' || rawData.full_payment_paid === 'true',
-            date_of_birth: normalizeDate(rawData.date_of_birth as string),
-            status: rawData.status as string,
-            role: rawData.role as string,
-            allergies: rawData.allergies as string,
-            special_notes: rawData.special_notes as string,
+            ...(formData.has('first_name') ? { first_name: rawData.first_name as string } : {}),
+            ...(formData.has('last_name') ? { last_name: rawData.last_name as string } : {}),
+            ...(formData.has('email') ? { email: rawData.email as string } : {}),
+            ...(formData.has('phone_number') ? { phone_number: rawData.phone_number as string } : {}),
+            ...(willingToDrive !== undefined ? { willing_to_drive: willingToDrive } : {}),
+            ...(depositPaid !== undefined ? { deposit_paid: depositPaid } : {}),
+            ...(fullPaymentPaid !== undefined ? { full_payment_paid: fullPaymentPaid } : {}),
+            ...(extraLuggage !== undefined ? { extra_luggage: extraLuggage } : {}),
+            ...(formData.has('date_of_birth')
+                ? { date_of_birth: normalizeDate(rawData.date_of_birth as string) }
+                : {}),
+            ...(formData.has('id_document')
+                ? { id_document: (rawData.id_document as string) || null }
+                : {}),
+            ...(formData.has('document_expiry_date')
+                ? { document_expiry_date: normalizeDate(rawData.document_expiry_date as string) }
+                : {}),
+            ...(formData.has('status') ? { status: rawData.status as string } : {}),
+            ...(formData.has('role') ? { role: rawData.role as string } : {}),
+            ...(formData.has('allergies') ? { allergies: rawData.allergies as string } : {}),
+            ...(formData.has('special_notes') ? { special_notes: rawData.special_notes as string } : {}),
             ...(canEditSensitiveDocs && formData.has('document_number')
                 ? { document_number: rawDocNumber === '' ? null : rawDocNumber }
                 : {}),

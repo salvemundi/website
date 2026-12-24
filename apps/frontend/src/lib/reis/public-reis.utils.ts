@@ -225,6 +225,33 @@ export function getPaymentSummaryLabels(
     };
 }
 
+export function buildReisPaymentHref(
+    paymentType: 'deposit' | 'final',
+    options?: {
+        signupId?: number;
+        accessToken?: string;
+        step?: 'groups';
+    }
+): string {
+    const basePath =
+        paymentType === 'deposit' ? '/reis/betalen/aanbetaling' : '/reis/betalen/restbetaling';
+    const params = new URLSearchParams();
+    const trimmedToken = options?.accessToken?.trim();
+
+    if (trimmedToken && options?.signupId && Number.isInteger(options.signupId) && options.signupId > 0) {
+        params.set('id', String(options.signupId));
+    }
+    if (options?.step === 'groups') {
+        params.set('step', 'groups');
+    }
+    if (trimmedToken) {
+        params.set('t', trimmedToken);
+    }
+
+    const query = params.toString();
+    return query ? `${basePath}?${query}` : basePath;
+}
+
 export function buildLegacyActivityRedirectUrl(
     id: string | null | undefined,
     token?: string | null

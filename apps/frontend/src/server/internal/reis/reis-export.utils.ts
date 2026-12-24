@@ -66,18 +66,30 @@ const REIS_SIGNUPS_HEADERS = [
     'Aangemeld op',
 ] as const;
 
+export type ExportSignupActivity = TripSignupActivity & {
+    activity_name?: string | null;
+};
+
 export function buildReisSignupsCsv(
     signups: TripSignup[],
-    signupActivitiesMap: Record<number, TripSignupActivity[]>,
+    signupActivitiesMap:
+        | ReadonlyMap<number, ReadonlyArray<ExportSignupActivity>>
+        | Record<number, ReadonlyArray<ExportSignupActivity>>,
     groups: TripGroup[] = []
 ): { csv: string; rowCount: number } {
     const groupNameById = new Map<number, string>(groups.map((group) => [group.id, group.name]));
+    const activitiesBySignup: ReadonlyMap<number, ReadonlyArray<ExportSignupActivity>> =
+        signupActivitiesMap instanceof Map
+            ? signupActivitiesMap
+            : new Map(
+                  Object.entries(signupActivitiesMap).map(([key, value]) => [Number(key), value])
+              );
 
     const rows = signups.map((signup) => {
         const idDoc = signup.id_document || '';
         const idDocLabel = idDoc === 'passport' ? 'Paspoort' : idDoc === 'id_card' ? 'ID Kaart' : idDoc;
 
-        const activities = signupActivitiesMap[signup.id] ?? [];
+        const activities = activitiesBySignup.get(signup.id) ?? [];
         const activitiesStr = activities
             .map((a) => {
                 const rawOptions = parseSelectedOptions(
@@ -85,10 +97,11 @@ export function buildReisSignupsCsv(
                         ? a.selected_options
                         : JSON.stringify(a.selected_options || {})
                 );
-                const name = String(a.trip_activity_id || '');
+                const activityLabel = a.activity_name?.trim() || String(a.trip_activity_id || '');
                 const opts = Object.keys(rawOptions);
-                return opts.length > 0 ? `${name} (${opts.join(', ')})` : name;
+                return opts.length > 0 ? `${activityLabel} (${opts.join(', ')})` : activityLabel;
             })
+            .filter((label) => label.length > 0)
             .join(' | ');
 
         return {

@@ -2,9 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { toInternationalPhoneNumber } from '@/shared/lib/countries';
 import {
     buildInitialActivitySelections,
     buildLegacyActivityRedirectUrl,
+    buildReisPaymentHref,
     calculateTripPricing,
     evaluatePaymentPageAccess,
     formatTripCurrency,
@@ -293,6 +295,47 @@ void describe('buildLegacyActivityRedirectUrl', () => {
         assert.equal(buildLegacyActivityRedirectUrl('123', '   '), '/reis/betalen/restbetaling?id=123');
         assert.equal(buildLegacyActivityRedirectUrl('123', 'bad token'), '/reis/betalen/restbetaling?id=123');
         assert.equal(buildLegacyActivityRedirectUrl('not-a-number', 'tok'), '/reis');
+    });
+});
+
+void describe('buildReisPaymentHref (schone URLs voor ingelogde gebruikers vs. gasten)', () => {
+    void it('laat ?id= weg voor ingelogde gebruikers zonder accessToken', () => {
+        assert.equal(
+            buildReisPaymentHref('deposit', { signupId: 42 }),
+            '/reis/betalen/aanbetaling'
+        );
+        assert.equal(
+            buildReisPaymentHref('final', { signupId: 42 }),
+            '/reis/betalen/restbetaling'
+        );
+        assert.equal(
+            buildReisPaymentHref('final', { signupId: 42, step: 'groups' }),
+            '/reis/betalen/restbetaling?step=groups'
+        );
+    });
+
+    void it('behoudt ?id= en &t= voor gasten met accessToken', () => {
+        assert.equal(
+            buildReisPaymentHref('deposit', { signupId: 42, accessToken: 'tok-abc' }),
+            '/reis/betalen/aanbetaling?id=42&t=tok-abc'
+        );
+        assert.equal(
+            buildReisPaymentHref('final', { signupId: 42, accessToken: 'tok-abc', step: 'groups' }),
+            '/reis/betalen/restbetaling?id=42&step=groups&t=tok-abc'
+        );
+    });
+});
+
+void describe('toInternationalPhoneNumber (PhoneInput prefill normalisatie)', () => {
+    void it('normaliseert 06-, 6-, 0031- en +31-nummers consequent naar +landcode formaat', () => {
+        assert.equal(toInternationalPhoneNumber('0636598109'), '+31 636598109');
+        assert.equal(toInternationalPhoneNumber('6 36598109'), '+31 636598109');
+        assert.equal(toInternationalPhoneNumber('+31636598109'), '+31 636598109');
+        assert.equal(toInternationalPhoneNumber('+31 6 36598109'), '+31 636598109');
+        assert.equal(toInternationalPhoneNumber('0031 6 36598109'), '+31 636598109');
+        assert.equal(toInternationalPhoneNumber('+32 470 12 34 56'), '+32 470123456');
+        assert.equal(toInternationalPhoneNumber(''), '');
+        assert.equal(toInternationalPhoneNumber(null), '');
     });
 });
 

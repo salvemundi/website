@@ -93,6 +93,19 @@ export function amsterdamToUTC(dateStr: string | null | undefined): string | nul
 }
 
 /**
+ * Parses a Dutch (DD-MM-YYYY) or ISO (YYYY-MM-DD) date input string into YYYY-MM-DD for Mantine DateInput.
+ */
+export function parseNlDate(input: string): string | null {
+    const trimmed = input.trim();
+    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
+    if (nlMatch) {
+        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
+    }
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    return isoMatch ? trimmed : null;
+}
+
+/**
  * Normalizes a date string from DD-MM-YYYY to YYYY-MM-DD if needed.
  * This is primarily used for custom DateInput components that submit text values.
  */

@@ -221,7 +221,7 @@ export function ReisInfoIsland({
                             <SafeMarkdown content={trip.description} />
                         ) : (
                             <Text c="dimmed">
-                                Elk jaar organiseert de Reiscommissie van SV Salve Mundi een reis naar een Europese bestemming.
+                                Elk jaar organiseert de Reiscommissie van SV Salve Mundi een of meer reizen naar een leuke bestemming.
                                 We bezoeken cultuurrijke plekken, lokale brouwerijen en organiseren gezellige groepsactiviteiten.
                             </Text>
                         )}

@@ -4,19 +4,17 @@ import { Settings2, Plane, LayoutDashboard } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { Button, Card, Center, Container, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
+import BeheerReisSwitcher, { ArchivedTripBanner } from '@/components/ui/beheer/BeheerReisSwitcher';
 import BeheerReisTableIsland from '@/components/islands/beheer/reis/BeheerReisTableIsland';
 import ReisVisibilityToggle from '@/components/islands/beheer/reis/ReisVisibilityToggle';
 import { getReisSiteSettings } from '@/server/queries/reis/public-reis.queries';
 import { getBeheerTrips, getBeheerTripById } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
-import { getTripSignups, getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
-import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
-import { getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
-import { groupActivitiesBySignup } from '@/server/internal/reis/reis-mapping';
+import { getTripSignups } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import { safeConsoleError } from '@/server/utils/logger';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { buildBeheerReisHref, resolveSelectedBeheerTrip } from '@/lib/reis/trip-beheer.utils';
 
 interface BeheerReisPageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -38,9 +36,9 @@ export async function generateMetadata({ searchParams }: BeheerReisPageProps): P
 
     try {
         await requireBeheerFeature('reis');
-        const tripsRes = await getBeheerTripById(tripId);
-        if (tripsRes?.name) {
-            return { title: `${tripsRes.name} - Aanmeldingen | SV Salve Mundi` };
+        const trip = await getBeheerTripById(tripId);
+        if (trip?.name) {
+            return { title: `${trip.name} - Aanmeldingen | SV Salve Mundi` };
         }
     } catch {
         return { title: defaultTitle };
@@ -50,12 +48,11 @@ export async function generateMetadata({ searchParams }: BeheerReisPageProps): P
 }
 
 async function loadReisBeheerData(tripIdParam: string | undefined) {
-    const [tripsRes, settingsRes, flagConfig] = await Promise.all([
+    const [trips, settingsRes, flagConfig] = await Promise.all([
         getBeheerTrips(),
         getReisSiteSettings(),
-        getFeatureFlagSettings('/reis')
+        getFeatureFlagSettings('/reis'),
     ]);
-    const trips = tripsRes;
     const reisSettings = settingsRes || { show: true };
     const canToggleVisibility = flagConfig.canToggleVisibility;
 
@@ -63,20 +60,13 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
         return { success: true as const, trips, noTrips: true as const };
     }
 
-    const activeTripId = tripIdParam ? Number(tripIdParam) : trips[0].id;
-    const activeTrip = trips.find((t) => t.id === activeTripId);
-    if (!activeTrip) {
+    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
+    if (resolved.notFound || !resolved.selectedTrip) {
         return { success: false as const, error: 'Reis niet gevonden', notFound: true as const };
     }
 
-    const [signups, allSignupSelections, allTripActivities, tripGroups] = await Promise.all([
-        getTripSignups(activeTrip.id),
-        getTripSignupActivitiesAction(activeTrip.id),
-        getTripActivities(activeTrip.id),
-        getTripGroupsAction(activeTrip.id)
-    ]);
-
-    const activitiesMap = groupActivitiesBySignup(signups, allSignupSelections);
+    const activeTrip = resolved.selectedTrip;
+    const signups = await getTripSignups(activeTrip.id);
 
     const stats = {
         total: signups.filter((s) => s.status !== 'cancelled').length,
@@ -92,13 +82,11 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
         reisSettings,
         canToggleVisibility,
         activeTrip,
-        activeTripId,
+        isArchived: resolved.isArchived,
+        defaultActiveTrip: resolved.activeTrips[0] ?? null,
         signups,
-        allTripActivities,
-        tripGroups,
-        activitiesMap,
         stats,
-        noTrips: false as const
+        noTrips: false as const,
     };
 }
 
@@ -130,7 +118,6 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <PageHeader title="Reis Beheer" backHref="/beheer" />
-
                     <NoTripsView />
                 </Stack>
             </Container>
@@ -142,12 +129,10 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
         reisSettings,
         canToggleVisibility,
         activeTrip,
-        activeTripId,
+        isArchived,
+        defaultActiveTrip,
         signups,
-        allTripActivities,
-        tripGroups,
-        activitiesMap,
-        stats
+        stats,
     } = data;
 
     return (
@@ -173,30 +158,32 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
                             </Paper>
 
                             <Group gap="xs" wrap="wrap">
-                                <BeheerReisSwitcher
-                                    trips={trips}
-                                    activeTripId={activeTripId as number}
-                                />
+                                <BeheerReisSwitcher trips={trips} activeTripId={activeTrip.id} />
                                 <Button
                                     component={Link}
-                                    href="/beheer/reis/instellingen"
+                                    href={buildBeheerReisHref('/beheer/reis/instellingen', activeTrip.id)}
                                     size="sm"
                                     leftSection={<Settings2 size={14} />}
                                 >
                                     Instellingen
                                 </Button>
-                                <ReisVisibilityToggle initialVisible={reisSettings.show} canToggle={canToggleVisibility} />
+                                <ReisVisibilityToggle
+                                    initialVisible={reisSettings.show}
+                                    canToggle={canToggleVisibility}
+                                />
                             </Group>
                         </Group>
                     }
                 />
 
+                {isArchived && (
+                    <ArchivedTripBanner trip={activeTrip} defaultActiveTrip={defaultActiveTrip} />
+                )}
+
                 <BeheerReisTableIsland
+                    key={activeTrip.id}
                     trip={activeTrip}
                     initialSignups={signups}
-                    initialSignupActivities={activitiesMap}
-                    allTripActivities={allTripActivities}
-                    tripGroups={tripGroups}
                 />
             </Stack>
         </Container>
