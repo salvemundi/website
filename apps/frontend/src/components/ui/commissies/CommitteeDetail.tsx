@@ -5,6 +5,10 @@ import { Mail, Users, History, LayoutGrid } from 'lucide-react';
 import { type Committee } from '@salvemundi/validations/schema/committees.zod';
 import { getImageUrl } from '@/lib/utils/image-utils';
 import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
+import CommitteeImageEasterEgg from '@/components/islands/commissies/CommitteeImageEasterEgg';
+import { COMMITTEE_EASTER_EGG_IMAGES } from '@/lib/config/committee-easter-eggs';
+
+const imageStyle = { filter: 'drop-shadow(0 20px 40px color-mix(in srgb, var(--mantine-color-brand-filled) 30%, transparent))' };
 
 interface CommitteeDetailProps {
     committee: Committee;
@@ -13,6 +17,7 @@ interface CommitteeDetailProps {
 export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
     const cleanedName = committee.name.replace(/\s*(\|\||[-–—])\s*SALVE MUNDI\s*$/gi, '').trim() || 'Commissie';
     const isBestuur = cleanedName.toLowerCase().includes('bestuur');
+    const easterEggImage = committee.commissie_token ? COMMITTEE_EASTER_EGG_IMAGES[committee.commissie_token] : undefined;
 
     const members = (committee.members?.filter((m) => m.is_visible) || []).sort((a, b) => {
         if (a.is_leader && !b.is_leader) return -1;
@@ -71,14 +76,21 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
 
                     <GridCol span={{ base: 12, md: 5 }} order={{ base: 1, md: 2 }}>
                         <Box pos="relative" w="100%" maw={420} mx="auto" style={{ aspectRatio: '1 / 1' }}>
-                            {committee.image ? (
+                            {committee.image && easterEggImage ? (
+                                <CommitteeImageEasterEgg
+                                    src={getImageUrl(committee.image)}
+                                    alternateSrc={getImageUrl(easterEggImage)}
+                                    alt={cleanedName}
+                                    style={imageStyle}
+                                />
+                            ) : committee.image ? (
                                 <Image
                                     src={getImageUrl(committee.image)}
                                     alt={cleanedName}
                                     fill
                                     sizes="(max-width: 768px) 100vw, 420px"
                                     className="object-contain"
-                                    style={{ filter: 'drop-shadow(0 20px 40px color-mix(in srgb, var(--mantine-color-brand-filled) 30%, transparent))' }}
+                                    style={imageStyle}
                                     priority
                                 />
                             ) : (
