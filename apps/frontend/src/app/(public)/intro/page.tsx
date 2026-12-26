@@ -34,7 +34,7 @@ const IntroInfoStudent = () => (
             Klaar om je studententijd met een knal te beginnen?
         </Title>
         <Text size="lg" c="dimmed">
-            Voordat de boeken opengaan en de eerste regels code geschreven worden, is er maar één plek waar je moet zijn: de Salve Mundi Introductie!
+            Voordat de laptops opengaan en de eerste regels code geschreven worden, is er maar één plek waar je moet zijn: de Salve Mundi Introductie!
         </Text>
 
         <Stack gap="sm">
