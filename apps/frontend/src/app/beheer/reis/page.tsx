@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
-import { Settings2, Plane, LayoutDashboard } from 'lucide-react';
+import { Settings2 } from 'lucide-react';
 import Link from '@/components/ui/Link';
-import { Button, Card, Center, Container, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Button, Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerReisSwitcher, { ArchivedTripBanner } from '@/components/ui/beheer/BeheerReisSwitcher';
+import BeheerReisNoActiveTrip from '@/components/beheer/reis/BeheerReisNoActiveTrip';
 import BeheerReisTableIsland from '@/components/islands/beheer/reis/BeheerReisTableIsland';
 import ReisVisibilityToggle from '@/components/islands/beheer/reis/ReisVisibilityToggle';
 import { getReisSiteSettings } from '@/server/queries/reis/public-reis.queries';
@@ -56,13 +57,13 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
     const reisSettings = settingsRes || { show: true };
     const canToggleVisibility = flagConfig.canToggleVisibility;
 
-    if (trips.length === 0) {
-        return { success: true as const, trips, noTrips: true as const };
+    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
+    if (resolved.notFound) {
+        return { success: false as const, error: 'Reis niet gevonden', notFound: true as const };
     }
 
-    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
-    if (resolved.notFound || !resolved.selectedTrip) {
-        return { success: false as const, error: 'Reis niet gevonden', notFound: true as const };
+    if (!resolved.selectedTrip) {
+        return { success: true as const, trips, noActiveTrip: true as const };
     }
 
     const activeTrip = resolved.selectedTrip;
@@ -86,7 +87,7 @@ async function loadReisBeheerData(tripIdParam: string | undefined) {
         defaultActiveTrip: resolved.activeTrips[0] ?? null,
         signups,
         stats,
-        noTrips: false as const,
+        noActiveTrip: false as const,
     };
 }
 
@@ -113,14 +114,13 @@ export default async function BeheerReisPage({ searchParams }: BeheerReisPagePro
         return <BeheerUnauthorized title="Reis niet gevonden" description={data.error} />;
     }
 
-    if (data.noTrips) {
+    if (data.noActiveTrip) {
         return (
-            <Container size="xl" py="lg">
-                <Stack gap="lg">
-                    <PageHeader title="Reis Beheer" backHref="/beheer" />
-                    <NoTripsView />
-                </Stack>
-            </Container>
+            <BeheerReisNoActiveTrip
+                title="Reis Beheer"
+                backHref="/beheer"
+                trips={data.trips}
+            />
         );
     }
 
@@ -200,32 +200,5 @@ function StatItem({ label, value, color }: { label: string; value: number; color
                 {value}
             </Text>
         </Stack>
-    );
-}
-
-function NoTripsView() {
-    return (
-        <Center py="xl">
-            <Card withBorder padding="xl" maw={560} w="100%" ta="center">
-                <Stack align="center" gap="md" py="lg">
-                    <ThemeIcon size="xl">
-                        <Plane size={32} />
-                    </ThemeIcon>
-                    <Title order={2} size="h3" c="brand">
-                        Geen reizen gevonden
-                    </Title>
-                    <Text size="sm" c="dimmed">
-                        Er zijn momenteel geen actieve of geplande reizen in het systeem.
-                    </Text>
-                    <Button
-                        component={Link}
-                        href="/beheer/reis/instellingen"
-                        leftSection={<LayoutDashboard size={16} />}
-                    >
-                        Nieuwe reis aanmaken
-                    </Button>
-                </Stack>
-            </Card>
-        </Center>
     );
 }

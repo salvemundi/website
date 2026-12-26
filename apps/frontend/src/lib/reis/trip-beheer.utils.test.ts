@@ -79,13 +79,42 @@ void describe('beheer reis active vs archived trip selection', () => {
         assert.equal(invalid.notFound, true);
     });
 
-    void it('handles only-archived trips and empty trip lists cleanly without crash', () => {
-        const onlyArchived = TRIPS.slice(0, 2);
-        const resolvedArchived = resolveSelectedBeheerTrip(onlyArchived, undefined, NOW);
-        assert.equal(resolvedArchived.selectedTrip?.id, 2);
-        assert.equal(resolvedArchived.isArchived, true);
-        assert.equal(resolvedArchived.activeTrips.length, 0);
-        assert.equal(resolvedArchived.archivedTrips.length, 2);
+    void it('returns null selectedTrip when only archived trips exist without tripId, while allowing explicit archived selection', () => {
+        const onlyArchived: BeheerTripSummary[] = [
+            {
+                id: 1,
+                name: 'Praag 2024',
+                start_date: '2024-10-10',
+                end_date: '2024-10-15',
+                status: 'published',
+            },
+            {
+                id: 5,
+                name: 'Boedapest 2025',
+                start_date: '2025-10-12',
+                end_date: '2025-10-18',
+                status: 'published',
+            },
+        ];
+
+        const resolvedWithoutParam = resolveSelectedBeheerTrip(onlyArchived, undefined, NOW);
+        assert.equal(resolvedWithoutParam.selectedTrip, null);
+        assert.equal(resolvedWithoutParam.defaultTrip, null);
+        assert.equal(resolvedWithoutParam.isArchived, false);
+        assert.equal(resolvedWithoutParam.notFound, false);
+        assert.equal(resolvedWithoutParam.activeTrips.length, 0);
+        assert.equal(resolvedWithoutParam.archivedTrips.length, 2);
+
+        const resolvedExplicitArchived = resolveSelectedBeheerTrip(onlyArchived, '5', NOW);
+        assert.equal(resolvedExplicitArchived.selectedTrip?.id, 5);
+        assert.equal(resolvedExplicitArchived.isArchived, true);
+        assert.equal(resolvedExplicitArchived.notFound, false);
+
+        const oneActiveOneArchived = [onlyArchived[1], TRIPS[2]];
+        const resolvedActive = resolveSelectedBeheerTrip(oneActiveOneArchived, undefined, NOW);
+        assert.equal(resolvedActive.selectedTrip?.id, 3);
+        assert.equal(resolvedActive.isArchived, false);
+        assert.equal(resolvedActive.notFound, false);
 
         const resolvedEmpty = resolveSelectedBeheerTrip([], undefined, NOW);
         assert.equal(resolvedEmpty.selectedTrip, null);

@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash } from 'lucide-react';
 import { Button, Container, Group, Stack } from '@mantine/core';
+import Link from '@/components/ui/Link';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { ConfirmModal } from '@/shared/ui/ConfirmModal';
 import BeheerReisSwitcher, { ArchivedTripBanner } from '@/components/ui/beheer/BeheerReisSwitcher';
@@ -17,7 +18,7 @@ import { buildBeheerReisHref, type BeheerTripSummary } from '@/lib/reis/trip-beh
 
 interface ReisSettingsIslandProps {
     trips: Trip[];
-    selectedTrip: Trip | null;
+    selectedTrip: Trip;
     isArchived: boolean;
     defaultActiveTrip: BeheerTripSummary | null;
     initialSettings: { show: boolean };
@@ -34,26 +35,18 @@ export default function ReisSettingsIsland({
 }: ReisSettingsIslandProps) {
     const router = useRouter();
     const { showToast } = useBeheerToast();
-    const [isAdding, setIsAdding] = useState(!selectedTrip);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
     const handleSuccess = useCallback(
-        (message: string, createdTripId?: number) => {
+        (message: string) => {
             showToast(message, 'success');
-            setIsAdding(false);
-            if (createdTripId) {
-                router.push(buildBeheerReisHref('/beheer/reis/instellingen', createdTripId));
-            } else {
-                router.refresh();
-            }
+            router.refresh();
         },
         [router, showToast]
     );
 
     const handleDeleteConfirm = async () => {
-        if (!selectedTrip) return;
-
         setIsDeleting(true);
         try {
             const res = await deleteTrip(selectedTrip.id);
@@ -73,65 +66,56 @@ export default function ReisSettingsIsland({
         }
     };
 
-    const pageTitle = isAdding
-        ? 'Nieuwe Reis'
-        : selectedTrip?.name
-          ? `${selectedTrip.name} - Instellingen`
-          : 'Reis Instellingen';
+    const pageTitle = selectedTrip.name
+        ? `${selectedTrip.name} - Instellingen`
+        : 'Reis Instellingen';
 
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
                 <PageHeader
                     title={pageTitle}
-                    backHref={buildBeheerReisHref('/beheer/reis', selectedTrip?.id)}
+                    backHref={buildBeheerReisHref('/beheer/reis', selectedTrip.id)}
                     actions={
                         <Group gap="xs" wrap="wrap">
-                            {!isAdding && selectedTrip && (
-                                <BeheerReisSwitcher trips={trips} activeTripId={selectedTrip.id} />
-                            )}
+                            <BeheerReisSwitcher trips={trips} activeTripId={selectedTrip.id} />
                             <ReisVisibilityToggle
                                 initialVisible={initialSettings.show}
                                 canToggle={canToggleVisibility}
                                 showReadOnlyBadge
                             />
-                            {!isAdding && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setIsAdding(true)}
-                                    leftSection={<Plus size={16} />}
-                                >
-                                    Nieuwe reis
-                                </Button>
-                            )}
-                            {!isAdding && selectedTrip && (
-                                <Button
-                                    type="button"
-                                    color="error"
-                                    variant="light"
-                                    size="sm"
-                                    onClick={() => setDeleteModalOpen(true)}
-                                    loading={isDeleting}
-                                    leftSection={<Trash size={14} />}
-                                >
-                                    Verwijderen
-                                </Button>
-                            )}
+                            <Button
+                                component={Link}
+                                href="/beheer/reis/nieuw"
+                                variant="outline"
+                                size="sm"
+                                leftSection={<Plus size={16} />}
+                            >
+                                Nieuwe reis
+                            </Button>
+                            <Button
+                                type="button"
+                                color="error"
+                                variant="light"
+                                size="sm"
+                                onClick={() => setDeleteModalOpen(true)}
+                                loading={isDeleting}
+                                leftSection={<Trash size={14} />}
+                            >
+                                Verwijderen
+                            </Button>
                         </Group>
                     }
                 />
 
-                {!isAdding && isArchived && selectedTrip && (
+                {isArchived && (
                     <ArchivedTripBanner trip={selectedTrip} defaultActiveTrip={defaultActiveTrip} />
                 )}
 
                 <ReisForm
-                    key={isAdding ? 'new-trip' : String(selectedTrip?.id ?? 'new-trip')}
-                    editingTrip={isAdding ? null : selectedTrip}
-                    isAdding={isAdding}
-                    onCancel={isAdding && selectedTrip ? () => setIsAdding(false) : undefined}
+                    key={String(selectedTrip.id)}
+                    editingTrip={selectedTrip}
+                    isAdding={false}
                     onSuccess={handleSuccess}
                 />
             </Stack>
@@ -143,7 +127,7 @@ export default function ReisSettingsIsland({
                     void handleDeleteConfirm();
                 }}
                 title="Reis verwijderen"
-                message={`Weet je zeker dat je "${selectedTrip?.name || 'deze reis'}" wilt verwijderen? Dit verwijdert ook alle bijbehorende aanmeldingen.`}
+                message={`Weet je zeker dat je "${selectedTrip.name || 'deze reis'}" wilt verwijderen? Dit verwijdert ook alle bijbehorende aanmeldingen.`}
                 confirmLabel="Verwijderen"
                 confirmColor="error"
                 loading={isDeleting}

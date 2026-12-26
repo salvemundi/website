@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Box } from '@mantine/core';
 import ReisSettingsIsland from '@/components/islands/beheer/reis/ReisSettingsIsland';
 import { getReisSiteSettings } from '@/server/queries/reis/public-reis.queries';
@@ -30,6 +30,10 @@ export default async function ReisInstellingenPage({ searchParams }: PageProps) 
     const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
     if (resolved.notFound) {
         notFound();
+    }
+
+    if (!resolved.selectedTrip) {
+        redirect('/beheer/reis/nieuw');
     }
 
     const defaultActiveTrip = resolved.activeTrips[0] ?? null;

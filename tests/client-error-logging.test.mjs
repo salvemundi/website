@@ -510,15 +510,45 @@ describe('Client Error Reporting & /api/client-errors', () => {
         assert.deepEqual(parsedBody.queryKeys, ['token', 'status']);
         assert.equal(parsedBody.referrer, '/activiteiten');
 
-        // Minified React error #441 masking for GlobalError UI
-        assert.equal(mod.isMinifiedReactError('Minified React error #441; visit https://react.dev/errors/441'), true);
-        assert.equal(mod.isMinifiedReactError('Gewone foutmelding'), false);
-        const friendly = mod.resolveUserFriendlyErrorDescription({
+        // Raw error messages (including minified React errors, DB errors, and Server Action hashes/URLs) must never leak to UI
+        const serverActionMessage =
+            'Server Action "60151507f9f72e4342b970004e13bf929556069781" was not found on the server. Read more: https://nextjs.org/docs/messages/failed-to-find-server-action';
+
+        assert.equal(mod.isServerActionMismatchError('Failed to find Server Action "abc"'), true);
+        assert.equal(mod.isServerActionMismatchError(new Error(serverActionMessage)), true);
+        assert.equal(mod.isServerActionMismatchError(new Error('ECONNREFUSED 127.0.0.1:5432')), false);
+
+        const friendlyReact = mod.resolveUserFriendlyErrorDescription({
             errorMessage: 'Minified React error #441; visit https://react.dev/errors/441',
             chunkError: false,
         });
-        assert.ok(!friendly.includes('Minified React error'));
-        assert.ok(friendly.includes('Onze servers konden het verzoek niet verwerken'));
+        assert.ok(!friendlyReact.includes('Minified React error'));
+        assert.ok(!friendlyReact.includes('https://react.dev'));
+        assert.ok(friendlyReact.includes('ICT-commissie'));
+
+        const friendlyTechnical = mod.resolveUserFriendlyErrorDescription({
+            errorMessage: 'ECONNREFUSED 127.0.0.1:5432',
+            chunkError: false,
+        });
+        assert.ok(!friendlyTechnical.includes('ECONNREFUSED'));
+        assert.ok(!friendlyTechnical.includes('127.0.0.1'));
+        assert.ok(friendlyTechnical.includes('ICT-commissie'));
+
+        const friendlyServerAction = mod.resolveUserFriendlyErrorDescription({
+            errorMessage: serverActionMessage,
+            chunkError: false,
+            description: 'Aangepaste beschrijving',
+        });
+        assert.ok(!friendlyServerAction.includes('60151507'));
+        assert.ok(!friendlyServerAction.includes('https://nextjs.org'));
+        assert.ok(friendlyServerAction.includes('Ververs de pagina'));
+
+        const friendlyCustom = mod.resolveUserFriendlyErrorDescription({
+            errorMessage: 'ECONNREFUSED 127.0.0.1:5432',
+            chunkError: false,
+            description: 'Onze servers konden je lidmaatschapsgegevens niet ophalen.',
+        });
+        assert.equal(friendlyCustom, 'Onze servers konden je lidmaatschapsgegevens niet ophalen.');
     });
 
     it('filters offline users, third-party script origins, React warnings, and caps unique errors at 10 per session', async () => {

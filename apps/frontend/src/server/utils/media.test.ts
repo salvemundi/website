@@ -105,24 +105,28 @@ void describe('optimizeUploadBuffer', () => {
         assert.equal(result.mimeType, 'image/webp');
     });
 
-    void it('rejects images exceeding the 50 MP decompression-bomb pixel limit', async () => {
-        const hugePng = await sharp({
-            create: {
-                width: 8000,
-                height: 7000,
-                channels: 3,
-                background: { r: 0, g: 0, b: 0 },
-            },
-            limitInputPixels: false,
-        })
-            .png({ compressionLevel: 9 })
-            .toBuffer();
+    void it(
+        'rejects images exceeding the 50 MP decompression-bomb pixel limit',
+        { timeout: 15_000 },
+        async () => {
+            const hugePng = await sharp({
+                create: {
+                    width: 8000,
+                    height: 7000,
+                    channels: 3,
+                    background: { r: 0, g: 0, b: 0 },
+                },
+                limitInputPixels: false,
+            })
+                .png({ compressionLevel: 9 })
+                .toBuffer();
 
-        await assert.rejects(
-            () => optimizeUploadBuffer(hugePng, 'bomb.png', 'image/png'),
-            /pixel limit/i
-        );
-    });
+            await assert.rejects(
+                () => optimizeUploadBuffer(hugePng, 'bomb.png', 'image/png'),
+                /pixel limit/i
+            );
+        }
+    );
 
     void it('leaves GIF and PDF buffers completely untouched', async () => {
         const gifBuffer = Buffer.from('GIF89a-dummy-animation');

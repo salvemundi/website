@@ -6,6 +6,7 @@ import { updateProfileSchema } from '@salvemundi/validations/schema/profiel.zod'
 import { updateUserProfile, uploadUserAvatar } from '@/server/actions/profile/profiel-update.actions';
 import { z } from 'zod';
 import { type ProfileViewDTO } from '@/server/actions/profile/profiel.actions';
+import { isServerActionMismatchError } from '@/lib/utils/client-error-reporting';
 
 const minecraftFormSchema = updateProfileSchema.pick({ minecraft_username: true });
 const phoneFormSchema = updateProfileSchema.pick({ phone_number: true });
@@ -46,9 +47,8 @@ export function useProfileState({ profile, showToast }: UseProfileStateProps) {
     }, [profile, minecraftForm, phoneForm]);
 
     const getTransitionErrorMessage = (error: unknown, fallback: string): string => {
-        const message = error instanceof Error ? error.message : String(error);
-        if (message.includes('Failed to find Server Action')) {
-            return 'Er is een nieuwe versie van de website beschikbaar. Herlaad de pagina en probeer het opnieuw.';
+        if (isServerActionMismatchError(error)) {
+            return 'De website is zojuist bijgewerkt. Ververs de pagina en probeer het opnieuw.';
         }
         return fallback;
     };

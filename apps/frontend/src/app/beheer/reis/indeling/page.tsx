@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Center, Container, Paper, Stack, Text } from '@mantine/core';
-import { PageHeader } from '@/shared/ui/PageHeader';
+import BeheerReisNoActiveTrip from '@/components/beheer/reis/BeheerReisNoActiveTrip';
 import { getBeheerTripById, getBeheerTrips } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import { getTripSignups } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
@@ -28,26 +27,19 @@ export default async function ReisIndelingPage({ searchParams }: ReisIndelingPag
     const tripIdParam = typeof tripId === 'string' ? tripId : undefined;
     const trips = await getBeheerTrips();
 
-    if (trips.length === 0) {
-        return (
-            <Container size="xl" py="lg">
-                <Stack gap="lg">
-                    <PageHeader title="Reis Indeling" backHref="/beheer/reis" />
-                    <Paper withBorder p="xl">
-                        <Center py="xl">
-                            <Text fw={700} c="dimmed">
-                                Geen reizen gevonden.
-                            </Text>
-                        </Center>
-                    </Paper>
-                </Stack>
-            </Container>
-        );
+    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
+    if (resolved.notFound) {
+        notFound();
     }
 
-    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
-    if (resolved.notFound || !resolved.selectedTrip) {
-        notFound();
+    if (!resolved.selectedTrip) {
+        return (
+            <BeheerReisNoActiveTrip
+                title="Reis Indeling"
+                backHref="/beheer/reis"
+                trips={trips}
+            />
+        );
     }
 
     const activeTrip = resolved.selectedTrip;
