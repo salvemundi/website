@@ -35,7 +35,7 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 - `apps/services/`: `finance-service` (Mollie), `mail-service` (templates in `src/templates/`), `azure-sync-service`, `azure-management-service`, `mobile-notification-service` (Node, the others run on Bun), `mcp-service`, `monitoring-service`.
 - `apps/mobile/`: deployment, docs and tests of the mobile API; the API itself is `apps/frontend/src/server/mobile/`.
 - `packages/db`: `drizzle/schema.ts` = source, `src/schema.ts` re-exports it, migrations `drizzle/000X_*.sql`. `packages/validations/src/schema/*.zod.ts`: shared zod schemas. `packages/logging`: audit events (`src/registry.ts`), sanitizing.
-- `infrastructure/`: core compose files (`dev/` local, `dev-server/` the dev environment). `.github/workflows/v7-stack.yml`: checks, images, deploy.
+- `infrastructure/`: core compose files (`dev/` = local; `dev-server/`, only on the `dev` branch = dev.salvemundi.nl). `.github/workflows/v7-stack.yml`: checks, images, deploy.
 
 ## Data flow
 
@@ -44,9 +44,9 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 
 ## Recipes
 
-- **Beheer page**: route in `app/beheer/<x>/` → feature + committees in `permissions-config.ts` → actions through `withBeheerAction`/`withBeheerQueryAction` with that `feature`. The layout only checks for any beheer access, so the page's data must check the feature.
+- **Beheer page**: route in `app/beheer/<x>/` → feature + committees in `permissions-config.ts` → actions through `withBeheerAction`/`withBeheerQueryAction` with that `feature`. Start the page with `await guardBeheerPage(feature)` (`server/auth/beheer-page-guard.ts`): the layout only checks for any beheer access.
 - **Public page**: route in `app/(public)/` → `routes.ts`, else visitors get the login redirect. CDN cache only if the HTML has no user data: `proxy.ts`.
-- **Column or table**: `packages/db/drizzle/schema.ts` → `bun run --filter @salvemundi/db generate` → commit the generated SQL and `meta/` → zod schema → queries and actions. Deploys run the migrations, and `acceptance` shares the production database: a migration reaches production at the merge to `acceptance`, so it must work with the code still on `main`.
+- **Column or table**: `packages/db/drizzle/schema.ts` → `bun run --filter @salvemundi/db generate` → commit the generated SQL and `meta/` → zod schema → queries and actions. Deploys run the migrations, and `acceptance` shares the production database: a migration reaches production at the merge to `acceptance`, so it must work with the code still on `main`. Run it locally or on `dev` first.
 - **Audit event**: `packages/logging/src/registry.ts` + the count in `packages/logging/test/registry.test.ts` → `audit` option of `withBeheerAction`.
 - **Mail**: template in `mail-service/src/templates/` → route or event that sends it.
 - **Dependency**: version shared by workspaces → `catalog` in the root `package.json`. Versions younger than a day are refused (`minimumReleaseAge`).
@@ -74,16 +74,16 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 
 ## Branches
 
-- Branch from `dev` → PR to `dev` → PR `dev` to `acceptance` → PR `acceptance` to `main` (release). Never push directly to these three.
+- Branch from `acceptance` → test locally (`infrastructure/dev/`) → PR to `acceptance` → PR `acceptance` to `main` (release). Never push directly to `dev`, `acceptance` or `main`.
+- `dev` is optional: for testing on a server or together with others. Work on `dev` reaches `acceptance` through its own feature PR, not by merging all of `dev`.
 - Each branch deploys on push, when paths listed in `v7-stack.yml` change:
-  - `dev`: own database, Redis and Directus with test data. Create test activities, members etc. here. Public.
+  - `dev` (dev.salvemundi.nl): own database, Redis and Directus on the server with test data. Create test activities, members etc. here or locally. Public.
   - `acceptance`: production database and Directus, Mollie in test mode. Final check with real data; what you change here is live. Not public.
   - `main`: production.
-- CI checks and builds PRs to all three, when paths listed in the workflow change; it deploys only on push.
+- CI checks and builds PRs to all three, when paths listed in the workflow change; docs or `infrastructure/` alone don't trigger it.
 
 ## Pitfalls
 
-- `tests/` and `infrastructure/` alone don't trigger CI on a PR; changes in `packages/` do.
 - `sharp` is linked by hand in `apps/frontend/Dockerfile` and smoke-tested there: check that when changing its version.
 - `bun run db:sync` is broken: it calls `packages/db/scripts/normalize-schema.mjs`, which was never committed (`scripts/` is in `.gitignore`).
 - Microsoft login doesn't work locally without real Entra credentials in `.env.local`.
