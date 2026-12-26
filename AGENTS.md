@@ -75,7 +75,7 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 ## Branches
 
 - Branch from `acceptance` → test locally (`infrastructure/dev/`) → PR to `acceptance` → PR `acceptance` to `main` (release). Never push directly to `dev`, `acceptance` or `main`.
-- `dev` is optional: for testing on a server or together with others. Work on `dev` reaches `acceptance` through its own feature PR, not by merging all of `dev`.
+- `dev` is optional: for testing on a server or together with others.
 - Each branch deploys on push, when paths listed in `v7-stack.yml` change:
   - `dev` (dev.salvemundi.nl): own database, Redis and Directus on the server with test data. Create test activities, members etc. here or locally. Public.
   - `acceptance`: production database and Directus, Mollie in test mode. Final check with real data; what you change here is live. Not public.
