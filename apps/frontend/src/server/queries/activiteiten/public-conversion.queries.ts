@@ -124,7 +124,7 @@ async function fetchPublicConversionStatsInternal(): Promise<PublicConversionSta
 
 export const getCachedPublicConversionStats = unstable_cache(
     async (): Promise<PublicConversionStats> => fetchPublicConversionStatsInternal(),
-    ['public:conversion-stats'],
+    ['public:conversion-stats:v2'],
     {
         revalidate: PUBLIC_CONVERSION_CACHE_REVALIDATE_SECONDS,
         tags: ['events', 'pub_crawl_events', 'trips', 'reis-status', 'intro_settings', 'intro_planning'],
@@ -188,39 +188,4 @@ export async function getCachedMembershipPaybackActivities(
     return selectPaybackActivities(rawEvents, now);
 }
 
-function getNumericRecordValue(record: Record<number, number>, key: number): number | undefined {
-    const match = Object.entries(record).find(([entryKey]) => Number(entryKey) === key);
-    return match ? match[1] : undefined;
-}
-
-export function resolveActivitySignupCount(
-    activityId: number | string,
-    stats: Pick<PublicConversionStats, 'eventSignupCounts' | 'pubCrawlTicketCounts' | 'tripSignupCounts'>,
-    existingCount?: number | null
-): number | undefined {
-    const idStr = String(activityId);
-    if (idStr.startsWith('kroeg-')) {
-        const pubCrawlId = Number(idStr.slice('kroeg-'.length));
-        if (Number.isFinite(pubCrawlId)) {
-            return getNumericRecordValue(stats.pubCrawlTicketCounts, pubCrawlId) ?? 0;
-        }
-    }
-
-    if (idStr.startsWith('trip-')) {
-        const tripId = Number(idStr.slice('trip-'.length));
-        if (Number.isInteger(tripId) && tripId > 0) {
-            return getNumericRecordValue(stats.tripSignupCounts, tripId) ?? 0;
-        }
-    }
-
-    const numericId = Number(activityId);
-    if (Number.isInteger(numericId) && numericId > 0) {
-        const fromStats = getNumericRecordValue(stats.eventSignupCounts, numericId);
-        if (fromStats !== undefined) {
-            return fromStats;
-        }
-        return existingCount ?? 0;
-    }
-
-    return existingCount ?? undefined;
-}
+export { resolveActivitySignupCount } from './public-conversion.utils';

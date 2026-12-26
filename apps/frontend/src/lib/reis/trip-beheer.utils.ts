@@ -113,7 +113,7 @@ export function partitionBeheerTrips<T extends BeheerTripSummary>(
     return {
         activeTrips,
         archivedTrips,
-        defaultTrip: activeTrips.at(0) ?? archivedTrips.at(0) ?? null,
+        defaultTrip: activeTrips.at(0) ?? null,
     };
 }
 

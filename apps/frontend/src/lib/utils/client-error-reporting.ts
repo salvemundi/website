@@ -237,28 +237,40 @@ function isThirdPartyOriginError(
     return false;
 }
 
-const MINIFIED_REACT_ERROR_REGEX = /minified react error #\d+/i;
+const SERVER_ACTION_NOT_FOUND_REGEX =
+    /server action\s+["']?[a-f0-9]+["']?\s+was not found on the server/i;
 
-export function isMinifiedReactError(message: string | null | undefined): boolean {
-    return typeof message === 'string' && MINIFIED_REACT_ERROR_REGEX.test(message);
+export function isServerActionMismatchError(errorOrMessage: unknown): boolean {
+    const details = extractErrorDetails(errorOrMessage);
+    const message = details.message;
+    const lowerMessage = message.toLowerCase();
+
+    return (
+        lowerMessage.includes('failed to find server action') ||
+        SERVER_ACTION_NOT_FOUND_REGEX.test(message) ||
+        (lowerMessage.includes('server action') &&
+            lowerMessage.includes('was not found on the server'))
+    );
 }
 
 export function resolveUserFriendlyErrorDescription(options: {
     errorMessage?: string | null;
     chunkError: boolean;
+    serverActionMismatch?: boolean;
     description?: string;
 }): string {
-    if (options.chunkError) {
-        return 'Een onderdeel van deze pagina kon niet worden geladen (bijvoorbeeld door een korte netwerkpiek of een nieuwe versie van de website). Vernieuw de pagina om door te gaan.';
+    const isStaleAction =
+        options.serverActionMismatch ||
+        (typeof options.errorMessage === 'string' &&
+            isServerActionMismatchError(options.errorMessage));
+
+    if (options.chunkError || isStaleAction) {
+        return 'De website is zojuist bijgewerkt of een onderdeel kon niet worden geladen. Ververs de pagina om verder te gaan.';
     }
     if (options.description) {
         return options.description;
     }
-    const msg = options.errorMessage?.trim();
-    if (msg && !isMinifiedReactError(msg)) {
-        return msg;
-    }
-    return 'Onze servers konden het verzoek niet verwerken. Probeer het opnieuw of ga terug naar de homepagina.';
+    return 'Er is iets onverwachts misgegaan bij het verwerken van je verzoek. Probeer het opnieuw of neem contact op met de ICT-commissie als het probleem blijft bestaan.';
 }
 
 export function isChunkLoadError(errorOrMessage: unknown): boolean {

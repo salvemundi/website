@@ -36,6 +36,7 @@ on:
       - "apps/services/azure-management-service/**"
       - "apps/services/mcp-service/**"
       - "packages/**"
+      - "tests/**"
       - "package.json"
       - "bun.lock"
       - "bunfig.toml"
@@ -53,6 +54,7 @@ on:
       - "apps/services/azure-management-service/**"
       - "apps/services/mcp-service/**"
       - "packages/**"
+      - "tests/**"
       - "package.json"
       - "bun.lock"
       - "bunfig.toml"
@@ -227,9 +229,15 @@ jobs:
       - run: bun run lint
       - run: bun run knip
       - run: bun run --filter=@salvemundi/db test
+      - run: bun run --filter=@salvemundi/validations test
       - run: bun run --filter=@salvemundi/mcp-service test
       - run: bun run --filter=@salvemundi/logging test
       - run: bun run --filter=@salvemundi/azure-sync-service test
+      - run: bun run --filter=@salvemundi/finance-service test
+      - run: bun run --filter=@salvemundi/mail-service test
+      - run: bun run --filter=@salvemundi/frontend test
+      - run: bun test --isolate ./tests/*.test.ts ./tests/redis-session.test.mjs
+      - run: node --experimental-vm-modules --test tests/client-error-logging.test.mjs
 
   build-frontend:
     needs: prepare

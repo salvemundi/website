@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { COMMITTEES, type BeheerFeature } from '../apps/frontend/src/shared/lib/permissions-config';
 import { checkFeatureAccess, type Committee } from '../apps/frontend/src/shared/lib/permissions';
@@ -169,34 +169,49 @@ describe('H6: guardBeheerPage & /beheer page-level authorization', () => {
         await expect(guardBeheerPage('sync')).rejects.toThrow(NOT_FOUND_SENTINEL);
     });
 
-    it('verifies high-sensitivity /beheer pages explicitly enforce guardBeheerPage', () => {
-        const guardedPages = [
-            'apps/frontend/src/app/beheer/leden/page.tsx',
-            'apps/frontend/src/app/beheer/leden/[slug]/page.tsx',
-            'apps/frontend/src/app/beheer/commissies/page.tsx',
-            'apps/frontend/src/app/beheer/coupons/page.tsx',
-            'apps/frontend/src/app/beheer/cobo/page.tsx',
-            'apps/frontend/src/app/beheer/nda/page.tsx',
-            'apps/frontend/src/app/beheer/nda/[committeeId]/page.tsx',
-            'apps/frontend/src/app/beheer/intro/page.tsx',
-            'apps/frontend/src/app/beheer/reis/page.tsx',
-            'apps/frontend/src/app/beheer/reis/instellingen/page.tsx',
-            'apps/frontend/src/app/beheer/reis/activiteiten/page.tsx',
-            'apps/frontend/src/app/beheer/reis/indeling/page.tsx',
-            'apps/frontend/src/app/beheer/reis/mail/page.tsx',
-            'apps/frontend/src/app/beheer/reis/deelnemer/[id]/page.tsx',
-            'apps/frontend/src/app/beheer/webshop/page.tsx',
-            'apps/frontend/src/app/beheer/webshop/bestellingen/page.tsx',
-            'apps/frontend/src/app/beheer/services/page.tsx',
-            'apps/frontend/src/app/beheer/sync/page.tsx',
-            'apps/frontend/src/app/beheer/impersonate/page.tsx',
-            'apps/frontend/src/app/beheer/activiteiten/[id]/scanner/page.tsx',
-        ];
+    it('verifies every /beheer/**/page.tsx enforces guardBeheerPage or an explicitly allowlisted server-side auth check', () => {
+        const beheerAppRoot = path.join(repoRoot, 'apps/frontend/src/app/beheer');
+        const discoveredPages: string[] = [];
 
-        for (const relPath of guardedPages) {
-            const source = readFileSync(path.join(repoRoot, relPath), 'utf8');
-            expect(source).toContain('guardBeheerPage(');
+        function walk(dir: string): void {
+            for (const entry of readdirSync(dir, { withFileTypes: true })) {
+                const fullPath = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                    walk(fullPath);
+                } else if (entry.isFile() && entry.name === 'page.tsx') {
+                    discoveredPages.push(path.relative(repoRoot, fullPath).replaceAll('\\', '/'));
+                }
+            }
         }
+
+        walk(beheerAppRoot);
+        expect(discoveredPages.length).toBeGreaterThanOrEqual(30);
+
+        const explicitAlternativeGuardPages = new Set([
+            'apps/frontend/src/app/beheer/page.tsx',
+            'apps/frontend/src/app/beheer/activiteiten/nieuw/page.tsx',
+            'apps/frontend/src/app/beheer/activiteiten/[id]/aanwezigheid/page.tsx',
+            'apps/frontend/src/app/beheer/activiteiten/[id]/bewerken/page.tsx',
+            'apps/frontend/src/app/beheer/logging/page.tsx',
+        ]);
+
+        const missingGuard: string[] = [];
+        for (const relPath of discoveredPages) {
+            const source = readFileSync(path.join(repoRoot, relPath), 'utf8');
+            if (explicitAlternativeGuardPages.has(relPath)) {
+                const hasAltCheck =
+                    source.includes('checkBeheerAccess(') ||
+                    source.includes('getEnrichedSession(') ||
+                    source.includes('requireBeheerFeature(');
+                if (!hasAltCheck) {
+                    missingGuard.push(`${relPath} (missing alternative auth check)`);
+                }
+            } else if (!source.includes('guardBeheerPage(')) {
+                missingGuard.push(relPath);
+            }
+        }
+
+        expect(missingGuard).toEqual([]);
     });
 });
 

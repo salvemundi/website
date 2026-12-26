@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from '@/components/ui/Link';
 import { Ticket } from 'lucide-react';
-import { Button, Center, Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
+import { Button, Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import BeheerReisSwitcher, { ArchivedTripBanner } from '@/components/ui/beheer/BeheerReisSwitcher';
+import BeheerReisNoActiveTrip from '@/components/beheer/reis/BeheerReisNoActiveTrip';
 import ReisMailIsland from '@/components/islands/beheer/reis/ReisMailIsland';
 import { getTripsForMail, getTripSignupsForMail } from '@/server/queries/reis/beheer-reis.queries';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
@@ -26,27 +27,19 @@ export default async function ReisMailPage({ searchParams }: PageProps) {
 
     const trips = await getTripsForMail();
 
-    if (trips.length === 0) {
-        return (
-            <Container size="xl" py="lg">
-                <Stack gap="lg">
-                    <PageHeader title="Reis Mail" backHref="/beheer/reis" />
-
-                    <Paper withBorder p="xl">
-                        <Center py="xl">
-                            <Text fw={700} c="dimmed" fs="italic">
-                                Geen reizen gevonden.
-                            </Text>
-                        </Center>
-                    </Paper>
-                </Stack>
-            </Container>
-        );
+    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
+    if (resolved.notFound) {
+        notFound();
     }
 
-    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
-    if (resolved.notFound || !resolved.selectedTrip) {
-        notFound();
+    if (!resolved.selectedTrip) {
+        return (
+            <BeheerReisNoActiveTrip
+                title="Reis Mail"
+                backHref="/beheer/reis"
+                trips={trips}
+            />
+        );
     }
 
     const activeTrip = resolved.selectedTrip;

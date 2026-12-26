@@ -10,7 +10,8 @@ import {
 
 interface BeheerReisSwitcherProps {
     trips: readonly BeheerTripSummary[];
-    activeTripId: number;
+    activeTripId?: number | null;
+    targetPath?: string;
 }
 
 function formatTripYear(trip: BeheerTripSummary): string {
@@ -20,21 +21,31 @@ function formatTripYear(trip: BeheerTripSummary): string {
     return match ? ` (${match[1]})` : '';
 }
 
-export default function BeheerReisSwitcher({ trips, activeTripId }: BeheerReisSwitcherProps) {
+export default function BeheerReisSwitcher({
+    trips,
+    activeTripId = null,
+    targetPath,
+}: BeheerReisSwitcherProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
 
     const { activeTrips, archivedTrips } = partitionBeheerTrips(trips);
-    const isViewingArchived = archivedTrips.some((t) => t.id === activeTripId);
+    const isViewingArchived =
+        activeTripId !== null && archivedTrips.some((t) => t.id === activeTripId);
+    const resolvedTargetPath =
+        targetPath ?? (pathname === '/beheer/reis/nieuw' ? '/beheer/reis/instellingen' : pathname);
 
     const handleSwitch = (newTripId: number) => {
         const params = new URLSearchParams(searchParams.toString());
         params.set('tripId', String(newTripId));
-        router.push(`${pathname}?${params.toString()}`);
+        router.push(`${resolvedTargetPath}?${params.toString()}`);
     };
 
-    if (activeTrips.length <= 1 && archivedTrips.length === 0) {
+    const showActiveSelect =
+        activeTrips.length > 1 || (activeTripId === null && activeTrips.length > 0);
+
+    if (!showActiveSelect && archivedTrips.length === 0) {
         return null;
     }
 
@@ -45,9 +56,9 @@ export default function BeheerReisSwitcher({ trips, activeTripId }: BeheerReisSw
 
     return (
         <Group gap="xs" wrap="nowrap">
-            {activeTrips.length > 1 && (
+            {showActiveSelect && (
                 <Select
-                    value={isViewingArchived ? null : String(activeTripId)}
+                    value={activeTripId === null || isViewingArchived ? null : String(activeTripId)}
                     placeholder="Actieve reis"
                     onChange={(val) => {
                         if (val) handleSwitch(Number(val));
@@ -95,7 +106,7 @@ export default function BeheerReisSwitcher({ trips, activeTripId }: BeheerReisSw
                         )}
                         <Menu.Label>Vorige reizen</Menu.Label>
                         {archivedTrips.map((trip) => {
-                            const isSelected = trip.id === activeTripId;
+                            const isSelected = activeTripId !== null && trip.id === activeTripId;
                             return (
                                 <Menu.Item
                                     key={trip.id}
