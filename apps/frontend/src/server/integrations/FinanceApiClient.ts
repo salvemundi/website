@@ -7,19 +7,30 @@ import {
 } from '@/server/internal/activiteiten/activiteiten.utils';
 import { safeConsoleError } from '@/server/utils/logger';
 
+export type FinanceRegistrationType =
+    | 'membership'
+    | 'webshop_preorder'
+    | 'event_signup'
+    | 'pub_crawl_signup';
+
 export interface FinancePaymentRequest {
     amount: number;
     description: string;
-    productName: string;
-    registrationId: number;
-    registrationType: 'webshop_preorder';
+    productName?: string;
+    registrationId?: number | string;
+    registrationType: FinanceRegistrationType;
     email: string;
     firstName: string;
-    lastName: string;
-    phoneNumber: string | null;
-    userId: string | null;
+    lastName?: string;
+    phoneNumber?: string | null;
+    dateOfBirth?: string;
+    isContribution?: boolean;
+    isNewMember?: boolean;
+    userId?: string | null;
+    couponCode?: string | null;
     redirectUrl: string;
-    idempotencyKey: string;
+    webhookUrl?: string;
+    idempotencyKey?: string;
 }
 
 export interface FinancePaymentResult {
@@ -28,14 +39,32 @@ export interface FinancePaymentResult {
     accessToken?: string;
 }
 
+export interface FinanceTripPaymentRequest {
+    signupId: number;
+    tripId: number;
+    paymentType: 'deposit' | 'final';
+    isConfirmedByUser?: boolean;
+}
+
+export interface FinanceTripPaymentResult {
+    checkoutUrl?: string;
+    message?: string;
+}
+
 export interface FinanceApiClient {
     requestPayment(request: FinancePaymentRequest): Promise<FinancePaymentResult>;
+    requestTripPayment(request: FinanceTripPaymentRequest): Promise<FinanceTripPaymentResult>;
 }
 
 interface FinanceCreateApiResponse {
     checkoutUrl?: string;
     mollie_id?: string;
     access_token?: string;
+}
+
+interface FinanceTripApiResponse {
+    checkoutUrl?: string;
+    message?: string;
 }
 
 interface FinanceErrorPayload {
@@ -60,8 +89,7 @@ export class FinanceApiError extends Error {
     }
 }
 
-const MAX_PAYMENT_RETRIES = 2;
-const RETRY_DELAY_MS = 150;
+const DEFAULT_FINANCE_TIMEOUT_MS = 10000;
 const FINANCE_STATUS_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export function isValidFinanceStatusId(id: string): boolean {
@@ -104,12 +132,8 @@ export async function fetchFinancePaymentStatus(
     return fetchWithTimeout(url.toString(), {
         headers: getInternalHeaders(),
         cache: 'no-store',
-        timeout: options?.timeout,
+        timeout: options?.timeout ?? 5000,
     });
-}
-
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export class HttpFinanceApiClient implements FinanceApiClient {
@@ -119,67 +143,110 @@ export class HttpFinanceApiClient implements FinanceApiClient {
             throw new FinanceConfigError();
         }
 
-        let lastError: unknown;
+        const headers: Record<string, string> = {
+            ...getInternalHeaders(),
+        };
+        if (request.idempotencyKey) {
+            headers['Idempotency-Key'] = request.idempotencyKey;
+        }
 
-        for (let attempt = 0; attempt <= MAX_PAYMENT_RETRIES; attempt += 1) {
-            try {
-                const response = await fetchWithTimeout(`${financeServiceUrl}/api/finance/create`, {
-                    method: 'POST',
-                    headers: {
-                        ...getInternalHeaders(),
-                        'Idempotency-Key': request.idempotencyKey,
-                    },
-                    body: JSON.stringify({
-                        amount: request.amount,
-                        description: request.description,
-                        productName: request.productName,
-                        registrationId: request.registrationId,
-                        registrationType: request.registrationType,
-                        email: request.email,
-                        firstName: request.firstName,
-                        lastName: request.lastName,
-                        phoneNumber: request.phoneNumber,
-                        userId: request.userId,
-                        redirectUrl: request.redirectUrl,
-                        idempotencyKey: request.idempotencyKey,
-                    }),
-                });
+        try {
+            const response = await fetchWithTimeout(`${financeServiceUrl}/api/finance/create`, {
+                method: 'POST',
+                headers,
+                timeout: DEFAULT_FINANCE_TIMEOUT_MS,
+                body: JSON.stringify({
+                    amount: request.amount,
+                    description: request.description,
+                    productName: request.productName,
+                    registrationId: request.registrationId,
+                    registrationType: request.registrationType,
+                    email: request.email,
+                    firstName: request.firstName,
+                    lastName: request.lastName,
+                    phoneNumber: request.phoneNumber,
+                    dateOfBirth: request.dateOfBirth,
+                    isContribution: request.isContribution,
+                    isNewMember: request.isNewMember,
+                    userId: request.userId ?? null,
+                    couponCode: request.couponCode,
+                    redirectUrl: request.redirectUrl,
+                    webhookUrl: request.webhookUrl,
+                    idempotencyKey: request.idempotencyKey,
+                }),
+            });
 
-                if (!response.ok) {
-                    const errData = (await response.json().catch(() => ({}))) as FinanceErrorPayload;
-                    const retryable = response.status >= 500 || response.status === 429;
-                    safeConsoleError('[FinanceApiClient.ts][requestPayment] Finance service error:', errData);
-                    throw new FinanceApiError(
-                        errData.message || errData.error || 'Betaalverzoek mislukt.',
-                        retryable
-                    );
-                }
-
-                const data = (await response.json()) as FinanceCreateApiResponse;
-                return {
-                    checkoutUrl: data.checkoutUrl,
-                    mollieId: data.mollie_id,
-                    accessToken: data.access_token,
-                };
-            } catch (error: unknown) {
-                lastError = error;
-
-                if (error instanceof FinanceApiError && !error.retryable) {
-                    throw error;
-                }
-
-                if (attempt < MAX_PAYMENT_RETRIES) {
-                    await sleep(RETRY_DELAY_MS * (attempt + 1));
-                    continue;
-                }
+            if (!response.ok) {
+                const errData = (await response.json().catch(() => ({}))) as FinanceErrorPayload;
+                const retryable = response.status >= 500 || response.status === 429;
+                safeConsoleError('[FinanceApiClient.ts][requestPayment] Finance service error:', errData);
+                throw new FinanceApiError(
+                    errData.message || errData.error || 'Betaalverzoek mislukt.',
+                    retryable
+                );
             }
+
+            const data = (await response.json()) as FinanceCreateApiResponse;
+            return {
+                checkoutUrl: data.checkoutUrl,
+                mollieId: data.mollie_id,
+                accessToken: data.access_token,
+            };
+        } catch (error: unknown) {
+            if (error instanceof FinanceApiError || error instanceof FinanceConfigError) {
+                throw error;
+            }
+
+            safeConsoleError('[FinanceApiClient.ts][requestPayment]', error);
+            throw new FinanceApiError('Interne fout bij starten betaling.', true);
+        }
+    }
+
+    async requestTripPayment(request: FinanceTripPaymentRequest): Promise<FinanceTripPaymentResult> {
+        const financeServiceUrl = getFinanceServiceUrl();
+        if (!financeServiceUrl) {
+            throw new FinanceConfigError();
         }
 
-        if (lastError instanceof FinanceApiError) {
-            throw lastError;
-        }
+        try {
+            const response = await fetchWithTimeout(`${financeServiceUrl}/api/finance/trip-payment-request`, {
+                method: 'POST',
+                headers: getInternalHeaders(),
+                timeout: DEFAULT_FINANCE_TIMEOUT_MS,
+                body: JSON.stringify({
+                    signupId: request.signupId,
+                    tripId: request.tripId,
+                    paymentType: request.paymentType,
+                    ...(request.isConfirmedByUser !== undefined
+                        ? { isConfirmedByUser: request.isConfirmedByUser }
+                        : {}),
+                }),
+            });
 
-        safeConsoleError('[FinanceApiClient.ts][requestPayment]', lastError);
-        throw new FinanceApiError('Interne fout bij starten betaling.', true);
+            if (!response.ok) {
+                const errData = (await response.json().catch(() => ({}))) as FinanceErrorPayload;
+                const retryable = response.status >= 500 || response.status === 429;
+                safeConsoleError('[FinanceApiClient.ts][requestTripPayment] Finance service error:', errData);
+                throw new FinanceApiError(
+                    errData.message || errData.error || 'Betaalverzoek mislukt.',
+                    retryable
+                );
+            }
+
+            const data = (await response.json()) as FinanceTripApiResponse;
+            return {
+                checkoutUrl: data.checkoutUrl,
+                message: data.message,
+            };
+        } catch (error: unknown) {
+            if (error instanceof FinanceApiError || error instanceof FinanceConfigError) {
+                throw error;
+            }
+
+            safeConsoleError('[FinanceApiClient.ts][requestTripPayment]', error);
+            throw new FinanceApiError('Interne fout bij starten betaling.', true);
+        }
     }
 }
+
+export const financeApiClient = new HttpFinanceApiClient();

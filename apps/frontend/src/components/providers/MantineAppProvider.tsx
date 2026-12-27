@@ -6,6 +6,7 @@ import { MantineContext, MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { ClientErrorReporter } from '@/components/providers/ClientErrorReporter';
+import { FocusModeProvider } from '@/components/providers/FocusModeProvider';
 import { salveMundiTheme, salveMundiCssResolver } from '@/lib/config/theme';
 
 export function EnsureMantineProvider({ children }: { children: ReactNode }) {
@@ -33,9 +34,11 @@ export function MantineAppProvider({ children }: { children: ReactNode }) {
             defaultColorScheme="dark"
         >
             <DatesProvider settings={{ locale: 'nl', firstDayOfWeek: 1 }}>
-                <ClientErrorReporter />
-                <Notifications />
-                {children}
+                <FocusModeProvider>
+                    <ClientErrorReporter />
+                    <Notifications />
+                    {children}
+                </FocusModeProvider>
             </DatesProvider>
         </MantineProvider>
     );

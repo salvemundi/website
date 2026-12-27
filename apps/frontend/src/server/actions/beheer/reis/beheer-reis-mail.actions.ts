@@ -14,12 +14,12 @@ import {
     type TripPaymentType,
 } from '@salvemundi/validations/schema/beheer-trip.zod';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
+import {
+    FinanceApiError,
+    FinanceConfigError,
+    financeApiClient,
+} from '@/server/integrations/FinanceApiClient';
 import { safeConsoleError } from '@/server/utils/logger';
-
-interface FinanceErrorResponse {
-    error?: string;
-    message?: string;
-}
 
 const getInternalToken = (): string | null => {
     const token = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
@@ -31,40 +31,20 @@ async function sendPaymentEmailRequest(
     tripId: number,
     paymentType: TripPaymentType
 ): Promise<{ success: true } | { success: false; error: string }> {
-    const financeUrl = process.env.FINANCE_SERVICE_URL?.trim();
-    const internalToken = getInternalToken();
-    if (!financeUrl || !internalToken) {
-        return { success: false, error: 'Betaalservice is niet geconfigureerd.' };
-    }
-
-    const url = new URL('/api/finance/trip-payment-request', financeUrl);
-    const response = await fetch(url.toString(), {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${internalToken}`,
-        },
-        body: JSON.stringify({
+    try {
+        await financeApiClient.requestTripPayment({
             signupId,
             tripId,
             paymentType,
-        }),
-    });
-
-    if (!response.ok) {
-        const errText = await response.text().catch(() => 'Unknown API Error');
-        let parsedError = 'Betaalverzoek verzenden mislukt.';
-        try {
-            const parsed = JSON.parse(errText) as FinanceErrorResponse;
-            parsedError = parsed.error || parsed.message || parsedError;
-        } catch {
-            // Keep safe generic fallback
+        });
+        return { success: true };
+    } catch (error: unknown) {
+        if (error instanceof FinanceConfigError || error instanceof FinanceApiError) {
+            return { success: false, error: error.message };
         }
-        safeConsoleError('[beheer-reis-mail.actions.ts][sendPaymentEmailRequest] ', errText);
-        return { success: false, error: parsedError };
+        safeConsoleError('[beheer-reis-mail.actions.ts][sendPaymentEmailRequest]', error);
+        return { success: false, error: 'Betaalverzoek verzenden mislukt.' };
     }
-
-    return { success: true };
 }
 
 const executeSendPaymentEmail = withBeheerAction<

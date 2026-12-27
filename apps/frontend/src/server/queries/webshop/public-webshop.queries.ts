@@ -9,6 +9,10 @@ import { type WebshopCatalogProduct } from '@salvemundi/validations/schema/websh
 import { tokensMatchConstantTime } from '@/server/security/token-compare';
 import { safeConsoleError } from '@/server/utils/logger';
 import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
+import {
+    parseFinanceTransactionStatus,
+    type FinanceTransactionStatus,
+} from '@/shared/lib/payment-status';
 
 export interface PublicPreorderLineDTO {
     id: number;
@@ -45,12 +49,18 @@ export async function getProductBySlug(slug: string): Promise<WebshopCatalogProd
     }
 }
 
-export async function syncPreorderPaymentStatus(transactionToken: string): Promise<void> {
+export async function syncPreorderPaymentStatus(
+    transactionToken: string
+): Promise<FinanceTransactionStatus | null> {
     try {
-        if (!transactionToken) return;
-        await fetchFinancePaymentStatus(transactionToken);
+        if (!transactionToken) return null;
+        const response = await fetchFinancePaymentStatus(transactionToken, { timeout: 5000 });
+        if (!response?.ok) return null;
+        const data = (await response.json().catch(() => null)) as { payment_status?: unknown } | null;
+        return parseFinanceTransactionStatus(data?.payment_status);
     } catch (error) {
         safeConsoleError('[public-webshop.queries.ts][syncPreorderPaymentStatus]', error);
+        return null;
     }
 }
 

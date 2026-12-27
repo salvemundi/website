@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { resolvePaymentPageSignup } from '@/server/queries/reis/public-reis.queries';
 import ReisPaymentFlowIsland from '@/components/islands/reis/ReisPaymentFlowIsland';
 import { TripAccessDenied, TripWaitlisted } from '@/components/ui/reis/ReisPaymentStates';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { PaymentFlowShell } from '@/shared/ui/PaymentFlowShell';
 import { evaluatePaymentPageAccess } from '@/lib/reis';
 
 export const metadata: Metadata = {
@@ -54,7 +54,7 @@ export default async function AanbetalingPage({ searchParams }: PageProps) {
     }
 
     return (
-        <PublicPageShell>
+        <PaymentFlowShell noContainer>
             <ReisPaymentFlowIsland
                 signup={signup}
                 trip={trip}
@@ -63,6 +63,6 @@ export default async function AanbetalingPage({ searchParams }: PageProps) {
                 paymentType="deposit"
                 token={token}
             />
-        </PublicPageShell>
+        </PaymentFlowShell>
     );
 }

@@ -79,7 +79,7 @@ export function ReisInfoIsland({
               },
               {
                   label: 'Vervoer',
-                  value: trip.is_bus_trip ? 'Busreis' : 'Vliegreis',
+                  value: trip.is_bus_trip ? 'Busreis' : 'Vlieg- of treinreis',
                   icon: trip.is_bus_trip ? <Bus size={16} /> : <Plane size={16} />,
               },
               {

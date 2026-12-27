@@ -506,8 +506,8 @@ const { updateSignupStatus } = await import(
 const { sendBulkTripEmail } = await import(
     '../apps/frontend/src/server/actions/beheer/reis/beheer-reis-mail.actions'
 );
-const { GET: getFinanceStatus } = await import(
-    '../apps/frontend/src/app/api/finance/status/[id]/route'
+const { getPaymentStatusAction } = await import(
+    '../apps/frontend/src/server/actions/finance/payment-status.actions'
 );
 const { generateMetadata: generateActiviteitenMetadata } = await import(
     '../apps/frontend/src/app/beheer/reis/activiteiten/page'
@@ -692,14 +692,12 @@ describe('Reis security & validation hardening', () => {
         }
     });
 
-    it('/api/finance/status/[id] rejects path injection with 400 and fails closed when env vars are missing', async () => {
-        const req = new Request('http://localhost/api/finance/status/test') as Parameters<typeof getFinanceStatus>[0];
+    it('getPaymentStatusAction rejects path injection and fails closed when env vars are missing', async () => {
+        const traversal = await getPaymentStatusAction('../payments');
+        assert.equal(traversal.success, false);
 
-        const traversal = await getFinanceStatus(req, { params: Promise.resolve({ id: '../payments' }) });
-        assert.equal(traversal.status, 400);
-
-        const encodedTraversal = await getFinanceStatus(req, { params: Promise.resolve({ id: '%2e%2e' }) });
-        assert.equal(encodedTraversal.status, 400);
+        const encodedTraversal = await getPaymentStatusAction('%2e%2e');
+        assert.equal(encodedTraversal.success, false);
 
         const prevUrl = process.env.FINANCE_SERVICE_URL;
         const prevToken = process.env.INTERNAL_SERVICE_TOKEN;
@@ -707,8 +705,8 @@ describe('Reis security & validation hardening', () => {
         delete process.env.INTERNAL_SERVICE_TOKEN;
 
         try {
-            const missingEnv = await getFinanceStatus(req, { params: Promise.resolve({ id: 'tr_valid123' }) });
-            assert.equal(missingEnv.status, 500);
+            const missingEnv = await getPaymentStatusAction('tr_valid123');
+            assert.equal(missingEnv.success, false);
         } finally {
             if (prevUrl !== undefined) process.env.FINANCE_SERVICE_URL = prevUrl;
             if (prevToken !== undefined) process.env.INTERNAL_SERVICE_TOKEN = prevToken;
