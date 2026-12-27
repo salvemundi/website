@@ -3,23 +3,25 @@
 import { Sparkles } from 'lucide-react';
 import { ActionIcon, Tooltip } from '@mantine/core';
 import { useSeasonalEffects } from '@/components/providers/SeasonalEffectsProvider';
+import { formatSeasonalEffectsLabel } from '@/shared/lib/seasonal-effects';
 
 export function SeasonalEffectsToggle() {
     const {
-        candidateEffect,
+        candidateEffects,
         isVisitorDisabled,
         canShowVisitorToggle,
         toggleVisitorDisabled,
     } = useSeasonalEffects();
 
-    if (!canShowVisitorToggle || !candidateEffect) {
+    if (!canShowVisitorToggle || candidateEffects.length === 0) {
         return null;
     }
 
     const isEnabled = !isVisitorDisabled;
+    const effectLabel = formatSeasonalEffectsLabel(candidateEffects);
     const label = isEnabled
-        ? `${candidateEffect.label}-effect uitzetten`
-        : `${candidateEffect.label}-effect aanzetten`;
+        ? `${effectLabel}-effect uitzetten`
+        : `${effectLabel}-effect aanzetten`;
 
     return (
         <Tooltip label={label} withArrow>

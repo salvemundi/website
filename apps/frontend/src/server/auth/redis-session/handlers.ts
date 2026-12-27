@@ -13,6 +13,7 @@ import {
 } from "./utils";
 import { getImpersonatedUser } from "./impersonation";
 import { logWarn, safeConsoleError } from '@/server/utils/logger';
+import { isBirthdayTodayInAmsterdam } from '@/shared/lib/seasonal-effects';
 
 type ReturnedSessionLike = {
     response?: unknown;
@@ -65,7 +66,9 @@ export async function beforeHandler(ctx: AuthContext) {
                 return;
             }
 
-            return { response: finalSession as ExtendedSession };
+            const validatedSession = finalSession as ExtendedSession;
+            validatedSession.user.isBirthdayToday = isBirthdayTodayInAmsterdam(validatedSession.user.date_of_birth);
+            return { response: validatedSession };
         }
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
@@ -131,7 +134,8 @@ export async function afterHandler(ctx: AuthContext, pool: Pool) {
 
         sessionWithUser.user.committees = typedCommittees;
         Object.assign(sessionWithUser.user, {
-            permissions: getPermissions(typedCommittees)
+            permissions: getPermissions(typedCommittees),
+            isBirthdayToday: isBirthdayTodayInAmsterdam(sessionWithUser.user.date_of_birth),
         });
 
         if (!sessionWithUser.user.name && (sessionWithUser.user.first_name || sessionWithUser.user.last_name)) {

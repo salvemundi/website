@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { phoneNumberSchema } from './shared.zod';
+import { dateOfBirthSchema, phoneNumberSchema } from './shared.zod';
 
 export const whatsappGroupSchema = z.object({
   id: z.string().or(z.number()),
@@ -68,6 +68,7 @@ export const profileEventSignupSchema = z.object({
 export const updateProfileSchema = z.object({
   minecraft_username: z.string().optional().nullable(),
   phone_number: phoneNumberSchema.optional().or(z.literal('')).nullable(),
+  date_of_birth: dateOfBirthSchema.optional(),
 });
 
 export type WhatsAppGroup = z.infer<typeof whatsappGroupSchema>;

@@ -3,29 +3,32 @@
 import { useEffect, useRef } from 'react';
 import { useComputedColorScheme } from '@mantine/core';
 import type { SeasonalEffectId } from '@/shared/lib/seasonal-effects';
-import {
-    createNewYearFireworksRenderer,
-    type SeasonalCanvasRenderer,
-    type SeasonalColorScheme,
-} from './renderers/new-year-fireworks';
+import { createBirthdayConfettiRenderer } from './renderers/birthday-confetti';
+import { createNewYearFireworksRenderer } from './renderers/new-year-fireworks';
+import type {
+    SeasonalCanvasRenderer,
+    SeasonalColorScheme,
+    SeasonalEffectIntensity,
+    SeasonalRendererFactory,
+} from './renderers/types';
 
-type RendererFactory = (getColorScheme: () => SeasonalColorScheme) => SeasonalCanvasRenderer;
-
-const RENDERER_REGISTRY = new Map<SeasonalEffectId, RendererFactory>([
+const RENDERER_REGISTRY = new Map<SeasonalEffectId, SeasonalRendererFactory>([
     ['new-year', createNewYearFireworksRenderer],
+    ['birthday', createBirthdayConfettiRenderer],
 ]);
 
 const MAX_DPR = 2;
 const MAX_DELTA_SECONDS = 0.05;
 
 interface SeasonalEffectsOverlayProps {
-    effectId: SeasonalEffectId;
+    effectIds: readonly SeasonalEffectId[];
 }
 
-export default function SeasonalEffectsOverlay({ effectId }: SeasonalEffectsOverlayProps) {
+export default function SeasonalEffectsOverlay({ effectIds }: SeasonalEffectsOverlayProps) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const computedColorScheme = useComputedColorScheme('dark', { getInitialValueInEffect: true });
     const colorSchemeRef = useRef<SeasonalColorScheme>(computedColorScheme === 'light' ? 'light' : 'dark');
+    const effectKey = effectIds.join(',');
 
     useEffect(() => {
         colorSchemeRef.current = computedColorScheme === 'light' ? 'light' : 'dark';
@@ -35,13 +38,24 @@ export default function SeasonalEffectsOverlay({ effectId }: SeasonalEffectsOver
         const canvas = canvasRef.current;
         if (!canvas) return;
 
-        const factory = RENDERER_REGISTRY.get(effectId);
-        if (!factory) return;
+        const activeIds = effectKey
+            .split(',')
+            .filter((id): id is SeasonalEffectId => RENDERER_REGISTRY.has(id as SeasonalEffectId));
+        if (activeIds.length === 0) return;
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        const renderer = factory(() => colorSchemeRef.current);
+        const intensity: SeasonalEffectIntensity = activeIds.length > 1 ? 'shared' : 'full';
+        const renderers: SeasonalCanvasRenderer[] = [];
+        for (const id of activeIds) {
+            const factory = RENDERER_REGISTRY.get(id);
+            if (factory) {
+                renderers.push(factory(() => colorSchemeRef.current, intensity));
+            }
+        }
+        if (renderers.length === 0) return;
+
         let rafId: number | null = null;
         let lastFrameTime = 0;
 
@@ -53,11 +67,15 @@ export default function SeasonalEffectsOverlay({ effectId }: SeasonalEffectsOver
             canvas.width = Math.round(width * dpr);
             canvas.height = Math.round(height * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            renderer.resize(width, height);
+            for (const renderer of renderers) {
+                renderer.resize(width, height);
+            }
         };
 
         const clearAndReset = () => {
-            renderer.reset();
+            for (const renderer of renderers) {
+                renderer.reset();
+            }
             ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         };
 
@@ -81,8 +99,11 @@ export default function SeasonalEffectsOverlay({ effectId }: SeasonalEffectsOver
             const deltaSeconds = Math.min(Math.max((timestamp - lastFrameTime) / 1000, 0), MAX_DELTA_SECONDS);
             lastFrameTime = timestamp;
 
-            renderer.update(deltaSeconds);
-            renderer.draw(ctx);
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            for (const renderer of renderers) {
+                renderer.update(deltaSeconds);
+                renderer.draw(ctx);
+            }
 
             rafId = window.requestAnimationFrame(tick);
         };
@@ -116,7 +137,7 @@ export default function SeasonalEffectsOverlay({ effectId }: SeasonalEffectsOver
             document.removeEventListener('visibilitychange', handleVisibilityChange);
             clearAndReset();
         };
-    }, [effectId]);
+    }, [effectKey]);
 
     return (
         <canvas

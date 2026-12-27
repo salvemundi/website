@@ -17,6 +17,7 @@ import { Alert, Button, Card, Container, Grid, GridCol, Group, Paper, SimpleGrid
 import { getSafeHavens } from '@/server/queries/safe-havens/public-safe-havens.queries';
 import SafeHavenCard from '@/components/ui/social/SafeHavenCard';
 import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { FocusModeScope } from '@/components/providers/FocusModeProvider';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 
 export const metadata: Metadata = {
@@ -26,9 +27,11 @@ export const metadata: Metadata = {
 
 export default async function SafeHavensPage() {
     return (
-        <PublicPageShell>
-            <SafeHavensContent />
-        </PublicPageShell>
+        <FocusModeScope>
+            <PublicPageShell>
+                <SafeHavensContent />
+            </PublicPageShell>
+        </FocusModeScope>
     );
 }
 

@@ -4,6 +4,7 @@ import { getPermissions, type Committee } from "@/shared/lib/permissions";
 import { type ExtendedUser } from "./types";
 import { safeConsoleError } from '@/server/utils/logger';
 import { toLocalISOString } from "@/lib/utils/date-utils";
+import { isBirthdayTodayInAmsterdam } from '@/shared/lib/seasonal-effects';
 
 export async function getImpersonatedUser(testToken: string, _pool?: Pool | null): Promise<ExtendedUser | null> {
     try {
@@ -15,7 +16,9 @@ export async function getImpersonatedUser(testToken: string, _pool?: Pool | null
             try {
                 const cachedImp = await redis.get(cacheKey);
                 if (cachedImp) {
-                    return JSON.parse(cachedImp) as ExtendedUser;
+                    const parsedUser = JSON.parse(cachedImp) as ExtendedUser;
+                    parsedUser.isBirthdayToday = isBirthdayTodayInAmsterdam(parsedUser.date_of_birth);
+                    return parsedUser;
                 }
             } catch (cacheError: unknown) {
                 const typedError = cacheError instanceof Error ? cacheError : new Error(String(cacheError));
@@ -86,6 +89,7 @@ export async function getImpersonatedUser(testToken: string, _pool?: Pool | null
             membership_expiry: toLocalISOString(dbUser.membership_expiry) || undefined,
             phone_number: dbUser.phone_number || undefined,
             date_of_birth: toLocalISOString(dbUser.date_of_birth) || undefined,
+            isBirthdayToday: isBirthdayTodayInAmsterdam(dbUser.date_of_birth),
             minecraft_username: dbUser.minecraft_username || undefined,
             entra_id: dbUser.entra_id || undefined,
             committees: typedCommittees,
