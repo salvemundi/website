@@ -13,7 +13,7 @@
     },
     "scripts": {
         "type-check": "bun check",
-        "lint": "eslint src",
+        "lint": "bun lint src",
         "test": "bun test"
     },
     "dependencies": {
@@ -28,7 +28,6 @@
     "devDependencies": {
         "@types/node": "catalog:",
         "drizzle-orm": "catalog:",
-        "eslint": "catalog:",
         "typescript": "catalog:"
     }
 }
