@@ -40,6 +40,7 @@ RUN BETTER_AUTH_SECRET=dummy_secret_at_least_32_characters_long_v7_salve_mundi \
     DB_PORT=0000 \
     DB_NAME=dummy \
     DB_HOST=localhost \
+    SKIP_BUILD_TYPE_CHECK=1 \
     bun run --filter=@salvemundi/frontend build
 
 FROM node:26-alpine AS runner

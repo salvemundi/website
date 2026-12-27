@@ -12,7 +12,7 @@
   },
   "scripts": {
     "type-check": "bun check",
-    "lint": "eslint src test",
+    "lint": "bun lint src test",
     "test": "bun test"
   },
   "dependencies": {

@@ -37,7 +37,10 @@ jobs:
       - if: matrix.variant == 'eslint-cache'
         uses: actions/cache@v4
         with:
-          path: "**/.eslintcache"
+          path: |
+            apps/frontend/.eslintcache
+            apps/services/*/.eslintcache
+            packages/*/.eslintcache
           key: bench-eslint-${{ hashFiles('bun.lock', 'apps/**/*.ts', 'apps/**/*.tsx', 'packages/**/*.ts', '**/eslint*.mjs') }}
           restore-keys: bench-eslint-
       - name: Select variant
@@ -48,7 +51,7 @@ jobs:
             bun-lint) cmd='bun lint' ;;
             *) cmd='eslint' ;;
           esac
-          sed -i "s/\"lint\": \"eslint /\"lint\": \"$cmd /" apps/frontend/package.json apps/services/*/package.json packages/*/package.json
+          sed -i "s/\"lint\": \"bun lint /\"lint\": \"$cmd /" apps/frontend/package.json apps/services/*/package.json packages/*/package.json
           grep -h '"lint":' apps/frontend/package.json packages/db/package.json
       - name: MEASURE lint
         run: bun run lint
@@ -132,10 +135,8 @@ jobs:
             cache-to: type=gha,scope=bench-min,mode=min
     steps:
       - uses: actions/checkout@v7
-      - if: matrix.skip-tsc
-        run: |
-          sed -i "s/    output: 'standalone',/    output: 'standalone',\n    typescript: { ignoreBuildErrors: true },/" apps/frontend/next.config.ts
-          grep -n ignoreBuildErrors apps/frontend/next.config.ts
+      - if: "!matrix.skip-tsc"
+        run: sed -i '/SKIP_BUILD_TYPE_CHECK/d' apps/frontend/Dockerfile
       # Every run needs a real source change, otherwise next build itself is a layer cache hit.
       - run: echo "export const benchRun = '${{ github.run_id }}-${{ github.run_attempt }}';" > apps/frontend/src/lib/bench-run.ts
       - uses: docker/setup-buildx-action@v4
@@ -196,7 +197,7 @@ jobs:
         run: |
           echo "export const benchRun = '${{ github.run_id }}-${{ github.run_attempt }}';" >> apps/frontend/src/lib/config/routes.ts
           if [ "${{ matrix.variant }}" = next-cache-skip-tsc ]; then
-            sed -i "s/    output: 'standalone',/    output: 'standalone',\n    typescript: { ignoreBuildErrors: true },/" apps/frontend/next.config.ts
+            echo "SKIP_BUILD_TYPE_CHECK=1" >> "$GITHUB_ENV"
           fi
       - name: MEASURE next build
         run: bun run --filter=@salvemundi/frontend build
@@ -217,3 +218,123 @@ jobs:
             [["finance","finance-service","v7-finance"],["sync","azure-sync-service","v7-sync"],["mail","mail-service","v7-mail"],["management","azure-management-service","v7-management"],["mcp","mcp-service","v7-mcp"]]
             | {group:{default:{targets:map(.[0])}}, target:(map({key:.[0],value:{context:".",dockerfile:"apps/services/\(.[1])/Dockerfile","cache-from":["type=registry,ref=ghcr.io/salvemundi/\(.[2]):buildcache"]}})|from_entries)}' > bake.json
           docker buildx bake -f bake.json --progress plain
+
+  frontend-image:
+    name: frontend image (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [full-node-modules, sharp-only]
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.variant == 'sharp-only'
+        run: |
+          python3 - <<'PY'
+          p = "apps/frontend/Dockerfile"
+          t = open(p).read()
+          install = "bun install --production --frozen-lockfile --filter=@salvemundi/frontend..."
+          assert install in t
+          t = t.replace(install, install + """ \\
+              && mkdir -p /sharp/.bun/node_modules && cd node_modules/.bun \\
+              && cp -a sharp@* @img+* detect-libc@* semver@* /sharp/.bun/ && cp -a node_modules/sharp /sharp/.bun/node_modules/""")
+          t = t.replace("--from=prod-deps --chown=node:node /app/node_modules ./node_modules", "--from=prod-deps --chown=node:node /sharp ./node_modules")
+          open(p, "w").write(t)
+          PY
+          git diff apps/frontend/Dockerfile
+      - uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
+      - name: MEASURE build and export compressed image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/frontend/Dockerfile
+          cache-from: type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache
+          outputs: type=docker,compression=gzip,force-compression=true,dest=/tmp/image.tar
+          tags: bench:latest
+      - name: Image size and runtime check
+        run: |
+          ls -l /tmp/image.tar | awk '{print "IMAGE_COMPRESSED_MB", $5/1e6}'
+          docker load -qi /tmp/image.tar
+          docker run -d --name app -p 3000:3000 -e BETTER_AUTH_SECRET=dummy_secret_at_least_32_characters_long_v7 -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e PUBLIC_URL=http://localhost:3000 -e DB_HOST=127.0.0.1 -e DB_USER=x -e DB_PASSWORD=x -e DB_NAME=x -e DB_PORT=5432 \
+            -e INTERNAL_DIRECTUS_URL=http://127.0.0.1:8055 -e DIRECTUS_SERVICE_URL=http://127.0.0.1:8055 -e DIRECTUS_STATIC_TOKEN=x -e REDIS_URL=redis://127.0.0.1:6379 bench:latest
+          sleep 8
+          img=$(cd apps/frontend/public && find img -name '*.png' -o -name '*.jpg' -o -name '*.webp' | head -1)
+          for path in / /login /privacy /manifest.webmanifest "/_next/image?url=%2F${img//\//%2F}&w=640&q=75"; do
+            echo "RUNTIME $(curl -s -m 20 -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:3000$path") $path"
+          done
+          echo "RUNTIME missing modules: $(docker logs app 2>&1 | grep -ciE 'cannot find (module|package)|MODULE_NOT_FOUND')"
+
+  frontend-native-image:
+    name: frontend native + package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BETTER_AUTH_SECRET: dummy_secret_at_least_32_characters_long_v7_salve_mundi
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      PUBLIC_URL: http://localhost:3000
+      INTERNAL_DIRECTUS_URL: http://localhost:8055
+      DIRECTUS_SERVICE_URL: http://localhost:8055
+      DIRECTUS_STATIC_TOKEN: dummy_token
+      DB_USER: dummy
+      DB_PASSWORD: dummy
+      DB_PORT: "0000"
+      DB_NAME: dummy
+      DB_HOST: localhost
+      SKIP_BUILD_TYPE_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile --filter=@salvemundi/frontend...
+      - name: MEASURE next cache
+        uses: actions/cache@v4
+        with:
+          path: apps/frontend/.next/cache
+          key: bench-native-image-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bench-native-image-
+      - run: echo "export const benchRun = '${{ github.run_id }}-${{ github.run_attempt }}';" >> apps/frontend/src/lib/config/routes.ts
+      - name: MEASURE next build
+        run: bun run --filter=@salvemundi/frontend build
+      - name: Assemble image context
+        run: |
+          cd apps/frontend
+          cp -r public .next/standalone/apps/frontend/public
+          cp -r .next/static .next/standalone/apps/frontend/.next/static
+          mkdir -p .next/standalone/apps/frontend/.next/cache .next/standalone/apps/frontend/node_modules
+          cd .next/standalone
+          rm -rf node_modules/.bun/@img+sharp*
+          for dir in node_modules/.bun/sharp@*/node_modules/sharp node_modules/.bun/node_modules/sharp apps/frontend/node_modules/sharp; do
+            mkdir -p "$(dirname "$dir")" && rm -rf "$dir" && ln -s /opt/sharp/node_modules/sharp "$dir"
+          done
+      - uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
+      - name: MEASURE package and export compressed image
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/frontend/.next/standalone
+          file: .github/bench/Dockerfile.package
+          outputs: type=docker,compression=gzip,force-compression=true,dest=/tmp/image.tar
+          tags: bench:latest
+      - name: Image size and runtime check
+        run: |
+          ls -l /tmp/image.tar | awk '{print "IMAGE_COMPRESSED_MB", $5/1e6}'
+          docker load -qi /tmp/image.tar
+          docker run -d --name app -p 3000:3000 -e BETTER_AUTH_SECRET=dummy_secret_at_least_32_characters_long_v7 -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e PUBLIC_URL=http://localhost:3000 -e DB_HOST=127.0.0.1 -e DB_USER=x -e DB_PASSWORD=x -e DB_NAME=x -e DB_PORT=5432 \
+            -e INTERNAL_DIRECTUS_URL=http://127.0.0.1:8055 -e DIRECTUS_SERVICE_URL=http://127.0.0.1:8055 -e DIRECTUS_STATIC_TOKEN=x -e REDIS_URL=redis://127.0.0.1:6379 bench:latest
+          sleep 8
+          img=$(cd apps/frontend/public && find img -name '*.png' -o -name '*.jpg' -o -name '*.webp' | head -1)
+          for path in / /login /privacy /manifest.webmanifest "/_next/image?url=%2F${img//\//%2F}&w=640&q=75"; do
+            echo "RUNTIME $(curl -s -m 20 -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:3000$path") $path"
+          done
+          echo "RUNTIME missing modules: $(docker logs app 2>&1 | grep -ciE 'cannot find (module|package)|MODULE_NOT_FOUND')"

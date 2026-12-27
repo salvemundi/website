@@ -10,7 +10,7 @@
     "start": "node src/server.mjs",
     "once": "node src/server.mjs --once",
     "test": "node --test test/*.test.mjs",
-    "lint": "eslint src"
+    "lint": "bun lint src"
   },
   "dependencies": {
     "pg": "^8.22.0"

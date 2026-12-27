@@ -6,7 +6,7 @@
     "dev": "cross-env NODE_OPTIONS=\"--no-deprecation\" next dev --turbo -H 127.0.0.1",
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=4096\" next build",
     "start": "next start",
-    "lint": "eslint src",
+    "lint": "bun lint src",
     "lint:cached": "eslint --cache src",
     "check-lint": "eslint src",
     "type-check": "bun check",

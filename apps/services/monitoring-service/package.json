@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "type-check": "bun check",
-    "lint": "eslint src",
+    "lint": "bun lint src",
     "provision": "bun src/index.ts"
   },
   "dependencies": {

@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
     },
     devIndicators: false,
     output: 'standalone',
+    // CI already gates on `bun run type-check`; the image build sets this to not check types twice.
+    typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPE_CHECK === '1' },
     poweredByHeader: false,
     cacheComponents: false,
     productionBrowserSourceMaps: false,
