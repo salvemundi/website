@@ -15,7 +15,7 @@ De repository is ingericht als een monorepo (Bun workspaces in de root-`package.
 
 ## Technologie Stack
 
-- **Runtime & Build**: Bun 1.4.5 (package manager, services, `bun check`), Node.js 26 (frontend), TypeScript 6.0 / 7.0.
+- **Runtime & Build**: Bun 1.5.0 (package manager, services, `bun check`), Node.js 26 (frontend), TypeScript 6.0 / 7.0.
 - **Frontend**: Next.js 16.4 (Turbopack), React 19, Mantine UI v9 (`@mantine/core`, `@mantine/dates`, `@mantine/notifications`), Tailwind CSS 4, MapLibre GL JS v6, Better Auth.
 - **Design System**: Centrale Salve Mundi Brandguide-configuratie in `apps/frontend/src/lib/config/theme.ts` (`BRAND_COLORS`, `salveMundiTheme`, `salveMundiCssResolver`) en `apps/frontend/src/app/globals.css`.
 - **Backend/CMS**: Directus 11, Fastify 5.
@@ -28,7 +28,7 @@ De repository is ingericht als een monorepo (Bun workspaces in de root-`package.
 
 Deze monorepo hanteert strikte regels via `package.json` en `bunfig.toml` om compatibiliteit, snelheid en veiligheid te garanderen:
 
-- **`packageManager`**: Legt de Bun-versie vast (`bun@1.4.5`), zodat iedereen met dezelfde versie installeert.
+- **`packageManager`**: Legt de Bun-versie vast (`bun@1.5.0`), zodat iedereen met dezelfde versie installeert.
 - **`catalog:`** (`workspaces.catalog`): Centraliseert gedeelde versies (`drizzle-orm`, `zod`, `fastify`, `ioredis`, `eslint`, `typescript`, enz.) over alle workspaces heen.
 - **`minimumReleaseAge` & `trustLockfile`**: Nieuwe of bijgewerkte packages worden pas na 24 uur (`86400` s in `bunfig.toml`) geaccepteerd ter bescherming tegen supply-chain aanvallen.
 - **`overrides`**: Dwingt specifieke, veilige versies af van transitieve dependencies over de gehele monorepo.
@@ -38,7 +38,7 @@ Deze monorepo hanteert strikte regels via `package.json` en `bunfig.toml` om com
 
 ### Vereisten
 
-- Bun 1.4.5
+- Bun 1.5.0
 - Node.js ≥ 26 (voor de frontend)
 - Docker met Docker Compose
 
