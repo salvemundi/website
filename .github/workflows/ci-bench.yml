@@ -1,0 +1,219 @@
+name: CI benchmark
+
+# Experiment only: measures variants of the v7-stack jobs, never pushes images or deploys.
+on:
+  push:
+    branches: [ci/benchmark]
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: "--no-deprecation"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  lint:
+    name: lint (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [eslint-current, eslint-concurrency, eslint-cache, bun-lint]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ matrix.variant == 'bun-lint' && '1.5.0' || '1.4.5' }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - if: matrix.variant == 'eslint-cache'
+        uses: actions/cache@v4
+        with:
+          path: "**/.eslintcache"
+          key: bench-eslint-${{ hashFiles('bun.lock', 'apps/**/*.ts', 'apps/**/*.tsx', 'packages/**/*.ts', '**/eslint*.mjs') }}
+          restore-keys: bench-eslint-
+      - name: Select variant
+        run: |
+          case "${{ matrix.variant }}" in
+            eslint-concurrency) cmd='eslint --concurrency auto' ;;
+            eslint-cache) cmd='eslint --cache --cache-strategy content' ;;
+            bun-lint) cmd='bun lint' ;;
+            *) cmd='eslint' ;;
+          esac
+          sed -i "s/\"lint\": \"eslint /\"lint\": \"$cmd /" apps/frontend/package.json apps/services/*/package.json packages/*/package.json
+          grep -h '"lint":' apps/frontend/package.json packages/db/package.json
+      - name: MEASURE lint
+        run: bun run lint
+
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.run_attempt == 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - run: mkdir -p /tmp/parity && bash .github/bench/parity.sh /tmp/parity
+      - name: ESLint rule timing
+        if: always()
+        working-directory: apps/frontend
+        run: rm -f src/components/bench-seed.tsx && TIMING=15 bunx eslint src
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parity
+          path: /tmp/parity
+
+  install:
+    name: install (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [bun-cache, no-cache, node-modules-cache]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - name: MEASURE restore bun cache
+        if: matrix.variant == 'bun-cache'
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+      - name: MEASURE restore node_modules
+        if: matrix.variant == 'node-modules-cache'
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/frontend/node_modules
+            apps/services/*/node_modules
+            packages/*/node_modules
+          key: bench-node-modules-${{ hashFiles('bun.lock') }}
+      - name: MEASURE install
+        run: bun install --frozen-lockfile
+
+  frontend-docker:
+    name: frontend docker (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: current
+            cache-from: type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache
+          - variant: no-cache
+          - variant: no-cleanup-skip-tsc
+            cache-from: type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache
+            no-cleanup: true
+            skip-tsc: true
+          - variant: gha-max
+            cache-from: type=gha,scope=bench-max
+            cache-to: type=gha,scope=bench-max,mode=max
+          - variant: gha-min
+            cache-from: type=gha,scope=bench-min
+            cache-to: type=gha,scope=bench-min,mode=min
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.skip-tsc
+        run: |
+          sed -i "s/    output: 'standalone',/    output: 'standalone',\n    typescript: { ignoreBuildErrors: true },/" apps/frontend/next.config.ts
+          grep -n ignoreBuildErrors apps/frontend/next.config.ts
+      # Every run needs a real source change, otherwise next build itself is a layer cache hit.
+      - run: echo "export const benchRun = '${{ github.run_id }}-${{ github.run_attempt }}';" > apps/frontend/src/lib/bench-run.ts
+      - uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: ${{ !matrix.no-cleanup }}
+      - name: MEASURE docker build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/frontend/Dockerfile
+          push: false
+          no-cache: ${{ matrix.variant == 'no-cache' }}
+          cache-from: ${{ matrix.cache-from }}
+          cache-to: ${{ matrix.cache-to }}
+
+  frontend-native:
+    name: frontend native (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [cold, next-cache, next-cache-skip-tsc]
+    env:
+      BETTER_AUTH_SECRET: dummy_secret_at_least_32_characters_long_v7_salve_mundi
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      PUBLIC_URL: http://localhost:3000
+      INTERNAL_DIRECTUS_URL: http://localhost:8055
+      DIRECTUS_SERVICE_URL: http://localhost:8055
+      DIRECTUS_STATIC_TOKEN: dummy_token
+      DB_USER: dummy
+      DB_PASSWORD: dummy
+      DB_PORT: "0000"
+      DB_NAME: dummy
+      DB_HOST: localhost
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - name: MEASURE next cache
+        if: matrix.variant != 'cold'
+        uses: actions/cache@v4
+        with:
+          path: apps/frontend/.next/cache
+          key: bench-${{ matrix.variant }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bench-${{ matrix.variant }}-
+      - name: Change shared source
+        run: |
+          echo "export const benchRun = '${{ github.run_id }}-${{ github.run_attempt }}';" >> apps/frontend/src/lib/config/routes.ts
+          if [ "${{ matrix.variant }}" = next-cache-skip-tsc ]; then
+            sed -i "s/    output: 'standalone',/    output: 'standalone',\n    typescript: { ignoreBuildErrors: true },/" apps/frontend/next.config.ts
+          fi
+      - name: MEASURE next build
+        run: bun run --filter=@salvemundi/frontend build
+      - run: du -sh apps/frontend/.next/cache apps/frontend/.next/standalone
+
+  services:
+    name: services (single job)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
+      - name: MEASURE all services in one builder
+        run: |
+          jq -n '
+            [["finance","finance-service","v7-finance"],["sync","azure-sync-service","v7-sync"],["mail","mail-service","v7-mail"],["management","azure-management-service","v7-management"],["mcp","mcp-service","v7-mcp"]]
+            | {group:{default:{targets:map(.[0])}}, target:(map({key:.[0],value:{context:".",dockerfile:"apps/services/\(.[1])/Dockerfile","cache-from":["type=registry,ref=ghcr.io/salvemundi/\(.[2]):buildcache"]}})|from_entries)}' > bake.json
+          docker buildx bake -f bake.json --progress plain
