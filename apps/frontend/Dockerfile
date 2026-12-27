@@ -19,6 +19,11 @@ COPY packages/logging/package.json ./packages/logging/
 
 FROM manifests AS prod-deps
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --production --frozen-lockfile --filter=@salvemundi/frontend...
+# Next.js bundles everything else into its standalone output; only sharp loads native files from node_modules.
+RUN mkdir -p /sharp/.bun/node_modules \
+    && cd node_modules/.bun \
+    && cp -a sharp@* @img+* detect-libc@* semver@* /sharp/.bun/ \
+    && cp -a node_modules/sharp /sharp/.bun/node_modules/
 
 FROM manifests AS builder
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --frozen-lockfile --filter=@salvemundi/frontend...
@@ -56,8 +61,7 @@ RUN mkdir -p apps/frontend/public && chown -R node:node apps/frontend/public
 COPY --from=builder --chown=node:node /app/apps/frontend/public ./apps/frontend/public
 COPY --from=builder --chown=node:node /app/apps/frontend/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/frontend/.next/static ./apps/frontend/.next/static
-# Copy production node_modules (without devDependencies) so native sharp bindings exist at runtime
-COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=prod-deps --chown=node:node /sharp ./node_modules
 RUN ln -sfn /app/node_modules/.bun/node_modules/sharp apps/frontend/node_modules/sharp && chown -h node:node apps/frontend/node_modules/sharp
 
 RUN mkdir -p apps/frontend/.next/cache && chown -R node:node apps/frontend/.next/cache
