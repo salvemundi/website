@@ -1,5 +1,6 @@
 import 'server-only';
-import { completedWebshopPreorderWhere, db, schema } from '@salvemundi/db';
+import { db, schema } from '@salvemundi/db';
+import { completedWebshopPreorderWhere } from '@salvemundi/db/payment-visibility';
 import { eq, desc, inArray, and, or, isNull, gte, sql } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 

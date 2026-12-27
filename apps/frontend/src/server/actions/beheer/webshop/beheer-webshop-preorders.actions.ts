@@ -1,11 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { db } from '@salvemundi/db';
 import {
     cancelWebshopPreorderAndRestoreStock,
-    db,
     validateWebshopStatusTransition,
-} from '@salvemundi/db';
+} from '@salvemundi/db/webshop-stock';
 import {
     fetchPreorderByIdDb,
     updatePreorderDb,

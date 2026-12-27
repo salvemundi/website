@@ -1,5 +1,6 @@
 import 'server-only';
-import { activeWebshopPreorderWhere, completedWebshopPreorderWhere, db, schema } from '@salvemundi/db';
+import { db, schema } from '@salvemundi/db';
+import { activeWebshopPreorderWhere, completedWebshopPreorderWhere } from '@salvemundi/db/payment-visibility';
 import { eq, and, asc, inArray, count, sum } from 'drizzle-orm';
 import {
     webshopCatalogProductSchema,

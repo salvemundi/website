@@ -3,7 +3,8 @@
 import 'server-only';
 import { revalidateTag, unstable_noStore as noStore } from 'next/cache';
 import { type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
-import { db, paidPubCrawlSignupWhere, schema } from '@salvemundi/db';
+import { db, schema } from '@salvemundi/db';
+import { paidPubCrawlSignupWhere } from '@salvemundi/db/payment-visibility';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import {

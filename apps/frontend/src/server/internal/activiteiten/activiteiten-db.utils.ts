@@ -1,12 +1,11 @@
 import 'server-only';
+import { db, schema } from '@salvemundi/db';
 import {
     ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES,
     activeEventSignupCountWhere,
     activeEventSignupWhere as sharedActiveEventSignupWhere,
-    db,
     paidEventSignupWhere,
-    schema,
-} from '@salvemundi/db';
+} from '@salvemundi/db/payment-visibility';
 import { eq, and, count, sql, desc, type SQL } from 'drizzle-orm';
 import { type EventSignup } from '@salvemundi/validations/schema/activity.zod';
 
