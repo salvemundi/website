@@ -3,6 +3,7 @@ import Link from '@/components/ui/Link';
 import BackButton from '@/components/ui/BackButton';
 import { Button, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { AlertTriangle, Gift, Heart, Lock } from 'lucide-react';
+import { FocusModeScope } from '@/components/providers/FocusModeProvider';
 import { ROUTES } from '@/lib/config/routes';
 import { getMySamuWrapped } from '@/server/actions/profile/samu-wrapped.actions';
 import SamuWrappedIsland from '@/components/islands/account/wrapped/SamuWrappedIsland';
@@ -102,5 +103,9 @@ export default async function SamuWrappedPage({ searchParams }: PageProps) {
         );
     }
 
-    return <SamuWrappedIsland stats={result.stats} />;
+    return (
+        <FocusModeScope>
+            <SamuWrappedIsland stats={result.stats} />
+        </FocusModeScope>
+    );
 }

@@ -7,8 +7,11 @@ import { OWL_CROP_RATIO, buildSalveMundiQr, findOpaqueBounds, type LogoRgba } fr
 let cachedLogoPromise: Promise<LogoRgba> | null = null;
 
 async function resolveLogoPath(): Promise<string> {
-    for (const rel of ['public/img/qr/logo-kleur.png', 'apps/frontend/public/img/qr/logo-kleur.png']) {
-        const candidate = path.join(process.cwd(), rel);
+    const candidates = [
+        path.join(process.cwd(), 'public', 'img', 'qr', 'logo-kleur.png'),
+        path.join(process.cwd(), 'apps', 'frontend', 'public', 'img', 'qr', 'logo-kleur.png'),
+    ];
+    for (const candidate of candidates) {
         try {
             await access(candidate);
             return candidate;

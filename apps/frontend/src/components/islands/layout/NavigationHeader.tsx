@@ -8,6 +8,7 @@ import { ChevronDown } from 'lucide-react';
 import { isPathActive } from '@/lib/utils/link-utils';
 import Image from 'next/image';
 import { ThemeToggle } from '@/components/islands/layout/ThemeToggle';
+import { SeasonalEffectsToggle } from '@/components/islands/layout/SeasonalEffectsToggle';
 import { getPublicNavRoutes } from '@/lib/config/routes';
 import { HeaderShell } from './navigation/HeaderShell';
 import { NavUserSection } from './navigation/NavUserSection';
@@ -282,6 +283,8 @@ const NavigationHeader = ({
                         user={user}
                         canAccessBeheer={canAccessBeheer}
                     />
+
+                    <SeasonalEffectsToggle />
 
                     <ThemeToggle />
 
