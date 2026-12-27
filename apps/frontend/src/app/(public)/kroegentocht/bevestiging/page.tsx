@@ -1,11 +1,7 @@
-import BackButton from '@/components/ui/BackButton';
 import { notFound } from 'next/navigation';
-import { CheckCircle2 } from 'lucide-react';
-import { Card, Center, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import PaymentStatusIsland from '@/components/islands/activiteiten/PaymentStatusIsland';
-import { getPaymentStatusAction } from '@/server/actions/events/reis/reis-payment.actions';
-import { KroegentochtClaimTicketsPopup } from '@/components/islands/kroegentocht/KroegentochtTicketLinks';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { PaymentConfirmationView } from '@/shared/ui/PaymentConfirmationView';
+import { KroegentochtConfirmationClient } from '@/components/islands/kroegentocht/KroegentochtConfirmationClient';
+import { getPaymentStatusAction } from '@/server/actions/finance/payment-status.actions';
 
 interface PageProps {
     searchParams: Promise<{ id?: string; transaction_id?: string; t?: string }>;
@@ -19,62 +15,23 @@ export default async function KroegentochtConfirmationPage({ searchParams }: Pag
     const token = transaction_id || t;
     if (!token) {
         return (
-            <PublicPageShell>
-                <Container size="xs" py="xl">
-                    <Center mih="70vh">
-                        <Card w="100%" padding="xl">
-                            <Stack align="center" ta="center" gap="md">
-                                <Title order={1} size="h2" c="brand">
-                                    Ongeldige Status
-                                </Title>
-                                <Text c="dimmed">
-                                    We kunnen de status van je betaling niet verifiëren zonder een geldige transactie.
-                                </Text>
-                                <BackButton href="/kroegentocht" label="Terug naar Kroegentocht" />
-                            </Stack>
-                        </Card>
-                    </Center>
-                </Container>
-            </PublicPageShell>
+            <PaymentConfirmationView
+                pageHeading="Bevestiging Betaling Kroegentocht"
+                initialStatus="error"
+                errorReason="invalid_reference"
+                backHref="/kroegentocht"
+                backLabel="Terug naar Kroegentocht"
+            />
         );
     }
 
-    // NUCLEAR SSR: Fetch initial status server-side
     const statusRes = await getPaymentStatusAction(token);
-    const initialStatus = statusRes.success && 'payment_status' in statusRes ? statusRes.payment_status : 'loading';
-    const isPaid = initialStatus === 'paid';
 
     return (
-        <PublicPageShell>
-            <Container size="sm" py="xl">
-                <Center mih="75vh">
-                    {isPaid ? (
-                        <Card w="100%" padding="xl">
-                            <Stack align="center" ta="center" gap="lg">
-                                <ThemeIcon size="xl" color="success">
-                                    <CheckCircle2 size={44} />
-                                </ThemeIcon>
-                                <Title order={2} c="brand">
-                                    Betaling Geslaagd!
-                                </Title>
-                                <Text c="dimmed" maw={380}>
-                                    Je betaling voor de kroegentocht is succesvol verwerkt. Je ontvangt binnen enkele minuten een bevestiging en je tickets in je e-mail.
-                                </Text>
-                                <BackButton href="/kroegentocht" size="md" label="Terug naar Kroegentocht" />
-                            </Stack>
-                        </Card>
-                    ) : (
-                        <PaymentStatusIsland
-                            mollieId={token}
-                            returnUrl="/kroegentocht"
-                            returnText="Terug naar Kroegentocht"
-                            successText="Je betaling voor de kroegentocht is succesvol verwerkt. Je ontvangt binnen enkele minuten een bevestiging en je tickets in je e-mail."
-                            initialStatus={initialStatus}
-                        />
-                    )}
-                </Center>
-            </Container>
-            <KroegentochtClaimTicketsPopup signupId={id ? Number(id) : undefined} token={token} />
-        </PublicPageShell>
+        <KroegentochtConfirmationClient
+            signupId={id ? Number(id) : undefined}
+            token={token}
+            initialStatus={statusRes.status}
+        />
     );
 }

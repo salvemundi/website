@@ -14,3 +14,11 @@ export async function resolveActionOrigin(): Promise<string> {
     const headerList = await headers();
     return resolveTrustedOrigin(headerList);
 }
+
+export async function requireActionOrigin(): Promise<string> {
+    const origin = await resolveActionOrigin();
+    if (!origin) {
+        throw new Error('Publieke applicatie-origin is niet geconfigureerd.');
+    }
+    return origin;
+}

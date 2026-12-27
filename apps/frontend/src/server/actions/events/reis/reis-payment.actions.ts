@@ -2,8 +2,9 @@
 
 import { randomUUID } from 'crypto';
 import {
-    fetchFinancePaymentStatus,
-    isValidFinanceStatusId,
+    FinanceApiError,
+    FinanceConfigError,
+    financeApiClient,
 } from '@/server/integrations/FinanceApiClient';
 
 import { z } from 'zod';
@@ -37,18 +38,6 @@ const activitySelectionsSchema = z.array(
         options: z.record(z.string(), z.unknown()),
     })
 ).max(50);
-
-interface TripPaymentErrorResponse {
-    message?: string;
-}
-
-interface TripPaymentSuccessResponse {
-    checkoutUrl: string;
-}
-
-interface PaymentStatusResponse {
-    payment_status: 'paid' | 'open' | 'expired' | 'failed' | 'canceled';
-}
 
 export async function updateSignupDetails(
     signupId: number,
@@ -330,81 +319,30 @@ export async function initiateTripPaymentAction(
 
         const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) return { success: false, error: access.error };
-
-        const financeServiceUrl = process.env.FINANCE_SERVICE_URL?.trim();
-        const internalToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
-        if (!financeServiceUrl || !internalToken) {
-            return { success: false, error: 'Betaalservice niet geconfigureerd.' };
+        if (access.signup.trip_id === null) {
+            return { success: false, error: 'Ongeldige reis-aanmelding.' };
         }
 
-        const response = await fetch(`${financeServiceUrl}/api/finance/trip-payment-request`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${internalToken}`,
-            },
-            body: JSON.stringify({
-                signupId,
-                tripId: access.signup.trip_id,
-                paymentType,
-                isConfirmedByUser: true,
-            }),
+        const data = await financeApiClient.requestTripPayment({
+            signupId,
+            tripId: access.signup.trip_id,
+            paymentType,
+            isConfirmedByUser: true,
         });
 
-        if (!response.ok) {
-            const errData = (await response.json().catch(() => ({}))) as TripPaymentErrorResponse & { error?: string };
-            safeConsoleError(
-                `[reis-payment.actions.ts][initiateTripPaymentAction] Finance service returned status ${response.status}:`,
-                errData
-            );
-            return { success: false, error: errData.message || errData.error || 'Betaalverzoek mislukt.' };
+        if (!data.checkoutUrl) {
+            return { success: false, error: 'Geen betaallink ontvangen van de betaalservice.' };
         }
 
-        const data = (await response.json()) as TripPaymentSuccessResponse;
         return { success: true, checkoutUrl: data.checkoutUrl };
     } catch (error: unknown) {
+        if (error instanceof FinanceConfigError || error instanceof FinanceApiError) {
+            return { success: false, error: error.message };
+        }
         safeConsoleError(
             '[reis-payment.actions.ts][initiateTripPaymentAction] Exception in initiateTripPaymentAction:',
             error
         );
         return { success: false, error: 'Interne fout bij starten betaling.' };
-    }
-}
-
-export async function getPaymentStatusAction(
-    mollieId: string
-): Promise<{ success: true; payment_status: PaymentStatusResponse['payment_status'] } | { success: false; error: string }> {
-    try {
-        const rateLimitResult = await checkRateLimit(
-            'payment-status',
-            30,
-            60,
-            'Te veel verzoeken. Probeer het later opnieuw.'
-        );
-        if (!rateLimitResult.success) {
-            return { success: false, error: rateLimitResult.error };
-        }
-
-        if (!isValidFinanceStatusId(mollieId)) {
-            return { success: false, error: 'Ongeldige betaalreferentie.' };
-        }
-
-        if (!process.env.FINANCE_SERVICE_URL?.trim()) {
-            return { success: false, error: 'Betaalservice niet geconfigureerd.' };
-        }
-
-        const response = await fetchFinancePaymentStatus(mollieId);
-
-        if (!response || !response.ok) {
-            return { success: false, error: 'Status ophalen mislukt bij betaalservice.' };
-        }
-
-        const data = (await response.json()) as PaymentStatusResponse;
-        return {
-            success: true,
-            payment_status: data.payment_status,
-        };
-    } catch {
-        return { success: false, error: 'Interne fout bij ophalen betaalstatus.' };
     }
 }

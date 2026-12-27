@@ -68,18 +68,16 @@ const serwist = new Serwist({
           }),
         ] }) },
     {
-      matcher: ({ url }) => {
-        return url.pathname.startsWith('/reis') ||
-               url.pathname.startsWith('/lidmaatschap') ||
-               url.pathname.startsWith('/profiel') ||
-               url.pathname.startsWith('/beheer') ||
-               (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/assets/')) ||
-               url.pathname === '/declaratie' ||
-               url.pathname === '/declareren';
+      matcher: ({ request, url }) => {
+        return request.mode === 'navigate' ||
+               request.headers.get('RSC') === '1' ||
+               url.searchParams.has('_rsc') ||
+               (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/assets/'));
       },
       handler: new NetworkOnly()
     },
     {
+      method: 'POST',
       matcher: ({ request }) => request.method === 'POST',
       handler: new NetworkOnly()
     },

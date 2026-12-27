@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ArrowRight, FileDown, MessageCircle, Ticket } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowRight, FileDown, MessageCircle, RefreshCw, Ticket } from 'lucide-react';
 import {
     Button,
     Card,
@@ -93,37 +93,89 @@ export function KroegentochtMyTicketsCard({ items }: { items: MyKroegTickets[] }
     );
 }
 
+const MAX_TICKET_CLAIM_ATTEMPTS = 3;
+const TICKET_CLAIM_RETRY_DELAY_MS = 1500;
+
 export function KroegentochtClaimTicketsPopup({
     signupId,
     token,
+    isPaid,
 }: {
     signupId?: number;
     token?: string;
+    isPaid: boolean;
 }) {
     const [tickets, setTickets] = useState<MyKroegTickets | null>(null);
     const [isOpen, setIsOpen] = useState(true);
+    const [claimFailed, setClaimFailed] = useState(false);
+    const [isRetrying, setIsRetrying] = useState(false);
+    const [retryCycle, setRetryCycle] = useState(0);
 
     useEffect(() => {
-        if (!signupId || !token) return;
-        let cancelled = false;
+        if (!isPaid || !signupId || !token) return undefined;
+        const state = { cancelled: false };
+        let timeoutId: ReturnType<typeof setTimeout> | null = null;
         let attempts = 0;
+
+        setClaimFailed(false);
+        setIsRetrying(true);
+
         const tryClaim = async () => {
             attempts += 1;
-            const res = await claimKroegentochtTickets(signupId, token);
-            if (cancelled) return;
-            if (res.status === 'ok') {
-                setTickets(res.tickets);
-            } else if (res.status === 'pending' && attempts < 40) {
-                setTimeout(() => {
-                    void tryClaim();
-                }, 3000);
+            try {
+                const res = await claimKroegentochtTickets(signupId, token);
+                if (state.cancelled) return;
+                if (res.status === 'ok') {
+                    setTickets(res.tickets);
+                    setIsRetrying(false);
+                    setClaimFailed(false);
+                    return;
+                }
+                if (res.status === 'pending' && attempts < MAX_TICKET_CLAIM_ATTEMPTS) {
+                    timeoutId = setTimeout(() => {
+                        void tryClaim();
+                    }, TICKET_CLAIM_RETRY_DELAY_MS);
+                    return;
+                }
+            } catch {
+                if (state.cancelled) return;
             }
+
+            setIsRetrying(false);
+            setClaimFailed(true);
         };
+
         void tryClaim();
         return () => {
-            cancelled = true;
+            state.cancelled = true;
+            if (timeoutId !== null) {
+                clearTimeout(timeoutId);
+            }
         };
-    }, [signupId, token]);
+    }, [isPaid, signupId, token, retryCycle]);
+
+    const handleManualRetry = useCallback(() => {
+        setRetryCycle((prev) => prev + 1);
+    }, []);
+
+    if (!isPaid || !signupId || !token) return null;
+
+    if (claimFailed && !tickets) {
+        return (
+            <Stack align="center" mt="md">
+                <Button
+                    type="button"
+                    variant="light"
+                    color="brand"
+                    loading={isRetrying}
+                    leftSection={<RefreshCw size={16} />}
+                    onClick={handleManualRetry}
+                >
+                    Tickets opnieuw ophalen
+                </Button>
+            </Stack>
+        );
+    }
 
     if (!tickets || !isOpen) return null;
 

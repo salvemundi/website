@@ -20,16 +20,13 @@ import {
 } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
 import { generateActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
-import { getFinanceServiceUrl, getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
+import { financeApiClient } from '@/server/integrations/FinanceApiClient';
+import { requireActionOrigin } from '@/server/utils/request-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
 
 // Mollie end-states where the payment did not succeed; these signups must not block a new signup.
 const DEAD_PAYMENT_STATUSES = ['failed', 'canceled', 'expired'];
-
-interface FinancePaymentResponse {
-    checkoutUrl?: string;
-}
 
 export async function getActivities(
     email?: string,
@@ -244,12 +241,9 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
         revalidateTag(`event_signups_${parsed.data.event_id}`, 'max');
 
         if (price > 0) {
-            const financeUrl = `${getFinanceServiceUrl()}/api/finance/create`;
-            const paymentRes = await fetchWithTimeout(financeUrl, {
-                method: 'POST',
-                headers: getInternalHeaders(),
-                timeout: 10000,
-                body: JSON.stringify({
+            try {
+                const redirectUrl = paymentReturnURL || `${await requireActionOrigin()}/activiteiten/bevestiging?id=${signupId}`;
+                const paymentData = await financeApiClient.requestPayment({
                     amount: price,
                     description: `Signup: ${activity.name}`,
                     registrationId: signupId,
@@ -259,21 +253,21 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
                     phoneNumber: participantPhone,
                     userId: userId,
                     isContribution: false,
-                    redirectUrl: paymentReturnURL || `${process.env.PUBLIC_URL}/activiteiten/bevestiging?id=${signupId}`
-                })
-            });
-            const paymentData = (await paymentRes.json()) as FinancePaymentResponse;
-            if (paymentRes.ok && paymentData.checkoutUrl) {
-                return { success: true, checkoutUrl: paymentData.checkoutUrl, signupId };
+                    redirectUrl,
+                    idempotencyKey: `event-signup-${signupId}-${qrToken}`,
+                });
+                if (paymentData.checkoutUrl) {
+                    return { success: true, checkoutUrl: paymentData.checkoutUrl, signupId };
+                }
+            } catch (paymentError: unknown) {
+                safeConsoleError('[activity-registration.ts][signupForActivityForUser] Payment creation failed:', paymentError);
             }
-
-            safeConsoleError('[public-activiteit.actions.ts][signupForActivity] ', `Payment creation failed. Status: ${paymentRes.status}, Response: ${JSON.stringify(paymentData)}`);
 
             try {
                 await deleteEventSignupDb(signupId);
             } catch (deleteError: unknown) {
                 const typedDeleteError = deleteError instanceof Error ? deleteError : new Error(String(deleteError));
-                safeConsoleError('[public-activiteit.actions.ts][signupForActivity] ', `Failed to delete signup ${signupId}: ${typedDeleteError.message}`);
+                safeConsoleError('[activity-registration.ts][signupForActivityForUser] ', `Failed to delete signup ${signupId}: ${typedDeleteError.message}`);
                 throw new Error('Er is een fout opgetreden bij het aanmelden voor deze activiteit');
             }
 
