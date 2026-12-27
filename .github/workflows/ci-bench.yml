@@ -127,12 +127,6 @@ jobs:
             cache-from: type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache
             no-cleanup: true
             skip-tsc: true
-          - variant: gha-max
-            cache-from: type=gha,scope=bench-max
-            cache-to: type=gha,scope=bench-max,mode=max
-          - variant: gha-min
-            cache-from: type=gha,scope=bench-min
-            cache-to: type=gha,scope=bench-min,mode=min
     steps:
       - uses: actions/checkout@v7
       - if: "!matrix.skip-tsc"
@@ -150,7 +144,45 @@ jobs:
           push: false
           no-cache: ${{ matrix.variant == 'no-cache' }}
           cache-from: ${{ matrix.cache-from }}
-          cache-to: ${{ matrix.cache-to }}
+
+  frontend-native-real-change:
+    name: frontend native (cache from older acceptance)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BETTER_AUTH_SECRET: dummy_secret_at_least_32_characters_long_v7_salve_mundi
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      PUBLIC_URL: http://localhost:3000
+      INTERNAL_DIRECTUS_URL: http://localhost:8055
+      DIRECTUS_SERVICE_URL: http://localhost:8055
+      DIRECTUS_STATIC_TOKEN: dummy_token
+      DB_USER: dummy
+      DB_PASSWORD: dummy
+      DB_PORT: "0000"
+      DB_NAME: dummy
+      DB_HOST: localhost
+      SKIP_BUILD_TYPE_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - name: Build older acceptance to fill the cache
+        run: |
+          git diff --shortstat 506edcb94 origin/acceptance -- apps/frontend/src
+          git rm -rqf apps/frontend/src && git checkout 506edcb94 -- apps/frontend/src
+          bun run --filter=@salvemundi/frontend build
+      - name: MEASURE next build of current code
+        run: |
+          git rm -rqf apps/frontend/src && git checkout HEAD -- apps/frontend/src
+          bun run --filter=@salvemundi/frontend build
 
   frontend-native:
     name: frontend native (${{ matrix.variant }})

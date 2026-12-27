@@ -28,7 +28,6 @@
     "devDependencies": {
         "@types/node": "catalog:",
         "drizzle-orm": "catalog:",
-        "eslint": "catalog:",
         "typescript": "catalog:"
     }
 }
