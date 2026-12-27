@@ -27,6 +27,7 @@ function createDeps(overrides: Partial<ToggleCheckInDeps> = {}) {
             id: signupId,
             event_id: 42,
             participant_name: 'Jan Jansen',
+            payment_status: 'paid',
             checked_in: false,
         }),
         updateSignupCheckIn: async (signupId, eventId, payload) => {
@@ -85,6 +86,7 @@ describe('performToggleCheckIn', () => {
                 id: signupId,
                 event_id: 42,
                 participant_name: 'Jan Jansen',
+                payment_status: 'paid',
                 checked_in: true,
             }),
         });
@@ -128,6 +130,7 @@ describe('performToggleCheckIn', () => {
                 id: signupId,
                 event_id: 999,
                 participant_name: 'Andere Activiteit',
+                payment_status: 'paid',
                 checked_in: false,
             }),
         });

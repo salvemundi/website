@@ -140,8 +140,8 @@ test('paid check-in is idempotent; unpaid and foreign QR do not change attendanc
  for(const expected of [false,true]){const response=await h.call('activityAdminScan',['event:1'],{token:'own-qr'},'POST');assert.equal(response.status,200);assert.equal((await response.json()).data.alreadyCheckedIn,expected);}
  assert.equal(h.db.prepare('SELECT checked_in FROM event_signups WHERE id=11').get().checked_in,0);
 });
-test('participant retrieval checks current event scope and only reports paid transaction amounts',async()=>{
- const h=await harness();const response=await h.call('activityAdminRegistrations',['event:1']);assert.equal(response.status,200);const {data}=await response.json();assert.equal(data.registrations.find(r=>r.id==='11').amountPaidCents,null);assert.equal(data.registrations.find(r=>r.id==='10').amountPaidCents,500);
+test('participant retrieval checks current event scope, excludes unpaid signups and only reports paid transaction amounts',async()=>{
+ const h=await harness();const response=await h.call('activityAdminRegistrations',['event:1']);assert.equal(response.status,200);const {data}=await response.json();assert.equal(data.registrations.find(r=>r.id==='11'),undefined);assert.equal(data.registrations.find(r=>r.id==='10').amountPaidCents,500);
  const actor=await h.actor();h.state.reassignBeforeRoster=true;assert.equal((await h.operations.listAdminRegistrations(actor,1)).length,0);
 });
 test('event messages resolve recipients server-side, deduplicate and never accept arbitrary addresses',async()=>{

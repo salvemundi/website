@@ -42,11 +42,9 @@ export interface BeheerProduct {
     sales?: BeheerProductSales;
 }
 
-// Units sold per product. `paid` = completed orders, `pending` = still awaiting payment.
 export interface BeheerProductSales {
     paid: number;
-    pending: number;
-    byVariant: { label: string; paid: number; pending: number }[];
+    byVariant: { label: string; paid: number }[];
 }
 
 export interface BeheerPreorderLine {

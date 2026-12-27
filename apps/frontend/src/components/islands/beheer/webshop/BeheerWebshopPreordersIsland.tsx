@@ -2,9 +2,8 @@
 
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Fragment, useState, useTransition } from 'react';
-import { ClipboardList, Copy, ChevronDown, ChevronUp } from 'lucide-react';
+import { ClipboardList, ChevronDown, ChevronUp } from 'lucide-react';
 import {
-    ActionIcon,
     Button,
     Card,
     Center,
@@ -18,10 +17,7 @@ import {
     Text,
 } from '@mantine/core';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import {
-    updatePreorderStatus,
-    getPreorderPaymentLink,
-} from '@/server/actions/beheer/webshop/beheer-webshop-preorders.actions';
+import { updatePreorderStatus } from '@/server/actions/beheer/webshop/beheer-webshop-preorders.actions';
 import { formatDate } from '@/shared/lib/utils/date';
 import { formatCustomFieldValues, type BeheerPreorder } from './webshop-beheer-types';
 
@@ -30,7 +26,6 @@ interface Props {
 }
 
 const STATUS_OPTIONS = [
-    { value: 'awaiting_deposit', label: 'Wacht op betaling' },
     { value: 'completed', label: 'Voltooid' },
     { value: 'cancelled', label: 'Geannuleerd' },
 ];
@@ -53,18 +48,6 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                 showToast(res.error || 'Bijwerken mislukt', 'error');
             }
             setUpdatingId(null);
-        });
-    };
-
-    const handleCopyLink = (id: number) => {
-        startTransition(async () => {
-            const res = await getPreorderPaymentLink(id);
-            if (res.success && res.link) {
-                await navigator.clipboard.writeText(res.link);
-                showToast('Link gekopieerd naar klembord', 'success');
-            } else {
-                showToast(res.error || 'Link ophalen mislukt', 'error');
-            }
         });
     };
 
@@ -93,7 +76,6 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                                         <Table.Th visibleFrom="sm">Datum</Table.Th>
                                         <Table.Th>Totaal</Table.Th>
                                         <Table.Th>Status</Table.Th>
-                                        <Table.Th ta="right">Acties</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
                                 <Table.Tbody>
@@ -139,31 +121,20 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                                                     <NativeSelect
                                                         size="xs"
                                                         value={preorder.status || ''}
-                                                        disabled={isPending && updatingId === preorder.id}
+                                                        disabled={
+                                                            preorder.status === 'cancelled' ||
+                                                            (isPending && updatingId === preorder.id)
+                                                        }
                                                         onChange={(e) =>
                                                             handleStatusChange(preorder.id, e.target.value)
                                                         }
                                                         data={STATUS_OPTIONS}
                                                     />
                                                 </Table.Td>
-                                                <Table.Td>
-                                                    <Group justify="flex-end">
-                                                        {!preorder.deposit_paid && (
-                                                            <ActionIcon
-                                                                type="button"
-                                                                onClick={() => handleCopyLink(preorder.id)}
-                                                                title="Kopieer betaallink"
-                                                                aria-label="Kopieer betaallink"
-                                                            >
-                                                                <Copy size={16} />
-                                                            </ActionIcon>
-                                                        )}
-                                                    </Group>
-                                                </Table.Td>
                                             </Table.Tr>
                                             {expandedId === preorder.id && (
                                                 <Table.Tr>
-                                                    <Table.Td colSpan={5}>
+                                                    <Table.Td colSpan={4}>
                                                         <Paper withBorder p="md">
                                                             <Stack gap="xs">
                                                                 {preorder.lines.map((line) => (
@@ -193,8 +164,7 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                                                                 <Divider />
                                                                 <Group justify="space-between">
                                                                     <Text size="sm" fw={600} c="dimmed">
-                                                                        Betaald{' '}
-                                                                        {preorder.deposit_paid ? '(ja)' : '(nog niet)'}
+                                                                        Betaald
                                                                     </Text>
                                                                     <Text size="sm" fw={700} ff="monospace">
                                                                         €{Number(preorder.subtotal_amount).toFixed(2)}

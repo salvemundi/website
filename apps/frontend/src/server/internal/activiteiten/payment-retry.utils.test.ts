@@ -1,41 +1,91 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { activeEventSignupCountWhere } from '@salvemundi/db/payment-visibility';
 import {
     evaluateActivityRetryEligibility,
+    isOpenAttemptExpired,
     resolveActivityRetryPrice,
 } from './payment-retry.utils';
 
 void describe('payment-retry.utils', () => {
-    void it('blocks retrying already paid or cancelled signups', () => {
-        const paidResult = evaluateActivityRetryEligibility({
-            paymentStatus: 'paid',
+    void it('blocks retrying paid, canceled, failed, or expired signups (only active open allowed)', () => {
+        for (const status of ['paid', 'canceled', 'cancelled', 'failed', 'expired', null]) {
+            const result = evaluateActivityRetryEligibility({
+                paymentStatus: status,
+                signupOwnerId: 'user-1',
+                signupEmail: 'member@salvemundi.nl',
+                currentUserId: 'user-1',
+                currentUserEmail: 'member@salvemundi.nl',
+                hasValidTransactionToken: true,
+            });
+            assert.equal(result.allowed, false, `Expected status=${String(status)} to be rejected`);
+        }
+    });
+
+    void it('enforces the 15-minute checkout window, deadline, and isPast checks', () => {
+        const now = new Date('2026-12-27T12:30:00.000Z');
+        const withinWindow = '2026-12-27T12:16:00.000Z';
+        const expiredWindow = '2026-12-27T12:14:00.000Z';
+
+        assert.equal(isOpenAttemptExpired(withinWindow, now), false);
+        assert.equal(isOpenAttemptExpired(expiredWindow, now), true);
+
+        const activeAllowed = evaluateActivityRetryEligibility({
+            paymentStatus: 'open',
             signupOwnerId: 'user-1',
             signupEmail: 'member@salvemundi.nl',
             currentUserId: 'user-1',
             currentUserEmail: 'member@salvemundi.nl',
             hasValidTransactionToken: false,
+            createdAt: withinWindow,
+            isPast: false,
+            isDeadlinePassed: false,
+            now,
         });
-        assert.equal(paidResult.allowed, false);
+        assert.equal(activeAllowed.allowed, true);
 
-        const canceledResult = evaluateActivityRetryEligibility({
-            paymentStatus: 'canceled',
+        const expiredRejected = evaluateActivityRetryEligibility({
+            paymentStatus: 'open',
             signupOwnerId: 'user-1',
             signupEmail: 'member@salvemundi.nl',
             currentUserId: 'user-1',
             currentUserEmail: 'member@salvemundi.nl',
-            hasValidTransactionToken: true,
+            hasValidTransactionToken: false,
+            createdAt: expiredWindow,
+            isPast: false,
+            isDeadlinePassed: false,
+            now,
         });
-        assert.equal(canceledResult.allowed, false);
+        assert.equal(expiredRejected.allowed, false);
 
-        const cancelledResult = evaluateActivityRetryEligibility({
-            paymentStatus: 'cancelled',
+        const pastRejected = evaluateActivityRetryEligibility({
+            paymentStatus: 'open',
             signupOwnerId: 'user-1',
             signupEmail: 'member@salvemundi.nl',
             currentUserId: 'user-1',
             currentUserEmail: 'member@salvemundi.nl',
-            hasValidTransactionToken: true,
+            hasValidTransactionToken: false,
+            createdAt: withinWindow,
+            isPast: true,
+            isDeadlinePassed: false,
+            now,
         });
-        assert.equal(cancelledResult.allowed, false);
+        assert.equal(pastRejected.allowed, false);
+
+        const deadlineRejected = evaluateActivityRetryEligibility({
+            paymentStatus: 'open',
+            signupOwnerId: 'user-1',
+            signupEmail: 'member@salvemundi.nl',
+            currentUserId: 'user-1',
+            currentUserEmail: 'member@salvemundi.nl',
+            hasValidTransactionToken: false,
+            createdAt: withinWindow,
+            isPast: false,
+            isDeadlinePassed: true,
+            now,
+        });
+        assert.equal(deadlineRejected.allowed, false);
     });
 
     void it('allows strict owner by user id or guest with valid transaction token, and blocks others', () => {
@@ -93,5 +143,16 @@ void describe('payment-retry.utils', () => {
             resolveActivityRetryPrice({ isMember: true, priceMembers: null, priceNonMembers: '12.50' }),
             0
         );
+    });
+
+    void it('excludes the retried signup id from active capacity count so the last spot is not self-blocked', () => {
+        const dialect = new PgDialect();
+        const withoutExclude = dialect.sqlToQuery(activeEventSignupCountWhere(99));
+        assert.doesNotMatch(withoutExclude.sql, /"id" <> /);
+        assert.deepEqual(withoutExclude.params, [99, 'paid', 'open', 15]);
+
+        const withExclude = dialect.sqlToQuery(activeEventSignupCountWhere(99, 555));
+        assert.match(withExclude.sql, /"id" <> \$5/);
+        assert.deepEqual(withExclude.params, [99, 'paid', 'open', 15, 555]);
     });
 });

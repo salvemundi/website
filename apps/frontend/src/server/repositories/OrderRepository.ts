@@ -1,7 +1,12 @@
 import 'server-only';
 
-import { and, asc, count, eq, gte, isNull, ne, or, sql } from 'drizzle-orm';
-import { db, schema } from '@salvemundi/db';
+import { and, asc, count, eq, gte, isNull, or, sql } from 'drizzle-orm';
+import {
+    activeWebshopPreorderWhere,
+    cancelWebshopPreorderAndRestoreStock,
+    db,
+    schema,
+} from '@salvemundi/db';
 import {
     InsufficientStockError,
     toWebshopCheckoutProductDTO,
@@ -69,7 +74,7 @@ export class OrderRepository {
             .where(
                 and(
                     eq(schema.webshop_preorder_lines.product_id, productId),
-                    ne(schema.webshop_preorders.status, 'cancelled')
+                    activeWebshopPreorderWhere()
                 )
             );
 
@@ -196,50 +201,6 @@ export class OrderRepository {
     }
 
     async cancelAndRelease(preorderId: number): Promise<void> {
-        await db.transaction(async (tx) => {
-            const cancelled = await tx
-                .update(schema.webshop_preorders)
-                .set({
-                    status: 'cancelled',
-                    updated_at: new Date().toISOString(),
-                })
-                .where(
-                    and(
-                        eq(schema.webshop_preorders.id, preorderId),
-                        ne(schema.webshop_preorders.status, 'cancelled')
-                    )
-                )
-                .returning({ id: schema.webshop_preorders.id });
-
-            if (cancelled.length === 0) return;
-
-            const lines = await tx
-                .select({
-                    product_id: schema.webshop_preorder_lines.product_id,
-                    variant_id: schema.webshop_preorder_lines.variant_id,
-                    quantity: schema.webshop_preorder_lines.quantity,
-                })
-                .from(schema.webshop_preorder_lines)
-                .where(eq(schema.webshop_preorder_lines.preorder_id, preorderId));
-
-            for (const line of lines) {
-                if (line.product_id) {
-                    await tx
-                        .update(schema.webshop_products)
-                        .set({
-                            stock_quantity: sql`${schema.webshop_products.stock_quantity} + ${line.quantity}`,
-                        })
-                        .where(eq(schema.webshop_products.id, line.product_id));
-                }
-                if (line.variant_id) {
-                    await tx
-                        .update(schema.webshop_product_variants)
-                        .set({
-                            stock_quantity: sql`${schema.webshop_product_variants.stock_quantity} + ${line.quantity}`,
-                        })
-                        .where(eq(schema.webshop_product_variants.id, line.variant_id));
-                }
-            }
-        });
+        await cancelWebshopPreorderAndRestoreStock(db, preorderId);
     }
 }

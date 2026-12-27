@@ -1,3 +1,5 @@
+import { ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES } from '@salvemundi/db/payment-visibility';
+
 export interface ActivityRetryEligibilityInput {
     paymentStatus: string | null;
     signupOwnerId: string | null;
@@ -5,13 +7,27 @@ export interface ActivityRetryEligibilityInput {
     currentUserId: string | null;
     currentUserEmail: string | null;
     hasValidTransactionToken: boolean;
+    createdAt?: string | Date | null;
+    isPast?: boolean;
+    isDeadlinePassed?: boolean;
+    now?: Date;
+    pendingWindowMinutes?: number;
 }
 
 export type ActivityRetryEligibilityResult =
     | { allowed: true }
     | { allowed: false; error: string };
 
-const NON_RETRYABLE_STATUSES = new Set(['paid', 'cancelled', 'canceled']);
+export function isOpenAttemptExpired(
+    createdAt: string | Date | null | undefined,
+    now: Date = new Date(),
+    pendingWindowMinutes: number = ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES
+): boolean {
+    if (!createdAt) return false;
+    const createdMs = createdAt instanceof Date ? createdAt.getTime() : Date.parse(createdAt);
+    if (!Number.isFinite(createdMs)) return false;
+    return now.getTime() - createdMs > pendingWindowMinutes * 60 * 1000;
+}
 
 export function evaluateActivityRetryEligibility(
     input: ActivityRetryEligibilityInput
@@ -22,8 +38,32 @@ export function evaluateActivityRetryEligibility(
         return { allowed: false, error: 'Deze aanmelding is al betaald.' };
     }
 
-    if (NON_RETRYABLE_STATUSES.has(normalizedStatus)) {
-        return { allowed: false, error: 'Deze aanmelding is geannuleerd en kan niet opnieuw betaald worden.' };
+    if (normalizedStatus !== 'open') {
+        return {
+            allowed: false,
+            error: 'Deze betaalpoging is verlopen of geannuleerd. Schrijf je opnieuw in.',
+        };
+    }
+
+    if (input.isPast) {
+        return { allowed: false, error: 'Deze activiteit heeft al plaatsgevonden.' };
+    }
+
+    if (input.isDeadlinePassed) {
+        return { allowed: false, error: 'De inschrijfdeadline voor deze activiteit is verstreken.' };
+    }
+
+    if (
+        isOpenAttemptExpired(
+            input.createdAt,
+            input.now,
+            input.pendingWindowMinutes
+        )
+    ) {
+        return {
+            allowed: false,
+            error: 'Deze betaalpoging is verlopen. Schrijf je opnieuw in.',
+        };
     }
 
     const isOwnerById = Boolean(

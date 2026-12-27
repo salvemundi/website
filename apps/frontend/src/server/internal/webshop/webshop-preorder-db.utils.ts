@@ -1,5 +1,5 @@
 import 'server-only';
-import { db, schema } from '@salvemundi/db';
+import { completedWebshopPreorderWhere, db, schema } from '@salvemundi/db';
 import { eq, desc, inArray, and, or, isNull, gte, sql } from 'drizzle-orm';
 import { safeConsoleError } from '@/server/utils/logger';
 
@@ -69,25 +69,6 @@ export async function insertPreorderWithStockDb(
     });
 }
 
-// Restores stock for a cancelled preorder's lines. Safe to call even when stock isn't
-// tracked (NULL + qty stays NULL).
-export async function restoreStockForLinesDb(lines: Pick<PreorderLineRow, 'product_id' | 'variant_id' | 'quantity'>[]): Promise<void> {
-    await db.transaction(async (tx) => {
-        for (const line of lines) {
-            if (line.product_id) {
-                await tx.update(schema.webshop_products)
-                    .set({ stock_quantity: sql`${schema.webshop_products.stock_quantity} + ${line.quantity}` })
-                    .where(eq(schema.webshop_products.id, line.product_id));
-            }
-            if (line.variant_id) {
-                await tx.update(schema.webshop_product_variants)
-                    .set({ stock_quantity: sql`${schema.webshop_product_variants.stock_quantity} + ${line.quantity}` })
-                    .where(eq(schema.webshop_product_variants.id, line.variant_id));
-            }
-        }
-    });
-}
-
 const LINE_COLUMNS_WITHOUT_CUSTOM_FIELDS = {
     id: schema.webshop_preorder_lines.id,
     preorder_id: schema.webshop_preorder_lines.preorder_id,
@@ -128,15 +109,23 @@ export async function fetchPreorderWithLinesDb(id: number): Promise<PreorderWith
 }
 
 export async function fetchUserPreordersDb(userId: string): Promise<PreorderWithLines[]> {
-    const preorders = await db.select().from(schema.webshop_preorders).where(eq(schema.webshop_preorders.user_id, userId)).orderBy(desc(schema.webshop_preorders.created_at));
+    const preorders = await db
+        .select()
+        .from(schema.webshop_preorders)
+        .where(and(eq(schema.webshop_preorders.user_id, userId), completedWebshopPreorderWhere()))
+        .orderBy(desc(schema.webshop_preorders.created_at));
     if (preorders.length === 0) return [];
 
     const lines = await fetchLinesForPreordersDb(preorders.map(p => p.id));
     return preorders.map(p => ({ ...p, lines: lines.filter(l => l.preorder_id === p.id) }));
 }
 
-export async function fetchAllPreordersDb(): Promise<PreorderWithLines[]> {
-    const preorders = await db.select().from(schema.webshop_preorders).orderBy(desc(schema.webshop_preorders.created_at));
+export async function fetchCompletedPreordersDb(): Promise<PreorderWithLines[]> {
+    const preorders = await db
+        .select()
+        .from(schema.webshop_preorders)
+        .where(completedWebshopPreorderWhere())
+        .orderBy(desc(schema.webshop_preorders.created_at));
     if (preorders.length === 0) return [];
 
     const lines = await fetchLinesForPreordersDb(preorders.map(p => p.id));

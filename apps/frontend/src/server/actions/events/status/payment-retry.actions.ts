@@ -16,6 +16,7 @@ import {
     evaluateActivityRetryEligibility,
     resolveActivityRetryPrice,
 } from '@/server/internal/activiteiten/payment-retry.utils';
+import { isActivityPast, isDeadlinePassed } from '@/shared/lib/utils/date';
 
 const retryActivityPaymentSchema = z.object({
     signupId: z.number().int().positive(),
@@ -64,7 +65,13 @@ export async function retryActivityPayment(
             participant_name: schema.event_signups.participant_name,
             participant_phone: schema.event_signups.participant_phone,
             payment_status: schema.event_signups.payment_status,
+            created_at: schema.event_signups.created_at,
             event_name: schema.events.name,
+            event_date: schema.events.event_date,
+            event_time: schema.events.event_time,
+            event_date_end: schema.events.event_date_end,
+            event_time_end: schema.events.event_time_end,
+            registration_deadline: schema.events.registration_deadline,
             max_sign_ups: schema.events.max_sign_ups,
             price_members: schema.events.price_members,
             price_non_members: schema.events.price_non_members,
@@ -103,6 +110,14 @@ export async function retryActivityPayment(
             currentUserId: currentUser?.id ?? null,
             currentUserEmail: currentUser?.email ?? null,
             hasValidTransactionToken,
+            createdAt: signup.created_at,
+            isPast: isActivityPast({
+                event_date: signup.event_date,
+                event_time: signup.event_time,
+                event_date_end: signup.event_date_end,
+                event_time_end: signup.event_time_end,
+            }),
+            isDeadlinePassed: isDeadlinePassed(signup.registration_deadline),
         });
 
         if (!eligibility.allowed) {
@@ -110,7 +125,7 @@ export async function retryActivityPayment(
         }
 
         if (signup.max_sign_ups !== null) {
-            const currentSignupCount = await countActiveEventSignupsDb(signup.event_id);
+            const currentSignupCount = await countActiveEventSignupsDb(signup.event_id, undefined, signup.id);
             if (currentSignupCount >= signup.max_sign_ups) {
                 return { success: false, error: 'Deze activiteit is inmiddels helaas vol.' };
             }

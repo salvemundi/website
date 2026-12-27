@@ -1,7 +1,7 @@
 import 'server-only';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { fetchAllDropWindowsDb, fetchDropWindowByIdDb, fetchAllProductsDb, fetchProductByIdDb, fetchProductVariantsDb, fetchProductMediaDb, fetchProductSalesDb } from '@/server/internal/webshop/webshop-product-db.utils';
-import { fetchAllPreordersDb, fetchPreorderWithLinesDb } from '@/server/internal/webshop/webshop-preorder-db.utils';;
+import { fetchCompletedPreordersDb, fetchPreorderWithLinesDb } from '@/server/internal/webshop/webshop-preorder-db.utils';
 
 export async function getBeheerDropWindows() {
     await requireBeheerFeature('webshop');
@@ -40,7 +40,7 @@ export async function getBeheerProductMedia(productId: number) {
 
 export async function getBeheerPreorders() {
     await requireBeheerFeature('webshop');
-    return fetchAllPreordersDb();
+    return fetchCompletedPreordersDb();
 }
 
 export async function getBeheerPreorderById(id: number) {
@@ -50,6 +50,5 @@ export async function getBeheerPreorderById(id: number) {
 
 export async function getBeheerPickupList() {
     await requireBeheerFeature('webshop_pickup');
-    const preorders = await fetchAllPreordersDb();
-    return preorders.filter(p => p.status === 'completed');
+    return fetchCompletedPreordersDb();
 }

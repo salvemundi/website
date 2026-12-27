@@ -1,6 +1,7 @@
 import { type Redis } from 'ioredis';
 import { eq } from 'drizzle-orm';
 import * as schema from '@salvemundi/db/schema';
+import { cancelWebshopPreorderAndRestoreStock } from '@salvemundi/db/webshop-stock';
 import type { db as dbType } from '@salvemundi/db';
 import { DirectusRetryService } from './directus-retry.service.js';
 import { resolveRegistrationStatusUpdate } from './registration-status.utils.js';
@@ -58,6 +59,24 @@ export class RegistrationService {
         const updateData = resolved.updateData;
 
         try {
+            if (targetCollection === 'webshop_preorders' && updateData.status === 'cancelled') {
+                const cancelResult = await cancelWebshopPreorderAndRestoreStock(db, Number(registrationId));
+                log.info(
+                    {
+                        registrationId,
+                        cancelled: cancelResult.cancelled,
+                        restoredLines: cancelResult.restoredLines,
+                    },
+                    `[registration.service.ts][updateStatus] Atomic webshop_preorders cancellation processed for ${registrationId}`
+                );
+
+                if (cancelResult.cancelled && resolved.shouldQueueDirectusRetry) {
+                    await DirectusRetryService.queueUpdate(redis, targetCollection, registrationId, updateData);
+                    log.info(`[registration.service.ts][updateStatus] Queued Directus update for ${targetCollection} ${registrationId}`);
+                }
+                return;
+            }
+
             let schemaTable;
             switch (targetCollection) {
                 case 'event_signups':

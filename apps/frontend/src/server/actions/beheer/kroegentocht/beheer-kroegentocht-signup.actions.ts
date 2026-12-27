@@ -3,8 +3,8 @@
 import 'server-only';
 import { revalidateTag, unstable_noStore as noStore } from 'next/cache';
 import { type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
-import { db, schema } from '@salvemundi/db';
-import { asc, eq } from 'drizzle-orm';
+import { db, paidPubCrawlSignupWhere, schema } from '@salvemundi/db';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import {
     fetchPubCrawlSignupsDb,
@@ -12,6 +12,7 @@ import {
     updatePubCrawlSignupDb,
     deletePubCrawlSignupDb,
 } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
+import { canTogglePaidCheckIn } from '@/server/internal/activiteiten/activiteiten-checkin';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { withBeheerAction, type ActionFailureResult } from '@/server/actions/action-wrapper';
 import { canExportFeature } from '@/shared/lib/permissions';
@@ -48,7 +49,7 @@ export async function getPubCrawlSignup(
 ): Promise<Awaited<ReturnType<typeof fetchPubCrawlSignupByIdDb>>> {
     await requireBeheerFeature('kroegentocht');
     try {
-        return await fetchPubCrawlSignupByIdDb(id);
+        return await fetchPubCrawlSignupByIdDb(id, { paidOnly: true });
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
         safeConsoleError(
@@ -143,6 +144,27 @@ const executeTogglePubCrawlTicketCheckIn = withBeheerAction<
     audit: { action: 'kroegentocht.ticket.checked_in' },
     handler: async ({ ticketId, currentStatus, eventId }, ctx) => {
         const newStatus = !currentStatus;
+
+        const ticketRows = await db
+            .select({
+                id: schema.pub_crawl_tickets.id,
+                paymentStatus: schema.pub_crawl_signups.payment_status,
+                eventId: schema.pub_crawl_signups.pub_crawl_event_id,
+            })
+            .from(schema.pub_crawl_tickets)
+            .innerJoin(schema.pub_crawl_signups, eq(schema.pub_crawl_tickets.signup_id, schema.pub_crawl_signups.id))
+            .where(eq(schema.pub_crawl_tickets.id, BigInt(ticketId)))
+            .limit(1);
+
+        const ticket = ticketRows.at(0);
+        if (!ticket || Number(ticket.eventId) !== eventId) {
+            return { success: false, error: 'Ticket niet gevonden voor deze kroegentocht.' };
+        }
+
+        if (!canTogglePaidCheckIn(ticket.paymentStatus, newStatus)) {
+            return { success: false, error: 'Dit ticket is niet betaald en kan niet worden ingecheckt.' };
+        }
+
         const now = newStatus ? new Date().toISOString() : null;
 
         await db
@@ -597,7 +619,7 @@ export async function getPubCrawlTicketsByEvent(
         })
         .from(schema.pub_crawl_tickets)
         .innerJoin(schema.pub_crawl_signups, eq(schema.pub_crawl_tickets.signup_id, schema.pub_crawl_signups.id))
-        .where(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId))
+        .where(and(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId), paidPubCrawlSignupWhere()))
         .orderBy(asc(schema.pub_crawl_tickets.id));
 
     const bySignup: Record<number, BeheerPubCrawlTicket[]> = {};

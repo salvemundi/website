@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import { CreditCard, Clock, Tag } from 'lucide-react';
 import { Badge, Group, Paper, ScrollArea, Stack, Table, Text } from '@mantine/core';
 import type { Transaction } from '@salvemundi/validations/schema/profiel.zod';
@@ -18,13 +17,6 @@ interface TransactionsIslandProps {
 }
 
 export const TransactionsIsland: React.FC<TransactionsIslandProps> = ({ transactions = [] }) => {
-    const paidTransactions = useMemo(() => {
-        return transactions.filter((t) => {
-            const status = (t.payment_status || t.status || '').toLowerCase();
-            return status === 'paid' || status === 'completed';
-        });
-    }, [transactions]);
-
     const getInferredTransactionType = (t: Transaction) => {
         return t.product_type || t.transaction_type || 'Overig';
     };
@@ -41,7 +33,7 @@ export const TransactionsIsland: React.FC<TransactionsIslandProps> = ({ transact
             title="Mijn Betalingen"
             icon={<CreditCard size={22} />}
         >
-            {paidTransactions.length === 0 ? (
+            {transactions.length === 0 ? (
                 <Paper
                     p="xl"
                     withBorder
@@ -77,7 +69,7 @@ export const TransactionsIsland: React.FC<TransactionsIslandProps> = ({ transact
                             </Table.Tr>
                         </Table.Thead>
                         <Table.Tbody>
-                            {paidTransactions.map((transaction) => (
+                            {transactions.map((transaction) => (
                                 <Table.Tr key={transaction.id}>
                                     <Table.Td style={{ whiteSpace: 'nowrap' }}>
                                         <Group gap="xs" wrap="nowrap">
