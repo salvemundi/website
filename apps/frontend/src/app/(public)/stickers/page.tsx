@@ -47,9 +47,10 @@ export default async function StickersPage() {
                     <Box
                         flex={{ base: 'none', lg: 1 }}
                         miw={0}
+                        pos="relative"
                         h={{ base: isLoggedIn ? '58dvh' : '72dvh', lg: '100%' }}
                         mih={{ base: 400, lg: 0 }}
-                        style={{ order: 1 }}
+                        style={{ order: 1, zIndex: 85, isolation: 'isolate' }}
                     >
                         <StickerMapBridge
                             initialStickers={stickers}
