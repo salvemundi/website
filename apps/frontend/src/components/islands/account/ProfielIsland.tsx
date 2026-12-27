@@ -37,11 +37,14 @@ export const ProfielIsland: React.FC<ProfielIslandProps> = ({
         isPending,
         isEditingMinecraft, setIsEditingMinecraft,
         isEditingPhoneNumber, setIsEditingPhoneNumber,
+        isEditingDateOfBirth, setIsEditingDateOfBirth,
+        dateOfBirthInput, setDateOfBirthInput,
         pendingAvatar,
         minecraftForm,
         phoneForm,
         onSaveMinecraft,
         onSavePhone,
+        onSaveDateOfBirth,
         onAvatarChange,
         cancelAvatarUpload,
         confirmAvatarUpload
@@ -87,6 +90,11 @@ export const ProfielIsland: React.FC<ProfielIslandProps> = ({
                             registerPhone={phoneForm.register}
                             handleSubmitPhone={phoneForm.handleSubmit}
                             onSavePhone={onSavePhone}
+                            isEditingDateOfBirth={isEditingDateOfBirth}
+                            setIsEditingDateOfBirth={setIsEditingDateOfBirth}
+                            dateOfBirthInput={dateOfBirthInput}
+                            setDateOfBirthInput={setDateOfBirthInput}
+                            onSaveDateOfBirth={onSaveDateOfBirth}
                             isPending={isPending}
                         />
                         <ProfielQuickLinks

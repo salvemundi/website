@@ -1,22 +1,42 @@
 import { z } from 'zod';
 
+function getAmsterdamIsoDate(date: Date = new Date()): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Amsterdam',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(date);
+}
+
+export function isValidCalendarIsoDate(value: string): boolean {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return false;
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+    const utcDate = new Date(Date.UTC(year, month - 1, day));
+    return (
+        utcDate.getUTCFullYear() === year &&
+        utcDate.getUTCMonth() === month - 1 &&
+        utcDate.getUTCDate() === day
+    );
+}
+
 export const dateOfBirthSchema = z.string()
+    .trim()
     .min(1, 'Geboortedatum is verplicht')
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ongeldige datum')
+    .refine(isValidCalendarIsoDate, 'Ongeldige datum')
+    .refine((val) => val <= getAmsterdamIsoDate(), 'Geboortedatum kan niet in de toekomst liggen.')
     .refine((val) => {
-        const date = new Date(val);
-        return !isNaN(date.getTime());
-    }, 'Ongeldige datum')
-    .refine((val) => {
-        const date = new Date(val);
-        const today = new Date();
-        return date <= today;
-    }, 'Ongeldige datum')
-    .refine((val) => {
-        const date = new Date(val);
-        const hundredYearsAgo = new Date();
-        hundredYearsAgo.setFullYear(hundredYearsAgo.getFullYear() - 100);
-        return date >= hundredYearsAgo;
+        const [todayYearStr, todayMonthStr, todayDayStr] = getAmsterdamIsoDate().split('-');
+        const minYear = Number(todayYearStr) - 100;
+        const minDate = `${String(minYear).padStart(4, '0')}-${todayMonthStr}-${todayDayStr}`;
+        return val >= minDate;
     }, 'Geboortedatum kan niet meer dan 100 jaar geleden zijn.');
 
 export const phoneNumberSchema = z.string()

@@ -1,13 +1,9 @@
 import { BRAND_COLORS } from '@/lib/config/theme';
-
-export type SeasonalColorScheme = 'dark' | 'light';
-
-export interface SeasonalCanvasRenderer {
-    resize: (width: number, height: number) => void;
-    update: (deltaSeconds: number) => void;
-    draw: (ctx: CanvasRenderingContext2D) => void;
-    reset: () => void;
-}
+import type {
+    SeasonalCanvasRenderer,
+    SeasonalColorScheme,
+    SeasonalEffectIntensity,
+} from './types';
 
 interface PaletteConfig {
     readonly colors: readonly string[];
@@ -84,7 +80,8 @@ function pickPaletteColor(colors: readonly string[]): string {
 }
 
 export function createNewYearFireworksRenderer(
-    getColorScheme: () => SeasonalColorScheme
+    getColorScheme: () => SeasonalColorScheme,
+    intensity: SeasonalEffectIntensity = 'full'
 ): SeasonalCanvasRenderer {
     let width = 0;
     let height = 0;
@@ -100,7 +97,9 @@ export function createNewYearFireworksRenderer(
     const spawnRocket = (): void => {
         if (width <= 0 || height <= 0) return;
 
-        const maxRockets = isCompactViewport() ? 2 : 3;
+        const maxRockets = intensity === 'shared'
+            ? (isCompactViewport() ? 1 : 2)
+            : (isCompactViewport() ? 2 : 3);
         if (rockets.length >= maxRockets) return;
 
         const palette = getPalette();
@@ -122,8 +121,12 @@ export function createNewYearFireworksRenderer(
 
     const explodeRocket = (rocket: Rocket): void => {
         const palette = getPalette();
-        const maxSparks = isCompactViewport() ? 90 : 180;
-        const burstCount = isCompactViewport() ? 24 : 38;
+        const maxSparks = intensity === 'shared'
+            ? (isCompactViewport() ? 60 : 120)
+            : (isCompactViewport() ? 90 : 180);
+        const burstCount = intensity === 'shared'
+            ? (isCompactViewport() ? 18 : 28)
+            : (isCompactViewport() ? 24 : 38);
         const available = Math.max(0, maxSparks - sparks.length);
         const count = Math.min(burstCount, available);
         const secondaryColor = pickPaletteColor(palette.colors);
@@ -207,7 +210,6 @@ export function createNewYearFireworksRenderer(
             if (width <= 0 || height <= 0) return;
 
             const palette = getPalette();
-            ctx.clearRect(0, 0, width, height);
             ctx.globalCompositeOperation = 'source-over';
             ctx.lineCap = 'round';
 

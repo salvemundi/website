@@ -64,11 +64,11 @@ export default function SystemManagementIsland({
 }: Props) {
     const { showToast } = useBeheerToast();
     const {
-        scheduledEffect,
-        previewEffectId,
+        scheduledEffects,
+        previewEffectIds,
         isVisitorDisabled,
         isReducedMotion,
-        setPreviewEffectId,
+        togglePreviewEffectId,
         setVisitorDisabled,
     } = useSeasonalEffects();
     const [statuses, setStatuses] = useState<ServiceStatus[]>(initialStatuses);
@@ -79,8 +79,8 @@ export default function SystemManagementIsland({
     const [activeTab, setActiveTab] = useState<'status' | 'automation' | 'seasonal'>('status');
 
     const handleTogglePreview = (effectId: SeasonalEffectId, label: string) => {
-        const isCurrentlyPreviewed = previewEffectId === effectId;
-        setPreviewEffectId(isCurrentlyPreviewed ? null : effectId);
+        const isCurrentlyPreviewed = previewEffectIds.includes(effectId);
+        togglePreviewEffectId(effectId);
         showToast(
             isCurrentlyPreviewed
                 ? `Preview voor ${label} uitgezet`
@@ -163,7 +163,7 @@ export default function SystemManagementIsland({
                         <Tabs.Tab
                             value="seasonal"
                             leftSection={<Sparkles size={14} />}
-                            rightSection={previewEffectId ? <Badge size="xs" color="accent">Preview</Badge> : undefined}
+                            rightSection={previewEffectIds.length > 0 ? <Badge size="xs" color="accent">Preview</Badge> : undefined}
                         >
                             Seizoenseffecten
                         </Tabs.Tab>
@@ -315,14 +315,14 @@ export default function SystemManagementIsland({
             ) : (
                 <Stack gap="lg">
                     <Alert
-                        color={previewEffectId ? 'accent' : 'brand'}
+                        color={previewEffectIds.length > 0 ? 'accent' : 'brand'}
                         icon={<Sparkles size={20} />}
                         title="Lokale ICT-preview"
                     >
                         <Text size="xs" lh={1.6}>
                             De preview wordt alleen in de <Text span fw={700}>localStorage</Text> van deze browser opgeslagen.
                             Hij werkt zowel ingelogd als uitgelogd op de publieke site zonder cookies of impact op de CDN-cache,
-                            en blijft actief totdat je hem hier uitzet of sitegegevens wist. Op <Text span fw={700}>/beheer</Text> en in betaalflows blijft het effect automatisch uit via Focusmodus.
+                            en blijft actief totdat je hem hier uitzet of sitegegevens wist. Op <Text span fw={700}>/beheer</Text>, <Text span fw={700}>/safe-havens</Text> en in betaalflows blijft het effect automatisch uit via Focusmodus.
                         </Text>
                     </Alert>
 
@@ -354,8 +354,8 @@ export default function SystemManagementIsland({
 
                     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
                         {SEASONAL_EFFECTS.map((effect) => {
-                            const isPreviewed = previewEffectId === effect.id;
-                            const isScheduledToday = scheduledEffect?.id === effect.id;
+                            const isPreviewed = previewEffectIds.includes(effect.id);
+                            const isScheduledToday = scheduledEffects.some((item) => item.id === effect.id);
                             return (
                                 <Card key={effect.id} withBorder padding="lg">
                                     <Stack justify="space-between" h="100%" gap="md">
