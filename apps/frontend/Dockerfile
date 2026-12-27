@@ -17,14 +17,6 @@ COPY packages/validations/package.json ./packages/validations/
 COPY packages/db/package.json ./packages/db/
 COPY packages/logging/package.json ./packages/logging/
 
-FROM manifests AS prod-deps
-RUN --mount=type=cache,id=bun,target=/bun-cache bun install --production --frozen-lockfile --filter=@salvemundi/frontend...
-# Next.js bundles everything else into its standalone output; only sharp loads native files from node_modules.
-RUN mkdir -p /sharp/.bun/node_modules \
-    && cd node_modules/.bun \
-    && cp -a sharp@* @img+* detect-libc@* semver@* /sharp/.bun/ \
-    && cp -a node_modules/sharp /sharp/.bun/node_modules/
-
 FROM manifests AS builder
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --frozen-lockfile --filter=@salvemundi/frontend...
 
@@ -61,8 +53,6 @@ RUN mkdir -p apps/frontend/public && chown -R node:node apps/frontend/public
 COPY --from=builder --chown=node:node /app/apps/frontend/public ./apps/frontend/public
 COPY --from=builder --chown=node:node /app/apps/frontend/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/frontend/.next/static ./apps/frontend/.next/static
-COPY --from=prod-deps --chown=node:node /sharp ./node_modules
-RUN ln -sfn /app/node_modules/.bun/node_modules/sharp apps/frontend/node_modules/sharp && chown -h node:node apps/frontend/node_modules/sharp
 
 RUN mkdir -p apps/frontend/.next/cache && chown -R node:node apps/frontend/.next/cache
 
@@ -70,7 +60,7 @@ USER node
 
 # Exercise the native binding and bundled libvips in the final runtime image.
 # Loading sharp during next build alone does not validate this stage.
-RUN node -e "const sharp = require('./apps/frontend/node_modules/sharp'); sharp({ create: { width: 1, height: 1, channels: 4, background: '#00000000' } }).png().toBuffer().then(() => console.log('Sharp runtime smoke test passed'), error => { console.error(error); process.exit(1); });"
+RUN node -e "const sharp = require(process.argv[1]); sharp({ create: { width: 1, height: 1, channels: 4, background: '#00000000' } }).png().toBuffer().then(() => console.log('Sharp runtime smoke test passed'), error => { console.error(error); process.exit(1); });" /app/apps/frontend/.next/node_modules/sharp-*
 
 EXPOSE 3000
 ENV PORT=3000
