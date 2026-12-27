@@ -271,7 +271,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - run: bun install --frozen-lockfile --libc='*' --filter=@salvemundi/frontend...
+      - run: bun install --frozen-lockfile --filter=@salvemundi/frontend...
       # PRs only read the cache, saving one per PR push would evict the other caches (10 GB per repository).
       - uses: actions/cache/restore@v4
         with:
@@ -286,8 +286,6 @@ jobs:
         with:
           path: apps/frontend/.next/cache
           key: next-${{ github.ref_name }}-${{ github.sha }}
-      - name: Add the Alpine build of sharp
-        run: apps/frontend/docker/add-alpine-sharp.sh
       - uses: docker/login-action@v4
         if: github.event_name != 'pull_request'
         with:
