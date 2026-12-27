@@ -9,7 +9,8 @@ import { PaymentService } from '../services/payment.service.js';
 import crypto from 'node:crypto';
 import { verifyInternalToken } from '../middleware/auth.js';
 import { getFinanceLogger } from '../utils/logger.js';
-import { schema, eq } from '@salvemundi/db';
+import { schema } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
 
 const PRODUCT_TYPE_MAP = new Map<string, string>([
     ['pub_crawl_signup', 'Kroegentocht'],

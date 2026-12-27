@@ -15,7 +15,7 @@ import {
     type PizzaRoundSummary,
     type PizzaStats,
 } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 type Result = { success: true } | { success: false; error: string };
 type IdResult = { success: true; id: string } | { success: false; error: string };

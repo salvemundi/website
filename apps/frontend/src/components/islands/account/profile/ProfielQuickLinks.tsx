@@ -3,7 +3,7 @@
 import { CreditCard, MessageCircle, Briefcase, FileSignature, Users, Pizza, Camera, Ticket } from 'lucide-react';
 import { SimpleGrid } from '@mantine/core';
 import { Tile, QuickLink } from './ProfielUI';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 import { ROUTES } from '@/lib/config/routes';
 
 interface ProfielQuickLinksProps {

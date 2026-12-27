@@ -6,7 +6,7 @@ import { getBeheerActivities } from '@/server/actions/events/activiteiten/activi
 import { getCommittees } from '@/server/queries/commissies/public-committees.queries';
 import { fetchUserCommitteesDb } from '@/server/internal/leden/leden-db.utils';
 import { getPermissions } from '@/shared/lib/permissions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { type BeheerActivity } from '@salvemundi/validations';
 import { type Committee } from '@salvemundi/validations/schema/committees.zod';
 

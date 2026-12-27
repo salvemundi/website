@@ -24,7 +24,7 @@ import {
     parseOptionalFormBoolean,
     parseRequiredFormBoolean,
 } from '@/lib/reis/trip-beheer.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 

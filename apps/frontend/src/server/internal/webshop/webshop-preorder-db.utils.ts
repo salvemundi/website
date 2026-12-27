@@ -1,73 +1,14 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { completedWebshopPreorderWhere } from '@salvemundi/db/payment-visibility';
-import { eq, desc, inArray, and, or, isNull, gte, sql } from 'drizzle-orm';
-import { safeConsoleError } from '@/server/utils/logger';
+import { eq, desc, inArray } from 'drizzle-orm';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 type PreorderRow = typeof schema.webshop_preorders.$inferSelect;
 type PreorderLineRow = typeof schema.webshop_preorder_lines.$inferSelect;
-type PreorderInsert = typeof schema.webshop_preorders.$inferInsert;
-type PreorderLineInsert = typeof schema.webshop_preorder_lines.$inferInsert;
 
 export interface PreorderWithLines extends PreorderRow {
     lines: PreorderLineRow[];
-}
-
-export class InsufficientStockError extends Error {
-    constructor() {
-        super('Niet genoeg voorraad meer beschikbaar.');
-        this.name = 'InsufficientStockError';
-    }
-}
-
-export async function insertPreorderDb(data: PreorderInsert): Promise<number | null> {
-    const result = await db.insert(schema.webshop_preorders).values(data).returning({ id: schema.webshop_preorders.id });
-    return result[0]?.id ?? null;
-}
-
-export async function insertPreorderLinesDb(lines: PreorderLineInsert[]): Promise<void> {
-    if (lines.length === 0) return;
-    await db.insert(schema.webshop_preorder_lines).values(lines);
-}
-
-// Reserves the product's and the chosen variant's stock (when tracked - NULL stock_quantity means unlimited) and
-// creates the preorder + line atomically, so concurrent checkouts can never oversell a
-// limited drop.
-export async function insertPreorderWithStockDb(
-    preorderData: PreorderInsert,
-    line: Omit<PreorderLineInsert, 'preorder_id'>
-): Promise<number> {
-    const quantity = line.quantity ?? 1;
-
-    return db.transaction(async (tx) => {
-        if (line.product_id) {
-            const updated = await tx.update(schema.webshop_products)
-                .set({ stock_quantity: sql`${schema.webshop_products.stock_quantity} - ${quantity}` })
-                .where(and(
-                    eq(schema.webshop_products.id, line.product_id),
-                    or(isNull(schema.webshop_products.stock_quantity), gte(schema.webshop_products.stock_quantity, quantity))
-                ))
-                .returning({ id: schema.webshop_products.id });
-            if (updated.length === 0) throw new InsufficientStockError();
-        }
-
-        if (line.variant_id) {
-            const updated = await tx.update(schema.webshop_product_variants)
-                .set({ stock_quantity: sql`${schema.webshop_product_variants.stock_quantity} - ${quantity}` })
-                .where(and(
-                    eq(schema.webshop_product_variants.id, line.variant_id),
-                    or(isNull(schema.webshop_product_variants.stock_quantity), gte(schema.webshop_product_variants.stock_quantity, quantity))
-                ))
-                .returning({ id: schema.webshop_product_variants.id });
-            if (updated.length === 0) throw new InsufficientStockError();
-        }
-
-        const [preorder] = await tx.insert(schema.webshop_preorders).values(preorderData).returning({ id: schema.webshop_preorders.id });
-
-        await tx.insert(schema.webshop_preorder_lines).values({ ...line, preorder_id: preorder.id });
-
-        return preorder.id;
-    });
 }
 
 const LINE_COLUMNS_WITHOUT_CUSTOM_FIELDS = {
@@ -107,18 +48,6 @@ export async function fetchPreorderWithLinesDb(id: number): Promise<PreorderWith
 
     const lines = await fetchLinesForPreordersDb([id]);
     return { ...preorder, lines };
-}
-
-export async function fetchUserPreordersDb(userId: string): Promise<PreorderWithLines[]> {
-    const preorders = await db
-        .select()
-        .from(schema.webshop_preorders)
-        .where(and(eq(schema.webshop_preorders.user_id, userId), completedWebshopPreorderWhere()))
-        .orderBy(desc(schema.webshop_preorders.created_at));
-    if (preorders.length === 0) return [];
-
-    const lines = await fetchLinesForPreordersDb(preorders.map(p => p.id));
-    return preorders.map(p => ({ ...p, lines: lines.filter(l => l.preorder_id === p.id) }));
 }
 
 export async function fetchCompletedPreordersDb(): Promise<PreorderWithLines[]> {

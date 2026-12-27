@@ -18,7 +18,7 @@ import {
 } from '@mantine/core';
 import { type BeheerMember } from '@salvemundi/validations';
 
-export type Member = BeheerMember;
+type Member = BeheerMember;
 
 interface LedenTableProps {
     members: Member[];

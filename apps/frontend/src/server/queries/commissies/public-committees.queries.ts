@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { committeesSchema, type Committee } from '@salvemundi/validations/schema/committees.zod';
-import { db } from '@/lib/database/db';
-import { safeConsoleError } from '@/server/utils/logger';
+import { db } from '@salvemundi/db';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getCommittees(): Promise<Committee[]> {
     try {

@@ -8,7 +8,7 @@ on:
       - "apps/frontend/src/server/services/**"
       - "apps/frontend/src/app/api/mobile/**"
       - "apps/services/mobile-notification-service/**"
-      - "apps/frontend/src/shared/lib/permissions-config.ts"
+      - "packages/validations/src/permissions.ts"
       - "packages/db/drizzle/mobile_*.sql"
       - ".github/workflows/mobile-acceptance.yml"
       - ".github/workflows/mobile-notifications-setup.yml"

@@ -16,7 +16,6 @@ import {
     deleteEventSignupDb,
     updateEventSignupDb,
     fetchEventSignupByIdDb,
-    fetchEventSignupByTokenDb,
 } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import {
     generateActivityQrToken,
@@ -25,7 +24,7 @@ import {
     type ScanEventTicketResult,
     type ToggleCheckInResult,
 } from '@/server/internal/activiteiten/activiteiten-checkin';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     createManualSignupSchema,
     deleteSignupSchema,
@@ -407,41 +406,6 @@ export async function scanActivityTicketAction(
     token: string
 ): Promise<ScanEventTicketResult> {
     return executeScanActivityTicket({ eventId, token });
-}
-
-type SignupByTokenRow = Awaited<ReturnType<typeof fetchEventSignupByTokenDb>>;
-
-const executeFindSignupByToken = withBeheerAction<
-    string,
-    string,
-    { success: boolean; data?: NonNullable<SignupByTokenRow>; error?: string }
->({
-    actionName: 'beheer-activiteiten-signups.findSignupByTokenAction',
-    feature: 'activiteiten',
-    fallbackErrorMessage: 'Lookup failed',
-    audit: false,
-    handler: async (token) => {
-        if (!token || typeof token !== 'string') {
-            return { success: false, error: 'Ongeldige token' };
-        }
-
-        const signup = await fetchEventSignupByTokenDb(token);
-        if (!signup) return { success: false, error: 'Aanmelding niet gevonden' };
-
-        try {
-            await verifyActivityBOLA(Number(signup.event_id));
-        } catch (error) {
-            return { success: false, error: error instanceof Error ? error.message : 'Geen toegang' };
-        }
-
-        return { success: true, data: signup };
-    },
-});
-
-export async function findSignupByTokenAction(
-    token: string
-): Promise<{ success: boolean; data?: NonNullable<SignupByTokenRow>; error?: string }> {
-    return executeFindSignupByToken(token);
 }
 
 const exportActivitySignupsSchema = z.object({

@@ -4,7 +4,7 @@ import { cache } from "react";
 import { BeheerActivitySchema } from "@salvemundi/validations";
 import { getActivitiesWithSignupCountsInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const getBeheerActivities = cache(async (search?: string, filter: 'all' | 'upcoming' | 'past' = 'all') => {
     await requireBeheerFeature('activiteiten');

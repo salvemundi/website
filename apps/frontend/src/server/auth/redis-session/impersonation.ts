@@ -2,7 +2,7 @@ import { Pool } from "pg";
 import { getReadyRedis, markRedisUnavailable } from "@/server/auth/redis-client";
 import { getPermissions, type Committee } from "@/shared/lib/permissions";
 import { type ExtendedUser } from "./types";
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { toLocalISOString } from "@/lib/utils/date-utils";
 import { isBirthdayTodayInAmsterdam } from '@/shared/lib/seasonal-effects';
 

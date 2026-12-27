@@ -8,10 +8,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, BedDouble, ChevronLeft, ChevronRight, CreditCard, Compass, User } from 'lucide-react';
 import { Alert, Badge, Box, Button, Container, Divider, Group, Stack, Text, Title } from '@mantine/core';
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
-import type { TripSignup, ReisPaymentEnrichment } from '@salvemundi/validations/schema/trip.zod';
-import { reisPaymentEnrichmentSchema } from '@salvemundi/validations/schema/trip.zod';
+import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
+import { reisPaymentEnrichmentSchema, type ReisPaymentEnrichment } from '@salvemundi/validations/client';
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import ActivitySelector from './ActivitySelector';
 import {
     updateSignupDetails,

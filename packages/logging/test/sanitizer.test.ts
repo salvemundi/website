@@ -196,4 +196,43 @@ describe('sanitizePayload', () => {
     );
     expect(Buffer.byteLength(JSON.stringify(outSplitSurrogate), 'utf8')).toBeLessThanOrEqual(180);
   });
+
+  it('works without globalThis.Buffer (browser environment) and enforces byte limits via TextEncoder', () => {
+    const originalBuffer = globalThis.Buffer;
+    const encoder = new TextEncoder();
+
+    (globalThis as { Buffer?: unknown }).Buffer = undefined;
+    try {
+      expect(typeof globalThis.Buffer).toBe('undefined');
+
+      const outObj = sanitizePayload(
+        {
+          email: 'lid@salvemundi.nl',
+          password: 'super-secret-password',
+          blob: '🚀'.repeat(300),
+        },
+        { maxBytes: 256 }
+      ) as Record<string, unknown>;
+
+      expect(outObj._sanitizationError).toBeUndefined();
+      expect(outObj._truncated).toBe(true);
+      expect(outObj.email).toBe('[MASKED_EMAIL]');
+      expect(outObj.password).toBe('[REDACTED]');
+      expect(encoder.encode(JSON.stringify(outObj)).byteLength).toBeLessThanOrEqual(256);
+
+      const outStr = sanitizePayload('🚀'.repeat(200), { maxBytes: 80 });
+      expect(typeof outStr).toBe('string');
+      expect(String(outStr)).toContain('[TRUNCATED]');
+      expect(encoder.encode(JSON.stringify(outStr)).byteLength).toBeLessThanOrEqual(80);
+
+      const outArr = sanitizePayload(
+        Array.from({ length: 50 }, (_, i) => `item-${i}-${'x'.repeat(20)}`),
+        { maxBytes: 180 }
+      );
+      expect(Array.isArray(outArr)).toBe(true);
+      expect(encoder.encode(JSON.stringify(outArr)).byteLength).toBeLessThanOrEqual(180);
+    } finally {
+      globalThis.Buffer = originalBuffer;
+    }
+  });
 });

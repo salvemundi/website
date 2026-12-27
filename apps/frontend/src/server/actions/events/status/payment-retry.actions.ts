@@ -7,10 +7,10 @@ import { eq } from 'drizzle-orm';
 import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { checkRateLimit } from '@/server/utils/ratelimit';
-import { tokensMatchConstantTime } from '@/server/security/token-compare';
+import { timingSafeCompare } from '@salvemundi/validations/security';
 import { financeApiClient } from '@/server/integrations/FinanceApiClient';
 import { requireActionOrigin } from '@/server/utils/request-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { countActiveEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import {
     evaluateActivityRetryEligibility,
@@ -99,7 +99,7 @@ export async function retryActivityPayment(
                 .where(eq(schema.transactions.registration, signup.id));
 
             hasValidTransactionToken = txRows.some((tx) =>
-                tokensMatchConstantTime(tx.access_token, parsed.data.token)
+                timingSafeCompare(tx.access_token, parsed.data.token)
             );
         }
 

@@ -1,9 +1,9 @@
-import { isValidCalendarIsoDate } from '@salvemundi/validations';
+import { isValidCalendarIsoDate } from '@salvemundi/validations/client';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 
 export type SeasonalEffectId = 'new-year' | 'birthday';
 
-export interface SeasonalEffectMatchContext {
+interface SeasonalEffectMatchContext {
     readonly monthDay: string;
     readonly isBirthdayToday: boolean;
 }
@@ -39,7 +39,7 @@ export const SEASONAL_EFFECTS: readonly SeasonalEffectDefinition[] = [
     },
 ];
 
-export function isLeapYear(year: number): boolean {
+function isLeapYear(year: number): boolean {
     return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
 
@@ -94,7 +94,7 @@ export function isBirthdayTodayInAmsterdam(
     return dobMonthDay === '02-29' && !isLeapYear(todayYear) && todayMonthDay === '02-28';
 }
 
-export function getSeasonalEffectById(id: string | null | undefined): SeasonalEffectDefinition | null {
+function getSeasonalEffectById(id: string | null | undefined): SeasonalEffectDefinition | null {
     if (!id) return null;
     return SEASONAL_EFFECTS.find((effect) => effect.id === id) ?? null;
 }

@@ -20,7 +20,7 @@ import {
     getUserNamesByIdsDb,
     resolveCameraEventIdDb,
 } from '@/server/queries/camera/beheer-camera.queries';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 type Result = { success: true } | { success: false; error: string };
 

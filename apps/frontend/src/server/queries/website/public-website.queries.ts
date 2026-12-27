@@ -2,10 +2,7 @@ import 'server-only';
 
 import { documentenSchema, type Document } from '@salvemundi/validations/schema/website.zod';
 import { db } from '@salvemundi/db';
-import { getDisabledRoutes } from '@/lib/config/feature-flags';
-import { safeConsoleError } from '@/server/utils/logger';
-
-export { getDisabledRoutes };
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getDocumenten(): Promise<Document[]> {
     try {

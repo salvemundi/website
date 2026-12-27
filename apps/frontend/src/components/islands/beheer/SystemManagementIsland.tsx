@@ -41,7 +41,7 @@ import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggl
 import { useSeasonalEffects } from '@/components/providers/SeasonalEffectsProvider';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { SEASONAL_EFFECTS, type SeasonalEffectId } from '@/shared/lib/seasonal-effects';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface Props {
     initialStatuses?: ServiceStatus[];

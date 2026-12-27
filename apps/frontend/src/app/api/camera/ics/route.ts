@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PHOTOGRAPHER_CALENDAR_SCOPE, verifyCalendarToken } from '@/server/auth/calendar-token';
 import { buildIcsResponse } from '@/lib/utils/ics';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import { resolveRequestOrigin } from '@/server/utils/request-utils';
 import {

@@ -1,6 +1,6 @@
 import 'server-only';
 import { MobileError } from './http';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 import { type ActivityAdminActor, type AdminEventRow, requireEventScope } from './activity-admin-auth';
 import { mobilePublicOrigin } from './policy';
@@ -17,7 +17,7 @@ export function adminISO(value: string | Date | null | undefined): string | null
 function eventStart(date: string | null, time: string | null): string | null {
     return date ? amsterdamToUTC(`${date.slice(0, 10)}T${time?.slice(0, 8) || '00:00:00'}`) : null;
 }
-export function adminActivitySummary(row: AdminEventRow, actor: ActivityAdminActor) {
+function adminActivitySummary(row: AdminEventRow, actor: ActivityAdminActor) {
     const publishAt = adminISO(row.publish_date);
     const scheduled = row.status === 'published' && publishAt !== null && Date.parse(publishAt) > Date.now();
     return {
@@ -35,8 +35,7 @@ export function adminActivitySummary(row: AdminEventRow, actor: ActivityAdminAct
         canEdit: actor.canCreate, canDelete: actor.canCreate, canManageSignups: actor.canCreate, canCheckIn: true
     };
 }
-export type AdminActivitySummary = ReturnType<typeof adminActivitySummary>;
-export function adminActivityForm(row: AdminEventRow) {
+function adminActivityForm(row: AdminEventRow) {
     const publishAt = adminISO(row.publish_date);
     return {
         title: row.name, description: row.description || '', shortDescription: row.short_description, memberDescription: row.description_logged_in,

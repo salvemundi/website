@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
-export const SESSION_CACHE_MAX_TTL_SECONDS = 300;
+const SESSION_CACHE_MAX_TTL_SECONDS = 300;
 export const USER_SESSIONS_INDEX_TTL_SECONDS = 360;
 
 export function getSessionCacheKey(cacheId: string): string {
@@ -89,7 +89,7 @@ function unwrapSessionContainer(value: unknown): CachedSessionLike | null {
     return obj;
 }
 
-export function extractSessionExpiresAtMs(value: unknown): number | null {
+function extractSessionExpiresAtMs(value: unknown): number | null {
     const container = unwrapSessionContainer(value);
     if (!container) return null;
 

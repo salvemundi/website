@@ -8,7 +8,7 @@ import { type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zo
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { formatDate } from '@/shared/lib/utils/date';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { MetadataList } from '@/shared/ui/MetadataList';
 import KroegentochtFormIsland from '@/components/islands/kroegentocht/KroegentochtFormIsland';
 import KroegentochtTicketsIsland from '@/components/islands/kroegentocht/KroegentochtTicketsIsland';

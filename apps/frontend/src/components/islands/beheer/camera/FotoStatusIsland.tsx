@@ -15,7 +15,7 @@ import {
 import {
     CAMERA_PHOTO_STATUSES,
     type CameraPhotoStatus,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import Link from '@/components/ui/Link';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';

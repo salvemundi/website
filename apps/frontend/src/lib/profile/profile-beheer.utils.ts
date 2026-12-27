@@ -1,6 +1,6 @@
-import { isActiveMember } from '@salvemundi/validations';
-import { type ProfileEventSignup } from '@salvemundi/validations/schema/profiel.zod';
-import { type EnrichedPubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
+import { isActiveMember } from '@salvemundi/validations/client';
+import type { ProfileEventSignup } from '@salvemundi/validations/schema/profiel.zod';
+import type { EnrichedPubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { isCommitteeGroup } from '@/shared/lib/permissions';
 import { type EnrichedUser } from '@/types/auth';
 

@@ -2,7 +2,7 @@
 
 import { Mail, Clock, Trash, CheckCircle2, Circle } from 'lucide-react';
 import { ActionIcon, Anchor, Button, Group, Paper, Stack, Table, Text } from '@mantine/core';
-import { type Signup } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
+import { type Signup } from '@/lib/activities/activity-signup.types';
 import {
     getSignupName,
     getSignupEmail,

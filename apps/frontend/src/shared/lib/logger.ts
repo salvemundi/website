@@ -1,4 +1,4 @@
-import { sanitizePayload, redactString } from './log-sanitizer';
+import { redactString, sanitizePayload } from '@salvemundi/logging/sanitizer';
 
 export type ServerConsoleErrorSink = (
     sanitizedContext: string,

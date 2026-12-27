@@ -1,6 +1,30 @@
 import { z } from 'zod';
 import { createSelectSchema } from 'drizzle-zod';
 import { trips as tripsTable, trip_activities as trip_activitiesTable, trip_groups as trip_groupsTable } from '@salvemundi/db/schema';
+import {
+    TRIP_SIGNUP_STATUSES,
+    TRIP_PAYMENT_TYPES,
+    TRIP_GROUP_TYPES,
+    TRIP_GROUP_MAIL_AUDIENCES,
+} from '../forms/trip.forms';
+export {
+    TRIP_SIGNUP_ROLES,
+    TRIP_SIGNUP_STATUSES,
+    TRIP_PAYMENT_TYPES,
+    TRIP_GROUP_TYPES,
+    TRIP_GROUP_MAIL_AUDIENCES,
+    filterTripGroupingMailRecipients,
+    summarizeTripGroupingMailAudience,
+} from '../forms/trip.forms';
+export type {
+    TripSignupRole,
+    TripSignupStatus,
+    TripPaymentType,
+    TripGroupType,
+    TripGroupMailAudience,
+    TripGroupingMailCandidate,
+    TripGroupingMailAudienceSummary,
+} from '../forms/trip.forms';
 
 const selectTripsSchema = createSelectSchema(tripsTable);
 const selectTripActivitiesSchema = createSelectSchema(trip_activitiesTable);
@@ -171,18 +195,6 @@ export const updateTripActivityInputSchema = tripActivitySchema.omit({ id: true 
 export type TripActivity = z.infer<typeof tripActivitySchema>;
 export type BeheerTripActivity = TripActivity;
 
-export const TRIP_SIGNUP_ROLES = ['participant', 'crew'] as const;
-export type TripSignupRole = typeof TRIP_SIGNUP_ROLES[number];
-
-export const TRIP_SIGNUP_STATUSES = ['registered', 'waitlist', 'confirmed', 'cancelled'] as const;
-export type TripSignupStatus = typeof TRIP_SIGNUP_STATUSES[number];
-
-export const TRIP_PAYMENT_TYPES = ['deposit', 'final'] as const;
-export type TripPaymentType = typeof TRIP_PAYMENT_TYPES[number];
-
-export const TRIP_GROUP_TYPES = ['room', 'bus'] as const;
-export type TripGroupType = typeof TRIP_GROUP_TYPES[number];
-
 export const tripGroupSchema = selectTripGroupsSchema.extend({
     id: z.coerce.number().int(),
     trip_id: z.coerce.number().int(),
@@ -223,9 +235,6 @@ export const assignTripGroupSchema = z.object({
     groupId: z.coerce.number().int().positive().nullable(),
 });
 export type AssignTripGroupInput = z.infer<typeof assignTripGroupSchema>;
-
-export const TRIP_GROUP_MAIL_AUDIENCES = ['guests_only', 'assigned_only', 'all_deposit_paid'] as const;
-export type TripGroupMailAudience = typeof TRIP_GROUP_MAIL_AUDIENCES[number];
 
 export const sendTripGroupingMailSchema = z.object({
     tripId: z.coerce.number().int().positive('Ongeldige reis'),
@@ -277,64 +286,5 @@ export const sendBulkTripEmailSchema = z.object({
     message: z.string().trim().min(1, 'Bericht is verplicht').max(20000, 'Bericht is te lang'),
 });
 export type SendBulkTripEmailInput = z.infer<typeof sendBulkTripEmailSchema>;
-
-export interface TripGroupingMailCandidate {
-    id: number;
-    email?: string | null;
-    status: string;
-    deposit_paid: boolean | null;
-    directus_relations: string | null;
-    room_id: number | null;
-    bus_id: number | null;
-}
-
-export interface TripGroupingMailAudienceSummary {
-    totalRecipients: number;
-    withoutRoomCount: number;
-    withoutBusCount: number;
-}
-
-export function filterTripGroupingMailRecipients<T extends TripGroupingMailCandidate>(
-    signups: readonly T[],
-    audience: TripGroupMailAudience,
-    isBusTrip: boolean
-): T[] {
-    return signups.filter((signup) => {
-        if (signup.status === 'cancelled' || signup.status === 'waitlist') return false;
-        if (signup.deposit_paid !== true) return false;
-        if (!signup.email || !signup.email.trim()) return false;
-
-        if (audience === 'guests_only') {
-            return signup.directus_relations === null || signup.directus_relations === '';
-        }
-
-        if (audience === 'assigned_only') {
-            return signup.room_id !== null || (isBusTrip && signup.bus_id !== null);
-        }
-
-        return true;
-    });
-}
-
-export function summarizeTripGroupingMailAudience<T extends TripGroupingMailCandidate>(
-    signups: readonly T[],
-    audience: TripGroupMailAudience,
-    isBusTrip: boolean
-): TripGroupingMailAudienceSummary {
-    const recipients = filterTripGroupingMailRecipients(signups, audience, isBusTrip);
-    let withoutRoomCount = 0;
-    let withoutBusCount = 0;
-
-    for (const recipient of recipients) {
-        if (recipient.room_id === null) withoutRoomCount++;
-        if (isBusTrip && recipient.bus_id === null) withoutBusCount++;
-    }
-
-    return {
-        totalRecipients: recipients.length,
-        withoutRoomCount,
-        withoutBusCount,
-    };
-}
 
 

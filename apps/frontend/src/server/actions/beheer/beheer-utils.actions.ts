@@ -4,9 +4,9 @@ import {
     resolveBeheerAccess,
     type BeheerAccessResult,
 } from '@/server/auth/auth-utils';
-import { type BeheerFeature } from '@/shared/lib/permissions-config';
+import { type BeheerFeature } from '@salvemundi/validations/permissions';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';

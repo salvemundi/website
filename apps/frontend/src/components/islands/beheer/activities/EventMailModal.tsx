@@ -18,7 +18,7 @@ import {
 } from '@mantine/core';
 import { sendBulkEventEmail } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-mail.actions';
 import { getSignupName, getSignupEmail } from '@/lib/activities/activity-signup.utils';
-import { type Signup } from './ActiviteitAanmeldingenIsland';
+import { type Signup } from '@/lib/activities/activity-signup.types';
 
 interface EventMailModalProps {
     isOpen: boolean;

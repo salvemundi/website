@@ -4,7 +4,7 @@ import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
 import { eq, isNull } from 'drizzle-orm';
 import { isActiveMember } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export interface BorrelBarClaimStatus {
     hasClaimed: boolean;

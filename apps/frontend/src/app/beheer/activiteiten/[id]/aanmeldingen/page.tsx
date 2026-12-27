@@ -4,7 +4,8 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { notFound } from 'next/navigation';
 import Link from '@/components/ui/Link';
-import ActiviteitAanmeldingenIsland, { type Signup, type BeheerEvent } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
+import ActiviteitAanmeldingenIsland from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
+import { type Signup, type BeheerEvent } from '@/lib/activities/activity-signup.types';
 import {
     getActivityByIdInternal,
     getActivitySignupsInternal

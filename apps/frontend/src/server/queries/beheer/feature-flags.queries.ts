@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { type BeheerFeature } from '@/shared/lib/permissions-config';
+import { type BeheerFeature } from '@salvemundi/validations/permissions';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { updateTag } from 'next/cache';

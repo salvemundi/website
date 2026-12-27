@@ -21,7 +21,6 @@
     ],
     "catalog": {
       "@azure/identity": "^4.13.1",
-      "@directus/sdk": "^22.0.0",
       "@microsoft/microsoft-graph-client": "^3.0.7",
       "@types/node": "^26.0.0",
       "@types/qrcode": "^1.5.6",
@@ -96,6 +95,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@salvemundi/validations": "workspace:*",
     "eslint": "catalog:",
     "eslint-plugin-security": "^4.2.1",
     "eslint-plugin-unused-imports": "^4.4.1",

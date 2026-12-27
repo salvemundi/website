@@ -1,7 +1,7 @@
 import 'server-only';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
-export type InternalServiceErrorCode = 'MISCONFIGURED' | 'TLS_ERROR' | 'TIMEOUT' | 'UNREACHABLE';
+type InternalServiceErrorCode = 'MISCONFIGURED' | 'TLS_ERROR' | 'TIMEOUT' | 'UNREACHABLE';
 
 export type InternalServiceFetchResult =
     | { ok: true; response: Response }

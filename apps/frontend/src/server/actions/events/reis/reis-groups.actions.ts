@@ -16,7 +16,7 @@ import {
     type SelectParticipantTripGroupResult,
 } from '@/server/internal/reis/reis-participant-groups';
 import { checkRateLimit } from '@/server/utils/ratelimit';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const dbDeps: ParticipantGroupActionDeps = {
     validateAccess: validateTripSignupAccess,

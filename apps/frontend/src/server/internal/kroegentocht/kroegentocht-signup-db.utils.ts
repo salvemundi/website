@@ -4,7 +4,7 @@ import { paidPubCrawlSignupWhere } from '@salvemundi/db/payment-visibility';
 import { and, eq, desc, asc, sql, inArray } from 'drizzle-orm';
 import { pubCrawlSignupSchema, enrichedPubCrawlSignupSchema, type PubCrawlSignup, type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { type EnrichedPubCrawlSignup } from './kroegentocht-types';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 function parseParticipants(nameInitials: unknown, context: string): { name: string; initial: string }[] {
     if (!nameInitials) return [];

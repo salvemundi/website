@@ -20,7 +20,7 @@ import {
 } from '@mantine/core';
 import { setImpersonateToken, clearImpersonateToken } from '@/server/actions/beheer/impersonation/beheer-impersonation.actions';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface Props {
     activeToken: string | null;

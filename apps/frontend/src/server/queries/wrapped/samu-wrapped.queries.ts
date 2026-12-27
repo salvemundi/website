@@ -2,7 +2,7 @@ import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { and, asc, eq, gte, inArray, lte, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { type SamuWrappedStats, type WrappedPersona } from '@/lib/wrapped/samu-wrapped.types';
-import { TEAM_GROUP_IDS } from '@/shared/lib/permissions-config';
+import { TEAM_GROUP_IDS } from '@salvemundi/validations/permissions';
 import { haversineKm } from '@/shared/lib/utils/geolocation';
 import {
     computeWrappedBadges,
@@ -32,13 +32,12 @@ import {
     mergeActivityAttendance,
     SIGNUP_TIMES_RELIABLE_FROM,
     topOf,
-    WRAPPED_SCORE_WEIGHTS,
     type WrappedScoreInput
 } from './samu-wrapped.math';
 
-export { computeMembershipDays, getDefaultWrappedYear, WRAPPED_SCORE_WEIGHTS };
+export { getDefaultWrappedYear };
 
-export const SAMU_WRAPPED_FLAG = 'samu_wrapped';
+const SAMU_WRAPPED_FLAG = 'samu_wrapped';
 
 // Fontys Rachelsmolen, Eindhoven (referentiepunt voor "verste sticker")
 const HOME_LAT = 51.4511;
@@ -48,7 +47,7 @@ const NEIGHBOURHOOD_KM = 1;
 const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 const WEEKDAYS = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 
-export interface WrappedYearAggregate {
+interface WrappedYearAggregate {
     year: number;
     cohortUserIds: string[];
     yearEvents: WrappedYearEvent[];
@@ -200,7 +199,7 @@ function getCohortCteSql(startDate: string, endDate: string, isCurrentYear: bool
  * Verenigingsbrede aggregaten voor targetYear (uitsluitend ledencohort, 0 gasten).
  * Gecachet in Redis (15 min TTL) met singleflight-deduplicatie.
  */
-export async function getWrappedYearAggregateInternal(year: number): Promise<WrappedYearAggregate> {
+async function getWrappedYearAggregateInternal(year: number): Promise<WrappedYearAggregate> {
     return getOrComputeWrappedCache(
         getWrappedAggregateCacheKey(year),
         WRAPPED_AGG_TTL_SECONDS,

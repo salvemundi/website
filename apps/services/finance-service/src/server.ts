@@ -39,15 +39,9 @@ const start = async () => {
         });
 
         const { CacheInvalidationService } = await import('./services/cache-invalidation.js');
-        const { DirectusRetryService } = await import('./services/directus-retry.service.js');
         const { AzureRetryService } = await import('./services/azure-retry.service.js');
 
         CacheInvalidationService.startWorker(fastify.redis).catch((error: unknown) => {
-            safeConsoleError('[server.ts][start] ', error);
-            process.exit(1);
-        });
-
-        DirectusRetryService.startWorker(fastify.redis, fastify.db).catch((error: unknown) => {
             safeConsoleError('[server.ts][start] ', error);
             process.exit(1);
         });

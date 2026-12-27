@@ -35,7 +35,7 @@ import {
     TextInput,
 } from '@mantine/core';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface AttendanceSignup {
     id: number;

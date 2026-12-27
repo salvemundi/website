@@ -1,7 +1,7 @@
 import { type SamuWrappedStats, type WrappedNamedCount } from '@/lib/wrapped/samu-wrapped.types';
-import { TEAM_GROUP_IDS } from '@/shared/lib/permissions-config';
+import { TEAM_GROUP_IDS } from '@salvemundi/validations/permissions';
 
-export const MIN_PARTICIPANTS_FOR_PERCENTILE = 10;
+const MIN_PARTICIPANTS_FOR_PERCENTILE = 10;
 export const BULK_MIGRATION_WINDOW_SECONDS = 10;
 export const BULK_MIGRATION_MIN_CLUSTER = 3;
 /**
@@ -38,7 +38,7 @@ export function isSignupTimeReliable(createdAt: Date | string | null | undefined
     return ms >= SIGNUP_TIMES_RELIABLE_FROM_MS;
 }
 
-export const WRAPPED_SCORE_WEIGHTS = {
+const WRAPPED_SCORE_WEIGHTS = {
     activity: 1,
     pubCrawl: 1,
     trip: 3,
@@ -51,7 +51,7 @@ export const WRAPPED_SCORE_WEIGHTS = {
     introLeader: 3
 } as const;
 
-export const WRAPPED_SCORE_CAPS = {
+const WRAPPED_SCORE_CAPS = {
     stickerMaxPoints: 5,
     merchMaxPoints: 5
 } as const;
@@ -83,8 +83,8 @@ export interface WrappedYearWindow {
 const DAY_MS = 86_400_000;
 const MAX_SINGLE_PERIOD_DAYS = 370;
 /** Digitale lidmaatschapstransacties startten in voorjaar 2021; originele_betaaldatum in aug 2023. */
-export const MEMBERSHIP_TX_LOGGING_CUTOFF = '2021-06-30';
-export const MEMBERSHIP_PROFILE_LOGGING_CUTOFF = '2023-08-31';
+const MEMBERSHIP_TX_LOGGING_CUTOFF = '2021-06-30';
+const MEMBERSHIP_PROFILE_LOGGING_CUTOFF = '2023-08-31';
 
 const amsterdamDateFormatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Amsterdam',
@@ -93,7 +93,7 @@ const amsterdamDateFormatter = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit'
 });
 
-export function getAmsterdamDateString(now: Date = new Date()): string {
+function getAmsterdamDateString(now: Date = new Date()): string {
     return amsterdamDateFormatter.format(now);
 }
 
@@ -347,7 +347,7 @@ export function mergeActivityAttendance(
     return { events, photographerCount: approvedPhotographerEventIds.size };
 }
 
-export interface WrappedDateRangeInput {
+interface WrappedDateRangeInput {
     startDate: string | null | undefined;
     endDate?: string | null | undefined;
 }
@@ -407,11 +407,11 @@ export function collectWrappedAttendanceDates(input: WrappedAttendanceDateSource
 
 // ── Lidmaatschapsdagen ─────────────────────────────────────────────────────────
 
-export function toDayNumber(date: string): number {
+function toDayNumber(date: string): number {
     return Math.floor(new Date(`${date.slice(0, 10)}T00:00:00Z`).getTime() / DAY_MS);
 }
 
-export function fromDayNumber(day: number): string {
+function fromDayNumber(day: number): string {
     return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 

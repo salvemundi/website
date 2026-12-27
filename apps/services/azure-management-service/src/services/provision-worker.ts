@@ -6,7 +6,7 @@ import { GraphService } from './graph.service.js';
 import { TokenService } from './token.service.js';
 import { z } from 'zod';
 
-export const ProvisionTaskSchema = z.object({
+const ProvisionTaskSchema = z.object({
     email: z.string(),
     firstName: z.string(),
     lastName: z.string(),

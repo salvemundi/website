@@ -57,7 +57,7 @@ export async function databaseChecks(client, env) {
         return checks;
     } finally { await client.query('ROLLBACK'); }
 }
-export async function run(env = process.env, args = process.argv.slice(2)) {
+async function run(env = process.env, args = process.argv.slice(2)) {
     if (args.some(arg => arg !== '--database')) throw new Error('Only --database is supported');
     const checks = configurationChecks(env);
     if (args.includes('--database')) {

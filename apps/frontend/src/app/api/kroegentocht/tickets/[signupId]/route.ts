@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { getEnrichedSession, requireBeheerFeature } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     TICKET_COOKIE_NAME,
     decodeTicketCookie,

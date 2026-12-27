@@ -1,5 +1,3 @@
-import { safeConsoleError } from '@/server/utils/logger';
-
 export const buildCommitteeEmail = (name?: string | null): string | undefined => {
     if (!name) return undefined;
     const normalized = name.toLowerCase();
@@ -23,24 +21,6 @@ export const buildCommitteeEmail = (name?: string | null): string | undefined =>
 
     if (!slug) return undefined;
     return `${slug}@salvemundi.nl`;
-};
-
-export const formatDutchDate = (dateStr?: string | null): string | null => {
-    if (!dateStr) return null;
-    try {
-        const date = new Date(dateStr);
-        if (isNaN(date.getTime())) return dateStr;
-
-        return new Intl.DateTimeFormat('nl-NL', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric'
-        }).format(date);
-    } catch (error) {
-        safeConsoleError('[activity-utils.ts][formatDutchDate] ', error);
-        return dateStr;
-    }
 };
 
 export const formatTime = (timeStr?: string | null): string | null => {

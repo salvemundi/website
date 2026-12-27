@@ -9,7 +9,7 @@ import { initiateMembershipPaymentAction } from '@/server/actions/profile/member
 import type { SignupFormData } from '@salvemundi/validations/schema/membership.zod';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 import type { EnrichedUser } from '@/types/auth';
 
 interface MembershipStatusIslandProps {

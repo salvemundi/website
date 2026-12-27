@@ -1,4 +1,7 @@
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type * as relations from './relations';
+import type * as schema from './schema';
 import {
     webshop_preorder_lines,
     webshop_preorders,
@@ -36,13 +39,15 @@ export function validateWebshopStatusTransition(
     return { allowed: true };
 }
 
+type DbWithSchema = PostgresJsDatabase<typeof schema & typeof relations>;
+
 interface StockRestoreDbLike {
     transaction<T>(callback: (tx: StockRestoreTxLike) => Promise<T>): Promise<T>;
 }
 
 interface StockRestoreTxLike {
-    update: typeof import('./index').db.update;
-    select: typeof import('./index').db.select;
+    update: DbWithSchema['update'];
+    select: DbWithSchema['select'];
 }
 
 export async function cancelWebshopPreorderAndRestoreStock(

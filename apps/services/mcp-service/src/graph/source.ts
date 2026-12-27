@@ -3,7 +3,7 @@ import type { UserContext } from '../auth/jwt.js';
 import { AccessDeniedError, GraphNotFoundError, type GraphReader, SourceUnavailableError, type TokenExchanger } from './client.js';
 
 export interface BijbelSection { nummer: number; titel: string | null; tekst: string }
-export interface PageMeta { id: string; titel: string; url: string; gewijzigd: string | null }
+interface PageMeta { id: string; titel: string; url: string; gewijzigd: string | null }
 export interface BijbelPage extends PageMeta { secties: BijbelSection[] }
 export interface Freshness { fetchedAt: Date; stale: boolean }
 export interface BijbelSource {

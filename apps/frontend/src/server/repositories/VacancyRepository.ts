@@ -2,7 +2,7 @@ import 'server-only';
 
 import { and, eq, gt, inArray } from 'drizzle-orm';
 import { db, schema } from '@salvemundi/db';
-import { BOARD_GROUP_IDS } from '@/shared/lib/permissions-config';
+import { BOARD_GROUP_IDS } from '@salvemundi/validations/permissions';
 import {
     toBeheerVacancyDetailDTO,
     toBeheerVacancyListItemDTO,

@@ -29,7 +29,7 @@ import {
 } from '@mantine/core';
 import { DateInput, DateTimePicker, TimeInput } from '@mantine/dates';
 import { parseNlDate, toLocalISOString } from '@/lib/utils/date-utils';
-import { ActivityBeheer } from '@salvemundi/validations';
+import type { ActivityBeheer } from '@salvemundi/validations';
 import {
     ACTIVITY_SIGNUP_THRESHOLD,
     formatSignupCounterPreview,

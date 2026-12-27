@@ -10,7 +10,7 @@ mock.module('server-only', () => ({}));
 mock.module('@/server/auth/auth-utils', () => ({
     getEnrichedSession: mockGetEnrichedSession,
 }));
-mock.module('@/server/utils/logger', () => ({
+mock.module('@/shared/lib/logger', () => ({
     safeConsoleError: mockSafeConsoleError,
 }));
 

@@ -24,7 +24,7 @@ export interface TripTicketRow {
     trip_event_date: string | null;
 }
 
-export interface MemberTicketEventInfo {
+interface MemberTicketEventInfo {
     id?: number;
     name?: string;
     event_date?: string;

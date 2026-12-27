@@ -3,7 +3,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Bold, Italic, Heading2, List, Link as LinkIcon, Eye, Pencil } from 'lucide-react';
 import { ActionIcon, Box, Group, Paper, SegmentedControl, Text, Textarea } from '@mantine/core';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 
 interface MarkdownEditorProps {
     id?: string;

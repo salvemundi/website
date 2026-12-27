@@ -18,7 +18,7 @@ import {
 } from "@/server/queries/dashboard/beheer-dashboard.queries";
 import { getPermissions } from '@/shared/lib/permissions';
 import { checkBeheerAccess } from "@/server/actions/beheer/beheer-utils.actions";
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getDashboardPermissions(): Promise<string[]> {
     const { isAuthorized, user } = await checkBeheerAccess();

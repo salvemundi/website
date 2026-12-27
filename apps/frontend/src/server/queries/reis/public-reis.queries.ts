@@ -24,7 +24,7 @@ import {
     type ParticipantGroupActionDeps,
 } from '@/server/internal/reis/reis-participant-groups';
 import { fetchUserProfileByEmailDb, type UserProfile } from '@/server/internal/leden/leden-db.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { buildInitialActivitySelections, type ActivitySelection } from '@/lib/reis';
@@ -212,7 +212,7 @@ export type GetTripSignupByTokenResult =
           data?: undefined;
       };
 
-export async function getTripSignupByToken(signupId: number, token?: string): Promise<GetTripSignupByTokenResult> {
+async function getTripSignupByToken(signupId: number, token?: string): Promise<GetTripSignupByTokenResult> {
     try {
         const access = await validateTripSignupAccess(signupId, token);
         if (!access.authorized) return { success: false, error: access.error };

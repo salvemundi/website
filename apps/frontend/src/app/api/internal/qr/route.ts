@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { timingSafeCompare } from '@salvemundi/validations/security';
 import { renderTicketQrPng } from '@/server/internal/qr/qr-server';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const qrRequestSchema = z.object({
     value: z.string().trim().min(1).max(1000),

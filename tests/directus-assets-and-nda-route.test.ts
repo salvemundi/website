@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { COMMITTEES } from '../apps/frontend/src/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 
 function makeNextRequest(url: string) {
     return Object.assign(new Request(url), { nextUrl: new URL(url) }) as never;
@@ -48,7 +48,7 @@ mock.module('next/server', () => ({
 mock.module('@/server/auth/auth-utils', () => ({
     getEnrichedSession: mockGetEnrichedSession,
 }));
-mock.module('@/server/utils/logger', () => ({
+mock.module('@/shared/lib/logger', () => ({
     logInternalError: mockLogInternalError,
     safeConsoleError: mock(() => {}),
 }));

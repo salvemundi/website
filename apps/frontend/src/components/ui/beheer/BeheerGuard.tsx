@@ -4,7 +4,7 @@ import { Container } from '@mantine/core';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { canExportFeature, canToggleBeheerVisibility, checkFeatureAccess } from '@/shared/lib/permissions';
-import type { BeheerFeature } from '@/shared/lib/permissions-config';
+import type { BeheerFeature } from '@salvemundi/validations/permissions';
 import type { ReactNode } from 'react';
 import { GuardAccessClientProvider } from './BeheerGuardClient';
 

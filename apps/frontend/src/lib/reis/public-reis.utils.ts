@@ -1,6 +1,6 @@
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import type { ActivitySelection } from './pricing';
 import { parseSelectedOptions } from './trip-utils';
 

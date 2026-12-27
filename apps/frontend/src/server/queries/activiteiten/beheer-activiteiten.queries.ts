@@ -4,16 +4,16 @@ import { eq, desc, sql, and, or, ilike, type SQL } from 'drizzle-orm';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { activitiesSchema, type Activiteit, type EventSignup } from '@salvemundi/validations/schema/activity.zod';
 import { activeEventSignupCountSubquery } from '@/server/internal/activiteiten/activiteiten-db.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export interface GetActivitiesOptions {
     includePast?: boolean;
     forPublicList?: boolean;
 }
 
-export type EventDbRow = typeof schema.events.$inferSelect;
+type EventDbRow = typeof schema.events.$inferSelect;
 
-export type EventQueryResultRow = {
+type EventQueryResultRow = {
     events: EventDbRow;
     committee_name: string | null;
     signup_count: number;

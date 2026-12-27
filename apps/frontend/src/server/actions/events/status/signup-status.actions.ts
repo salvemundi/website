@@ -15,7 +15,7 @@ import {
 } from '@/server/internal/activiteiten/signup-status.utils';
 import { type SignupStatusResult } from './types';
 import { checkRateLimit } from '@/server/utils/ratelimit';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

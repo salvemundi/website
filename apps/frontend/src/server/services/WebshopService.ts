@@ -11,7 +11,7 @@ import {
     FinanceConfigError,
     type FinanceApiClient,
 } from '@/server/integrations/FinanceApiClient';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export interface OrderRepositoryPort {
     getCheckoutProduct(productId: number): Promise<WebshopCheckoutProductDTO | null>;

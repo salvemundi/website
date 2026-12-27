@@ -20,7 +20,7 @@ import { notifications } from '@mantine/notifications';
 import { AlertCircle, ArrowRight, Info, LogIn, Users } from 'lucide-react';
 import { createTripSignup } from '@/server/actions/events/reis/reis-mutations.actions';
 import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
-import { reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/schema/trip.zod';
+import { reisSignupFormSchema, type ReisSignupForm } from '@salvemundi/validations/client';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { toInternationalPhoneNumber } from '@/shared/lib/countries';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';

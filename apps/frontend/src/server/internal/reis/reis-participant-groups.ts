@@ -22,7 +22,7 @@ export interface ParticipantTripGroupDto {
     members: string[];
 }
 
-export interface ParticipantAssignedGroupSummary {
+interface ParticipantAssignedGroupSummary {
     id: number;
     name: string;
     notes: string | null;
@@ -67,7 +67,7 @@ export type GetParticipantTripGroupsResult =
     | { success: true; data: ParticipantTripGroupsData }
     | { success: false; error: string };
 
-export type ParticipantGroupErrorCode =
+type ParticipantGroupErrorCode =
     | Extract<AssignSignupToGroupResult, { success: false }>['code']
     | 'SELECTION_CLOSED'
     | 'VALIDATION_ERROR'

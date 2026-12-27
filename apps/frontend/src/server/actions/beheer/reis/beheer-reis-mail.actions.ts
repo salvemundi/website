@@ -19,7 +19,7 @@ import {
     FinanceConfigError,
     financeApiClient,
 } from '@/server/integrations/FinanceApiClient';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const getInternalToken = (): string | null => {
     const token = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();

@@ -16,7 +16,7 @@ import {
     isWrappedCommittee,
     mergeActivityAttendance
 } from '../apps/frontend/src/server/queries/wrapped/samu-wrapped.math';
-import { COMMITTEES } from '../apps/frontend/src/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import { haversineKm } from '../apps/frontend/src/shared/lib/utils/geolocation';
 
 describe('Samu Wrapped math helpers', () => {

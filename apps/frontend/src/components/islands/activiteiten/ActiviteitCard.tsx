@@ -4,7 +4,7 @@ import React from 'react';
 import { useAuth, useAuthActions } from '@/features/auth/providers/auth-provider';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatActivityDateTime } from '@/shared/lib/activity-utils';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
 import {
     getActivitySocialProof,

@@ -15,7 +15,7 @@ import type { Trip } from '@salvemundi/validations/schema/beheer-trip.zod';
 import Link from '@/components/ui/Link';
 import { ROUTES } from '@/lib/config/routes';
 import type { CrewDiscountDisplayMode } from '@/lib/reis';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { MetadataList, type MetadataListItem } from '@/shared/ui/MetadataList';
 

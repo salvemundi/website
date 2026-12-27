@@ -4,7 +4,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getCameraPageData } from '@/server/actions/public/camera.actions';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { CameraRequestIsland } from '@/components/islands/camera/CameraRequestIsland';
 
 export const dynamic = 'force-dynamic';

@@ -4,7 +4,7 @@ import React from 'react';
 import { Calendar, Check, Info, UserPlus, Users } from 'lucide-react';
 import { ActionIcon, AspectRatio, Badge, Box, Card, Center, Divider, Group, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 
 interface ActiviteitGridCardProps {
     title: string;

@@ -5,7 +5,7 @@ import { db, schema } from '@salvemundi/db';
 import { and, asc, count, eq, gte, inArray, sql } from 'drizzle-orm';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { activeEventSignupWhere } from '@/server/internal/activiteiten/activiteiten-db.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     getAcademicYearStartIso,
     selectPaybackActivities,

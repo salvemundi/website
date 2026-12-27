@@ -11,7 +11,7 @@ import type {
 export type DatabaseClient = typeof defaultDb;
 
 export type LogStream = (typeof LOG_STREAMS)[number];
-export type KnownLogDomain = (typeof LOG_DOMAINS)[number];
+type KnownLogDomain = (typeof LOG_DOMAINS)[number];
 export type LogDomain = KnownLogDomain | (string & {});
 export type LogSeverity = (typeof LOG_SEVERITIES)[number];
 export type LogOutcome = (typeof LOG_OUTCOMES)[number];

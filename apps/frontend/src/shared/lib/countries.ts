@@ -58,7 +58,7 @@ export const ALL_COUNTRIES: Country[] = COUNTRY_DATA.map(([code, dialCode, place
     placeholder,
 }));
 
-export const DEFAULT_COUNTRY = ALL_COUNTRIES[0];
+const DEFAULT_COUNTRY = ALL_COUNTRIES[0];
 
 const nlDisplayNames = new Intl.DisplayNames(['nl'], { type: 'region' });
 const enDisplayNames = new Intl.DisplayNames(['en'], { type: 'region' });
@@ -78,10 +78,6 @@ export function matchesCountrySearch(code: string, query: string): boolean {
     const nameNl = getCountryName(code, 'nl').toLowerCase();
     const nameEn = getCountryName(code, 'en').toLowerCase();
     return nameNl.includes(q) || nameEn.includes(q) || code.toLowerCase().includes(q);
-}
-
-export function findCountryByDialCode(dialCode: string): Country | undefined {
-    return ALL_COUNTRIES.find((c) => c.dialCode === dialCode);
 }
 
 export function parsePhoneNumber(raw: string): { country: Country; nationalNumber: string } {

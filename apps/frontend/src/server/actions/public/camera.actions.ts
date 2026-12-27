@@ -17,7 +17,7 @@ import {
     type CameraRequestStatus,
     type CameraRequestSummary,
 } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { hhmm, periodsOverlap, type CameraPeriod } from '@/shared/lib/camera-period';
 import {
     formatMailPeriod,

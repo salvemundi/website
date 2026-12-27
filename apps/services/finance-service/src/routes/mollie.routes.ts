@@ -4,7 +4,8 @@ import { timingSafeCompare } from '@salvemundi/validations/security';
 import { getMollieClient } from '../services/mollie.service.js';
 import { PaymentService } from '../services/payment.service.js';
 import { getFinanceLogger } from '../utils/logger.js';
-import { schema, eq } from '@salvemundi/db';
+import { schema } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
 
 async function verifyMollieWebhook(request: FastifyRequest<{ Querystring: { token?: string } }>, reply: FastifyReply) {
     const webhookSecret = process.env.MOLLIE_WEBHOOK_SECRET;

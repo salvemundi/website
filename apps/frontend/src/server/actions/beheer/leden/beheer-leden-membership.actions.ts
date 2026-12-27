@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const sendReminderSchema = z.object({
     daysBeforeExpiry: z.number().int().min(1).max(365),

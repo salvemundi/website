@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import type { TripSignup } from '@salvemundi/validations';
 
 mock.module('server-only', () => ({}));
-mock.module('@/server/utils/logger', () => ({
+mock.module('@/shared/lib/logger', () => ({
     safeConsoleError: mock(() => {}),
 }));
 

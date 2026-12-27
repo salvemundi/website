@@ -1,4 +1,4 @@
-import { webshopCustomFieldsSchema, webshopCustomFieldValuesSchema } from '@salvemundi/validations/schema/webshop.zod';
+import { webshopCustomFieldsSchema, webshopCustomFieldValuesSchema } from '@salvemundi/validations/client';
 
 export interface BeheerDropWindow {
     id: number;
@@ -8,7 +8,7 @@ export interface BeheerDropWindow {
     closes_at: string | null;
 }
 
-export interface BeheerVariant {
+interface BeheerVariant {
     id: number;
     product_id: number;
     size: string | null;
@@ -18,7 +18,7 @@ export interface BeheerVariant {
     stock_quantity?: number | null;
 }
 
-export interface BeheerMedia {
+interface BeheerMedia {
     id: number;
     product_id: number;
     asset: string;

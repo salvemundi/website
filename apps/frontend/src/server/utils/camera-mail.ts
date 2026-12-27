@@ -3,7 +3,7 @@ import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { hhmm, type CameraPeriod } from '@/shared/lib/camera-period';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { getCameraPhotographersDb } from '@/server/queries/camera/beheer-camera.queries';
 
 const INTERNAL_SERVICE_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();

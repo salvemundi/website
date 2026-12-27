@@ -63,7 +63,7 @@ export function loadPreparedLogo(src: string): Promise<LogoRgba> {
     return promise;
 }
 
-export async function generateTicketQrSvgDataUri(value: string, size = 400): Promise<string> {
+async function generateTicketQrSvgDataUri(value: string, size = 400): Promise<string> {
     const logo = await loadPreparedLogo(QR_LOGO_SOURCES.kleur);
     return svgToDataUri(buildSalveMundiQr(value, logo, { size }).svg);
 }

@@ -1,6 +1,6 @@
 import { Badge } from '@mantine/core';
 import { User, CheckCircle, CheckCircle2, CreditCard } from 'lucide-react';
-import { type Signup } from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
+import { type Signup } from '@/lib/activities/activity-signup.types';
 
 /**
  * Returns the formatted name of a participant.

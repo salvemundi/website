@@ -12,12 +12,12 @@ import {
     getPermissions,
     hasAnyBeheerAccess,
 } from "@/shared/lib/permissions";
-import { type BeheerFeature } from "@/shared/lib/permissions-config";
+import { type BeheerFeature } from "@salvemundi/validations/permissions";
 import { type LogImpersonator } from "@salvemundi/logging";
 import { type EnrichedUser, type ExtendedSession, type ImpersonationInfo } from "@/types/auth";
 import { fetchUserCommitteesDb, fetchUserMetadataDb } from "@/server/internal/leden/leden-db.utils";
 import { isBirthdayTodayInAmsterdam } from '@/shared/lib/seasonal-effects';
-import { safeConsoleError } from '../utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 type DirectusUserSelect = typeof schema.directus_users.$inferSelect;
 type CommitteeSelect = typeof schema.committees.$inferSelect;

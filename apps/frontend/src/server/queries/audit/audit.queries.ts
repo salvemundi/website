@@ -35,7 +35,7 @@ import {
     type SystemLog,
     type SystemLogDiff,
 } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export type { SystemLog };
 
@@ -229,7 +229,7 @@ function formatReadableErrorText(raw: string): string {
     return trimmed;
 }
 
-export function mapDbRowToSystemLog(row: typeof system_logs.$inferSelect): SystemLog {
+function mapDbRowToSystemLog(row: typeof system_logs.$inferSelect): SystemLog {
     return {
         id: row.id,
         type: row.type,
@@ -465,21 +465,7 @@ export async function getLogCorrelationsInternal(
     }
 }
 
-export async function getCorrelatedLogsInternal(fingerprint: string, limit: number = 20): Promise<SystemLog[]> {
-    try {
-        const rows = await db.select()
-            .from(system_logs)
-            .where(eq(system_logs.fingerprint, fingerprint))
-            .orderBy(desc(system_logs.created_at))
-            .limit(limit);
-        return rows.map(mapDbRowToSystemLog);
-    } catch (error: unknown) {
-        safeConsoleError('[audit.queries.ts][getCorrelatedLogsInternal] ', error);
-        throw error;
-    }
-}
-
-export async function getGroupedAlertsInternal(options: AlertGroupOptions = {}): Promise<AlertGroup[]> {
+async function getGroupedAlertsInternal(options: AlertGroupOptions = {}): Promise<AlertGroup[]> {
     try {
         const rawLimit = options.limit ?? 100;
         const limit = Number.isFinite(rawLimit) ? Math.max(0, Math.min(1000, Math.trunc(rawLimit))) : 100;

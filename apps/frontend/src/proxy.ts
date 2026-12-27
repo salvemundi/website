@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { PUBLIC_ROUTES } from '@/lib/config/routes';
 import { getDisabledRoutes } from '@/lib/config/feature-flags';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { applySecurityHeaders, generateCspNonce } from '@/server/security/security-headers';
 import { extractTrustedClientIp, resolveTrustedOrigin } from '@/server/security/client-ip';
-import { tokensMatchConstantTime } from '@/server/security/token-compare';
+import { timingSafeCompare } from '@salvemundi/validations/security';
 import { sessionService } from '@/server/security/SessionService';
 import { mobileEnabled } from '@/server/mobile/policy';
 
@@ -136,7 +136,7 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
     const publicUrl = resolveTrustedOrigin(request.headers, origin);
     const internalToken = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
 
-    if (internalToken && tokensMatchConstantTime(`Bearer ${internalToken}`, request.headers.get('authorization'))) {
+    if (internalToken && timingSafeCompare(`Bearer ${internalToken}`, request.headers.get('authorization'))) {
         return nextWithNonce();
     }
 

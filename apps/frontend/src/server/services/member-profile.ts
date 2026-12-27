@@ -6,7 +6,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import { clearSessionCache } from '@/server/auth/session-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { isActiveMember } from '@salvemundi/validations';
 import { sendWhitelistWebhook } from '@/server/actions/infrastructure/mc-whitelist.actions';
 import { fetchInternalService } from '@/server/utils/internal-service';

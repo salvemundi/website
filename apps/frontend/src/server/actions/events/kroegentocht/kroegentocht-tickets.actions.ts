@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { z } from 'zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import {
     TICKET_COOKIE_MAX_AGE,

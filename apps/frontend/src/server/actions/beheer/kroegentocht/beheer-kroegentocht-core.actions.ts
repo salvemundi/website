@@ -84,10 +84,6 @@ export async function deletePubCrawlTicket(
     return signups.deletePubCrawlTicket(ticketId, signupId, eventId);
 }
 
-export async function distributePubCrawlSignups(eventId: number): Promise<{ success: boolean; error?: string }> {
-    return signups.distributePubCrawlSignups(eventId);
-}
-
 export async function savePubCrawlGroupsAssignment(
     eventId: number,
     assignments: { signupId: number; groupName: string | null }[]

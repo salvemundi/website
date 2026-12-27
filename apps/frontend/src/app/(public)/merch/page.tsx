@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Container, Stack, Text, Title } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import WebshopCatalogIsland from '@/components/islands/webshop/WebshopCatalogIsland';
 import { getCatalogProducts } from '@/server/queries/webshop/public-webshop.queries';
 

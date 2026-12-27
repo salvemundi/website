@@ -1,9 +1,7 @@
-import { type Redis } from 'ioredis';
 import { eq } from 'drizzle-orm';
 import * as schema from '@salvemundi/db/schema';
 import { cancelWebshopPreorderAndRestoreStock } from '@salvemundi/db/webshop-stock';
 import type { db as dbType } from '@salvemundi/db';
-import { DirectusRetryService } from './directus-retry.service.js';
 import { resolveRegistrationStatusUpdate } from './registration-status.utils.js';
 import { type FastifyBaseLogger } from 'fastify';
 
@@ -24,7 +22,6 @@ const COLLECTION_MAP = new Map<string, string>([
 export class RegistrationService {
     static async updateStatus(
         db: typeof dbType,
-        redis: Redis,
         metadata: RegistrationUpdateMetadata,
         log: FastifyBaseLogger
     ) {
@@ -69,11 +66,6 @@ export class RegistrationService {
                     },
                     `[registration.service.ts][updateStatus] Atomic webshop_preorders cancellation processed for ${registrationId}`
                 );
-
-                if (cancelResult.cancelled && resolved.shouldQueueDirectusRetry) {
-                    await DirectusRetryService.queueUpdate(redis, targetCollection, registrationId, updateData);
-                    log.info(`[registration.service.ts][updateStatus] Queued Directus update for ${targetCollection} ${registrationId}`);
-                }
                 return;
             }
 
@@ -100,11 +92,6 @@ export class RegistrationService {
                 .where(eq(schemaTable.id, Number(registrationId)));
 
             log.info(`[registration.service.ts][updateStatus] Direct SQL update success for ${targetCollection} ${registrationId}`);
-
-            if (resolved.shouldQueueDirectusRetry) {
-                await DirectusRetryService.queueUpdate(redis, targetCollection, registrationId, updateData);
-                log.info(`[registration.service.ts][updateStatus] Queued Directus update for ${targetCollection} ${registrationId}`);
-            }
         } catch (error) {
             log.error(error, `[registration.service.ts][updateStatus] Failed to update registration ${registrationId}`);
             throw error;

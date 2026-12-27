@@ -8,7 +8,7 @@ const MOBILE_ENVIRONMENTS: Record<string, string> = {
     prod: 'https://salvemundi.nl',
 };
 
-export function mobileEnvironmentName(): string | null {
+function mobileEnvironmentName(): string | null {
     const name = process.env.ENV_NAME || '';
     return Object.prototype.hasOwnProperty.call(MOBILE_ENVIRONMENTS, name) ? name : null;
 }
@@ -52,10 +52,10 @@ export function mobileAssociationID(): string | null {
 // explicitly approved ICT test accounts (directus_users.id UUIDs) may hold a mobile session.
 // Empty, wildcard or malformed lists allow nobody. Production has no pilot list.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function mobilePilotRequired(): boolean {
+function mobilePilotRequired(): boolean {
     return mobileEnvironmentName() !== 'prod';
 }
-export function mobilePilotAllowedUserIDs(): string[] | null {
+function mobilePilotAllowedUserIDs(): string[] | null {
     const entries = (process.env.MOBILE_PILOT_ALLOWED_USER_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
     if (!entries.length || !entries.every(id => UUID.test(id))) return null;
     return entries.map(id => id.toLowerCase());

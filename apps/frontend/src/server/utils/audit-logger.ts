@@ -13,13 +13,13 @@ import {
     type LogSeverity,
     type LogStream,
 } from '@salvemundi/logging';
-import { db } from '@/lib/database/db';
+import { db } from '@salvemundi/db';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { logInternalError } from '@/server/utils/logger';
+import { logInternalError } from '@/shared/lib/logger';
 
 export type AuditMap = { [key: string]: unknown };
 
-export interface FrontendLogDiff {
+interface FrontendLogDiff {
     before: AuditMap;
     after: AuditMap;
 }

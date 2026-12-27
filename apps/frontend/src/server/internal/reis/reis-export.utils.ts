@@ -3,7 +3,7 @@ import type { Trip, TripGroup, TripSignup, TripSignupActivity } from '@salvemund
 import { parseSelectedOptions } from '@/lib/reis';
 import { getPaymentStatus, getStatusBadge } from '@/lib/reis/trip-beheer.utils';
 import { serializeCsvObjects } from '@/shared/lib/utils/csv';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export type BeheerTripSignup = Omit<TripSignup, 'access_token'>;
 

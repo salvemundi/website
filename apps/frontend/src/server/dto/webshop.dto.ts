@@ -13,19 +13,19 @@ export class InsufficientStockError extends Error {
     }
 }
 
-export interface WebshopCheckoutVariantDTO {
+interface WebshopCheckoutVariantDTO {
     id: number;
     size: string | null;
     color: string | null;
     isActive: boolean;
 }
 
-export interface WebshopCheckoutCustomFieldDTO {
+interface WebshopCheckoutCustomFieldDTO {
     label: string;
     maxLength: number;
 }
 
-export interface WebshopCheckoutDropWindowDTO {
+interface WebshopCheckoutDropWindowDTO {
     id: number;
     status: WebshopDropWindowStatus | null;
 }

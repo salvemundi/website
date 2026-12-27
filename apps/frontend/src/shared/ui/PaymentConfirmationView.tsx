@@ -16,7 +16,7 @@ import {
     VisuallyHidden,
     type MantineSize,
 } from '@mantine/core';
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import { PaymentFlowShell } from '@/shared/ui/PaymentFlowShell';
 import { getPaymentStatusAction } from '@/server/actions/finance/payment-status.actions';
 import { usePaymentStatusPolling } from '@/hooks/use-payment-status-polling';

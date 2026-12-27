@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import Link from '@/components/ui/Link';
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import { Button, Container, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { AlertTriangle, Gift, Heart, Lock } from 'lucide-react';
 import { FocusModeScope } from '@/components/providers/FocusModeProvider';

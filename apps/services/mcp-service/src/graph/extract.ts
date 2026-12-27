@@ -16,7 +16,7 @@ const PDF_TIMEOUT_MS = 10_000;
 const MAX_ZIP_ENTRIES = 2000;
 const MAX_UNCOMPRESSED_BYTES = 30 * 1024 * 1024;
 // Bovengrens voor geëxtraheerde tekst (tekens): begrenst geheugen in de cache en de kosten van nabewerking.
-export const MAX_TEXT_CHARS = 1_000_000;
+const MAX_TEXT_CHARS = 1_000_000;
 
 export const extensionOf = (name: string): string => (name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : '');
 export const isReadable = (name: string): boolean => [WORD_TYPES, TEXT_TYPES, SLIDE_TYPES, PDF_TYPES].some((t) => t.has(extensionOf(name)));
@@ -51,7 +51,7 @@ export function zipUncompressedSize(buf: Buffer): number {
  * uitgepakt wordt. Een zip die over zijn groottes liegt, zou anders JSZip/mammoth onbegrensd laten uitpakken.
  * Elke entry wordt met een harde uitvoerlimiet (opgegeven grootte) uitgepakt; alleen stored/deflate, geen encryptie.
  */
-export function assertSafeZip(buf: Buffer, label: string): void {
+function assertSafeZip(buf: Buffer, label: string): void {
     if (zipUncompressedSize(buf) > MAX_UNCOMPRESSED_BYTES) throw new FileUnreadableError(`${label} is te groot om veilig te lezen.`);
     const invalid = () => new FileUnreadableError(`${label} kon niet veilig worden gelezen.`);
     let eocd = -1;

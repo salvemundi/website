@@ -14,12 +14,11 @@ import {
     Stack,
     Text,
 } from '@mantine/core';
+import type { Trip, TripSignup } from '@salvemundi/validations';
 import {
     summarizeTripGroupingMailAudience,
-    type Trip,
     type TripGroupMailAudience,
-    type TripSignup,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import { sendTripGroupingMailAction } from '@/server/actions/beheer/reis/beheer-reis-mail.actions';
 
 interface ReisGroupingMailModalProps {

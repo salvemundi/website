@@ -4,7 +4,7 @@ import { BRAND_COLORS } from '@/lib/config/theme';
 export type QrLogoStyle = 'kleur' | 'eenkleurig';
 export type QrDetailLevel = 'laag' | 'midden' | 'hoog';
 
-export interface QrMatrix {
+interface QrMatrix {
     size: number;
     version: number;
     data: Uint8Array;
@@ -12,7 +12,7 @@ export interface QrMatrix {
     dark: (row: number, col: number) => boolean;
 }
 
-export interface QrSvgOptions {
+interface QrSvgOptions {
     matrix: QrMatrix;
     margin: number;
     size: number;
@@ -45,16 +45,16 @@ export interface SalveMundiQrResult {
 
 export const OWL_CROP_RATIO = 0.74;
 export const QR_MARGIN_MODULES = 4;
-export const QR_MIN_LOGO_PERCENT = 15;
-export const QR_DEFAULT_LOGO_PERCENT = 70;
+const QR_MIN_LOGO_PERCENT = 15;
+const QR_DEFAULT_LOGO_PERCENT = 70;
 
-export const QR_DETAIL_VERSIONS: Record<QrDetailLevel, number | null> = {
+const QR_DETAIL_VERSIONS: Record<QrDetailLevel, number | null> = {
     laag: null,
     midden: 10,
     hoog: 14,
 };
 
-export const QR_TICKET_DEFAULTS: Required<SalveMundiQrOptions> = {
+const QR_TICKET_DEFAULTS: Required<SalveMundiQrOptions> = {
     fg: BRAND_COLORS.darkBase,
     bg: BRAND_COLORS.lightSurface,
     size: 400,
@@ -96,7 +96,7 @@ export function findOpaqueBounds(
     return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
-export function buildMatrix(value: string, minVersion: number | null): QrMatrix {
+function buildMatrix(value: string, minVersion: number | null): QrMatrix {
     const text = value || ' ';
     let qr: ReturnType<typeof QRCode.create>;
     try {
@@ -162,7 +162,7 @@ function buildLayout(matrix: QrMatrix) {
     return { codewordOf, blockOf, correctable: Math.floor(ecPerBlock / 2) };
 }
 
-export function forceModules(matrix: QrMatrix, wanted: (string | null)[]): QrMatrix | null {
+function forceModules(matrix: QrMatrix, wanted: (string | null)[]): QrMatrix | null {
     const layout = buildLayout(matrix);
     if (!layout) return null;
 
@@ -187,7 +187,7 @@ export function forceModules(matrix: QrMatrix, wanted: (string | null)[]): QrMat
     return makeMatrix(matrix.size, matrix.version, data, matrix.reserved);
 }
 
-export function isFinderZone(size: number, row: number, col: number): boolean {
+function isFinderZone(size: number, row: number, col: number): boolean {
     return (row < FINDER && col < FINDER) || (row < FINDER && col >= size - FINDER) || (row >= size - FINDER && col < FINDER);
 }
 
@@ -204,7 +204,7 @@ function finderMarkup(x: number, y: number, color: string): string {
         + `<rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx="0.9" fill="${color}"/>`;
 }
 
-export function buildSvg({ matrix, margin, size, fg, bg, colors }: QrSvgOptions): string {
+function buildSvg({ matrix, margin, size, fg, bg, colors }: QrSvgOptions): string {
     const total = matrix.size + margin * 2;
     const paths = new Map<string, string>();
 
@@ -230,7 +230,7 @@ export function svgToDataUri(svg: string): string {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export function sampleLogoFromRgba(
+function sampleLogoFromRgba(
     logo: LogoRgba,
     modules: number,
     percent: number,

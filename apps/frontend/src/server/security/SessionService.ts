@@ -8,7 +8,7 @@ import {
     isCachedSessionValid,
     verifyAndHashSignedSessionCookie,
 } from '@/server/auth/redis-session/utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const REDIS_SESSION_TIMEOUT_MS = 500;
 const INTERNAL_SESSION_TIMEOUT_MS = 10000;

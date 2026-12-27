@@ -8,7 +8,7 @@ import { getPhotographerCalendarToken } from '@/server/queries/camera/fotografen
 import FotografenHeaderActions from '@/components/islands/beheer/camera/FotografenHeaderActions';
 import FotoStatusIsland, { type FotoStatusRow } from '@/components/islands/beheer/camera/FotoStatusIsland';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const metadata: Metadata = {
     title: "Foto-status | Fotografen | Salve Mundi",

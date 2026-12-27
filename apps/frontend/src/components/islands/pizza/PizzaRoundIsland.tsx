@@ -29,7 +29,7 @@ import {
     type PizzaRoundDetail,
     type PizzaOrderView,
     type PizzaFavorites,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';

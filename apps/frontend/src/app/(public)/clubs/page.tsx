@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Container, Divider, Stack, Text, Title } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import ClubsList from '@/components/ui/clubs/ClubsList';
 import { getPublicClubs } from '@/server/queries/clubs/public-clubs.queries';
 

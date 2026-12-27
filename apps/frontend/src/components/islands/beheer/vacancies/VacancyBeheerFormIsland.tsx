@@ -31,7 +31,7 @@ import MediaAsset from '@/components/ui/media/MediaAsset';
 import DocumentAsset from '@/components/ui/media/DocumentAsset';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { createVacancyAction, updateVacancyAction } from '@/server/actions/vacancies/vacancies-beheer.actions';
-import { vacancyBeheerSchema, type VacancyBeheerForm, ICT_DIRECTIONS } from '@salvemundi/validations';
+import { vacancyBeheerSchema, type VacancyBeheerForm, ICT_DIRECTIONS } from '@salvemundi/validations/client';
 
 interface VacancyBeheerFormIslandProps {
     vacancyId?: number;

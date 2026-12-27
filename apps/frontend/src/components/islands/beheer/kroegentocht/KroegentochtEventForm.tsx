@@ -48,7 +48,7 @@ import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { type PubCrawlEvent } from '@salvemundi/validations/schema/pub-crawl.zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface KroegentochtEventFormProps {
     event?: PubCrawlEvent;

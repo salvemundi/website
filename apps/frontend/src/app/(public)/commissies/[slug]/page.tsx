@@ -1,8 +1,8 @@
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Box, Container, Group, Stack } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { CommitteeDetail } from '@/components/ui/commissies/CommitteeDetail';
 import { getCachedPublicCommitteeBySlug } from '@/server/queries/commissies/public-committees.cache';
 

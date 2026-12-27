@@ -8,7 +8,7 @@ import { DateInput } from '@mantine/dates';
 import { submitIntroSignup } from '@/server/actions/public/intro.actions';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { CheckCircle2, Send, Lock } from 'lucide-react';
-import { introSignupFormSchema, type IntroSignupForm } from '@salvemundi/validations/schema/intro.zod';
+import { introSignupFormSchema, type IntroSignupForm } from '@salvemundi/validations/client';
 import { parseNlDate } from '@/lib/utils/date-utils';
 
 interface IntroStudentIslandProps {

@@ -13,10 +13,3 @@ export function getMollieClient(): MollieClient {
     _mollieClient = createMollieClient({ apiKey });
     return _mollieClient;
 }
-
-export const MollieService = {
-    async getPayment(paymentId: string) {
-        const client = getMollieClient();
-        return await client.payments.get(paymentId);
-    },
-};

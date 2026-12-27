@@ -1,4 +1,4 @@
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { getEnrichedSession } from "@/server/auth/auth-utils";
 
 export async function GET(_request: Request) {

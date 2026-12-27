@@ -16,7 +16,7 @@ import { ReisFormIsland } from '@/components/islands/reis/ReisFormIsland';
 import { ReisInfoIsland } from '@/components/islands/reis/ReisInfoIsland';
 import type { ReisPrefillUser } from '@/components/islands/reis/ReisRegistrationForm';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import type { TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { COMMITTEES, type BeheerFeature } from '../apps/frontend/src/shared/lib/permissions-config';
+import { COMMITTEES, type BeheerFeature } from '@salvemundi/validations/permissions';
 import { checkFeatureAccess, type Committee } from '../apps/frontend/src/shared/lib/permissions';
 
 const NOT_FOUND_SENTINEL = 'NEXT_NOT_FOUND';
@@ -66,7 +66,7 @@ mock.module('@/server/actions/action-wrapper', () => ({
             return config.handler(input, { user: currentUser, setAudit: () => {} });
         },
 }));
-mock.module('@/server/utils/logger', () => ({
+mock.module('@/shared/lib/logger', () => ({
     safeConsoleError: mock(() => {}),
     logInternalError: mock(() => {}),
     logWarn: mock(() => {}),

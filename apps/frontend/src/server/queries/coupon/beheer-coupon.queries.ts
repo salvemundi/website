@@ -17,7 +17,7 @@ export type Coupon = {
     date_created?: string;
 };
 
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 async function checkAccess() {
     const session = await getEnrichedSession();
@@ -49,40 +49,6 @@ export async function getCoupons(): Promise<Coupon[]> {
         }));
     } catch (error) {
         safeConsoleError('[beheer-coupon.queries.ts][getCoupons] error while fetching coupons:', error);
-        throw error;
-    }
-}
-
-export async function createCoupon(couponData: { coupon_code: string; discount_type: 'fixed' | 'percentage'; discount_value: number; usage_limit: number | null; valid_from: string | null; valid_until: string | null; is_active: boolean; }): Promise<Coupon> {
-    try {
-        await checkAccess();
-        const inserted = await db.insert(schema.coupons).values({
-            coupon_code: couponData.coupon_code,
-            discount_type: couponData.discount_type,
-            discount_value: couponData.discount_value,
-            usage_limit: couponData.usage_limit,
-            valid_from: couponData.valid_from,
-            valid_until: couponData.valid_until,
-            is_active: couponData.is_active
-        }).returning();
-
-        if (inserted.length === 0) throw new Error('Failed to insert coupon');
-        const i = inserted[0];
-
-        return {
-            id: Number(i.id),
-            coupon_code: i.coupon_code || '',
-            discount_type: i.discount_type as 'fixed' | 'percentage',
-            discount_value: i.discount_value !== null ? Number(i.discount_value) : 0,
-            usage_count: Number(i.usage_count),
-            usage_limit: i.usage_limit !== null ? Number(i.usage_limit) : null,
-            valid_from: i.valid_from ? new Date(i.valid_from).toISOString() : null,
-            valid_until: i.valid_until ? new Date(i.valid_until).toISOString() : null,
-            is_active: !!i.is_active,
-            date_created: i.date_created ? new Date(i.date_created).toISOString() : undefined
-        };
-    } catch (error) {
-        safeConsoleError('[beheer-coupon.queries.ts][createCoupon] error while creating coupon:', error);
         throw error;
     }
 }

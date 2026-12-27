@@ -4,7 +4,7 @@ import { ClipboardCheck, ArrowRight, FileSignature } from 'lucide-react';
 import { Anchor, Card, Container, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { ProfielIsland } from '@/components/islands/account/ProfielIsland';
 import { getMyProfileView, getUserEventSignups, getUserPubCrawlSignups } from '@/server/actions/profile/profiel.actions';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { getIntroAttendanceAccess } from '@/server/actions/public/intro-attendance.actions';
 import { getIntroAttendanceVisible } from '@/server/queries/intro/public-intro.queries';
 import { getMyNdas } from '@/server/actions/nda/member-nda.actions';

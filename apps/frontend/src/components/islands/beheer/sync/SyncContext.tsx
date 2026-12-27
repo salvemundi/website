@@ -5,7 +5,7 @@ import { type AzureSyncField, type AzureSyncRunOptions } from '@salvemundi/valid
 import { triggerFullSyncAction, triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import { getSyncStatusAction, stopSyncAction, resetSyncStatusAction } from '@/server/actions/infrastructure/azure-sync/sync-monitoring.actions';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     DEFAULT_SYNC_FIELDS,
     EMPTY_SYNC_STATUS,

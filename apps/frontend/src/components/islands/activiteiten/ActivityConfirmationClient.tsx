@@ -4,10 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CreditCard, QrCode } from 'lucide-react';
 import { Button, Stack, Text } from '@mantine/core';
-import {
-    getSignupStatus,
-    retryActivityPayment,
-} from '@/server/actions/events/activiteiten/activiteiten-status.actions';
+import { getSignupStatus } from '@/server/actions/events/status/signup-status.actions';
+import { retryActivityPayment } from '@/server/actions/events/status/payment-retry.actions';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { PaymentConfirmationView } from '@/shared/ui/PaymentConfirmationView';
 import StatusPaidActivity, {

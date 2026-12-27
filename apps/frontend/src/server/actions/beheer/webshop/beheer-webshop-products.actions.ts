@@ -26,7 +26,7 @@ import {
     type WebshopProductVariantBeheer,
 } from '@salvemundi/validations/schema/beheer-webshop.zod';
 import { withBeheerAction, type ActionFieldErrors } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 
 function revalidateWebshop(): void {

@@ -5,7 +5,7 @@ import { isActiveMember } from '@salvemundi/validations';
 import { safeHavensSchema, type SafeHaven } from '@salvemundi/validations/schema/safe-havens.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { db, schema } from '@salvemundi/db';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 async function fetchSafeHavensFromDirectus(isAuthenticated: boolean): Promise<SafeHaven[]> {
     try {

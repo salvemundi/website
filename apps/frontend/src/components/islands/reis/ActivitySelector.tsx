@@ -21,7 +21,7 @@ import type { TripActivity } from '@salvemundi/validations/schema/beheer-trip.zo
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { parseActivityOptions } from '@/lib/reis';
 
-export interface SelectedActivity {
+interface SelectedActivity {
     activityId: number;
     options: Record<string, boolean>;
 }

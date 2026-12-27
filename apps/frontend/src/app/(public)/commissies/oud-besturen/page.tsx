@@ -1,10 +1,10 @@
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import { connection } from 'next/server';
 import { History } from 'lucide-react';
 import { Box, Container, Divider, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import BoardHistoryTimeline from '@/components/ui/commissies/BoardHistoryTimeline';
 import { getBoardHistory } from '@/server/actions/beheer/beheer-board.actions';
 

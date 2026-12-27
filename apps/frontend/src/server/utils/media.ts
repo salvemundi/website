@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const MAX_UPLOAD_IMAGE_DIMENSION = 2048;
 const MAX_UPLOAD_IMAGE_PIXELS = 50_000_000;

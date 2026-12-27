@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Stack } from '@mantine/core';
 import { getAssociationStats, signupMatchesSearch } from '@/lib/utils/kroegentocht-signups';
 import { type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     savePubCrawlGroupsAssignment,
     updatePubCrawlEventGroups,

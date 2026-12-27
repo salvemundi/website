@@ -5,7 +5,7 @@ import { eq, desc, sql } from 'drizzle-orm';
 import { fetchUserEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
 import { buildMemberTickets, type MemberTicket } from '@/server/internal/activiteiten/member-tickets.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 /**
  * Fetches the tickets (signups) for the current logged-in user.

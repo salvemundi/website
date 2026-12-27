@@ -16,7 +16,7 @@ import CommitteeSidebar, { cleanCommitteeName, type GroupCategory } from './Comm
 import CommitteeDetail from './CommitteeDetail';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { isCommitteeGroup, isTeamGroup } from '@/shared/lib/permissions';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import { type UserBasic } from '@salvemundi/validations';
 
 function sortGroups(items: Committee[], category: GroupCategory): Committee[] {

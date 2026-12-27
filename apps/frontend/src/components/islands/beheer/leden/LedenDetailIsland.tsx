@@ -28,13 +28,13 @@ import { renewMembershipAction } from '@/server/actions/beheer/leden/beheer-lede
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import {
-    type BeheerMember,
-    type CommitteeMembership,
-    type BeheerSignup,
-    isActiveMember as checkIsMembershipActive,
+import type {
+    BeheerMember,
+    CommitteeMembership,
+    BeheerSignup,
 } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { isActiveMember as checkIsMembershipActive } from '@salvemundi/validations/client';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export type Member = BeheerMember;
 export type Signup = BeheerSignup;

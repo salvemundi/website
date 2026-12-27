@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Building2, MapPin, Calendar, Banknote, Clock, Briefcase, Mail, Globe, Phone, Lock } from 'lucide-react';
 import { ActionIcon, AspectRatio, Badge, Box, Card, Center, Divider, Flex, Group, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 import type { VacancyDTO } from '@salvemundi/validations';
 
 interface VacancyCardProps {

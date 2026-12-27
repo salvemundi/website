@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@azure/identity": "catalog:",
-    "@directus/sdk": "catalog:",
     "@microsoft/microsoft-graph-client": "catalog:",
     "@salvemundi/db": "workspace:*",
     "@salvemundi/logging": "workspace:*",

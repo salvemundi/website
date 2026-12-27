@@ -7,7 +7,7 @@ import { fetchUserCommitteesDb } from '@/server/internal/leden/leden-db.utils';
 import { db, schema } from '@salvemundi/db';
 import { inArray, asc } from 'drizzle-orm';
 import { type EnrichedUser } from '@/types/auth';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 async function getCommitteesForUser(
     user: EnrichedUser,

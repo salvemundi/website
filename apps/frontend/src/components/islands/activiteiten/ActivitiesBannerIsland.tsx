@@ -7,7 +7,7 @@ import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { getActivityUrl } from '@/shared/lib/utils/activity';
 import { getActivityStartTimestamp } from '@/shared/lib/utils/date';
 
-export type BannerEventSummary = Pick<Activiteit, 'name' | 'event_date' | 'event_time' | 'custom_url'>;
+type BannerEventSummary = Pick<Activiteit, 'name' | 'event_date' | 'event_time' | 'custom_url'>;
 
 interface ActivitiesBannerIslandProps {
     events?: Activiteit[];

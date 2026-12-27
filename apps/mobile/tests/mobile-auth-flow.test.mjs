@@ -96,9 +96,9 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
     }
     synthetic('server-only', {});
     synthetic('node:crypto', crypto);
-    synthetic(resolve(sourceRoot, 'lib/database/db.ts'), { pool });
+    synthetic(resolve(sourceRoot, 'server/auth/auth-pool.ts'), { pool });
     synthetic(resolve(sourceRoot, 'server/auth/redis-client.ts'), { getRedis: async () => redis });
-    synthetic(resolve(sourceRoot, 'server/utils/logger.ts'), { safeConsoleError: () => {} });
+    synthetic(resolve(sourceRoot, 'shared/lib/logger.ts'), { safeConsoleError: () => {} });
     synthetic(resolve(sourceRoot, 'server/utils/ratelimit.ts'), { rateLimit: async () => ({ success: true }) });
     synthetic(resolve(sourceRoot, 'server/auth/auth.ts'), {
         auth: { api: { signInSocial: async () => Response.json({ url: 'https://login.microsoftonline.com/test' }) } }
