@@ -63,6 +63,6 @@ export type WebshopProductMediaBeheer = z.infer<typeof webshopProductMediaBeheer
 
 export const webshopPreorderStatusUpdateSchema = z.object({
     id: z.coerce.number().int(),
-    status: z.enum(['awaiting_deposit', 'completed', 'cancelled']),
+    status: z.enum(['completed', 'cancelled']),
 });
 export type WebshopPreorderStatusUpdate = z.infer<typeof webshopPreorderStatusUpdateSchema>;

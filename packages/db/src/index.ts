@@ -44,5 +44,7 @@ export const db = drizzle(client, { schema: fullSchema });
 export { client };
 export * from './schema';
 export * from './relations';
+export * from './payment-visibility';
+export * from './webshop-stock';
 export { fullSchema as schema };
 export * from 'drizzle-orm';

@@ -1,20 +1,20 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, and, or, count, sql, desc, type SQL } from 'drizzle-orm';
+import {
+    ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES,
+    activeEventSignupCountWhere,
+    activeEventSignupWhere as sharedActiveEventSignupWhere,
+    paidEventSignupWhere,
+} from '@salvemundi/db/payment-visibility';
+import { eq, and, count, sql, desc, type SQL } from 'drizzle-orm';
 import { type EventSignup } from '@salvemundi/validations/schema/activity.zod';
 
-export const ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES = 15;
+export const ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES = ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES;
 
 export function activeEventSignupWhere(
     pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
 ): SQL<unknown> {
-    return or(
-        eq(schema.event_signups.payment_status, 'paid'),
-        and(
-            eq(schema.event_signups.payment_status, 'open'),
-            sql`${schema.event_signups.created_at} >= NOW() - (${pendingWindowMinutes} || ' minutes')::interval`
-        )
-    ) as SQL<unknown>;
+    return sharedActiveEventSignupWhere(pendingWindowMinutes);
 }
 
 export function activeEventSignupCountSubquery(
@@ -25,16 +25,12 @@ export function activeEventSignupCountSubquery(
 
 export async function countActiveEventSignupsDb(
     eventId: number,
-    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
+    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES,
+    excludeSignupId?: number
 ): Promise<number> {
     const result = await db.select({ value: count() })
         .from(schema.event_signups)
-        .where(
-            and(
-                eq(schema.event_signups.event_id, eventId),
-                activeEventSignupWhere(pendingWindowMinutes)
-            )
-        );
+        .where(activeEventSignupCountWhere(eventId, excludeSignupId, pendingWindowMinutes));
 
     return result[0]?.value ?? 0;
 }
@@ -109,7 +105,7 @@ export async function fetchUserEventSignupsDb(email: string): Promise<EventSignu
     })
     .from(schema.event_signups)
     .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
-    .where(sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${email})`)
+    .where(and(sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${email})`, paidEventSignupWhere()))
     .orderBy(desc(schema.events.event_date));
 
     return rows.map((row): EventSignupWithEvent => ({

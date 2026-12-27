@@ -66,7 +66,7 @@ void describe('buildMemberTickets', () => {
         assert.equal(tickets[1].participant_name, 'Bram K.');
     });
 
-    void it('does not expose qr_token for unpaid pub_crawl signups', () => {
+    void it('excludes unpaid pub_crawl and event signups completely so no qr_token leaks', () => {
         const pubCrawlSignups: EnrichedPubCrawlSignup[] = [
             {
                 id: 11,
@@ -99,9 +99,25 @@ void describe('buildMemberTickets', () => {
             },
         ];
 
-        const tickets = buildMemberTickets([], pubCrawlSignups, []);
-        assert.equal(tickets.length, 1);
-        assert.equal(tickets[0].qr_token, null);
+        const unpaidEvents: EventTicketInput[] = ['open', 'failed', 'canceled', 'expired'].map((status, idx) => ({
+            id: 200 + idx,
+            event_id: 3,
+            participant_name: 'Onbetaald Lid',
+            participant_email: 'open@salvemundi.nl',
+            payment_status: status as EventTicketInput['payment_status'],
+            qr_token: `r-3-leak-${status}`,
+            created_at: '2026-11-10T10:00:00.000Z',
+            checked_in: false,
+            checked_in_at: null,
+            directus_relations: null,
+            is_member: true,
+            participant_phone: null,
+            submission_file_url: null,
+            event: { id: 3, name: 'Cantus', event_date: '2026-11-20', location: 'Strijp-S' },
+        }));
+
+        const tickets = buildMemberTickets(unpaidEvents, pubCrawlSignups, []);
+        assert.equal(tickets.length, 0);
     });
 
     void it('never leaks trip_signups.access_token as qr_token and keeps event qr_token intact', () => {

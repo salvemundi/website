@@ -122,7 +122,7 @@ export default function SignupList({
 
     const groupNames = groupConfigs.map((g) => g.name);
 
-    const paidSignups = signups.filter((s) => s.payment_status === 'paid');
+    const paidSignups = signups;
     const totalTicketsCount = paidSignups.reduce((sum, s) => sum + (s.amount_tickets || 0), 0);
     const totalAssociationsCount = getAssociationStats(paidSignups).length;
 
@@ -298,7 +298,6 @@ export default function SignupList({
     };
 
     const filteredSignups = signups.filter((s) => {
-        if (s.payment_status !== 'paid') return false;
         if (!signupMatchesSearch(s, searchQuery)) return false;
         return s.group_name
             ? enabledGroups.includes(s.group_name)

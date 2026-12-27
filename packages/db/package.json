@@ -7,7 +7,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./relations": "./src/relations.ts"
+    "./relations": "./src/relations.ts",
+    "./payment-visibility": "./src/payment-visibility.ts",
+    "./webshop-stock": "./src/webshop-stock.ts"
   },
   "scripts": {
     "type-check": "bun check",

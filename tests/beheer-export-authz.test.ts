@@ -173,11 +173,6 @@ mock.module('@/server/internal/activiteiten/activiteiten-db.utils', () => ({
     fetchEventSignupByIdDb: async () => null,
     fetchEventSignupByTokenDb: async () => null,
 }));
-mock.module('@/server/internal/activiteiten/activiteiten-checkin', () => ({
-    generateActivityQrToken: mock(() => 'qr'),
-    performScanEventTicket: mock(async () => ({ success: true })),
-    performToggleCheckIn: mock(async () => ({ success: true })),
-}));
 const mockUpdateTripSignupDb = mock(async (_id: number, _payload: Record<string, unknown>) => true);
 mock.module('@/server/internal/reis/reis-signup-db.utils', () => ({
     fetchAllTripSignupsDb: async () => mockTripSignups,

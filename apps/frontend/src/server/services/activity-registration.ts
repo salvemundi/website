@@ -13,20 +13,18 @@ import {
     type GetActivitiesOptions
 } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import {
+    activeEventSignupWhere,
     countActiveEventSignupsDb,
     createEventSignupDb,
     deleteEventSignupDb,
     fetchUserEventSignupsDb
 } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
-import { generateActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
+import { generateActivityQrToken, maskActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
 import { financeApiClient } from '@/server/integrations/FinanceApiClient';
 import { requireActionOrigin } from '@/server/utils/request-utils';
 import { safeConsoleError } from '@/server/utils/logger';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
-
-// Mollie end-states where the payment did not succeed; these signups must not block a new signup.
-const DEAD_PAYMENT_STATUSES = ['failed', 'canceled', 'expired'];
 
 export async function getActivities(
     email?: string,
@@ -73,7 +71,7 @@ export async function getActivitySignupCount(eventId: number): Promise<number> {
 export async function checkUserSignupStatus(eventId: number, email: string, userId?: string | null) {
     try {
         const { db, schema } = await import('@salvemundi/db');
-        const { eq, and, or, sql, notInArray, desc, isNotNull } = await import('drizzle-orm');
+        const { eq, and, or, sql, desc, isNotNull } = await import('drizzle-orm');
 
         const rows = await db.select({
             id: schema.event_signups.id,
@@ -90,7 +88,7 @@ export async function checkUserSignupStatus(eventId: number, email: string, user
                         eq(schema.event_signups.directus_relations, userId || '')
                     )
                 ),
-                notInArray(schema.event_signups.payment_status, DEAD_PAYMENT_STATUSES)
+                activeEventSignupWhere()
             )
         )
         .orderBy(desc(schema.event_signups.created_at))
@@ -98,12 +96,13 @@ export async function checkUserSignupStatus(eventId: number, email: string, user
 
         if (rows.length > 0) {
             const row = rows[0];
+            const paymentStatus = row.payment_status || 'open';
 
             return {
                 isSignedUp: true,
                 id: row.id,
-                qrToken: row.qr_token || '',
-                paymentStatus: row.payment_status || 'open'
+                qrToken: maskActivityQrToken(paymentStatus, row.qr_token),
+                paymentStatus
             };
         }
         return { isSignedUp: false };
@@ -174,7 +173,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
         const price = Number(priceRaw);
 
         const { db, schema } = await import('@salvemundi/db');
-        const { eq, and, or, sql, notInArray } = await import('drizzle-orm');
+        const { eq, and, or, sql } = await import('drizzle-orm');
 
         let participantName = parsed.data.name;
         let participantEmail = parsed.data.email;
@@ -214,7 +213,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
             and(
                 eq(schema.event_signups.event_id, parsed.data.event_id),
                 duplicateCondition,
-                notInArray(schema.event_signups.payment_status, DEAD_PAYMENT_STATUSES)
+                activeEventSignupWhere()
             )
         ).limit(1);
 
