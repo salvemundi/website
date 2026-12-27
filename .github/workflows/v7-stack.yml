@@ -248,8 +248,46 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      # next build only needs these to be set, the real values come from the server at runtime.
+      BETTER_AUTH_SECRET: dummy_secret_at_least_32_characters_long_v7_salve_mundi
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      PUBLIC_URL: http://localhost:3000
+      INTERNAL_DIRECTUS_URL: http://localhost:8055
+      DIRECTUS_SERVICE_URL: http://localhost:8055
+      DIRECTUS_STATIC_TOKEN: dummy_token
+      DB_USER: dummy
+      DB_PASSWORD: dummy
+      DB_PORT: "0000"
+      DB_NAME: dummy
+      DB_HOST: localhost
+      SKIP_BUILD_TYPE_CHECK: "1"
     steps:
       - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile --libc='*' --filter=@salvemundi/frontend...
+      # PRs only read the cache, saving one per PR push would evict the other caches (10 GB per repository).
+      - uses: actions/cache/restore@v4
+        with:
+          path: apps/frontend/.next/cache
+          key: next-${{ github.base_ref || github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ github.base_ref || github.ref_name }}-
+            next-
+      - run: bun run --filter=@salvemundi/frontend build
+      - uses: actions/cache/save@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: apps/frontend/.next/cache
+          key: next-${{ github.ref_name }}-${{ github.sha }}
+      - name: Add the Alpine build of sharp
+        run: apps/frontend/docker/add-alpine-sharp.sh
       - uses: docker/login-action@v4
         if: github.event_name != 'pull_request'
         with:
@@ -265,8 +303,6 @@ jobs:
           file: apps/frontend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ghcr.io/salvemundi/v7-app:${{ needs.prepare.outputs.tag }}
-          cache-from: type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache
-          cache-to: ${{ github.event_name != 'pull_request' && 'type=registry,ref=ghcr.io/salvemundi/v7-app:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true' || '' }}
           labels: |
             environment=${{ needs.prepare.outputs.tag }}
 
