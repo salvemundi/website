@@ -28,7 +28,7 @@
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "catalog:",
     "drizzle-kit": "^0.31.10",
     "drizzle-orm": "catalog:",

@@ -1,6 +1,6 @@
 FROM node:26-alpine AS base
 ENV BUN_INSTALL_CACHE_DIR="/bun-cache"
-RUN npm install -g bun@1.4.5
+RUN npm install -g bun@1.5.0
 WORKDIR /app
 
 FROM base AS manifests
