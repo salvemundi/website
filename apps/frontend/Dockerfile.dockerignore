@@ -1,0 +1,4 @@
+*
+!apps/frontend/public
+!apps/frontend/.next/standalone
+!apps/frontend/.next/static

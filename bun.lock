@@ -270,7 +270,6 @@
     "@better-auth/telemetry": "1.7.7",
     "@better-auth/utils": "0.4.0",
     "@fastify/busboy": "^3.2.2",
-    "@img/sharp-linuxmusl-x64": "0.35.5",
     "@img/sharp-win32-x64": "0.35.5",
     "axios": "1.15.0",
     "better-auth": "1.7.7",
