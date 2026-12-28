@@ -36,7 +36,7 @@ import {
 } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { uploadWebshopMedia } from '@/server/actions/beheer/webshop/beheer-webshop-products.actions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     parseCustomFieldDefs,
     type BeheerDropWindow,

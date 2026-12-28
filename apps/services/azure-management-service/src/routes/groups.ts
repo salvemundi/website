@@ -1,5 +1,6 @@
 import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { db, schema, eq } from '@salvemundi/db';
+import { db, schema } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
 import { TokenService } from '../services/token.service.js';
 import { GraphService } from '../services/graph.service.js';
 import { verifyInternalToken } from '../middleware/auth.js';

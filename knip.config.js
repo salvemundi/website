@@ -1,5 +1,4 @@
 const config = {
-  exclude: ["exports", "types"],
   workspaces: {
     ".": {
       entry: ["tests/*.test.{mjs,ts}", "apps/mobile/tests/*.test.mjs"]
@@ -7,7 +6,7 @@ const config = {
     "apps/frontend": {
       entry: ["src/sw.ts", "src/**/*.test.ts"],
       next: {
-        entry: ["src/app/**/*.{ts,tsx}", "src/pages/**/*.{ts,tsx}", "next.config.ts"]
+        entry: ["src/app/**/*.{ts,tsx}", "src/pages/**/*.{ts,tsx}", "src/proxy.ts", "next.config.ts"]
       },
       ignoreDependencies: [
         "@serwist/sw",
@@ -16,7 +15,7 @@ const config = {
       ignoreExportsUsedInFile: false
     },
     "apps/services/*": {
-      entry: ["src/index.ts", "src/server.ts"]
+      entry: ["src/index.ts", "src/server.{ts,mjs}", "test/*.test.{ts,mjs}"]
     },
     "packages/db": {},
     "packages/logging": {},

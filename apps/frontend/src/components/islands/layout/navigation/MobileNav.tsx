@@ -8,7 +8,7 @@ import type { IconName } from '@/lib/utils/icons';
 import MobileMenu from './MobileMenu';
 import { ActionIcon } from '@mantine/core';
 import { type EnrichedUser } from '@/types/auth';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface MobileNavProps {
     user: EnrichedUser | null;

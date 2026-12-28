@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { MobileError } from './http';
 import { hashMobileToken, isNativeToken, newMobileToken } from './security';
 import { getSessionColumns } from './session-columns';

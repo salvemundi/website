@@ -7,7 +7,7 @@ import { Box, Button, Divider, Group, InputWrapper, Paper, SimpleGrid, Stack, Te
 import { DateInput } from '@mantine/dates';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { validateCouponAction, initiateMembershipPaymentAction } from '@/server/actions/profile/membership.actions';
-import { signupSchema, type SignupFormData } from '@salvemundi/validations/schema/membership.zod';
+import { signupSchema, type SignupFormData } from '@salvemundi/validations/client';
 import { calculateDiscountedPrice } from '@/shared/lib/price-utils';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { parseNlDate } from '@/lib/utils/date-utils';

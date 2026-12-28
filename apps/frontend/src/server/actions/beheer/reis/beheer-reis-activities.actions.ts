@@ -12,7 +12,7 @@ import {
     updateTripActivityDb,
     deleteTripActivityDb,
 } from '@/server/internal/reis/reis-activity-db.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 
 type TripActivityActionResult = {

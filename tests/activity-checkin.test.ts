@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toggleCheckInSchema } from '../packages/validations/src/schema/activity.zod';
+import { toggleCheckInSchema } from '@salvemundi/validations/schema/activity.zod';
 import {
     generateActivityQrToken,
     performScanEventTicket,

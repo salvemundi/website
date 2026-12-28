@@ -18,7 +18,7 @@ import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/da
 import { getPublicActivityListInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
 import { getUpcomingTrips } from "@/server/queries/reis/public-reis.queries";
 import { getDisabledRoutes } from '@/lib/config/feature-flags';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const getHeroBanners = unstable_cache(async (): Promise<HeroBanner[]> => {
     const rawData = await db.query.hero_banners.findMany({

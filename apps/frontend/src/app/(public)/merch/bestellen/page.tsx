@@ -1,4 +1,4 @@
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';

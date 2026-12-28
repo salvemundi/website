@@ -5,8 +5,6 @@ import type { TripSignup, TripSignupActivity } from '@salvemundi/validations/sch
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { applyStatusGroupRelease } from './reis-group-assignment';
 
-export type TripSignupActivityRow = typeof schema.trip_signup_activities.$inferSelect;
-
 export type EnrichedTripSignupActivity = TripSignupActivity & {
     activity_name: string;
     activity_price: number;

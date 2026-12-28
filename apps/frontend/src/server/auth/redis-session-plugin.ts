@@ -2,7 +2,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import { Pool } from "pg";
 import { beforeHandler, afterHandler } from "./redis-session/handlers";
 import { type AuthContext } from "./redis-session/types";
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     extractCachedSessionUserId,
     extractHeadersSafely,

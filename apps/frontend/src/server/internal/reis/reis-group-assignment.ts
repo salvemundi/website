@@ -1,7 +1,7 @@
 import type { TripGroupType } from '@salvemundi/validations/schema/beheer-trip.zod';
 import type { TripSignupStatus } from '@salvemundi/validations/schema/trip.zod';
 
-export type AssignGroupMode = 'beheer' | 'participant';
+type AssignGroupMode = 'beheer' | 'participant';
 
 export interface AssignSignupToGroupInput {
     tripId: number;

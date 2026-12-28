@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
     filterTripGroupingMailRecipients,
     summarizeTripGroupingMailAudience,
-} from '../packages/validations/src/schema/beheer-trip.zod';
+} from '@salvemundi/validations/schema/beheer-trip.zod';
 import {
     buildTripGroupingMailPayloads,
     renderTripGroupingTemplate,
@@ -212,7 +212,6 @@ describe('resolveRegistrationStatusUpdate voor trip_signup (zonder Directus)', (
                 targetStatus: status,
             });
             expect(res.action).toBe('skip');
-            expect(res.shouldQueueDirectusRetry).toBe(false);
             expect(res.updateData).toBeUndefined();
         }
     });
@@ -233,7 +232,6 @@ describe('resolveRegistrationStatusUpdate voor trip_signup (zonder Directus)', (
                 deposit_paid_at: nowIso,
                 updated_at: nowIso,
             },
-            shouldQueueDirectusRetry: false,
         });
 
         const finalRes = resolveRegistrationStatusUpdate({
@@ -249,7 +247,6 @@ describe('resolveRegistrationStatusUpdate voor trip_signup (zonder Directus)', (
                 full_payment_paid_at: nowIso,
                 updated_at: nowIso,
             },
-            shouldQueueDirectusRetry: false,
         });
     });
 });

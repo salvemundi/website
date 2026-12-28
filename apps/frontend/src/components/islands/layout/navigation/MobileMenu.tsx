@@ -25,7 +25,7 @@ import { getImageUrl } from '@/lib/utils/image-utils';
 import { BRAND_CONFIG } from '@/lib/config/brand';
 import { authClient } from '@/lib/auth';
 import { IconMap, type IconName } from '@/lib/utils/icons';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { type EnrichedUser } from '@/types/auth';
 
 interface MobileMenuProps {

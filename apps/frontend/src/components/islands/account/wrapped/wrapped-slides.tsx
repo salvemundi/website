@@ -69,7 +69,7 @@ export function prefersReducedMotion(): boolean {
 }
 
 /** Telt op naar `value`. `delayMs` wacht tot het cijfer in beeld is (na de veeg en de reveal). */
-export function CountUp({ value, duration = 1200, delayMs = 420 }: { value: number; duration?: number; delayMs?: number }) {
+function CountUp({ value, duration = 1200, delayMs = 420 }: { value: number; duration?: number; delayMs?: number }) {
     const [display, setDisplay] = useState(() => (prefersReducedMotion() ? value : 0));
 
     useEffect(() => {

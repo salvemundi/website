@@ -1,9 +1,9 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
-import { pool } from "@/lib/database/db";
+import { pool } from "@/server/auth/auth-pool";
 import { createRedisSessionPlugin } from "@/server/auth/redis-session-plugin";
 import { z } from "zod";
-import { safeConsoleError } from "@/server/utils/logger";
+import { safeConsoleError } from "@/shared/lib/logger";
 
 const isBuildTime = 
     process.env.NEXT_PHASE === "phase-production-build" || 

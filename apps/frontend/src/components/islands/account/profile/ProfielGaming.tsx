@@ -5,7 +5,7 @@ import { Gamepad2, Lock, Pen, Save } from 'lucide-react';
 import { ActionIcon, Box, Group, Paper, Stack, Text, TextInput, ThemeIcon } from '@mantine/core';
 import { Tile, formatForBreak } from './ProfielUI';
 import { UseFormRegister, UseFormHandleSubmit } from 'react-hook-form';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 
 interface ProfielGamingProps {
     user?: {

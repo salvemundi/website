@@ -2,7 +2,7 @@
 
 import { ShieldAlert, Home } from 'lucide-react';
 import Link from '@/components/ui/Link';
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
 interface BeheerUnauthorizedProps {

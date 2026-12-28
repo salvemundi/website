@@ -8,7 +8,7 @@ import {
     type ReisSignupForm,
 } from '@salvemundi/validations/schema/trip.zod';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     countActiveTripParticipantsDb,
     hasActiveTripSignupDb,
@@ -18,7 +18,7 @@ import { fetchUserCommitteesDb, type Committee } from '@/server/internal/leden/l
 import { getRedis } from '@/server/auth/redis-client';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { getReisSiteSettings, getUpcomingTrips } from '@/server/queries/reis/public-reis.queries';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 
 const RELEASE_LOCK_LUA = `
 if redis.call("get", KEYS[1]) == ARGV[1] then

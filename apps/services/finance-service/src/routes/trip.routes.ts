@@ -3,7 +3,8 @@ import { getMollieClient } from '../services/mollie.service.js';
 import crypto from 'node:crypto';
 import { verifyInternalToken } from '../middleware/auth.js';
 import { getFinanceLogger } from '../utils/logger.js';
-import { schema, eq } from '@salvemundi/db';
+import { schema } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
 import type { TripPaymentEventType } from '@salvemundi/validations';
 
 interface TripPaymentRequest {

@@ -4,7 +4,7 @@ import Link from '@/components/ui/Link';
 import { Calendar, ChevronRight, Clock, Users } from 'lucide-react';
 import { Anchor, Button, Card, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useAuth } from '@/features/auth/providers/auth-provider';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 import { formatDate, formatDateRange } from '@/shared/lib/utils/date';
 import { getActivityUrl } from '@/shared/lib/utils/activity';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';

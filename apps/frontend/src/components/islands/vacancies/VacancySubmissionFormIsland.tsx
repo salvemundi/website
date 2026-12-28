@@ -33,7 +33,7 @@ import {
     vacancySubmissionSchema,
     type VacancySubmissionForm,
     ICT_DIRECTIONS
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 
 const PROCESS_STEPS = [
     { icon: <Send size={16} />, text: 'Je vult dit formulier in en verstuurt je aanmelding.' },

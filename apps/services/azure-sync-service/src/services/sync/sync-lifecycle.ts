@@ -1,5 +1,6 @@
 import { db } from '../../plugins/db.js';
-import { schema, eq } from '@salvemundi/db';
+import { schema } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
 import { type AzureUser } from '../graph.service.js';
 import { type SyncContext, GROUP_ACTIVE_LID, GROUP_EXPIRED_LID } from './sync-types.js';
 import { ManagementService } from '../management.service.js';

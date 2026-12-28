@@ -13,7 +13,7 @@ import FotografenHeaderActions from '@/components/islands/beheer/camera/Fotograf
 import { getPhotographerCalendarToken } from '@/server/queries/camera/fotografen-calendar';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { canManageCamera } from '@/shared/lib/permissions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { connection } from 'next/server';
 
 export const metadata: Metadata = {

@@ -13,7 +13,7 @@ import {
     Text,
     Title,
 } from '@mantine/core';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export interface MemberTransaction {
     id: number;
@@ -29,7 +29,7 @@ interface Props {
     transactions: MemberTransaction[];
 }
 
-export function TransactionStatus({ status }: { status: string }) {
+function TransactionStatus({ status }: { status: string }) {
     switch (status) {
         case 'paid':
             return (

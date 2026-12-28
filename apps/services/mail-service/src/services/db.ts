@@ -1,3 +1,3 @@
-import { db, schema, client, eq } from '@salvemundi/db';
+import { db, schema, client } from '@salvemundi/db';
+import { eq } from 'drizzle-orm';
 export { db, schema, client, eq };
-export default client;

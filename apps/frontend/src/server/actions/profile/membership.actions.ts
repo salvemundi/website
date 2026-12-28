@@ -16,7 +16,7 @@ import { type EnrichedUser } from '@/types/auth';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import { getValidCoupon, claimCoupon, releaseCoupon } from '@/server/internal/coupon/coupon-db.utils';
 import { normalizeDate } from '@/lib/utils/date-utils';
-import { safeConsoleError, logInfo } from '@/server/utils/logger';
+import { safeConsoleError, logInfo } from '@/shared/lib/logger';
 import { requireActionOrigin } from '@/server/utils/request-utils';
 import {
     fetchFinancePaymentStatus,

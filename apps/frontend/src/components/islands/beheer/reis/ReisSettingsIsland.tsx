@@ -13,7 +13,7 @@ import ReisForm from '@/components/beheer/reis/ReisForm';
 import { deleteTrip } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import type { Trip } from '@salvemundi/validations';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { buildBeheerReisHref, type BeheerTripSummary } from '@/lib/reis/trip-beheer.utils';
 
 interface ReisSettingsIslandProps {

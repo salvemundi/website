@@ -12,7 +12,7 @@ import {
 } from '@/server/queries/wrapped/samu-wrapped.queries';
 import { type SamuWrappedResult } from '@/lib/wrapped/samu-wrapped.types';
 import { isActiveMember } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 function parseWrappedYear(rawYear: unknown): number {
     const currentYear = new Date().getFullYear();

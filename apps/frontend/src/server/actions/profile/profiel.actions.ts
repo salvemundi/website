@@ -22,7 +22,7 @@ import { paidTransactionWhere } from '@salvemundi/db/payment-visibility';
 import { and, eq, or, desc } from 'drizzle-orm';
 import { fetchUserEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';;
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { type z } from 'zod';
 
 function safeParseArray<T>(schema: z.Schema<T>, data: unknown[], context: string): T[] {

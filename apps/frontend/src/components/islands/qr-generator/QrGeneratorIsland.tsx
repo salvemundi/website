@@ -21,7 +21,7 @@ import {
     Text,
     TextInput,
 } from '@mantine/core';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     QR_MARGIN_MODULES,
     buildSalveMundiQr,

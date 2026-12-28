@@ -14,7 +14,7 @@ import {
     Text,
     TextInput,
 } from '@mantine/core';
-import { PUB_CRAWL_ASSOCIATIONS } from '@salvemundi/validations/schema/pub-crawl.zod';
+import { PUB_CRAWL_ASSOCIATIONS } from '@salvemundi/validations/client';
 
 interface AddParticipantModalProps {
     isOpen: boolean;

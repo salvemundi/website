@@ -8,7 +8,7 @@ import { isActiveMember } from "@salvemundi/validations";
 import { db, schema } from '@salvemundi/db';
 import { eq, desc, asc, and, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { uploadToDirectus } from '@/server/utils/media';
 
 export interface StickerLeaderboardEntry {

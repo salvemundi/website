@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Lock, LogIn, ShieldAlert } from 'lucide-react';
 import { Alert, Badge, Box, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useAuthActions } from '@/features/auth/providers/auth-provider';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 import { formatDate } from '@/shared/lib/utils/date';
 import { type WebshopCatalogProduct } from '@salvemundi/validations/schema/webshop.zod';
 import { isProductSoldOut } from '@/shared/lib/utils/webshop-stock';

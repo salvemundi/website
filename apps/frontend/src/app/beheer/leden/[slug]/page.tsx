@@ -9,12 +9,12 @@ import {
     type Committee as DirectusCommittee
 } from '@salvemundi/validations';
 import { type DirectusUser } from '@salvemundi/validations/schema/members.zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { db, schema } from "@salvemundi/db";
 import { paidEventSignupWhere, paidTransactionWhere } from "@salvemundi/db/payment-visibility";
 import { and, eq, or, desc } from "drizzle-orm";
 import { type MemberTransaction } from '@/components/islands/beheer/leden/MemberTransactionsTab';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface AzureUserGroupsResponse {

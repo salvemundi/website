@@ -1,10 +1,7 @@
-
 /**
- * Resource-based permission mapping using Directus Committee UUIDs.
- * This is the single source of truth for beheer access.
+ * Resource-based permission mapping using Azure/Directus Committee UUIDs.
+ * This is the single source of truth for beheer access across frontend and services.
  */
-
-
 
 export interface PermissionRequirement {
     allowedCommitteeIds: string[];
@@ -81,7 +78,7 @@ export const FEATURE_ACCESS: FeatureRegistry = {
     nda: [COMMITTEES.BESTUUR, COMMITTEES.KANDI],
     stickers: [COMMITTEES.BESTUUR, COMMITTEES.KANDI],
     vacatures: [COMMITTEES.BESTUUR, COMMITTEES.KANDI],
-    // system group dashboard.  
+    // system group dashboard.
     impersonate: [],
     logging: [],
     services: [],
@@ -89,4 +86,3 @@ export const FEATURE_ACCESS: FeatureRegistry = {
 } as const;
 
 export type BeheerFeature = keyof FeatureRegistry;
-

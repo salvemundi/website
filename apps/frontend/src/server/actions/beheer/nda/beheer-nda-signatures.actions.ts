@@ -6,7 +6,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq, and, desc } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { sendNdaMail } from './nda-mail.utils';
 import { notifySecretaryOfBatch, runNdaExpiryCheckInternal } from './nda-expiry.utils';
 import { getCommitteeMembersWithUserId } from '@/server/queries/nda/beheer-nda.queries';

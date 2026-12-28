@@ -9,7 +9,7 @@ import { type WhatsAppGroup } from '@salvemundi/validations/schema/profiel.zod';
 import { db, schema } from '@salvemundi/db';
 import { eq, and } from 'drizzle-orm';
 import { unstable_cache } from 'next/cache';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     getIntroPlanningInternal,
     getIntroConfidantsInternal,

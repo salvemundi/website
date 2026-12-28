@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { Container, Group, Stack } from '@mantine/core';
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import { getVacancyById } from '@/server/queries/vacancies/public-vacancies.queries';
 import VacancyDetailIsland from '@/components/islands/vacancies/VacancyDetailIsland';
 

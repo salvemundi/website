@@ -2,9 +2,9 @@ import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { hhmm, periodsOverlap } from '@/shared/lib/camera-period';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import type {
     CameraBeheerLoan,
     CameraEventOption,

@@ -42,7 +42,7 @@ import { sendPaymentEmail } from '@/server/actions/beheer/reis/beheer-reis-mail.
 import type { Trip, TripSignup, TripActivity } from '@salvemundi/validations';
 import { useRouter } from 'next/navigation';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     buildBeheerReisHref,
     getPaymentStatus,

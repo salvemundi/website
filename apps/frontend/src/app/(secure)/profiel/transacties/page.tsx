@@ -4,7 +4,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { TransactionsIsland } from '@/components/islands/account/TransactionsIsland';
 import { getUserTransactions } from '@/server/actions/profile/profiel.actions';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 
 export const metadata = {
     title: 'Transacties | SV Salve Mundi',

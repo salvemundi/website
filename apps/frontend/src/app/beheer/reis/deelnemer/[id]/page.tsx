@@ -9,7 +9,7 @@ import {
     getTripSignupActivitiesAction,
 } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { getTripGroupsAction } from '@/server/actions/beheer/reis/beheer-reis-groups.actions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';

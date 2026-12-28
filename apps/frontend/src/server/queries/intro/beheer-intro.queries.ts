@@ -14,7 +14,7 @@ import {
     introConfidantSchema
 } from '@salvemundi/validations/schema/intro.zod';
 import { z } from 'zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getIntroSignupsInternal() {
     try {

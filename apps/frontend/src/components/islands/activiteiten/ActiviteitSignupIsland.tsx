@@ -8,7 +8,7 @@ import { signupForActivity } from '@/server/actions/events/activiteiten/activite
 import { type EventSignupForm } from '@salvemundi/validations/schema/activity.zod';
 import { formatPhoneNumber } from '@/lib/utils/phone-utils';
 import { type EnrichedUser } from '@/types/auth';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 import StatusSignedUp from './signup/StatusSignedUp';
 import StatusPast from './signup/StatusPast';
@@ -108,7 +108,7 @@ export default function ActiviteitSignupIsland({
             }
 
             try {
-                const { retryActivityPayment } = await import('@/server/actions/events/activiteiten/activiteiten-status.actions');
+                const { retryActivityPayment } = await import('@/server/actions/events/status/payment-retry.actions');
                 const result = await retryActivityPayment(signupId);
                 if (result.success && result.checkoutUrl) {
                     window.location.href = result.checkoutUrl;

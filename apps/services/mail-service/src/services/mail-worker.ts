@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 const workerLogger = createServiceLogger('mail-service', { domain: 'mail' }, db);
 
-export const MailTaskSchema = z.object({
+const MailTaskSchema = z.object({
     to: z.string(),
     templateId: z.string(),
     data: z.record(z.string(), z.unknown()),
@@ -15,7 +15,7 @@ export const MailTaskSchema = z.object({
     maxRetries: z.number()
 });
 
-export type MailTask = z.infer<typeof MailTaskSchema>;
+type MailTask = z.infer<typeof MailTaskSchema>;
 
 export class MailWorkerService {
     private static readonly QUEUE_KEY = 'mail_queue';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { mobileError, mobileResponse, mobileRoute, readMobileJSON } from '@/server/mobile/http';
 import { requireMobileUser } from '@/server/mobile/session';
 import { mobileNotificationsAvailable } from '@/server/mobile/policy';

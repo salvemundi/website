@@ -31,7 +31,7 @@ export interface EventReminderDeps {
     logError?: (message: string) => void;
 }
 
-export const REMINDER_WINDOWS_DAYS = [3, 0] as const;
+const REMINDER_WINDOWS_DAYS = [3, 0] as const;
 const REMINDER_TTL_SECONDS = 86400 * 30;
 const AMSTERDAM_TIMEZONE = 'Europe/Amsterdam';
 

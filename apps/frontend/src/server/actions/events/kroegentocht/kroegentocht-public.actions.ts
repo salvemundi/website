@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { requireActionOrigin } from '@/server/utils/request-utils';
 import { financeApiClient } from '@/server/integrations/FinanceApiClient';
 import { executeKroegentochtPaymentWithRollback } from '@/server/internal/kroegentocht/kroegentocht-payment.utils';

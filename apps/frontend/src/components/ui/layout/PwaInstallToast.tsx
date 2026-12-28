@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from 'react';
 import ToastWrapper from './pwa/ToastWrapper';
 import NativeToast from './pwa/NativeToast';
 import IosToast from './pwa/IosToast';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const DISMISSED_KEY = 'pwa_install_dismissed_until';
 const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000;

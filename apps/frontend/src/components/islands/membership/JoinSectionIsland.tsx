@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Button, Card, Container, Group, Stack, Text, Title } from '@mantine/core';
 import { useAuth } from '@/features/auth/providers/auth-provider';
 import { PublicSection } from '@/shared/ui/PublicSection';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 import type { EnrichedUser } from '@/types/auth';
 
 interface JoinSectionIslandProps {

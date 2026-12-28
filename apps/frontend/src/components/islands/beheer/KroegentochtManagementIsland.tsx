@@ -34,7 +34,7 @@ import KroegentochtEventDropdown from '@/components/islands/beheer/kroegentocht/
 import KroegentochtScannerSettings from '@/components/islands/beheer/kroegentocht/KroegentochtScannerSettings';
 import SignupList from '@/components/islands/beheer/kroegentocht/SignupList';
 import { type PubCrawlEvent, type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { selectPubCrawlEvent } from '@/lib/utils/pub-crawl-event';
 
 interface ExtendedSignup extends PubCrawlSignup {

@@ -21,7 +21,7 @@ import { getIntroSignupStatusPublic, getIntroGalleryPublic } from '@/server/quer
 import { IntroStudentIsland } from '@/components/islands/intro/IntroStudentIsland';
 import { IntroParentIsland } from '@/components/islands/intro/IntroParentIsland';
 import { IntroLightboxIsland } from '@/components/islands/intro/IntroLightboxIsland';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 
 export const metadata = {
     title: 'Introductie | Salve Mundi',

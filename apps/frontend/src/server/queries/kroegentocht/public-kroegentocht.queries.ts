@@ -11,7 +11,7 @@ import {
     decodeTicketCookie,
     fetchSignupTicketInfo,
 } from '@/server/internal/kroegentocht/kroegentocht-ticket-access.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export interface MyKroegTickets {
     signupId: number;

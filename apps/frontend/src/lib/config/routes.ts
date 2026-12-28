@@ -30,7 +30,7 @@ export interface SiteRoute {
     icon: IconName;
 }
 
-export const SITE_ROUTES: readonly SiteRoute[] = [
+const SITE_ROUTES: readonly SiteRoute[] = [
     { name: 'Home', href: ROUTES.HOME, icon: 'Home' },
     { name: 'Lidmaatschap', href: ROUTES.MEMBERSHIP, icon: 'User' },
     { name: 'Activiteiten', href: ROUTES.ACTIVITIES, icon: 'CalendarDays' },

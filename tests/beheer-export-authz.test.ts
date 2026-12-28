@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { COMMITTEES, type BeheerFeature } from '../apps/frontend/src/shared/lib/permissions-config';
+import { COMMITTEES, type BeheerFeature } from '@salvemundi/validations/permissions';
 import { canExportFeature, checkFeatureAccess, type Committee } from '../apps/frontend/src/shared/lib/permissions';
 import { sanitizeCsvCell, serializeCsvObjects, serializeCsvRows } from '../apps/frontend/src/shared/lib/utils/csv';
 
@@ -92,7 +92,7 @@ mock.module('next/cache', () => ({
     revalidateTag: mock(() => {}),
     unstable_noStore: mock(() => {}),
 }));
-mock.module('@/server/utils/logger', () => ({
+mock.module('@/shared/lib/logger', () => ({
     safeConsoleError: mock(() => {}),
     logInternalError: mock(() => {}),
     logWarn: mock(() => {}),

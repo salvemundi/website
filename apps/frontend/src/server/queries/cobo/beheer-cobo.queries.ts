@@ -2,7 +2,7 @@ import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
 import { eq, asc, desc } from 'drizzle-orm';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     coboEventSchema,
     coboGuestBoardSchema,
@@ -31,18 +31,6 @@ export async function getLatestActiveCoboDb(): Promise<CoboEvent | null> {
         return row ? coboEventSchema.parse(row) : null;
     } catch (error) {
         safeConsoleError('[beheer-cobo.queries.ts][getLatestActiveCoboDb] Failed to fetch latest cobo:', error);
-        return null;
-    }
-}
-
-export async function getCoboEventByIdDb(id: number): Promise<CoboEvent | null> {
-    try {
-        const row = await db.query.cobo.findFirst({
-            where: eq(schema.cobo.id, id)
-        });
-        return row ? coboEventSchema.parse(row) : null;
-    } catch (error) {
-        safeConsoleError(`[beheer-cobo.queries.ts][getCoboEventByIdDb] Failed for id ${id}:`, error);
         return null;
     }
 }

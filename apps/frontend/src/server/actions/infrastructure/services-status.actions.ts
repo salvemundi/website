@@ -2,7 +2,7 @@
 
 import { checkBeheerAccess } from "@/server/actions/beheer/beheer-utils.actions";
 import { getRedis } from "@/server/auth/redis-client";
-import { safeConsoleError } from "@/server/utils/logger";
+import { safeConsoleError } from "@/shared/lib/logger";
 
 const AZURE_MGMT_URL = process.env.AZURE_MANAGEMENT_SERVICE_URL;
 const AZURE_SYNC_URL = process.env.AZURE_SYNC_SERVICE_URL;

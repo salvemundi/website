@@ -1,7 +1,7 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { requireBeheerFeature, type BeheerFeatureAccess } from '@/server/auth/auth-utils';
-import type { BeheerFeature } from '@/shared/lib/permissions-config';
+import type { BeheerFeature } from '@salvemundi/validations/permissions';
 
 /**
  * Enforces server-side feature authorization directly inside `/beheer` page Server Components

@@ -4,8 +4,8 @@ import { Button, Card, Center, Container, Divider, Group, Stack, Text, ThemeIcon
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';
 import { GroupSelector } from '@/components/islands/reis/payment/GroupSelector';
 import { AssignedGroupsSummary } from '@/components/islands/reis/shared/AssignedGroupsSummary';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import BackButton from '@/components/ui/BackButton';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
+import BackButton from '@/shared/ui/BackButton';
 
 export function TripAccessDenied({ error }: { error?: string }) {
     return (

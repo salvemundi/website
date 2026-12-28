@@ -21,7 +21,8 @@ export default async function statusRoutes(fastify: FastifyInstance) {
         }
 
         try {
-            const { schema, eq, desc } = await import('@salvemundi/db');
+            const { schema } = await import('@salvemundi/db');
+            const { eq, desc } = await import('drizzle-orm');
             const transactions = await fastify.db
                 .select({
                     mollie_id: schema.transactions.mollie_id,

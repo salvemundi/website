@@ -16,7 +16,7 @@ import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { revalidateUserCache } from '@/server/queries/beheer/feature-flags.queries';
 import { invalidateUserSessionsCache } from '@/server/auth/session-utils';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface AzureErrorResponse {
     details?: string;

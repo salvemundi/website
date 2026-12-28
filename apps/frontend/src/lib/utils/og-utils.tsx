@@ -2,7 +2,7 @@ import 'server-only';
 import { ImageResponse } from 'next/og';
 import { BRAND_COLORS } from '@/lib/config/theme';
 
-export const OG_IMAGE_SIZE = {
+const OG_IMAGE_SIZE = {
     width: 1200,
     height: 630 };
 

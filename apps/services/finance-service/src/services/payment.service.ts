@@ -133,7 +133,6 @@ export class PaymentService {
                 try {
                     await RegistrationService.updateStatus(
                         fastify.db,
-                        fastify.redis,
                         {
                             registrationId: regId,
                             registrationType: regType,
@@ -298,7 +297,6 @@ export class PaymentService {
             try {
                 await RegistrationService.updateStatus(
                     fastify.db,
-                    fastify.redis,
                     {
                         registrationId,
                         registrationType,

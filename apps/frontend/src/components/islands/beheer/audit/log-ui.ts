@@ -1,5 +1,5 @@
 import { formatDomainLabel, LOG_DOMAINS } from '@salvemundi/logging/constants';
-import { LOG_SEVERITIES, type LogSeverity, type SystemLog } from '@salvemundi/validations';
+import { LOG_SEVERITIES, type LogSeverity, type SystemLog } from '@salvemundi/validations/client';
 
 export function buildDomainOptions(
     extraDomains?: Iterable<string | null | undefined>,

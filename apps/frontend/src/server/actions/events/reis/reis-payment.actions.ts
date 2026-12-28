@@ -20,7 +20,7 @@ import { fetchTripByIdDb } from '@/server/internal/reis/reis-trip-db.utils';
 import { getRedis } from '@/server/auth/redis-client';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import { normalizeDate } from '@/lib/utils/date-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const RELEASE_LOCK_LUA = `
 if redis.call("get", KEYS[1]) == ARGV[1] then

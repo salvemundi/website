@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { ActivityConfirmationClient } from '@/components/islands/activiteiten/ActivityConfirmationClient';
 import { type ActivitySignupData } from '@/components/islands/activiteiten/confirmation/StatusPaidActivity';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
+import { getSignupStatus } from '@/server/actions/events/status/signup-status.actions';
 
 interface PageProps {
     searchParams: Promise<{ id?: string; transaction_id?: string; t?: string }>;

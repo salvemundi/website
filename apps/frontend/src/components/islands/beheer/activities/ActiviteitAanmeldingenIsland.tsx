@@ -26,34 +26,7 @@ import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { getSignupName, getSignupEmail, getSignupPhone } from '@/lib/activities/activity-signup.utils';
 import { triggerCsvDownload } from '@/lib/utils/export';
 import ActivitySignupTable from '@/components/beheer/activities/ActivitySignupTable';
-
-export interface Signup {
-    id: number;
-    participant_name: string;
-    participant_email: string;
-    participant_phone?: string | null;
-    payment_status?: string;
-    amount_paid?: number | null;
-    created_at: string;
-    checked_in?: boolean;
-    checked_in_at?: string | null;
-    is_member?: boolean;
-    directus_relations?: {
-        id: string;
-        first_name: string;
-        last_name: string;
-        email: string;
-        phone_number?: string | null;
-    } | null;
-}
-
-export interface BeheerEvent {
-    id: number | string;
-    name: string;
-    price_members?: number | null;
-    committee_id?: number | string | null;
-    max_sign_ups?: number | null;
-}
+import { type Signup, type BeheerEvent } from '@/lib/activities/activity-signup.types';
 
 const PAYMENT_OPTIONS = [
     { value: 'all', label: 'Alle' },

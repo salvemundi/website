@@ -36,28 +36,6 @@ export async function fetchFullTripsDb(): Promise<Trip[]> {
     return rows.map(({ trip: t, image_type }) => mapTripRow(t, image_type));
 }
 
-export async function fetchAllTripsDb(): Promise<Pick<Trip, 'id' | 'name' | 'start_date' | 'end_date' | 'allow_final_payments' | 'is_bus_trip'>[]> {
-    const rows = await db.select({
-        id: schema.trips.id,
-        name: schema.trips.name,
-        start_date: schema.trips.start_date,
-        end_date: schema.trips.end_date,
-        allow_final_payments: schema.trips.allow_final_payments,
-        is_bus_trip: schema.trips.is_bus_trip
-    })
-    .from(schema.trips)
-    .orderBy(desc(schema.trips.start_date));
-
-    return rows.map(t => ({
-        id: Number(t.id),
-        name: t.name || '',
-        start_date: toLocalISOString(t.start_date) || '',
-        end_date: toLocalISOString(t.end_date) || '',
-        is_bus_trip: !!t.is_bus_trip,
-        allow_final_payments: !!t.allow_final_payments
-    }));
-}
-
 export async function fetchTripByIdDb(tripId: number): Promise<Trip | null> {
     const rows = await db
         .select({ trip: schema.trips, image_type: schema.directus_files.type })

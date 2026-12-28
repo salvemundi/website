@@ -1,7 +1,7 @@
 'use client';
 
 import Link from '@/components/ui/Link';
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import { EnsureMantineProvider } from '@/components/providers/MantineAppProvider';
 import { Home, Search } from 'lucide-react';
 import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';

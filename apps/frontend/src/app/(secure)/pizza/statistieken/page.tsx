@@ -3,7 +3,7 @@ import { Container, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getPizzaStats } from '@/server/actions/public/pizza.actions';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { PizzaStatsIsland } from '@/components/islands/pizza/PizzaStatsIsland';
 
 export const dynamic = 'force-dynamic';

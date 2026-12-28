@@ -1,6 +1,6 @@
 import 'server-only';
 import { type WrappedBadge, type WrappedPersona } from '@/lib/wrapped/samu-wrapped.types';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import { formatEarlyBirdDuration } from './samu-wrapped.math';
 
 // ── Drempels ────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ export interface WrappedYearEvent {
     committee: string | null;
 }
 
-export interface BadgeUserSignup {
+interface BadgeUserSignup {
     eventId: number;
     eventDate: string;
     committee: string | null;
@@ -49,17 +49,17 @@ export interface BadgeUserSignup {
     minutesBeforeDeadline: number | null;
 }
 
-export interface BadgeUserSticker {
+interface BadgeUserSticker {
     lat: number | null;
     lng: number | null;
     hour: number | null;
 }
 
-export interface BadgeUserTrip {
+interface BadgeUserTrip {
     minutesToDeposit: number | null;
 }
 
-export interface BadgeLeaderboards {
+interface BadgeLeaderboards {
     yearEvents: WrappedYearEvent[];
     signupCountLeaders: WrappedLeaderSummary;
     stickerCountLeaders: WrappedLeaderSummary;

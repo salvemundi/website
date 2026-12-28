@@ -1,6 +1,6 @@
 import 'server-only';
 import type { PoolClient } from 'pg';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { fetchUserCommitteesDb } from '@/server/internal/leden/leden-db.utils';
 import { canAccess, checkFeatureAccess, type Committee } from '@/shared/lib/permissions';
 import type { EventDbRow } from '@/server/internal/activiteiten/activiteiten-db.utils';

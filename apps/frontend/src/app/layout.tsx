@@ -15,7 +15,7 @@ import { getCachedPublicCommittees } from '@/server/queries/commissies/public-co
 import { getCachedDisabledRoutes } from '@/lib/config/feature-flags';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import type { ExtendedSession, ImpersonationInfo } from '@/types/auth';
 
 import NavigationHeader from '@/components/islands/layout/NavigationHeader';

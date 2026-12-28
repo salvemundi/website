@@ -1,4 +1,4 @@
-import { BOARD_GROUP_IDS, BeheerFeature, FEATURE_ACCESS, COMMITTEES, TEAM_GROUP_IDS } from './permissions-config';
+import { BOARD_GROUP_IDS, BeheerFeature, FEATURE_ACCESS, COMMITTEES, TEAM_GROUP_IDS } from '@salvemundi/validations/permissions';
 
 export interface Committee {
     id: number | string;

@@ -1,6 +1,6 @@
 import 'server-only';
 import { getReadyRedis } from '@/server/auth/redis-client';
-import { logWarn } from '@/server/utils/logger';
+import { logWarn } from '@/shared/lib/logger';
 
 export const WRAPPED_AGG_TTL_SECONDS = 900; // 15 minuten
 export const WRAPPED_USER_TTL_SECONDS = 300; // 5 minuten

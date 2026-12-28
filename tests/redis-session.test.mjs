@@ -82,7 +82,7 @@ mock.module('ioredis', () => ({
     },
 }));
 
-mock.module('@/server/utils/logger', () => ({
+mock.module('@/shared/lib/logger', () => ({
     logWarn: (message) => {
         warnCalls.push(message);
     },

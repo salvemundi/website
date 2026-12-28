@@ -1,10 +1,10 @@
 import { isActivityPast, isDeadlinePassed } from '@/shared/lib/utils/date';
 
 export const ACTIVITY_SIGNUP_THRESHOLD = 5;
-export const INTRO_SIGNUP_THRESHOLD = 10;
-export const MEMBERSHIP_STANDARD_PRICE = 20;
-export const PAYBACK_MIN_UPCOMING_DISCOUNT_EVENTS = 4;
-export const PAYBACK_MAX_ITEMS = 6;
+const INTRO_SIGNUP_THRESHOLD = 10;
+const MEMBERSHIP_STANDARD_PRICE = 20;
+const PAYBACK_MIN_UPCOMING_DISCOUNT_EVENTS = 4;
+const PAYBACK_MAX_ITEMS = 6;
 
 export type SignupCounterThresholdType = 'count' | 'percentage';
 

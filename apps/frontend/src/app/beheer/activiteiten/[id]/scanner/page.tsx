@@ -10,7 +10,7 @@ import {
     getActivitySignupsInternal
 } from '@/server/queries/activiteiten/beheer-activiteiten.queries';
 import AttendanceIsland from '@/components/islands/activiteiten/AttendanceIsland';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const metadata: Metadata = {
     title: 'Scanner | SV Salve Mundi'

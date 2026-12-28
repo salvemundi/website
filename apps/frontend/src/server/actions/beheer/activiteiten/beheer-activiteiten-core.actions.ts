@@ -2,7 +2,7 @@
 
 import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import { getActivitySignupsInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getActivitySignups(eventId: string) {
     await verifyActivityBOLA(Number(eventId));

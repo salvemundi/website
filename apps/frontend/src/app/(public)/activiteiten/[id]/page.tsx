@@ -3,10 +3,10 @@ import { connection } from 'next/server';
 import { type Metadata } from 'next';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/queries/activiteiten/public-activiteiten.queries';
-import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
+import { getSignupStatus } from '@/server/actions/events/status/signup-status.actions';
 import ActivityDetailIsland from '@/components/islands/activiteiten/ActivityDetailIsland';
 import ActiviteitSignupIsland from '@/components/islands/activiteiten/ActiviteitSignupIsland';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { isActiveMember } from '@salvemundi/validations';
 import { isActivityPast, isDeadlinePassed } from '@/shared/lib/utils/date';
 

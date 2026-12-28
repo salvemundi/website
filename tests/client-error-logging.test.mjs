@@ -116,7 +116,6 @@ async function createRouteHarness(options = {}) {
                 insertedEvents.push(input);
             },
         },
-        '@/lib/database/db': { db: {} },
         '@/lib/utils/client-error-reporting': {
             isChunkLoadError: clientMod.namespace.isChunkLoadError,
             isIgnorableClientError: clientMod.namespace.isIgnorableClientError,
@@ -138,7 +137,7 @@ async function createRouteHarness(options = {}) {
                 return true;
             },
         },
-        '@/server/utils/logger': {
+        '@/shared/lib/logger': {
             logInternalError(ctx, err) {
                 loggedInternalErrors.push({ ctx, err });
             },

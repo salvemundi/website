@@ -12,7 +12,7 @@ import {
     isCachedSessionValid,
 } from "./utils";
 import { getImpersonatedUser } from "./impersonation";
-import { logWarn, safeConsoleError } from '@/server/utils/logger';
+import { logWarn, safeConsoleError } from '@/shared/lib/logger';
 import { isBirthdayTodayInAmsterdam } from '@/shared/lib/seasonal-effects';
 
 type ReturnedSessionLike = {

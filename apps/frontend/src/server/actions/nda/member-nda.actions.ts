@@ -5,7 +5,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { uploadToDirectus, uploadBufferToDirectus } from '@/server/utils/media';
 import { fillMemberSignatureOnPdf } from '@/server/utils/nda-pdf';
 import { sendNdaMail } from '@/server/actions/beheer/nda/nda-mail.utils';

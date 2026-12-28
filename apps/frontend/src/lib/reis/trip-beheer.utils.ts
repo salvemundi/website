@@ -1,4 +1,4 @@
-import type { Trip, TripSignup } from '@salvemundi/validations';
+import type { TripSignup } from '@salvemundi/validations';
 import { toISODate } from '@/lib/utils/date-utils';
 
 export interface BeheerTripSummary {
@@ -21,7 +21,7 @@ export const TRIP_SIGNUP_STATUS_OPTIONS = [
     { value: 'cancelled', label: 'Geannuleerd', color: 'error' },
 ] as const;
 
-export const STATUSES_RELEASING_GROUPING = new Set<string>(['cancelled', 'waitlist']);
+const STATUSES_RELEASING_GROUPING = new Set<string>(['cancelled', 'waitlist']);
 
 export function getPaymentStatus(
     signup: Pick<TripSignup, 'deposit_paid' | 'full_payment_paid'>
@@ -226,5 +226,3 @@ export function getStatusChangeConfirmMessage(nextStatus: string): string {
     const label = getStatusBadge(nextStatus).label.toLowerCase();
     return `Weet je zeker dat je de status wilt wijzigen naar "${label}"? Eventuele kamer- en busindeling van deze deelnemer wordt direct vrijgegeven.`;
 }
-
-export type BeheerTripLike = Pick<Trip, 'id' | 'name' | 'start_date' | 'end_date' | 'status'>;

@@ -19,7 +19,7 @@ import {
     type MyKroegTickets,
 } from '@/server/actions/events/kroegentocht/kroegentocht-tickets.actions';
 
-export function KroegentochtTicketButtons({ tickets }: { tickets: MyKroegTickets }) {
+function KroegentochtTicketButtons({ tickets }: { tickets: MyKroegTickets }) {
     return (
         <Stack gap="sm">
             {tickets.whatsappUrl && (

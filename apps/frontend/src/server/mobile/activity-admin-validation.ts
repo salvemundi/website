@@ -10,7 +10,7 @@ const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
 const timeOnly = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/);
 const text = z.string().nullable().optional();
 const instant = z.iso.datetime({ offset: true }).nullable().optional();
-export const adminActivityFormSchema = z.object({
+const adminActivityFormSchema = z.object({
     title: z.string().trim().min(1).max(255), description: z.string().min(1).max(100000),
     shortDescription: text, memberDescription: text,
     startsOn: dateOnly, startTime: timeOnly.nullable().optional(), endsOn: dateOnly.nullable().optional(), endTime: timeOnly.nullable().optional(),

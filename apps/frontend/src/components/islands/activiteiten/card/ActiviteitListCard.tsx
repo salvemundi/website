@@ -4,7 +4,7 @@ import React from 'react';
 import { Calendar, Users } from 'lucide-react';
 import { AspectRatio, Badge, Box, Button, Card, Center, Divider, Flex, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 
 interface ActiviteitListCardProps {
     title: string;

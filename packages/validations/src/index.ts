@@ -29,3 +29,4 @@ export * from './utils/boolean-utils';
 export * from './utils/membership-utils';
 export * from './schema/pizza.zod';
 export * from './schema/camera.zod';
+export * from './schema/board.zod';

@@ -25,7 +25,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { formatDate } from '@/shared/lib/utils/date';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import { FallbackLogo } from '@/components/ui/media/FallbackLogo';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { normalizeCountryNameToDutch } from '@/features/stickers/utils/country-names';
 
 import { type EnrichedUser } from '@/types/auth';

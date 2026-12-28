@@ -62,7 +62,7 @@ export function sanitizeCsvCell(value: unknown): string {
     return raw;
 }
 
-export function escapeCsvField(value: unknown, delimiter: ',' | ';' = ','): string {
+function escapeCsvField(value: unknown, delimiter: ',' | ';' = ','): string {
     const safe = sanitizeCsvCell(value);
     if (
         safe.includes('"') ||

@@ -167,7 +167,7 @@ const eslintConfig = [
                 "error",
                 {
                     ...CONSOLE_RESTRICTED_SELECTOR,
-                    message: "Do not use console methods directly. Use safeConsoleError or logInternalError from '@/server/utils/logger' to ensure PII is sanitized and logs are centralized.",
+                    message: "Do not use console methods directly. Use safeConsoleError or logInternalError from '@/shared/lib/logger' to ensure PII is sanitized and logs are centralized.",
                 },
                 {
                     selector: "CallExpression[callee.object.object.name='auth'][callee.object.property.name='api'][callee.property.name='getSession']",
@@ -216,7 +216,7 @@ const eslintConfig = [
         },
     },
     {
-        files: ["src/server/utils/logger.ts", "src/server/utils/log-sanitizer.ts"],
+        files: ["src/shared/lib/logger.ts"],
         rules: {
             "no-restricted-syntax": "off",
         },

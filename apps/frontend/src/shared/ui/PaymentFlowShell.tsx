@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { Container, Stack, type MantineSize } from '@mantine/core';
-import BackButton from '@/components/ui/BackButton';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import BackButton from '@/shared/ui/BackButton';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { FocusModeScope } from '@/components/providers/FocusModeProvider';
 
 export interface PaymentFlowShellProps {

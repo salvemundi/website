@@ -1,6 +1,6 @@
 import { type NextResponse } from 'next/server';
 
-export interface SecurityHeaderEntry {
+interface SecurityHeaderEntry {
     readonly name: string;
     readonly value: string;
 }
@@ -14,7 +14,7 @@ export function generateCspNonce(): string {
     return btoa(crypto.randomUUID()).substring(0, 16);
 }
 
-export function buildContentSecurityPolicy(options: SecurityHeaderOptions): string {
+function buildContentSecurityPolicy(options: SecurityHeaderOptions): string {
     const isLocalhost = options.origin.includes('localhost');
     const scriptDirective = options.nonce
         ? `'nonce-${options.nonce}'`
@@ -39,7 +39,7 @@ export function buildContentSecurityPolicy(options: SecurityHeaderOptions): stri
     `.replace(/\s+/g, ' ').trim();
 }
 
-export function buildSecurityHeaders(options: SecurityHeaderOptions): SecurityHeaderEntry[] {
+function buildSecurityHeaders(options: SecurityHeaderOptions): SecurityHeaderEntry[] {
     // HSTS is managed centrally at the edge (Cloudflare) so it covers all routes
     // including static assets that bypass proxy.ts, without duplicate headers.
     const headers: SecurityHeaderEntry[] = [

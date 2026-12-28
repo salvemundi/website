@@ -15,7 +15,7 @@ import {
     Title,
 } from '@mantine/core';
 import type { TripSignup } from '@salvemundi/validations';
-import { parseBoolean } from '@salvemundi/validations';
+import { parseBoolean } from '@salvemundi/validations/client';
 import { toISODate, formatShortDate } from '@/lib/utils/date-utils';
 import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import { TRIP_SIGNUP_STATUS_OPTIONS } from '@/lib/reis/trip-beheer.utils';

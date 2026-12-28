@@ -1,7 +1,7 @@
 import 'server-only';
 import { auth } from '@/server/auth/auth';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { getRedis } from '@/server/auth/redis-client';
 import { MobileError, mobileResponse, readMobileJSON } from './http';
 import { MOBILE_CALLBACK, hashMobileToken, newOpaqueCode, validChallenge, verifyPKCE, validBrowserFlowCookie } from './security';

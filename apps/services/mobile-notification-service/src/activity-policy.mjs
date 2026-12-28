@@ -3,7 +3,7 @@ export const activityKinds = new Set(['activityAnnouncements','organizerAlmostFu
 export function activitySnapshot(row) {
     return { published: row.status === 'published' && (!row.publish_date || new Date(row.publish_date) <= new Date()), count: Number(row.confirmed_count || 0), capacity: row.max_sign_ups == null ? null : Number(row.max_sign_ups), committee_id: row.committee_id == null ? null : Number(row.committee_id) };
 }
-export function subscribedTo(event, p) {
+function subscribedTo(event, p) {
     const ids = p.activity_committee_ids || [];
     return p.activity_announcements === true && (!ids.length || ids.includes(Number(event.committee_id)));
 }

@@ -24,7 +24,7 @@ import {
     getMemberNotesInternal,
     getMemberAttendanceLogInternal
 } from '@/server/queries/intro/beheer-intro.queries';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export interface IntroAttendanceAccess {
     isCrew: boolean;

@@ -9,8 +9,9 @@ import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
 import LedenFilters from './LedenFilters';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import LedenTable from './LedenTable';
-import { isActiveMember, type BeheerMember } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import type { BeheerMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export type Member = BeheerMember;
 

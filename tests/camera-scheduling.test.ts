@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
     saveCameraRequestSchema,
     scheduleCameraRequestSchema,
-} from '../packages/validations/src/schema/camera.zod';
+} from '@salvemundi/validations/schema/camera.zod';
 import { periodsOverlap } from '../apps/frontend/src/shared/lib/camera-period';
 import { parseNlDate } from '../apps/frontend/src/components/islands/camera/camera-utils';
 

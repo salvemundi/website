@@ -9,7 +9,7 @@ import {
 import { eq, and, count, sql, desc, type SQL } from 'drizzle-orm';
 import { type EventSignup } from '@salvemundi/validations/schema/activity.zod';
 
-export const ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES = ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES;
+const ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES = ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES;
 
 export function activeEventSignupWhere(
     pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
@@ -35,7 +35,7 @@ export async function countActiveEventSignupsDb(
     return result[0]?.value ?? 0;
 }
 
-export type EventSignupDbRow = typeof schema.event_signups.$inferSelect;
+type EventSignupDbRow = typeof schema.event_signups.$inferSelect;
 export type EventDbRow = typeof schema.events.$inferSelect;
 
 export type EventSignupWithEvent = EventSignupDbRow & {
@@ -122,24 +122,6 @@ export async function fetchEventSignupByIdDb(id: number): Promise<EventSignupWit
     .from(schema.event_signups)
     .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
     .where(eq(schema.event_signups.id, id))
-    .limit(1);
-
-    if (rows.length === 0) return null;
-
-    return {
-        ...rows[0].signup,
-        event: rows[0].event
-    };
-}
-
-export async function fetchEventSignupByTokenDb(token: string): Promise<EventSignupWithEvent | null> {
-    const rows = await db.select({
-        signup: schema.event_signups,
-        event: schema.events
-    })
-    .from(schema.event_signups)
-    .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
-    .where(eq(schema.event_signups.qr_token, token))
     .limit(1);
 
     if (rows.length === 0) return null;

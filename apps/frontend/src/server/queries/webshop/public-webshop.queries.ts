@@ -6,15 +6,15 @@ import { getCatalogProductsInternal, getProductBySlugInternal } from '@/server/q
 import { fetchPreorderWithLinesDb } from '@/server/internal/webshop/webshop-preorder-db.utils';
 import { fetchFinancePaymentStatus } from '@/server/integrations/FinanceApiClient';
 import { type WebshopCatalogProduct } from '@salvemundi/validations/schema/webshop.zod';
-import { tokensMatchConstantTime } from '@/server/security/token-compare';
-import { safeConsoleError } from '@/server/utils/logger';
+import { timingSafeCompare } from '@salvemundi/validations/security';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import {
     parseFinanceTransactionStatus,
     type FinanceTransactionStatus,
 } from '@/shared/lib/payment-status';
 
-export interface PublicPreorderLineDTO {
+interface PublicPreorderLineDTO {
     id: number;
     product_name_snapshot: string | null;
     variant_label_snapshot: string | null;
@@ -79,7 +79,7 @@ export async function getPreorderStatus(preorderId: number, accessToken?: string
 
         const session = await getEnrichedSession();
         const isOwner = Boolean(session?.user.id && preorder.user_id === session.user.id);
-        const hasValidToken = tokensMatchConstantTime(preorder.access_token, accessToken);
+        const hasValidToken = timingSafeCompare(preorder.access_token, accessToken);
 
         if (!isOwner && !hasValidToken) {
             return { status: 'unauthorized' };

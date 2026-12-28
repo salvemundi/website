@@ -2,9 +2,7 @@ import 'server-only';
 import type { TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import { fetchTripSignupByIdDb } from '@/server/internal/reis/reis-signup-db.utils';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { tokensMatchConstantTime } from '@/server/security/token-compare';
-
-export { tokensMatchConstantTime };
+import { timingSafeCompare } from '@salvemundi/validations/security';
 
 export type ValidateTripSignupAccessResult =
     | { authorized: true; signup: TripSignup; viaToken: boolean }
@@ -24,7 +22,7 @@ export async function validateTripSignupAccess(
             return { authorized: false, error: 'Aanmelding niet gevonden.' };
         }
 
-        if (tokensMatchConstantTime(signup.access_token, token)) {
+        if (timingSafeCompare(signup.access_token, token)) {
             return { authorized: true, signup, viaToken: true };
         }
 

@@ -6,9 +6,7 @@ import { type PaymentStatus, type SignupStatusResult } from '@/server/actions/ev
 import { parseFinanceTransactionStatus } from '@/shared/lib/payment-status';
 import { type EnrichedUser } from '@/types/auth';
 import { canAccess } from '@/shared/lib/permissions';
-import { tokensMatchConstantTime } from '@/server/security/token-compare';
-
-export { tokensMatchConstantTime };
+import { timingSafeCompare } from '@salvemundi/validations/security';
 
 export interface FinanceStatusPayload {
     payment_status?: PaymentStatus;
@@ -30,7 +28,7 @@ export interface TransactionLookupRow {
     transaction_id: string | null;
 }
 
-export interface SignupStatusSessionUser {
+interface SignupStatusSessionUser {
     id?: string | null;
     email?: string | null;
     committees?: EnrichedUser['committees'] | null;
@@ -46,7 +44,7 @@ export interface SignupStatusDeps {
     getSessionUser: () => Promise<SignupStatusSessionUser | null>;
 }
 
-export function isAuthorizedSignupUser(
+function isAuthorizedSignupUser(
     user: SignupStatusSessionUser | null | undefined,
     signup: { directus_relations?: string | null; email?: string | null; participant_email?: string | null }
 ): boolean {
@@ -63,9 +61,9 @@ export function isAuthorizedSignupUser(
 function transactionMatchesToken(trans: TransactionLookupRow | null, token: string): boolean {
     if (!trans) return false;
     return (
-        tokensMatchConstantTime(trans.mollie_id, token) ||
-        tokensMatchConstantTime(trans.access_token, token) ||
-        tokensMatchConstantTime(trans.transaction_id, token)
+        timingSafeCompare(trans.mollie_id, token) ||
+        timingSafeCompare(trans.access_token, token) ||
+        timingSafeCompare(trans.transaction_id, token)
     );
 }
 
@@ -154,7 +152,7 @@ export async function resolveSignupStatus(
         if (eventSignup) {
             const hasValidToken = Boolean(
                 cleanToken && (
-                    tokensMatchConstantTime(eventSignup.qr_token, cleanToken) ||
+                    timingSafeCompare(eventSignup.qr_token, cleanToken) ||
                     transactionMatchesSignupId(transRow, cleanToken, 'event', signupId) ||
                     financeDataMatchesSignupId(financeData, 'event', signupId)
                 )
@@ -171,7 +169,7 @@ export async function resolveSignupStatus(
         if (krotoSignup) {
             const hasValidToken = Boolean(
                 cleanToken && (
-                    krotoSignup.tickets?.some(t => tokensMatchConstantTime(t.qr_token, cleanToken)) ||
+                    krotoSignup.tickets?.some(t => timingSafeCompare(t.qr_token, cleanToken)) ||
                     transactionMatchesSignupId(transRow, cleanToken, 'pub_crawl', signupId) ||
                     financeDataMatchesSignupId(financeData, 'pub_crawl', signupId)
                 )
@@ -188,7 +186,7 @@ export async function resolveSignupStatus(
         if (tripSignup) {
             const hasValidToken = Boolean(
                 cleanToken && (
-                    tokensMatchConstantTime(tripSignup.access_token, cleanToken) ||
+                    timingSafeCompare(tripSignup.access_token, cleanToken) ||
                     transactionMatchesSignupId(transRow, cleanToken, 'trip', signupId) ||
                     financeDataMatchesSignupId(financeData, 'trip', signupId)
                 )

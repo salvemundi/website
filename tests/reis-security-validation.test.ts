@@ -1,7 +1,7 @@
 import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { mock } from 'bun:test';
-import { COMMITTEES } from '../apps/frontend/src/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import type { Committee } from '../apps/frontend/src/shared/lib/permissions';
 
 interface MockUser {
@@ -334,8 +334,8 @@ function extractInArray(expr: unknown, field: string): number[] | undefined {
 const fakeDb = createFakeDb();
 
 // Pre-load validations with real drizzle-orm & drizzle-zod before mocking DB layer for actions
-await import('../packages/validations/src/schema/trip.zod');
-await import('../packages/validations/src/schema/beheer-trip.zod');
+await import('@salvemundi/validations/schema/trip.zod');
+await import('@salvemundi/validations/schema/beheer-trip.zod');
 
 mock.module('server-only', () => ({}));
 mock.module('next/cache', () => ({
@@ -368,7 +368,7 @@ mock.module('@salvemundi/db', () => ({
 mock.module('@/server/utils/ratelimit', () => ({
     checkRateLimit: async () => ({ success: true }),
 }));
-mock.module('@/server/utils/logger', () => ({
+mock.module('@/shared/lib/logger', () => ({
     safeConsoleError: () => undefined,
 }));
 mock.module('@/server/utils/error-telemetry', () => ({

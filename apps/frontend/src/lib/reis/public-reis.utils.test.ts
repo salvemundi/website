@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Trip, TripActivity } from '@salvemundi/validations/schema/beheer-trip.zod';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 import { toInternationalPhoneNumber } from '@/shared/lib/countries';
 import {
     buildInitialActivitySelections,

@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
 import { events as eventsTable, event_signups as event_signupsTable } from '@salvemundi/db/schema';
-import { phoneNumberSchema } from './shared.zod';
 import { userBasicSchema } from './members.zod';
+import type { SignupCounterThresholdType } from '../forms/activity.forms';
+import {
+    signupCounterThresholdTypeSchema,
+    eventSignupFormSchema,
+} from '../forms/activity.forms';
+export type { SignupCounterThresholdType, EventSignupForm } from '../forms/activity.forms';
+export { signupCounterThresholdTypeSchema, eventSignupFormSchema };
 
 const selectEventsSchema = createSelectSchema(eventsTable);
 const insertEventsSchema = createInsertSchema(eventsTable);
@@ -11,9 +17,6 @@ export type EventSignup = typeof event_signupsTable.$inferSelect;
 
 const phoneRegex = /(?:\+31|0)[1-9][0-9\s-]{7,12}/;
 const noPhoneMessage = "Om privacyredenen (AVG) mogen er geen telefoonnummers in de tekst staan.";
-
-export const signupCounterThresholdTypeSchema = z.enum(['count', 'percentage']);
-export type SignupCounterThresholdType = z.infer<typeof signupCounterThresholdTypeSchema>;
 
 export const activitySchema = selectEventsSchema.extend({
     id: z.union([z.string(), z.number()]),
@@ -45,16 +48,6 @@ export const activitiesSchema = z.array(activitySchema);
 export const activitiesResponseSchema = z.object({
     data: activitiesSchema,
 });
-
-export const eventSignupFormSchema = z.object({
-    event_id: z.number(),
-    name: z.string().min(1, 'Naam is verplicht'),
-    email: z.string().email('Ongeldig e-mailadres'),
-    phoneNumber: phoneNumberSchema.optional().or(z.literal('')),
-    website: z.string().optional(),
-});
-
-export type EventSignupForm = z.infer<typeof eventSignupFormSchema>;
 
 export const attendanceSchema = z.object({
     signupId: z.number(),

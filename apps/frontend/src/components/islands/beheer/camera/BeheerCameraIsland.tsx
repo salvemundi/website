@@ -44,7 +44,7 @@ import {
     type CameraPhotographerOption,
     type CameraRequestStatus,
     type CameraScheduleEventOption,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import CameraLoansPanel from './CameraLoansPanel';
 import { PHOTO_STATUS_DISPLAY, PhotoStatusSegments, photoStatusColor, usePhotoStatus } from './PhotoStatusControl';
 import CameraRequestModal from './CameraRequestModal';

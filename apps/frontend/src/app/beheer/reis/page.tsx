@@ -12,7 +12,7 @@ import { getReisSiteSettings } from '@/server/queries/reis/public-reis.queries';
 import { getBeheerTrips, getBeheerTripById } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
 import { getTripSignups } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { buildBeheerReisHref, resolveSelectedBeheerTrip } from '@/lib/reis/trip-beheer.utils';

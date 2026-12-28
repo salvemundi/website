@@ -3,7 +3,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { tripSignupSchema, type TripSignupActivity } from '@salvemundi/validations/schema/trip.zod';
+import { tripSignupSchema } from '@salvemundi/validations/schema/trip.zod';
 import {
     updateTripSignupActivitiesSchema,
     updateTripSignupStatusSchema,
@@ -36,7 +36,7 @@ import { db, schema } from '@salvemundi/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { normalizeDate } from '@/lib/utils/date-utils';
 import { parseOptionalFormBoolean } from '@/lib/reis/trip-beheer.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getTripSignups(tripId: number): Promise<BeheerTripSignup[]> {
     const { user } = await requireBeheerFeature('reis');
@@ -299,11 +299,6 @@ export async function updateTripSignup(
     formData: FormData
 ): Promise<UpdateTripSignupResult> {
     return executeUpdateTripSignup(formData);
-}
-
-export async function getSignupActivities(signupId: number): Promise<TripSignupActivity[]> {
-    await requireBeheerFeature('reis');
-    return fetchSelectedSignupActivitiesDb(signupId);
 }
 
 const executeUpdateSignupActivities = withBeheerAction<

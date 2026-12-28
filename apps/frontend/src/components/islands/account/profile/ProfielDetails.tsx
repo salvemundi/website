@@ -10,7 +10,7 @@ import { formatPhoneNumber } from '@/lib/utils/phone-utils';
 import { authClient } from '@/lib/auth';
 import { useRouter } from 'next/navigation';
 import { UseFormRegister, UseFormHandleSubmit } from 'react-hook-form';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import BorrelBarClaimCard from './BorrelBarClaimCard';
 import { type BorrelBarClaimStatus } from '@/server/actions/profile/borrelbar-claim.actions';

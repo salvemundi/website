@@ -23,7 +23,7 @@ import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroeg
 import { generateActivityQrToken, maskActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
 import { financeApiClient } from '@/server/integrations/FinanceApiClient';
 import { requireActionOrigin } from '@/server/utils/request-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
 
 export async function getActivities(

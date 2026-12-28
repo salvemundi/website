@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { type EventSignup } from '@salvemundi/validations/schema/activity.zod';
+import { timingSafeCompare } from '@salvemundi/validations/security';
 import {
     resolveSignupStatus,
-    tokensMatchConstantTime,
     type SignupStatusDeps,
 } from './signup-status.utils';
 
@@ -36,13 +36,13 @@ function createDeps(overrides: Partial<SignupStatusDeps> = {}): SignupStatusDeps
     };
 }
 
-void describe('tokensMatchConstantTime', () => {
+void describe('timingSafeCompare', () => {
     void it('returns true for identical non-empty tokens and false otherwise', () => {
-        assert.equal(tokensMatchConstantTime('secret-token', 'secret-token'), true);
-        assert.equal(tokensMatchConstantTime('secret-token', 'secret-tokeN'), false);
-        assert.equal(tokensMatchConstantTime('short', 'much-longer-token'), false);
-        assert.equal(tokensMatchConstantTime('', ''), false);
-        assert.equal(tokensMatchConstantTime(null, 'secret-token'), false);
+        assert.equal(timingSafeCompare('secret-token', 'secret-token'), true);
+        assert.equal(timingSafeCompare('secret-token', 'secret-tokeN'), false);
+        assert.equal(timingSafeCompare('short', 'much-longer-token'), false);
+        assert.equal(timingSafeCompare('', ''), false);
+        assert.equal(timingSafeCompare(null, 'secret-token'), false);
     });
 });
 

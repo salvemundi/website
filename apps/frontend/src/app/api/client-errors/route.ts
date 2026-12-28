@@ -5,7 +5,7 @@ import { isChunkLoadError, isIgnorableClientError } from '@/lib/utils/client-err
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { resolveClientIpFromHeaders } from '@/server/security/client-ip';
 import { dispatchServerTelemetryEvent, isErrorTelemetryEnabled } from '@/server/utils/error-telemetry';
-import { logInternalError } from '@/server/utils/logger';
+import { logInternalError } from '@/shared/lib/logger';
 import { rateLimit } from '@/server/utils/ratelimit';
 
 const MAX_BODY_BYTES = 32_768;

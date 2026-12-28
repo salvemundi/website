@@ -4,7 +4,7 @@ import { Building2, MapPin, Calendar, Banknote, Clock, Briefcase, Mail, Globe, P
 import { Anchor, AspectRatio, Badge, Box, Button, Card, Divider, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import DocumentAsset from '@/components/ui/media/DocumentAsset';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 import type { VacancyDTO } from '@salvemundi/validations';
 
 interface VacancyDetailIslandProps {

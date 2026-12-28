@@ -1,9 +1,9 @@
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Container, Group, SimpleGrid, Stack } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import WebshopGalleryIsland from '@/components/islands/webshop/WebshopGalleryIsland';
 import WebshopProductDetailIsland from '@/components/islands/webshop/WebshopProductDetailIsland';
 import { getProductBySlug } from '@/server/queries/webshop/public-webshop.queries';

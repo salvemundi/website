@@ -1,5 +1,5 @@
 import 'server-only';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { MobileError } from './http';
 
 export interface SessionColumns {

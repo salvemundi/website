@@ -1,6 +1,6 @@
 import { connection } from 'next/server';
 import { Box, Card, Container, SimpleGrid, Stack, Title } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import MembershipFormIsland from '@/components/islands/membership/MembershipFormIsland';
 import MembershipPaybackCalculatorIsland from '@/components/islands/membership/MembershipPaybackCalculatorIsland';
 import MembershipStatusIsland from '@/components/islands/account/MembershipStatusIsland';
@@ -9,7 +9,7 @@ import { fetchUserCommitteesDb, type Committee } from '@/server/internal/leden/l
 import { getCachedMembershipPaybackActivities } from '@/server/queries/activiteiten/public-conversion.queries';
 import { hasActiveCommitteeMembership } from '@/shared/lib/permissions';
 import { isActiveMember } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const metadata = {
     title: 'Word Lid | Salve Mundi',

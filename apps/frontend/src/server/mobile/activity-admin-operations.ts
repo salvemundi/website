@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { getRedis } from '@/server/auth/redis-client';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { logFrontendAction, type LogFrontendActionInput } from '@/server/utils/audit-logger';
@@ -8,7 +8,7 @@ import { uploadToDirectus } from '@/server/utils/media';
 import { buildCommitteeEmail } from '@/shared/lib/activity-utils';
 import { getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
 import { generateActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { MobileError } from './http';
 import { type ActivityAdminActor, type AdminEventRow, type AdminQueryClient, requireActivityEdit, requireEventScope, authorizeCommitteeAssignment } from './activity-admin-auth';
 import { adminISO } from './activity-admin-data';
@@ -19,7 +19,7 @@ interface SignupRow {
     payment_status: string | null; created_at: string | Date | null; checked_in: boolean; checked_in_at: string | null;
     is_member: boolean; directus_relations: string | null; qr_token: string | null; amount_paid?: string | number | null;
 }
-export function adminRegistration(row: SignupRow) {
+function adminRegistration(row: SignupRow) {
     return { id: String(row.id), name: row.participant_name || 'Onbekend', email: row.participant_email || '', phone: row.participant_phone,
         status: row.payment_status || 'open', amountPaidCents: (row.amount_paid === null || row.amount_paid === undefined) ? null : Math.round(Number(row.amount_paid) * 100),
         createdAt: adminISO(row.created_at), checkedIn: Boolean(row.checked_in), isMember: Boolean(row.is_member) };

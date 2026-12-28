@@ -18,7 +18,7 @@ function stripPathQueryAndHash(rawPath: string): string {
 export async function registerNodeInstrumentation(): Promise<void> {
     try {
         const [{ registerServerConsoleErrorSink }, { reportServerConsoleError }] = await Promise.all([
-            import('@/server/utils/logger'),
+            import('@/shared/lib/logger'),
             import('@/server/utils/error-telemetry'),
         ]);
         registerServerConsoleErrorSink(reportServerConsoleError);

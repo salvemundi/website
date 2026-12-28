@@ -27,12 +27,10 @@ import {
 import { isAccEnvironment } from '@/lib/config/feature-flags';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { type BeheerUser } from '@/server/auth/auth-utils';
-import { logWarn, safeConsoleError } from '@/server/utils/logger';
+import { logWarn, safeConsoleError } from '@/shared/lib/logger';
 import {
     acknowledgeAlertsInternal,
     getAlertGroupsInternal,
-    getCorrelatedLogsInternal,
-    getGroupedAlertsInternal,
     getLogCorrelationsInternal,
     getLoggingOverviewInternal,
     getPendingSignupsInternal,
@@ -108,30 +106,6 @@ export async function getLoggingOverviewAction(
     return executeGetLoggingOverview({ range, environment });
 }
 
-export async function getLoggingStatsAction(): Promise<ActionResponse<LoggingStats>> {
-    return getLoggingOverviewAction('14d', 'prod');
-}
-
-const executeGetGroupedAlerts = withBeheerAction({
-    actionName: 'audit.getGroupedAlertsAction',
-    feature: 'logging',
-    schema: GroupedAlertFilterSchema,
-    validationErrorMessage: 'Ongeldige filter.',
-    fallbackErrorMessage: 'Kon meldingen niet ophalen.',
-    audit: false,
-    handler: async (parsed): Promise<ActionResponse<AlertGroup[]>> => {
-        noStore();
-        const groups = await getGroupedAlertsInternal(parsed);
-        return { success: true, data: groups };
-    },
-});
-
-export async function getGroupedAlertsAction(
-    options: GroupedAlertFilterOptions = {}
-): Promise<ActionResponse<AlertGroup[]>> {
-    return executeGetGroupedAlerts(options);
-}
-
 const executeGetAlertGroups = withBeheerAction({
     actionName: 'audit.getAlertGroupsAction',
     feature: 'logging',
@@ -170,12 +144,6 @@ export async function getStructuredLogsAction(
     return executeGetStructuredLogs(filters);
 }
 
-export async function getFilteredLogsAction(
-    input: LogFilterInput
-): Promise<ActionResponse<{ logs: SystemLog[]; totalCount: number }>> {
-    return getStructuredLogsAction(input);
-}
-
 const executeGetLogCorrelations = withBeheerAction<
     { id: string; fingerprint?: string | null },
     { id: string; fingerprint?: string | null },
@@ -197,22 +165,6 @@ export async function getLogCorrelationsAction(
     fingerprint?: string | null
 ): Promise<ActionResponse<SystemLog[]>> {
     return executeGetLogCorrelations({ id, fingerprint });
-}
-
-const executeGetCorrelatedLogs = withBeheerAction<string, string, ActionResponse<SystemLog[]>>({
-    actionName: 'audit.getCorrelatedLogsAction',
-    feature: 'logging',
-    fallbackErrorMessage: 'Kon gerelateerde meldingen niet ophalen.',
-    audit: false,
-    handler: async (fingerprint) => {
-        noStore();
-        if (!fingerprint) return { success: true, data: [] };
-        return { success: true, data: await getCorrelatedLogsInternal(fingerprint) };
-    },
-});
-
-export async function getCorrelatedLogsAction(fingerprint: string): Promise<ActionResponse<SystemLog[]>> {
-    return executeGetCorrelatedLogs(fingerprint);
 }
 
 const executeGetLogById = withBeheerAction<string, string, ActionResponse<SystemLog | null>>({

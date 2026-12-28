@@ -18,7 +18,7 @@ import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { withBeheerAction, type ActionFailureResult } from '@/server/actions/action-wrapper';
 import { canExportFeature } from '@/shared/lib/permissions';
 import { serializeCsvRows, type CsvExportResult } from '@/shared/lib/utils/csv';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     scheduleKroegSheetSync,
     syncKroegSheetNow,
@@ -286,74 +286,6 @@ export async function deletePubCrawlTicket(
     eventId: number
 ): Promise<{ success: boolean; error?: string }> {
     return executeDeletePubCrawlTicket({ ticketId, signupId, eventId });
-}
-
-const executeDistributePubCrawlSignups = withBeheerAction<number, number, { success: boolean; error?: string }>({
-    actionName: 'beheer-kroegentocht-signup.distributePubCrawlSignups',
-    feature: 'kroegentocht',
-    fallbackErrorMessage: 'Verdelen over groepen mislukt.',
-    audit: { action: 'kroegentocht.signup.distributed' },
-    handler: async (eventId, ctx) => {
-        const { getPubCrawlEvent } = await import('./beheer-kroegentocht-event.actions');
-        const event = await getPubCrawlEvent(eventId);
-        const eventGroups = (event.groups || []) as unknown[];
-        const groups: string[] = eventGroups
-            .map((g: unknown): string => {
-                if (typeof g === 'string') return g;
-                if (g && typeof g === 'object' && 'name' in g) {
-                    return String((g as { name: unknown }).name || '');
-                }
-                return '';
-            })
-            .filter((name): name is string => name !== '');
-        if (groups.length === 0) {
-            return {
-                success: false,
-                error: 'Geen groepen gedefinieerd voor dit event. Voeg eerst groepen toe in de event details.',
-            };
-        }
-
-        const signups = await fetchPubCrawlSignupsDb(eventId);
-        const paidSignups = signups.filter((s) => s.payment_status === 'paid');
-
-        if (paidSignups.length === 0) {
-            return { success: false, error: 'Geen betaalde aanmeldingen gevonden om te verdelen.' };
-        }
-
-        const groupTicketCounts = new Map<string, number>(groups.map((g) => [g, 0]));
-        const sortedSignups = [...paidSignups].sort((a, b) => b.amount_tickets - a.amount_tickets);
-
-        for (const signup of sortedSignups) {
-            if (!signup.id) continue;
-
-            let bestGroup = groups[0];
-            let minTickets = Infinity;
-
-            for (const group of groups) {
-                const count = groupTicketCounts.get(group) || 0;
-                if (count < minTickets) {
-                    minTickets = count;
-                    bestGroup = group;
-                }
-            }
-
-            await updatePubCrawlSignupDb(Number(signup.id), { group_name: bestGroup });
-            groupTicketCounts.set(bestGroup, minTickets + signup.amount_tickets);
-        }
-
-        ctx.setAudit({
-            resource: { type: 'pub_crawl_event', id: String(eventId), label: event.name || `Kroegentocht #${eventId}` },
-            metadata: { event_id: eventId, distributed_signups: sortedSignups.length, group_count: groups.length },
-        });
-
-        revalidateTag(`signups-${eventId}`, 'max');
-        scheduleKroegSheetSync(eventId);
-        return { success: true };
-    },
-});
-
-export async function distributePubCrawlSignups(eventId: number): Promise<{ success: boolean; error?: string }> {
-    return executeDistributePubCrawlSignups(eventId);
 }
 
 const executeSavePubCrawlGroupsAssignment = withBeheerAction<

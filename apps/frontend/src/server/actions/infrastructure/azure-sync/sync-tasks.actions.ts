@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { safeConsoleError, logWarn } from '@/server/utils/logger';
+import { safeConsoleError, logWarn } from '@/shared/lib/logger';
 import { revalidateTag, revalidatePath } from 'next/cache';
 import { azureSyncRunSchema, type AzureSyncRunOptions } from '@salvemundi/validations';
 import { withBeheerAction } from '@/server/actions/action-wrapper';

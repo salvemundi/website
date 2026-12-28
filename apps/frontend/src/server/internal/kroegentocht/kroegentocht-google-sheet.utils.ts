@@ -1,6 +1,6 @@
 import 'server-only';
 import { createSign } from 'node:crypto';
-import { logInfo, logWarn, safeConsoleError } from '@/server/utils/logger';
+import { logInfo, logWarn, safeConsoleError } from '@/shared/lib/logger';
 import { fetchPubCrawlSignupsDb } from './kroegentocht-signup-db.utils';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
@@ -47,7 +47,7 @@ async function getEventSheetId(eventId: number): Promise<string | null> {
     return row?.sheetId?.trim() || null;
 }
 
-export function getSheetUrl(sheetId: string | null): string | null {
+function getSheetUrl(sheetId: string | null): string | null {
     return sheetId ? `https://docs.google.com/spreadsheets/d/${sheetId}/edit` : null;
 }
 

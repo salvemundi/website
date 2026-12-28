@@ -3,12 +3,12 @@
 import React from 'react';
 import { MapPin, User, Mail, CalendarClock } from 'lucide-react';
 import { Badge, Box, Card, Container, Divider, Grid, GridCol, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 import { ObfuscatedEmail } from '@/components/ui/security/ObfuscatedEmail';
 import { type Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { buildCommitteeEmail, formatActivityDateTime } from '@/shared/lib/activity-utils';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 
 interface ActivityDetailIslandProps {
     activity?: Activiteit;

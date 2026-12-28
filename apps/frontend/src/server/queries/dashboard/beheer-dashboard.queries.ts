@@ -2,7 +2,7 @@ import 'server-only';
 import { DashboardStatsSchema, type DashboardStats, type RecentActivity, RecentActivitySchema } from '@salvemundi/validations/schema/beheer-dashboard.zod';
 import { z } from 'zod';
 import { EXCLUDED_EMAILS } from '@/shared/lib/constants/beheer.constants';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getDashboardStatsInternal(): Promise<DashboardStats> {
     try {
@@ -11,7 +11,7 @@ export async function getDashboardStatsInternal(): Promise<DashboardStats> {
         const todayStr = toLocalISOString(now) as string;
         const lastWeekStr = toLocalISOString(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), true) as string;
 
-        const { db, schema } = await import('@/lib/database/db');
+        const { db, schema } = await import('@salvemundi/db');
         const { count, eq, and, gte, notInArray, isNotNull, isNull, or, sql } = await import('drizzle-orm');
         const { directus_users, events, event_signups, intro_signups, coupons, system_logs, Stickers, pub_crawl_signups, pub_crawl_events, trips, trip_signups } = schema;
 
@@ -132,7 +132,7 @@ export async function getDashboardStatsInternal(): Promise<DashboardStats> {
 
 export async function getRecentActivitiesInternal(): Promise<RecentActivity[]> {
     try {
-        const { db, schema } = await import('@/lib/database/db');
+        const { db, schema } = await import('@salvemundi/db');
         const { asc, desc, gte, lt, sql } = await import('drizzle-orm');
         const { events, event_signups } = schema;
 

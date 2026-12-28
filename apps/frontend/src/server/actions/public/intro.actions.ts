@@ -12,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 
 import { normalizeDate } from '@/lib/utils/date-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { getIntroSignupSettingsInternal } from '@/server/queries/intro/beheer-intro.queries';
 
 

@@ -5,7 +5,7 @@ export interface WrappedNamedCount {
     count: number;
 }
 
-export interface WrappedStickerHighlight {
+interface WrappedStickerHighlight {
     place: string;
     distanceKm: number;
 }

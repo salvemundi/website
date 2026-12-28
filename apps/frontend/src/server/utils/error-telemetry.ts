@@ -64,7 +64,7 @@ function defaultWriteFallback(line: string): void {
 async function defaultWriteEvent(input: LogEventInput): Promise<boolean> {
     const [{ logEvent }, { db }] = await Promise.all([
         import('@salvemundi/logging'),
-        import('@/lib/database/db'),
+        import('@salvemundi/db'),
     ]);
     return logEvent(input, db);
 }

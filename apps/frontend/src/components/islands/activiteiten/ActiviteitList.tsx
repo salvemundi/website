@@ -6,7 +6,7 @@ import { stripHtml } from '@/shared/lib/text';
 import ActiviteitCard from './ActiviteitCard';
 import { isActivityPast } from '@/shared/lib/utils/date';
 import { useAuth } from '@/features/auth/providers/auth-provider';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 
 const PAST_ACTIVITIES_PAGE_SIZE = 12;

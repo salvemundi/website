@@ -1,6 +1,6 @@
 import { Container, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { getMyTickets } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
+import { getMyTickets } from '@/server/actions/events/status/ticket.actions';
 import TicketListIsland from '@/components/islands/activiteiten/TicketListIsland';
 
 export const metadata = {

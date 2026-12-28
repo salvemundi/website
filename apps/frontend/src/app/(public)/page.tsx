@@ -7,7 +7,7 @@ import { SponsorsSection } from '@/components/ui/layout/SponsorsSection';
 
 import { PwaInstallIsland } from '@/components/islands/layout/PwaInstallIsland';
 
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { PublicSection } from '@/shared/ui/PublicSection';
 import type { Metadata } from 'next';
 
@@ -24,7 +24,7 @@ import {
     getCachedPublicConversionStats,
     resolveActivitySignupCount,
 } from '@/server/queries/activiteiten/public-conversion.queries';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const getCachedHomeData = unstable_cache(
     async () => Promise.all([

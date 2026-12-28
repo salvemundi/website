@@ -1,7 +1,6 @@
 export interface ResolvedRegistrationStatusUpdate {
     action: 'update' | 'skip';
     updateData?: Record<string, unknown>;
-    shouldQueueDirectusRetry: boolean;
     skipReason?: string;
 }
 
@@ -18,7 +17,6 @@ export function resolveRegistrationStatusUpdate(params: {
         if (targetStatus !== 'paid') {
             return {
                 action: 'skip',
-                shouldQueueDirectusRetry: false,
                 skipReason: `Ignoring non-paid status '${targetStatus}' for trip_signup (no payment_status column; signup remains retryable)`,
             };
         }
@@ -33,7 +31,6 @@ export function resolveRegistrationStatusUpdate(params: {
                     full_payment_paid_at: now,
                     updated_at: now,
                 },
-                shouldQueueDirectusRetry: false,
             };
         }
 
@@ -45,7 +42,6 @@ export function resolveRegistrationStatusUpdate(params: {
                     full_payment_paid_at: now,
                     updated_at: now,
                 },
-                shouldQueueDirectusRetry: false,
             };
         }
 
@@ -56,7 +52,6 @@ export function resolveRegistrationStatusUpdate(params: {
                 deposit_paid_at: now,
                 updated_at: now,
             },
-            shouldQueueDirectusRetry: false,
         };
     }
 
@@ -69,7 +64,6 @@ export function resolveRegistrationStatusUpdate(params: {
                     deposit_paid_at: now,
                     status: 'completed',
                 },
-                shouldQueueDirectusRetry: true,
             };
         }
 
@@ -79,7 +73,6 @@ export function resolveRegistrationStatusUpdate(params: {
                 updateData: {
                     status: 'cancelled',
                 },
-                shouldQueueDirectusRetry: true,
             };
         }
     }
@@ -87,6 +80,5 @@ export function resolveRegistrationStatusUpdate(params: {
     return {
         action: 'update',
         updateData: { payment_status: targetStatus },
-        shouldQueueDirectusRetry: true,
     };
 }

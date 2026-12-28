@@ -1,8 +1,8 @@
 import 'server-only';
 import { isActiveMember } from '@salvemundi/validations';
-import { db } from '@/lib/database/db';
+import { db } from '@salvemundi/db';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { sanitizeClubsForViewer, type PublicClub } from './public-clubs.utils';
 
 export interface PublicClubsResult {

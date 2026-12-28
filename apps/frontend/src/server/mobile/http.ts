@@ -1,5 +1,5 @@
 import 'server-only';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export class MobileError extends Error {
     public code: string;
@@ -10,7 +10,6 @@ export class MobileError extends Error {
         this.status = status;
     }
 }
-export { mobileEnabled } from './policy';
 import { mobileEnabled } from './policy';
 const responseHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 export function mobileResponse<T>(data: T, status = 200): Response {

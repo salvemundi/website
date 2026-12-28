@@ -41,8 +41,8 @@ async function harness() {
     }
     synthetic('server-only', {});
     synthetic('node:crypto', crypto);
-    synthetic(resolve(root, 'lib/database/db.ts'), { pool });
-    synthetic(resolve(root, 'server/utils/logger.ts'), { safeConsoleError: () => {} });
+    synthetic(resolve(root, 'server/auth/auth-pool.ts'), { pool });
+    synthetic(resolve(root, 'shared/lib/logger.ts'), { safeConsoleError: () => {} });
     synthetic(resolve(root, 'server/auth/redis-client.ts'), { getRedis: async () => ({
         get: async key => redisValues.get(key) ?? null,
         set: async (key, value, mode, ttl) => { assert.equal(mode, 'EX'); redisValues.set(key, value); redisWrites.push({ key, value, ttl }); }
@@ -53,12 +53,17 @@ async function harness() {
     } });
     synthetic(resolve(root, 'lib/utils/date-utils.ts'), { amsterdamToUTC: value => value ? new Date(`${value}Z`).toISOString() : null });
     const sources = ['server/mobile/admin-widget', 'server/mobile/admin-widget-security', 'server/mobile/activity-admin-auth', 'server/mobile/activity-admin-data',
-        'server/mobile/http', 'server/mobile/policy', 'server/mobile/session', 'server/mobile/security', 'shared/lib/permissions', 'shared/lib/permissions-config'];
+        'server/mobile/http', 'server/mobile/policy', 'server/mobile/session', 'server/mobile/security', 'shared/lib/permissions'];
     for (const path of sources) {
         const identifier = resolve(root, `${path}.ts`);
         const source = ts.transpileModule(readFileSync(identifier, 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
         modules.set(identifier, new SourceTextModule(source, { context, identifier }));
     }
+    const permissionsPath = resolve(root, '../../../packages/validations/src/permissions.ts');
+    modules.set('@salvemundi/validations/permissions', new SourceTextModule(
+        ts.transpileModule(readFileSync(permissionsPath, 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText,
+        { context, identifier: '@salvemundi/validations/permissions' }
+    ));
     const linker = (specifier, referencing) => {
         const identifier = specifier.startsWith('@/') ? resolve(root, `${specifier.slice(2)}.ts`)
             : specifier.startsWith('.') ? resolve(dirname(referencing.identifier), `${specifier}.ts`) : specifier;
@@ -69,7 +74,7 @@ async function harness() {
     const entry = modules.get(resolve(root, 'server/mobile/admin-widget.ts'));
     await entry.link(linker); await entry.evaluate();
     const http = modules.get(resolve(root, 'server/mobile/http.ts')).namespace;
-    const permissions = modules.get(resolve(root, 'shared/lib/permissions-config.ts')).namespace;
+    const permissions = modules.get('@salvemundi/validations/permissions').namespace;
     const native = modules.get(resolve(root, 'server/mobile/session.ts')).namespace;
     const admin = modules.get(resolve(root, 'server/mobile/activity-admin-auth.ts')).namespace;
     const security = modules.get(resolve(root, 'server/mobile/admin-widget-security.ts')).namespace;

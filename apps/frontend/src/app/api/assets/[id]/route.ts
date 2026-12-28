@@ -14,7 +14,7 @@ import {
     readBoundedResponseBuffer,
     sanitizeAssetParams,
 } from '@/server/security/directus-assets';
-import { logInternalError } from '@/server/utils/logger';
+import { logInternalError } from '@/shared/lib/logger';
 
 export const runtime = 'nodejs';
 

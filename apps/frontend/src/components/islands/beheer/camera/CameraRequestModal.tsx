@@ -34,7 +34,7 @@ import {
     type CameraRequestStatus,
     type CameraScheduleEventOption,
     type CameraScheduleEventSource,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import { formatDate } from '@/shared/lib/utils/date';
 import { periodsOverlap } from '@/shared/lib/camera-period';
 import { STATUS_LABEL } from '@/components/islands/camera/camera-utils';

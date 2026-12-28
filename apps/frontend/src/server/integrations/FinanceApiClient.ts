@@ -5,9 +5,9 @@ import {
     getFinanceServiceUrl,
     getInternalHeaders,
 } from '@/server/internal/activiteiten/activiteiten.utils';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
-export type FinanceRegistrationType =
+type FinanceRegistrationType =
     | 'membership'
     | 'webshop_preorder'
     | 'event_signup'

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
     const financeServiceUrl = process.env.FINANCE_SERVICE_URL?.replace(/\/$/, '').trim();

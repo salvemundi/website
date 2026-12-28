@@ -1,4 +1,4 @@
-export interface GraphInlineAttachment {
+interface GraphInlineAttachment {
     '@odata.type': '#microsoft.graph.fileAttachment';
     name: string;
     contentType: 'image/png';
@@ -31,7 +31,7 @@ function readToken(value: unknown): string {
     return typeof value === 'string' ? value.trim() : '';
 }
 
-export async function fetchQrPngFromFrontend(token: string, size = 440): Promise<Buffer> {
+async function fetchQrPngFromFrontend(token: string, size = 440): Promise<Buffer> {
     const baseUrl = (process.env.NEXT_APP_INTERNAL_URL || '').trim().replace(/\/+$/, '');
     const serviceToken = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
     if (!baseUrl || !serviceToken) {
