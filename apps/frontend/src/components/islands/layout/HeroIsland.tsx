@@ -20,6 +20,7 @@ import {
     type PublicIntroStatus,
 } from '@/shared/lib/conversion-ux';
 import { HeroCtaCard, type HeroGuestCardData, type HeroNextEvent } from './HeroCtaCard';
+import { resolveHeroSlideUrls } from './hero-carousel-logic';
 
 const HeroCarousel = dynamic(() => import('./HeroCarousel').then(mod => mod.HeroCarousel));
 
@@ -58,11 +59,11 @@ export function HeroIsland({
     introStatus = DEFAULT_INTRO_STATUS,
     initialIsAuthenticated = false,
 }: HeroIslandProps) {
-    const slideUrls = banners.length
-        ? [...banners]
-            .sort((a, b) => a.display_order - b.display_order)
-            .map((b) => getImageUrl(b.afbeelding_id))
-        : [getImageUrl(null)];
+    const slideUrls = resolveHeroSlideUrls(
+        banners,
+        getImageUrl(null),
+        (imageId) => getImageUrl(imageId)
+    );
 
     const now = new Date();
     const sortedUpcoming = activiteiten
