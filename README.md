@@ -15,7 +15,7 @@ De repository is ingericht als een monorepo (Bun workspaces in de root-`package.
 
 ## Technologie Stack
 
-- **Runtime & Build**: Bun 1.5.0 (package manager, services, `bun check`), Node.js 26 (frontend), TypeScript 6.0 / 7.0.
+- **Runtime & Build**: Bun 1.5.0 (package manager, frontend- en service-runtime, `bun check`), Node.js 26 (`next dev` en `next build`), TypeScript 6.0 / 7.0.
 - **Frontend**: Next.js 16.4 (Turbopack), React 19, Mantine UI v9 (`@mantine/core`, `@mantine/dates`, `@mantine/notifications`), Tailwind CSS 4, MapLibre GL JS v6, Better Auth.
 - **Design System**: Centrale Salve Mundi Brandguide-configuratie in `apps/frontend/src/lib/config/theme.ts` (`BRAND_COLORS`, `salveMundiTheme`, `salveMundiCssResolver`) en `apps/frontend/src/app/globals.css`.
 - **Backend/CMS**: Directus 11, Fastify 5.
@@ -39,7 +39,7 @@ Deze monorepo hanteert strikte regels via `package.json` en `bunfig.toml` om com
 ### Vereisten
 
 - Bun 1.5.0
-- Node.js ≥ 26 (voor de frontend)
+- Node.js ≥ 26 (voor `next dev` en `next build`)
 - Docker met Docker Compose
 
 ### Eerste keer opzetten
