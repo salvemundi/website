@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Calendar, ChevronRight, CreditCard } from 'lucide-react';
 import { Anchor, Button, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
 import { Tile } from './ProfielUI';
+import { ROUTES } from '@/lib/config/routes';
 import { slugify } from '@/shared/lib/utils/slug';
 import { type ProfileSignupItem } from '@/lib/profile/profile-beheer.utils';
 
@@ -36,7 +37,7 @@ export default function ProfielSignups({
                     </Button>
                     <Button
                         component={Link}
-                        href="/profiel/tickets"
+                        href={ROUTES.MY_TICKETS}
                         size="xs"
                         rightSection={<ChevronRight size={14} />}
                     >

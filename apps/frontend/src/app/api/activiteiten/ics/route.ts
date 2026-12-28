@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getActivities } from '@/server/services/activity-registration';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { verifyCalendarToken } from '@/server/auth/calendar-token';
+import { ROUTES } from '@/lib/config/routes';
 import { buildIcsResponse } from '@/lib/utils/ics';
 import { safeConsoleError } from '@/shared/lib/logger';
 import { checkRateLimit } from '@/server/utils/ratelimit';
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
             const descriptionParts: string[] = [];
             if (isPersonalized) {
                 if (isSignedUp) {
-                    descriptionParts.push(`Je bent ingeschreven! Bekijk je tickets op: ${origin}/mijn-tickets`);
+                    descriptionParts.push(`Je bent ingeschreven! Bekijk je tickets op: ${origin}${ROUTES.MY_TICKETS}`);
                 } else {
                     descriptionParts.push(`Bekijk of schrijf je in via: ${activityUrl}`);
                 }
