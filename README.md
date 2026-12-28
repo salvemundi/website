@@ -9,7 +9,7 @@ De repository is ingericht als een monorepo (Bun workspaces in de root-`package.
 
 - **`/apps/frontend`**: De hoofdapplicatie gebouwd met Next.js 16 (App Router) en Mantine UI v9.
   Bevat de publieke website, het ledenportaal en het beheerderspaneel (`/beheer`).
-- **`/apps/services`**: Diverse Fastify-microservices (draaien op Bun; Mobile Notifications op Node) voor specifieke taken (Finance, Azure Sync, Mail, Azure Management, Monitoring, Mobile Notifications).
+- **`/apps/services`**: Diverse Fastify-microservices (draaien op Bun) voor specifieke taken (Finance, Azure Sync, Mail, Azure Management, Monitoring, Mobile Notifications).
 - **`/infrastructure`**: Docker Compose configuraties voor de core infrastructuur (PostgreSQL, Redis, Directus).
 - **`/packages`**: Gedeelde packages zoals `@salvemundi/db` (Drizzle schema & client) en `@salvemundi/validations` (Zod v4 schema's).
 

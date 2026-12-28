@@ -41,7 +41,7 @@ Run from the repository root (needs `bun install` first):
 ```sh
 bun test apps/mobile/tests/mobile-security.test.mjs
 bun test apps/mobile/tests/mobile-auth-flow.test.mjs apps/mobile/tests/mobile-admin*.test.mjs apps/mobile/tests/mobile-notification-preferences.test.mjs
-node --test apps/services/mobile-notification-service/test/*.test.mjs
+bun run --filter=@salvemundi/mobile-notification-service test
 python3 -m unittest discover -s apps/mobile/deployment -p 'test_*.py'
 ```
 
