@@ -1,12 +1,12 @@
 export const dynamic = 'force-dynamic';
 
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Wine, Calendar } from 'lucide-react';
 import { Card, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
+import { getFeatureFlagSettings } from '@/server/queries/beheer/feature-flags.queries';
 import {
     getLatestActiveCoboDb,
     getCoboGuestBoardsDb
@@ -34,10 +34,7 @@ export default async function CoboWachtlijstPage() {
 
     if (!isEnabled) {
         return (
-            <PublicPageShell
-                title="Wachtlijst CoBo"
-                description="Wachtlijst van besturen/gasten."
-            >
+            <PublicPageShell>
                 <Container size="sm" py="xl">
                     <Card padding="xl">
                         <Stack align="center" ta="center" gap="md">
@@ -59,10 +56,7 @@ export default async function CoboWachtlijstPage() {
 
     if (!activeCobo) {
         return (
-            <PublicPageShell
-                title="Wachtlijst CoBo"
-                description="Wachtlijst van besturen/gasten."
-            >
+            <PublicPageShell>
                 <Container size="sm" py="xl">
                     <Card padding="xl">
                         <Stack align="center" ta="center" gap="md">
@@ -85,10 +79,7 @@ export default async function CoboWachtlijstPage() {
     const guestBoards = await getCoboGuestBoardsDb(activeCobo.id);
 
     return (
-        <PublicPageShell
-            title={`Live Wachtlijst: ${activeCobo.title || 'CoBo'}`}
-            description="Realtime live volgorde van feliciterende besturen en verenigingen."
-        >
+        <PublicPageShell>
             <Container size="md" py="xl">
                 <Stack gap="lg">
                     <Group>

@@ -1,9 +1,9 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { eq, and, or, isNull, sql } from 'drizzle-orm';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
-export type CouponDbRow = typeof schema.coupons.$inferSelect;
+type CouponDbRow = typeof schema.coupons.$inferSelect;
 
 export interface CouponValidationResult {
     valid: boolean;

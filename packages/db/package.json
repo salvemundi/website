@@ -7,11 +7,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./relations": "./src/relations.ts"
+    "./relations": "./src/relations.ts",
+    "./payment-visibility": "./src/payment-visibility.ts",
+    "./webshop-stock": "./src/webshop-stock.ts"
   },
   "scripts": {
     "type-check": "bun check",
-    "lint": "eslint src test",
+    "lint": "bun lint src test",
     "test": "bun test",
     "migrate": "bun src/migrate.ts",
     "generate": "drizzle-kit generate",
@@ -26,7 +28,7 @@
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "catalog:",
     "drizzle-kit": "^0.31.10",
     "drizzle-orm": "catalog:",

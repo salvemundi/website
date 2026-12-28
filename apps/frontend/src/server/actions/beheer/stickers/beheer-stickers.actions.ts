@@ -5,7 +5,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 type StickerRow = typeof schema.Stickers.$inferSelect;
 type DeleteStickerResult = { success: boolean; error?: string };

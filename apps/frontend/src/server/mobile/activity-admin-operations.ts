@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { getRedis } from '@/server/auth/redis-client';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { logFrontendAction, type LogFrontendActionInput } from '@/server/utils/audit-logger';
@@ -8,7 +8,7 @@ import { uploadToDirectus } from '@/server/utils/media';
 import { buildCommitteeEmail } from '@/shared/lib/activity-utils';
 import { getInternalHeaders, fetchWithTimeout } from '@/server/internal/activiteiten/activiteiten.utils';
 import { generateActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { MobileError } from './http';
 import { type ActivityAdminActor, type AdminEventRow, type AdminQueryClient, requireActivityEdit, requireEventScope, authorizeCommitteeAssignment } from './activity-admin-auth';
 import { adminISO } from './activity-admin-data';
@@ -19,7 +19,7 @@ interface SignupRow {
     payment_status: string | null; created_at: string | Date | null; checked_in: boolean; checked_in_at: string | null;
     is_member: boolean; directus_relations: string | null; qr_token: string | null; amount_paid?: string | number | null;
 }
-export function adminRegistration(row: SignupRow) {
+function adminRegistration(row: SignupRow) {
     return { id: String(row.id), name: row.participant_name || 'Onbekend', email: row.participant_email || '', phone: row.participant_phone,
         status: row.payment_status || 'open', amountPaidCents: (row.amount_paid === null || row.amount_paid === undefined) ? null : Math.round(Number(row.amount_paid) * 100),
         createdAt: adminISO(row.created_at), checkedIn: Boolean(row.checked_in), isMember: Boolean(row.is_member) };
@@ -132,7 +132,7 @@ export async function listAdminRegistrations(actor: ActivityAdminActor, eventID:
     const result = await pool.query<SignupRow>(`SELECT es.*,
         (SELECT t.amount FROM transactions t WHERE t.registration=es.id AND t.payment_status='paid' ORDER BY t.created_at DESC LIMIT 1) AS amount_paid
         FROM event_signups es JOIN events e ON e.id=es.event_id
-        WHERE es.event_id=$1 AND ($2::boolean OR e.committee_id=ANY($3::integer[]))
+        WHERE es.event_id=$1 AND es.payment_status='paid' AND ($2::boolean OR e.committee_id=ANY($3::integer[]))
         ORDER BY es.created_at DESC,es.id DESC`, [eventID,actor.global,actor.committeeIDs]);
     return result.rows.map(adminRegistration);
 }
@@ -160,7 +160,7 @@ export async function addAdminRegistration(actor: ActivityAdminActor, eventID: n
             name = `${row.first_name || ''} ${row.last_name || ''}`.trim() || row.email; email = row.email; phone = null; memberID = row.id;
         } else { name = data.name; email = data.email; phone = data.phone || null; }
         const duplicate = await client.query(`SELECT id FROM event_signups WHERE event_id=$1 AND LOWER(participant_email)=LOWER($2)
-            AND COALESCE(payment_status,'open') NOT IN ('failed','canceled','expired') LIMIT 1`, [eventID,email]);
+            AND (payment_status='paid' OR (payment_status='open' AND created_at >= NOW() - INTERVAL '15 minutes')) LIMIT 1`, [eventID,email]);
         if (duplicate.rowCount) throw new MobileError('conflict', 'Deze persoon is al aangemeld.', 409);
         const result = await client.query<SignupRow>(`INSERT INTO event_signups
             (event_id,participant_name,participant_email,participant_phone,payment_status,directus_relations,is_member,qr_token)
@@ -242,7 +242,7 @@ export async function messageAdminRegistrations(actor: ActivityAdminActor, event
     if (!parsed.success) throw new MobileError('invalid_request', 'Vul een onderwerp en bericht in.');
     const event = await requireEventScope(actor,eventID,'edit');
     const rows = await pool.query<{ participant_name: string | null; participant_email: string | null }>(
-        "SELECT participant_name,participant_email FROM event_signups WHERE event_id=$1 AND (NOT $2::boolean OR payment_status='paid')", [eventID,parsed.data.paidOnly]);
+        "SELECT participant_name,participant_email FROM event_signups WHERE event_id=$1 AND payment_status='paid'", [eventID]);
     const recipients = new Map<string,{email:string;name:string}>();
     for (const row of rows.rows) {
         const email = row.participant_email?.trim();

@@ -6,7 +6,7 @@ import { updateProfileSchema } from '@salvemundi/validations/schema/profiel.zod'
 import { clearSessionCache } from '@/server/auth/session-utils';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import sharp from 'sharp';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { imageUploadSchema } from '@salvemundi/validations/schema/shared.zod';
 import { updateUserProfileForUser } from '@/server/services/member-profile';
 import { triggerUserSyncAction } from '@/server/actions/infrastructure/azure-sync/sync-tasks.actions';

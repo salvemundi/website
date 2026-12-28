@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine AS base
+FROM oven/bun:1.5.0-alpine AS base
 ENV BUN_INSTALL_CACHE_DIR="/bun-cache"
 WORKDIR /app
 
@@ -24,7 +24,7 @@ COPY packages/logging ./packages/logging
 COPY apps/services/finance-service ./apps/services/finance-service
 RUN bun run --filter=@salvemundi/finance-service build
 
-FROM oven/bun:1.4.5-alpine AS runner
+FROM oven/bun:1.5.0-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

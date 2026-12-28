@@ -3,11 +3,10 @@ import { type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zo
 import { type TripSignup } from '@salvemundi/validations/schema/trip.zod';
 import { type EnrichedPubCrawlSignup } from '@/server/internal/kroegentocht/kroegentocht-types';
 import { type PaymentStatus, type SignupStatusResult } from '@/server/actions/events/status/types';
+import { parseFinanceTransactionStatus } from '@/shared/lib/payment-status';
 import { type EnrichedUser } from '@/types/auth';
 import { canAccess } from '@/shared/lib/permissions';
-import { tokensMatchConstantTime } from '@/server/security/token-compare';
-
-export { tokensMatchConstantTime };
+import { timingSafeCompare } from '@salvemundi/validations/security';
 
 export interface FinanceStatusPayload {
     payment_status?: PaymentStatus;
@@ -29,7 +28,7 @@ export interface TransactionLookupRow {
     transaction_id: string | null;
 }
 
-export interface SignupStatusSessionUser {
+interface SignupStatusSessionUser {
     id?: string | null;
     email?: string | null;
     committees?: EnrichedUser['committees'] | null;
@@ -45,7 +44,7 @@ export interface SignupStatusDeps {
     getSessionUser: () => Promise<SignupStatusSessionUser | null>;
 }
 
-export function isAuthorizedSignupUser(
+function isAuthorizedSignupUser(
     user: SignupStatusSessionUser | null | undefined,
     signup: { directus_relations?: string | null; email?: string | null; participant_email?: string | null }
 ): boolean {
@@ -62,9 +61,9 @@ export function isAuthorizedSignupUser(
 function transactionMatchesToken(trans: TransactionLookupRow | null, token: string): boolean {
     if (!trans) return false;
     return (
-        tokensMatchConstantTime(trans.mollie_id, token) ||
-        tokensMatchConstantTime(trans.access_token, token) ||
-        tokensMatchConstantTime(trans.transaction_id, token)
+        timingSafeCompare(trans.mollie_id, token) ||
+        timingSafeCompare(trans.access_token, token) ||
+        timingSafeCompare(trans.transaction_id, token)
     );
 }
 
@@ -95,6 +94,13 @@ function transactionMatchesSignupId(
     return trans.trip_signup === signupId;
 }
 
+function toCanonicalSignupStatus(raw: string | null | undefined, fallback: PaymentStatus): PaymentStatus {
+    if (!raw) return fallback;
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === 'pending') return 'open';
+    return parseFinanceTransactionStatus(normalized) ?? fallback;
+}
+
 export async function resolveSignupStatus(
     id: string | undefined,
     transactionId: string | undefined,
@@ -119,15 +125,16 @@ export async function resolveSignupStatus(
 
     if (cleanToken) {
         financeData = await deps.fetchFinanceStatus(cleanToken);
-        if (financeData?.payment_status) {
-            paymentStatus = financeData.payment_status;
+        const financeStatus = parseFinanceTransactionStatus(financeData?.payment_status);
+        if (financeStatus) {
+            paymentStatus = financeStatus;
         }
         transRow = await deps.findTransactionByToken(cleanToken);
         if (transRow && !transactionMatchesToken(transRow, cleanToken)) {
             transRow = null;
         }
         if (!financeData && transRow?.payment_status) {
-            paymentStatus = transRow.payment_status as PaymentStatus;
+            paymentStatus = toCanonicalSignupStatus(transRow.payment_status, paymentStatus);
         }
     }
 
@@ -145,14 +152,15 @@ export async function resolveSignupStatus(
         if (eventSignup) {
             const hasValidToken = Boolean(
                 cleanToken && (
-                    tokensMatchConstantTime(eventSignup.qr_token, cleanToken) ||
+                    timingSafeCompare(eventSignup.qr_token, cleanToken) ||
                     transactionMatchesSignupId(transRow, cleanToken, 'event', signupId) ||
                     financeDataMatchesSignupId(financeData, 'event', signupId)
                 )
             );
             if (hasValidToken || isAuthorizedSignupUser(await getUser(), eventSignup)) {
-                const status = eventSignup.payment_status !== 'open' ? eventSignup.payment_status : paymentStatus;
-                return { status: status as PaymentStatus, signup: eventSignup };
+                const dbStatus = toCanonicalSignupStatus(eventSignup.payment_status, 'open');
+                const status: PaymentStatus = dbStatus !== 'open' ? dbStatus : paymentStatus;
+                return { status, signup: eventSignup };
             }
             return { status: 'unauthorized' };
         }
@@ -161,14 +169,15 @@ export async function resolveSignupStatus(
         if (krotoSignup) {
             const hasValidToken = Boolean(
                 cleanToken && (
-                    krotoSignup.tickets?.some(t => tokensMatchConstantTime(t.qr_token, cleanToken)) ||
+                    krotoSignup.tickets?.some(t => timingSafeCompare(t.qr_token, cleanToken)) ||
                     transactionMatchesSignupId(transRow, cleanToken, 'pub_crawl', signupId) ||
                     financeDataMatchesSignupId(financeData, 'pub_crawl', signupId)
                 )
             );
             if (hasValidToken || isAuthorizedSignupUser(await getUser(), krotoSignup)) {
-                const status = krotoSignup.payment_status !== 'open' ? krotoSignup.payment_status : paymentStatus;
-                return { status: status as PaymentStatus, signup: krotoSignup as unknown as PubCrawlSignup };
+                const dbStatus = toCanonicalSignupStatus(krotoSignup.payment_status, 'open');
+                const status: PaymentStatus = dbStatus !== 'open' ? dbStatus : paymentStatus;
+                return { status, signup: krotoSignup as unknown as PubCrawlSignup };
             }
             return { status: 'unauthorized' };
         }
@@ -177,14 +186,14 @@ export async function resolveSignupStatus(
         if (tripSignup) {
             const hasValidToken = Boolean(
                 cleanToken && (
-                    tokensMatchConstantTime(tripSignup.access_token, cleanToken) ||
+                    timingSafeCompare(tripSignup.access_token, cleanToken) ||
                     transactionMatchesSignupId(transRow, cleanToken, 'trip', signupId) ||
                     financeDataMatchesSignupId(financeData, 'trip', signupId)
                 )
             );
             if (hasValidToken || isAuthorizedSignupUser(await getUser(), tripSignup)) {
-                const status = (tripSignup.deposit_paid || tripSignup.full_payment_paid) ? 'paid' : paymentStatus;
-                return { status: status as PaymentStatus, signup: tripSignup, isTrip: true };
+                const status: PaymentStatus = (tripSignup.deposit_paid || tripSignup.full_payment_paid) ? 'paid' : paymentStatus;
+                return { status, signup: tripSignup, isTrip: true };
             }
             return { status: 'unauthorized' };
         }
@@ -197,12 +206,13 @@ export async function resolveSignupStatus(
         if (financeData.product_type !== 'membership' && regId && /^\d+$/.test(String(regId))) {
             const eventSignup = await deps.fetchEventSignupById(Number(regId));
             if (eventSignup) {
-                const status = eventSignup.payment_status !== 'open' ? eventSignup.payment_status : paymentStatus;
-                return { status: status as PaymentStatus, signup: eventSignup };
+                const dbStatus = toCanonicalSignupStatus(eventSignup.payment_status, 'open');
+                const status: PaymentStatus = dbStatus !== 'open' ? dbStatus : paymentStatus;
+                return { status, signup: eventSignup };
             }
         }
         return {
-            status: (financeData.payment_status || 'open') as PaymentStatus,
+            status: parseFinanceTransactionStatus(financeData.payment_status) ?? 'open',
             isMembership: financeData.product_type === 'membership',
             signup: {
                 id: financeData.signup_id ?? financeData.registration ?? financeData.trip_signup ?? financeData.pub_crawl_signup ?? null
@@ -214,12 +224,13 @@ export async function resolveSignupStatus(
         if (transRow.product_type !== 'membership' && transRow.registration) {
             const eventSignup = await deps.fetchEventSignupById(transRow.registration);
             if (eventSignup) {
-                const status = eventSignup.payment_status !== 'open' ? eventSignup.payment_status : paymentStatus;
-                return { status: status as PaymentStatus, signup: eventSignup };
+                const dbStatus = toCanonicalSignupStatus(eventSignup.payment_status, 'open');
+                const status: PaymentStatus = dbStatus !== 'open' ? dbStatus : paymentStatus;
+                return { status, signup: eventSignup };
             }
         }
         return {
-            status: (transRow.payment_status || 'open') as PaymentStatus,
+            status: toCanonicalSignupStatus(transRow.payment_status, 'open'),
             isMembership: transRow.product_type === 'membership',
             signup: { id: transRow.registration ?? transRow.pub_crawl_signup ?? transRow.trip_signup ?? null }
         };

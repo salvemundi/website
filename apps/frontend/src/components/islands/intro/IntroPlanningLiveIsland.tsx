@@ -685,7 +685,7 @@ export default function IntroPlanningLiveIsland({ planning, planningImageUrl }: 
                                                             key={item.id}
                                                             type="button"
                                                             onClick={() => setSelectedGridItemId(prev => (prev === item.id ? null : item.id))}
-                                                            title={`${formatTimeRange(item)} — ${item.title}`}
+                                                            title={`${formatTimeRange(item)} - ${item.title}`}
                                                             style={{
                                                                 position: 'absolute',
                                                                 top: top + 2,

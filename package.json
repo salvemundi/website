@@ -2,7 +2,7 @@
   "name": "salve-mundi-v7",
   "version": "4.0.4",
   "private": true,
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "engines": {
     "node": ">=26.0.0"
   },
@@ -21,7 +21,6 @@
     ],
     "catalog": {
       "@azure/identity": "^4.13.1",
-      "@directus/sdk": "^22.0.0",
       "@microsoft/microsoft-graph-client": "^3.0.7",
       "@types/node": "^26.0.0",
       "@types/qrcode": "^1.5.6",
@@ -47,11 +46,11 @@
     "lint": "bun run --parallel --if-present --filter '*' lint",
     "knip": "knip",
     "test": "bun run test:unit && bun run test:node",
-    "test:unit": "bun run --filter @salvemundi/db --filter @salvemundi/logging --filter @salvemundi/validations --filter @salvemundi/azure-sync-service --filter @salvemundi/mcp-service --filter @salvemundi/frontend test && bun test --isolate ./tests/*.test.ts ./tests/redis-session.test.mjs ./apps/mobile/tests",
+    "test:unit": "bun run --filter @salvemundi/db --filter @salvemundi/logging --filter @salvemundi/validations --filter @salvemundi/azure-sync-service --filter @salvemundi/finance-service --filter @salvemundi/mail-service --filter @salvemundi/mcp-service --filter @salvemundi/frontend test && bun test --isolate ./tests/*.test.ts ./tests/redis-session.test.mjs ./apps/mobile/tests",
     "test:node": "bun run --filter @salvemundi/mobile-notification-service test && node --experimental-vm-modules --test tests/client-error-logging.test.mjs",
     "type-check": "bun run --if-present --filter '*' type-check",
-    "check:fast": "bun run type-check && bun run --filter @salvemundi/frontend lint:cached && bun run --parallel --if-present --filter './apps/services/*' --filter './packages/*' lint",
-    "check:fast:frontend": "bun run --filter @salvemundi/frontend type-check && bun run --filter @salvemundi/frontend lint:cached",
+    "check:fast": "bun run type-check && bun run --filter @salvemundi/frontend lint && bun run --parallel --if-present --filter './apps/services/*' --filter './packages/*' lint",
+    "check:fast:frontend": "bun run --filter @salvemundi/frontend type-check && bun run --filter @salvemundi/frontend lint",
     "check:fast:backend": "bun run --if-present --filter './apps/services/*' --filter './packages/*' type-check && bun run --parallel --if-present --filter './apps/services/*' --filter './packages/*' lint",
     "validate": "bun run type-check && bun run lint && bun run knip && bun run build",
     "setup": "bun install && bun run validate",
@@ -63,7 +62,6 @@
   "overrides": {
     "sharp": "0.35.5",
     "@img/sharp-win32-x64": "0.35.5",
-    "@img/sharp-linuxmusl-x64": "0.35.5",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "better-auth": "1.7.7",
@@ -97,6 +95,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@salvemundi/validations": "workspace:*",
     "eslint": "catalog:",
     "eslint-plugin-security": "^4.2.1",
     "eslint-plugin-unused-imports": "^4.4.1",

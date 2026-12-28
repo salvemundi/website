@@ -2,7 +2,7 @@ import 'server-only';
 import { ImageResponse } from 'next/og';
 import { BRAND_COLORS } from '@/lib/config/theme';
 
-export const OG_IMAGE_SIZE = {
+const OG_IMAGE_SIZE = {
     width: 1200,
     height: 630 };
 
@@ -184,7 +184,7 @@ export async function generateGradientOGImage(props: { title: string, subtitle?:
                 )}
                 
                 <div style={{ position: 'absolute', bottom: 40, display: 'flex', alignItems: 'center', opacity: 0.6 }}>
-                    <p style={{ fontSize: 20 }}>Salve Mundi – Studievereniging ICT</p>
+                    <p style={{ fontSize: 20 }}>Salve Mundi - Studievereniging ICT</p>
                 </div>
             </div>
         ),

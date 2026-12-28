@@ -1,4 +1,4 @@
-# iPhone backend — acceptance only
+# iPhone backend - acceptance only
 
 The native app is maintained separately at <https://github.com/salvemundi/ios-app>. This branch adds HTTP endpoints under `/api/mobile/v1` and an optional notification worker. It is based on `acceptance` and must target `acceptance`, not `main`.
 

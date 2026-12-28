@@ -12,9 +12,9 @@ import {
     getBeheerProductMedia,
     getBeheerProductSales
 } from '@/server/queries/webshop/beheer-webshop.queries';
-import { getWebshopSettings } from '@/server/actions/public/webshop.actions';
-import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
+import { getWebshopSettings } from '@/server/queries/webshop/public-webshop.queries';
 import { canAccess } from '@/shared/lib/permissions';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import { type BeheerProductSales } from '@/components/islands/beheer/webshop/webshop-beheer-types';
 
 export const metadata: Metadata = {
@@ -32,24 +32,15 @@ async function loadWebshopBeheerData() {
     const salesByProduct = new Map<number, BeheerProductSales>();
     for (const row of salesRows) {
         if (row.product_id === null) continue;
-        const sales = salesByProduct.get(row.product_id) ?? { paid: 0, pending: 0, byVariant: [] };
-        const isCompleted = row.status === 'completed';
-        if (isCompleted) {
-            sales.paid += row.quantity;
-        } else {
-            sales.pending += row.quantity;
-        }
+        const sales = salesByProduct.get(row.product_id) ?? { paid: 0, byVariant: [] };
+        sales.paid += row.quantity;
         if (row.variant_label) {
             let variant = sales.byVariant.find(v => v.label === row.variant_label);
             if (!variant) {
-                variant = { label: row.variant_label, paid: 0, pending: 0 };
+                variant = { label: row.variant_label, paid: 0 };
                 sales.byVariant.push(variant);
             }
-            if (isCompleted) {
-                variant.paid += row.quantity;
-            } else {
-                variant.pending += row.quantity;
-            }
+            variant.paid += row.quantity;
         }
         salesByProduct.set(row.product_id, sales);
     }
@@ -71,11 +62,9 @@ async function loadWebshopBeheerData() {
 }
 
 export default async function BeheerWebshopPage() {
-    const [{ dropWindows, products, settings }, accessData] = await Promise.all([
-        loadWebshopBeheerData(),
-        checkBeheerAccess()
-    ]);
-    const canViewPickupList = canAccess(accessData.user?.committees, 'webshop_pickup');
+    const accessData = await guardBeheerPage('webshop');
+    const { dropWindows, products, settings } = await loadWebshopBeheerData();
+    const canViewPickupList = canAccess(accessData.user.committees, 'webshop_pickup');
 
     return (
         <Container size="xl" py="lg">

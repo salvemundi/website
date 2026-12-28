@@ -31,7 +31,7 @@ export interface EventReminderDeps {
     logError?: (message: string) => void;
 }
 
-export const REMINDER_WINDOWS_DAYS = [3, 0] as const;
+const REMINDER_WINDOWS_DAYS = [3, 0] as const;
 const REMINDER_TTL_SECONDS = 86400 * 30;
 const AMSTERDAM_TIMEZONE = 'Europe/Amsterdam';
 
@@ -112,7 +112,7 @@ export function buildActivityReminderPayload(
         templateId: 'event_reminder',
         data: {
             subject: isEventDay
-                ? `Vandaag: ${event.name} — je ticket staat klaar!`
+                ? `Vandaag: ${event.name} - je ticket staat klaar!`
                 : `Herinnering: ${event.name}`,
             isEventDay,
             name: signup.participant_name || 'Deelnemer',
@@ -155,7 +155,7 @@ export function buildPubCrawlReminderPayload(
         templateId: 'event_reminder',
         data: {
             subject: isEventDay
-                ? `Vandaag: ${event.name} — je tickets staan klaar!`
+                ? `Vandaag: ${event.name} - je tickets staan klaar!`
                 : `Herinnering: ${event.name}`,
             isEventDay,
             name: fallbackName,
@@ -166,7 +166,7 @@ export function buildPubCrawlReminderPayload(
             totalTickets: formattedTickets.length || signup.amount_tickets || 1,
             tickets: formattedTickets.length > 0 ? formattedTickets : undefined,
             hasAccount,
-            // Guests receive all QR codes inline in the email — never link them to a login wall
+            // Guests receive all QR codes inline in the email; never link them to a login wall
             ticketUrl: hasAccount && baseUrl ? `${baseUrl}/profiel/tickets` : undefined,
             contactEmail: event.email.includes('@') ? event.email : undefined,
         },

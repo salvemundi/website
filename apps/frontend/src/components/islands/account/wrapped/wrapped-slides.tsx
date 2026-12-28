@@ -44,7 +44,7 @@ export function formatWrappedDate(date: string): string {
 export const WRAPPED_DISCLAIMERS = {
     pubCrawl: 'Alleen kroegentochten via deze website zijn bekend.',
     trip: 'Alleen reizen via deze website zijn bekend.',
-    olderThanLogging: 'Ouder dan onze database — jij liep hier al rond voordat we het digitaal bijhielden. De exacte tel zijn we kwijt, maar respect.'
+    olderThanLogging: 'Ouder dan onze database: jij liep hier al rond voordat we het digitaal bijhielden. De exacte tel zijn we kwijt, maar respect.'
 } as const;
 
 export function getMembershipKicker(olderThanLogging: boolean): string {
@@ -69,7 +69,7 @@ export function prefersReducedMotion(): boolean {
 }
 
 /** Telt op naar `value`. `delayMs` wacht tot het cijfer in beeld is (na de veeg en de reveal). */
-export function CountUp({ value, duration = 1200, delayMs = 420 }: { value: number; duration?: number; delayMs?: number }) {
+function CountUp({ value, duration = 1200, delayMs = 420 }: { value: number; duration?: number; delayMs?: number }) {
     const [display, setDisplay] = useState(() => (prefersReducedMotion() ? value : 0));
 
     useEffect(() => {

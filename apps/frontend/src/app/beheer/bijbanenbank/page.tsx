@@ -1,10 +1,12 @@
 import { Box } from '@mantine/core';
 import BeheerVacanciesIsland from '@/components/islands/beheer/vacancies/BeheerVacanciesIsland';
 import { getBeheerVacancies, getPendingSubmissions } from '@/server/actions/vacancies/vacancies-beheer.actions';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const dynamic = 'force-dynamic';
 
 export default async function BijbanenbankBeheerPage() {
+    await guardBeheerPage('vacatures');
     const [vacancies, submissions] = await Promise.all([
         getBeheerVacancies(),
         getPendingSubmissions()

@@ -16,16 +16,17 @@ import {
     getApprovedOudersForPicker,
     getIntroSignupSettings
 } from '@/server/actions/beheer/intro/beheer-intro-core.actions';
-import { getIntroSettings } from '@/server/actions/public/intro.actions';
-import { getIntroAttendanceVisible } from '@/server/actions/public/intro-attendance.actions';
+import { getIntroSettings, getIntroAttendanceVisible } from '@/server/queries/intro/public-intro.queries';
 import IntroVisibilityIsland from '@/components/islands/beheer/intro/IntroVisibilityIsland';
 import IntroAttendanceVisibilityIsland from '@/components/islands/beheer/intro/IntroAttendanceVisibilityIsland';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata: Metadata = {
     title: 'Intro Beheer | SV Salve Mundi'
 };
 
 export default async function BeheerIntroPage() {
+    await guardBeheerPage('intro');
     const [signups, parents, planning, confidants, gallery, settings, planningImage, infoBooklet, qrScanCount, groups, approvedOuders, attendanceVisible, signupSettings] = await Promise.all([
         getIntroSignups(),
         getIntroParentSignups(),

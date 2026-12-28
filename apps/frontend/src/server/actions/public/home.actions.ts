@@ -15,10 +15,10 @@ import {
 
 import { toLocalISOString } from '@/lib/utils/date-utils';
 import { getActivityStartTimestamp, isActivityPast } from '@/shared/lib/utils/date';
-import { getActivitiesInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
-import { getUpcomingTrips } from "@/server/actions/events/reis/reis-public.actions";
+import { getPublicActivityListInternal } from "@/server/queries/activiteiten/beheer-activiteiten.queries";
+import { getUpcomingTrips } from "@/server/queries/reis/public-reis.queries";
 import { getDisabledRoutes } from '@/lib/config/feature-flags';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const getHeroBanners = unstable_cache(async (): Promise<HeroBanner[]> => {
     const rawData = await db.query.hero_banners.findMany({
@@ -46,7 +46,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
     const now = new Date();
 
     const [regularEvents, pubCrawlEvents, tripEvents, disabledRoutes] = await Promise.all([
-        getActivitiesInternal(true),
+        getPublicActivityListInternal({ includePast: false }),
         db.query.pub_crawl_events.findMany({
             where: (events, { gte }) => gte(events.date, today),
             orderBy: (events, { asc }) => [asc(events.date)],
@@ -94,7 +94,10 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
             event_time_end: null,
             custom_url: '/kroegentocht',
             category: 'Feestcommissie',
-            committee_name: 'Feestcommissie'
+            committee_name: 'Feestcommissie',
+            show_signup_counter: true,
+            signup_counter_threshold_type: null,
+            signup_counter_threshold_value: null
         }));
 
     const mappedTrips = disabledRoutes.includes('/reis')
@@ -108,7 +111,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
                 name: item.name ?? '',
                 description: item.description ?? null,
                 description_logged_in: null,
-                max_sign_ups: null,
+                max_sign_ups: item.max_participants || null,
                 one_sign_up_max: false,
                 committee_id: null,
                 created_at: new Date().toISOString(),
@@ -123,14 +126,17 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
                 status: 'published',
                 price_members: item.base_price ? String(item.base_price) : '50.00',
                 price_non_members: item.base_price ? String(item.base_price) : '70.00',
-                only_members: true,
+                only_members: false,
                 registration_deadline: item.registration_start_date ?? null,
                 contact: 'Reiscommissie',
                 event_time: null,
                 event_time_end: null,
                 custom_url: '/reis',
                 category: 'Reiscommissie',
-                committee_name: 'Reiscommissie'
+                committee_name: 'Reiscommissie',
+                show_signup_counter: true,
+                signup_counter_threshold_type: null,
+                signup_counter_threshold_value: null
             };
         });
 
@@ -148,7 +154,7 @@ const getUpcomingActiviteitenCached = unstable_cache(async (today: string): Prom
     }
 
     return parsed.data;
-}, ['upcoming_activities_cache'], { tags: ['events', 'pub_crawl_events', 'trips'], revalidate: 3600 });
+}, ['upcoming_activities_cache'], { tags: ['events', 'pub_crawl_events', 'trips', 'feature_flags'], revalidate: 3600 });
 
 export async function getUpcomingActiviteiten(limit: number = 4): Promise<Activiteit[]> {
     const now = new Date();

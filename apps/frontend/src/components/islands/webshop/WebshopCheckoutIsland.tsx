@@ -26,9 +26,10 @@ import {
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { toInternationalPhoneNumber } from '@/shared/lib/countries';
 import MediaAsset from '@/components/ui/media/MediaAsset';
-import { webshopPreorderFormSchema, type WebshopCatalogProduct, type WebshopPreorderForm } from '@salvemundi/validations/schema/webshop.zod';
+import type { WebshopCatalogProduct } from '@salvemundi/validations/schema/webshop.zod';
+import { webshopPreorderFormSchema, type WebshopPreorderForm } from '@salvemundi/validations/client';
 import { submitPreorderAndInitiatePayment } from '@/server/actions/public/webshop-checkout.actions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { isVariantAvailable, maxOrderableQuantity } from '@/shared/lib/utils/webshop-stock';
 
 interface WebshopCheckoutIslandProps {
@@ -236,7 +237,7 @@ export default function WebshopCheckoutIsland({ product, initialUser }: WebshopC
                             <>
                                 {availableSizes.length > 0 && (
                                     <InputWrapper
-                                        label={`Maat${selectedSize ? ` — gekozen: ${selectedSize}` : ''}`}
+                                        label={`Maat${selectedSize ? ` (gekozen: ${selectedSize})` : ''}`}
                                         required
                                         error={sizeError}
                                     >
@@ -268,7 +269,7 @@ export default function WebshopCheckoutIsland({ product, initialUser }: WebshopC
 
                                 {availableColors.length > 0 && (
                                     <InputWrapper
-                                        label={`Kleur${selectedColor ? ` — gekozen: ${selectedColor}` : ''}`}
+                                        label={`Kleur${selectedColor ? ` (gekozen: ${selectedColor})` : ''}`}
                                         required
                                         error={colorError}
                                     >

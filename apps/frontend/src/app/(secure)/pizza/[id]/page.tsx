@@ -3,7 +3,7 @@ import { Container, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getPizzaRound, getPizzaFavorites } from '@/server/actions/public/pizza.actions';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { PizzaRoundIsland } from '@/components/islands/pizza/PizzaRoundIsland';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,7 @@ export default async function PizzaRoundPage({ params }: { params: Promise<{ id:
     const favorites = detail.round.isOpen ? await getPizzaFavorites() : undefined;
 
     return (
-        <PublicPageShell title={detail.round.title}>
+        <PublicPageShell>
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <PageHeader title={detail.round.title} backHref="/pizza" />

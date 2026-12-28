@@ -1178,6 +1178,9 @@ export const events = pgTable("events", {
 	event_date_end: date(),
 	custom_url: text(),
 	short_description: text(),
+	show_signup_counter: boolean().default(true).notNull(),
+	signup_counter_threshold_type: varchar({ length: 16 }),
+	signup_counter_threshold_value: integer(),
 }, (table) => [
 	index("idx_events_committee").using("btree", table.committee_id.asc().nullsLast().op("int4_ops")),
 	index("idx_events_status_event_date").using("btree", table.status.asc().nullsLast().op("text_ops"), table.event_date.asc().nullsLast().op("date_ops")),

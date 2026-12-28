@@ -4,7 +4,8 @@ import 'server-only';
 import { revalidateTag, unstable_noStore as noStore } from 'next/cache';
 import { type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { db, schema } from '@salvemundi/db';
-import { asc, eq } from 'drizzle-orm';
+import { paidPubCrawlSignupWhere } from '@salvemundi/db/payment-visibility';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import {
     fetchPubCrawlSignupsDb,
@@ -12,9 +13,12 @@ import {
     updatePubCrawlSignupDb,
     deletePubCrawlSignupDb,
 } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
+import { canTogglePaidCheckIn } from '@/server/internal/activiteiten/activiteiten-checkin';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
-import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { withBeheerAction, type ActionFailureResult } from '@/server/actions/action-wrapper';
+import { canExportFeature } from '@/shared/lib/permissions';
+import { serializeCsvRows, type CsvExportResult } from '@/shared/lib/utils/csv';
+import { safeConsoleError } from '@/shared/lib/logger';
 import {
     scheduleKroegSheetSync,
     syncKroegSheetNow,
@@ -46,7 +50,7 @@ export async function getPubCrawlSignup(
 ): Promise<Awaited<ReturnType<typeof fetchPubCrawlSignupByIdDb>>> {
     await requireBeheerFeature('kroegentocht');
     try {
-        return await fetchPubCrawlSignupByIdDb(id);
+        return await fetchPubCrawlSignupByIdDb(id, { paidOnly: true });
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
         safeConsoleError(
@@ -141,6 +145,27 @@ const executeTogglePubCrawlTicketCheckIn = withBeheerAction<
     audit: { action: 'kroegentocht.ticket.checked_in' },
     handler: async ({ ticketId, currentStatus, eventId }, ctx) => {
         const newStatus = !currentStatus;
+
+        const ticketRows = await db
+            .select({
+                id: schema.pub_crawl_tickets.id,
+                paymentStatus: schema.pub_crawl_signups.payment_status,
+                eventId: schema.pub_crawl_signups.pub_crawl_event_id,
+            })
+            .from(schema.pub_crawl_tickets)
+            .innerJoin(schema.pub_crawl_signups, eq(schema.pub_crawl_tickets.signup_id, schema.pub_crawl_signups.id))
+            .where(eq(schema.pub_crawl_tickets.id, BigInt(ticketId)))
+            .limit(1);
+
+        const ticket = ticketRows.at(0);
+        if (!ticket || Number(ticket.eventId) !== eventId) {
+            return { success: false, error: 'Ticket niet gevonden voor deze kroegentocht.' };
+        }
+
+        if (!canTogglePaidCheckIn(ticket.paymentStatus, newStatus)) {
+            return { success: false, error: 'Dit ticket is niet betaald en kan niet worden ingecheckt.' };
+        }
+
         const now = newStatus ? new Date().toISOString() : null;
 
         await db
@@ -261,74 +286,6 @@ export async function deletePubCrawlTicket(
     eventId: number
 ): Promise<{ success: boolean; error?: string }> {
     return executeDeletePubCrawlTicket({ ticketId, signupId, eventId });
-}
-
-const executeDistributePubCrawlSignups = withBeheerAction<number, number, { success: boolean; error?: string }>({
-    actionName: 'beheer-kroegentocht-signup.distributePubCrawlSignups',
-    feature: 'kroegentocht',
-    fallbackErrorMessage: 'Verdelen over groepen mislukt.',
-    audit: { action: 'kroegentocht.signup.distributed' },
-    handler: async (eventId, ctx) => {
-        const { getPubCrawlEvent } = await import('./beheer-kroegentocht-event.actions');
-        const event = await getPubCrawlEvent(eventId);
-        const eventGroups = (event.groups || []) as unknown[];
-        const groups: string[] = eventGroups
-            .map((g: unknown): string => {
-                if (typeof g === 'string') return g;
-                if (g && typeof g === 'object' && 'name' in g) {
-                    return String((g as { name: unknown }).name || '');
-                }
-                return '';
-            })
-            .filter((name): name is string => name !== '');
-        if (groups.length === 0) {
-            return {
-                success: false,
-                error: 'Geen groepen gedefinieerd voor dit event. Voeg eerst groepen toe in de event details.',
-            };
-        }
-
-        const signups = await fetchPubCrawlSignupsDb(eventId);
-        const paidSignups = signups.filter((s) => s.payment_status === 'paid');
-
-        if (paidSignups.length === 0) {
-            return { success: false, error: 'Geen betaalde aanmeldingen gevonden om te verdelen.' };
-        }
-
-        const groupTicketCounts = new Map<string, number>(groups.map((g) => [g, 0]));
-        const sortedSignups = [...paidSignups].sort((a, b) => b.amount_tickets - a.amount_tickets);
-
-        for (const signup of sortedSignups) {
-            if (!signup.id) continue;
-
-            let bestGroup = groups[0];
-            let minTickets = Infinity;
-
-            for (const group of groups) {
-                const count = groupTicketCounts.get(group) || 0;
-                if (count < minTickets) {
-                    minTickets = count;
-                    bestGroup = group;
-                }
-            }
-
-            await updatePubCrawlSignupDb(Number(signup.id), { group_name: bestGroup });
-            groupTicketCounts.set(bestGroup, minTickets + signup.amount_tickets);
-        }
-
-        ctx.setAudit({
-            resource: { type: 'pub_crawl_event', id: String(eventId), label: event.name || `Kroegentocht #${eventId}` },
-            metadata: { event_id: eventId, distributed_signups: sortedSignups.length, group_count: groups.length },
-        });
-
-        revalidateTag(`signups-${eventId}`, 'max');
-        scheduleKroegSheetSync(eventId);
-        return { success: true };
-    },
-});
-
-export async function distributePubCrawlSignups(eventId: number): Promise<{ success: boolean; error?: string }> {
-    return executeDistributePubCrawlSignups(eventId);
 }
 
 const executeSavePubCrawlGroupsAssignment = withBeheerAction<
@@ -453,9 +410,17 @@ const executeSyncPubCrawlGoogleSheet = withBeheerAction<
 >({
     actionName: 'beheer-kroegentocht-signup.syncPubCrawlGoogleSheet',
     feature: 'kroegentocht',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de feestcommissieleiding, bestuur of ICT mogen de Google Sheet synchroniseren.',
     fallbackErrorMessage: 'Synchroniseren met Google Sheet mislukt',
     audit: { action: 'kroegentocht.sheet.synced' },
     handler: async (eventId, ctx) => {
+        if (!canExportFeature(ctx.user.committees, 'kroegentocht')) {
+            return {
+                success: false,
+                error: 'Alleen de feestcommissieleiding, bestuur of ICT mogen de Google Sheet synchroniseren.',
+            };
+        }
         const url = await getKroegSheetUrl(eventId).catch(() => null);
         try {
             const res = await syncKroegSheetNow(eventId);
@@ -507,9 +472,63 @@ export async function syncPubCrawlGoogleSheet(
     return executeSyncPubCrawlGoogleSheet(eventId);
 }
 
-export async function getPubCrawlGroupsCsvRows(eventId: number): Promise<(string | number)[][]> {
-    await requireBeheerFeature('kroegentocht');
-    return getKroegGroupRowsForCsv(eventId);
+const exportPubCrawlCsvSchema = z.object({
+    eventId: z.coerce.number().int().positive(),
+});
+
+const executeExportPubCrawlGroupsCsv = withBeheerAction<
+    { eventId: number },
+    { eventId: number },
+    CsvExportResult | ActionFailureResult
+>({
+    actionName: 'beheer-kroegentocht-signup.exportPubCrawlGroupsCsvAction',
+    feature: 'kroegentocht',
+    requireLeader: true,
+    leaderErrorMessage: 'Alleen de feestcommissieleiding, bestuur of ICT mogen kroegentochtgegevens exporteren.',
+    schema: exportPubCrawlCsvSchema,
+    validationErrorMessage: 'Ongeldig kroegentocht-ID.',
+    fallbackErrorMessage: 'Exporteren van kroegentocht-groepen mislukt.',
+    audit: { action: 'kroegentocht.export.downloaded' },
+    handler: async ({ eventId }, ctx) => {
+        if (!canExportFeature(ctx.user.committees, 'kroegentocht')) {
+            return {
+                success: false,
+                error: 'Alleen de feestcommissieleiding, bestuur of ICT mogen kroegentochtgegevens exporteren.',
+            };
+        }
+
+        const eventRow = (
+            await db
+                .select({ name: schema.pub_crawl_events.name })
+                .from(schema.pub_crawl_events)
+                .where(eq(schema.pub_crawl_events.id, eventId))
+                .limit(1)
+        ).at(0);
+
+        if (!eventRow) {
+            return { success: false, error: 'Kroegentocht niet gevonden.' };
+        }
+
+        const rows = await getKroegGroupRowsForCsv(eventId);
+        // Puntkomma als scheidingsteken: opent direct goed in Nederlandse Excel.
+        const csv = serializeCsvRows(rows, { delimiter: ';', lineEnding: '\r\n' });
+        const safeName = (eventRow.name || `event-${eventId}`).replace(/[^a-z0-9]/gi, '-').toLowerCase();
+        const dateStr = new Date().toISOString().split('T')[0];
+        const filename = `kroegentocht-${safeName}-${dateStr}.csv`;
+
+        ctx.setAudit({
+            resource: { type: 'pub_crawl_event', id: String(eventId), label: eventRow.name || `Kroegentocht #${eventId}` },
+            metadata: { event_id: eventId, row_count: rows.length },
+        });
+
+        return { success: true, csv, filename, rowCount: rows.length };
+    },
+});
+
+export async function exportPubCrawlGroupsCsvAction(
+    eventId: number
+): Promise<CsvExportResult | ActionFailureResult> {
+    return executeExportPubCrawlGroupsCsv({ eventId });
 }
 
 export interface BeheerPubCrawlTicket {
@@ -533,7 +552,7 @@ export async function getPubCrawlTicketsByEvent(
         })
         .from(schema.pub_crawl_tickets)
         .innerJoin(schema.pub_crawl_signups, eq(schema.pub_crawl_tickets.signup_id, schema.pub_crawl_signups.id))
-        .where(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId))
+        .where(and(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId), paidPubCrawlSignupWhere()))
         .orderBy(asc(schema.pub_crawl_tickets.id));
 
     const bySignup: Record<number, BeheerPubCrawlTicket[]> = {};

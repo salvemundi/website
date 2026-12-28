@@ -10,23 +10,22 @@ import {
     transactionStatusSchema,
     type SignupFormData
 } from '@salvemundi/validations/schema/membership.zod';
+import crypto from 'crypto';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { type EnrichedUser } from '@/types/auth';
 import { checkRateLimit } from '@/server/utils/ratelimit';
-import { getExpandedEnv } from '@/server/utils/env';
-import { getValidCoupon, claimCoupon, releaseCoupon } from '@/server/internal/coupon/coupon-db.utils';;
+import { getValidCoupon, claimCoupon, releaseCoupon } from '@/server/internal/coupon/coupon-db.utils';
 import { normalizeDate } from '@/lib/utils/date-utils';
-import { safeConsoleError, logInfo } from '@/server/utils/logger';
-
-const getFinanceServiceUrl = () => getExpandedEnv('FINANCE_SERVICE_URL');
-
-const getInternalHeaders = () => {
-    const token = (getExpandedEnv('INTERNAL_SERVICE_TOKEN') || '').replace(/^"|"$/g, '').trim();
-    return {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
-};
+import { safeConsoleError, logInfo } from '@/shared/lib/logger';
+import { requireActionOrigin } from '@/server/utils/request-utils';
+import {
+    fetchFinancePaymentStatus,
+    financeApiClient,
+} from '@/server/integrations/FinanceApiClient';
+import {
+    parseFinanceTransactionStatus,
+    type PaymentStatus,
+} from '@/shared/lib/payment-status';
 
 export async function validateCouponAction(formData: FormData) {
     const couponCode = formData.get('couponCode') as string;
@@ -127,38 +126,38 @@ export async function initiateMembershipPaymentAction(formData: SignupFormData) 
         }
     }
 
-    const url = `${getFinanceServiceUrl()}/api/finance/create`;
-    logInfo('[membership.actions.ts][initiateMembershipPaymentAction]', `Initiating ${isRenewal ? 'RENEWAL' : 'SIGNUP'} payment for ${email} (${finalAmount} EUR) to ${url}`);
+    let baseUrl: string;
+    try {
+        baseUrl = await requireActionOrigin();
+    } catch {
+        if (couponClaimed && couponCode) {
+            await releaseCoupon(couponCode);
+        }
+        return { success: false, error: 'Applicatie-URL is niet geconfigureerd. Probeer het later opnieuw.' };
+    }
+    logInfo('[membership.actions.ts][initiateMembershipPaymentAction]', `Initiating ${isRenewal ? 'RENEWAL' : 'SIGNUP'} payment for ${email} (${finalAmount} EUR)`);
 
     try {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: getInternalHeaders(),
-            signal: AbortSignal.timeout(10000),
-            body: JSON.stringify({
-                amount: finalAmount,
-                description: isRenewal ? 'Verlenging Salve Mundi Lidmaatschap' : 'Inschrijving Salve Mundi Lidmaatschap',
-                registrationType: 'membership',
-                isContribution: true,
-                isNewMember: !isRenewal,
-                userId: user?.id || null,
-                firstName: voornaam,
-                lastName: achternaam,
-                email: email,
-                dateOfBirth: geboortedatum,
-                phoneNumber: telefoon,
-                couponCode: couponCode,
-                redirectUrl: `${process.env.PUBLIC_URL}/lidmaatschap/bevestiging${isRenewal ? '?type=renewal' : ''}`
-            })
+        const payment = await financeApiClient.requestPayment({
+            amount: finalAmount,
+            description: isRenewal ? 'Verlenging Salve Mundi Lidmaatschap' : 'Inschrijving Salve Mundi Lidmaatschap',
+            registrationType: 'membership',
+            isContribution: true,
+            isNewMember: !isRenewal,
+            userId: user?.id || null,
+            firstName: voornaam,
+            lastName: achternaam,
+            email: email,
+            dateOfBirth: geboortedatum,
+            phoneNumber: telefoon,
+            couponCode: couponCode,
+            redirectUrl: `${baseUrl}/lidmaatschap/bevestiging${isRenewal ? '?type=renewal' : ''}`,
+            idempotencyKey: `membership-${user?.id ?? 'guest'}-${crypto.randomUUID()}`,
         });
 
-        const data = await response.json() as { checkoutUrl?: string; error?: unknown; message?: string };
-
-        if (response.ok && data.checkoutUrl) {
-            return { success: true, checkoutUrl: data.checkoutUrl };
+        if (payment.checkoutUrl) {
+            return { success: true, checkoutUrl: payment.checkoutUrl };
         }
-
-        safeConsoleError('[membership.actions.ts][initiateMembershipPaymentAction]', `Finance service returned status ${response.status}: ${JSON.stringify(data)}`);
 
         if (couponClaimed && couponCode) {
             await releaseCoupon(couponCode);
@@ -174,7 +173,12 @@ export async function initiateMembershipPaymentAction(formData: SignupFormData) 
     }
 }
 
-export async function getTransactionStatusAction(transactionId: string) {
+export async function getTransactionStatusAction(transactionId: string): Promise<{ status: PaymentStatus }> {
+    const rateLimitResult = await checkRateLimit('transaction-status', 30, 60, 'Te veel verzoeken. Probeer het later opnieuw.');
+    if (!rateLimitResult.success) {
+        return { status: 'error' };
+    }
+
     const parsed = transactionStatusSchema.safeParse({ id: transactionId });
 
     if (!parsed.success) {
@@ -182,46 +186,42 @@ export async function getTransactionStatusAction(transactionId: string) {
     }
 
     try {
-        const idStr = parsed.data.id;
-        const idNum = Number(idStr);
+        const idStr = parsed.data.id.trim();
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idStr);
+        const isMollieId = /^tr_[a-zA-Z0-9]{6,32}$/.test(idStr);
+
+        if (!isUuid && !isMollieId) {
+            return { status: 'error' };
+        }
 
         const conditions: SQL[] = [];
-        if (!isNaN(idNum)) {
-            conditions.push(eq(schema.transactions.id, idNum));
+        if (isMollieId) {
+            conditions.push(eq(schema.transactions.mollie_id, idStr));
         }
-        conditions.push(eq(schema.transactions.mollie_id, idStr));
         if (isUuid) {
             conditions.push(eq(schema.transactions.access_token, idStr));
         }
 
         const rows = await db.select({
             payment_status: schema.transactions.payment_status,
-            user_id: schema.transactions.user_id
         }).from(schema.transactions).where(or(...conditions)).limit(1);
 
         if (rows.length === 0) return { status: 'error' };
-        const transaction = rows[0] as { payment_status: string; user_id: string | null };
+        const dbStatus = parseFinanceTransactionStatus(rows[0].payment_status);
 
-        if (transaction.payment_status === 'paid') {
-            return { status: 'paid', user_id: transaction.user_id };
-        } else if (['failed', 'canceled', 'expired'].includes(transaction.payment_status)) {
-            return { status: 'failed', user_id: transaction.user_id };
+        if (dbStatus && dbStatus !== 'open') {
+            return { status: dbStatus };
         }
 
         // If status is still 'open' in DB, perform a live check against finance service (Mollie)
         if (isUuid) {
             try {
-                const statusRes = await fetch(`${getFinanceServiceUrl()}/api/finance/status/${idStr}`, {
-                    headers: getInternalHeaders(),
-                    signal: AbortSignal.timeout(5000)
-                });
-                if (statusRes.ok) {
-                    const liveData = await statusRes.json() as { payment_status?: string };
-                    if (liveData.payment_status === 'paid') {
-                        return { status: 'paid', user_id: transaction.user_id };
-                    } else if (liveData.payment_status && ['failed', 'canceled', 'expired'].includes(liveData.payment_status)) {
-                        return { status: 'failed', user_id: transaction.user_id };
+                const statusRes = await fetchFinancePaymentStatus(idStr, { timeout: 5000 });
+                if (statusRes?.ok) {
+                    const liveData = await statusRes.json() as { payment_status?: unknown };
+                    const liveStatus = parseFinanceTransactionStatus(liveData.payment_status);
+                    if (liveStatus && liveStatus !== 'open') {
+                        return { status: liveStatus };
                     }
                 }
             } catch (liveErr) {
@@ -229,10 +229,10 @@ export async function getTransactionStatusAction(transactionId: string) {
             }
         }
 
-        return { status: 'open', user_id: transaction.user_id };
+        return { status: 'open' };
     } catch (error: unknown) {
         const typedError = error instanceof Error ? error : new Error(String(error));
         safeConsoleError('[membership.actions.ts][getTransactionStatusAction] ', `Status check failed: ${typedError.message}`);
-        return { status: 'error', user_id: null };
+        return { status: 'error' };
     }
 }

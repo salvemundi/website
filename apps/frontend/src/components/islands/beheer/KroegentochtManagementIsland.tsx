@@ -7,7 +7,7 @@ import {
     AlertCircle,
     RefreshCw,
 } from 'lucide-react';
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
     ActionIcon,
     Alert,
@@ -34,7 +34,7 @@ import KroegentochtEventDropdown from '@/components/islands/beheer/kroegentocht/
 import KroegentochtScannerSettings from '@/components/islands/beheer/kroegentocht/KroegentochtScannerSettings';
 import SignupList from '@/components/islands/beheer/kroegentocht/SignupList';
 import { type PubCrawlEvent, type PubCrawlSignup } from '@salvemundi/validations/schema/pub-crawl.zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { selectPubCrawlEvent } from '@/lib/utils/pub-crawl-event';
 
 interface ExtendedSignup extends PubCrawlSignup {
@@ -164,63 +164,56 @@ export default function KroegentochtManagementIsland({
     return (
         <Container size="xl" py="xl">
             <Stack gap="xl">
-                <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-                    <Group gap="md" align="center">
-                        <BackButton href="/beheer" />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                Kroegentocht
-                            </Title>
-                            <Text size="sm" c="dimmed">
-                                {selectedEvent ? `Beheer: ${selectedEvent.name}` : 'Aanmeldingen, tickets & event instellingen'}
-                            </Text>
-                        </Stack>
-                    </Group>
+                <PageHeader
+                    title="Kroegentocht"
+                    subtitle={selectedEvent ? `Beheer: ${selectedEvent.name}` : 'Aanmeldingen, tickets & event instellingen'}
+                    backHref="/beheer"
+                    actions={
+                        <Group gap="sm" wrap="wrap">
+                            <KroegentochtEventDropdown
+                                events={events}
+                                selectedEventId={selectedEvent?.id || null}
+                                onSelect={handleEventSelect}
+                            />
 
-                    <Group gap="sm" wrap="wrap">
-                        <KroegentochtEventDropdown
-                            events={events}
-                            selectedEventId={selectedEvent?.id || null}
-                            onSelect={handleEventSelect}
-                        />
+                            {selectedEvent && (
+                                <Button
+                                    component={Link}
+                                    href={`/beheer/kroegentocht/bewerk/${selectedEvent.id}`}
+                                    leftSection={<Settings size={16} />}
+                                    title="Event Details"
+                                >
+                                    Details
+                                </Button>
+                            )}
 
-                        {selectedEvent && (
+                            <ActionIcon
+                                type="button"
+                                size="lg"
+                                onClick={handleRefresh}
+                                disabled={isPending}
+                                aria-label="Vernieuwen"
+                                title="Vernieuwen"
+                            >
+                                <RefreshCw size={16} style={{ animation: isPending ? 'spin 1s linear infinite' : undefined }} />
+                            </ActionIcon>
+
+                            <BeheerVisibilityToggle
+                                isVisible={settings.show}
+                                onToggle={handleToggleVisibility}
+                                isPending={isPending}
+                            />
+
                             <Button
                                 component={Link}
-                                href={`/beheer/kroegentocht/bewerk/${selectedEvent.id}`}
-                                leftSection={<Settings size={16} />}
-                                title="Event Details"
+                                href="/beheer/kroegentocht/nieuw"
+                                leftSection={<Plus size={16} />}
                             >
-                                Details
+                                Nieuw Event
                             </Button>
-                        )}
-
-                        <ActionIcon
-                            type="button"
-                            size="lg"
-                            onClick={handleRefresh}
-                            disabled={isPending}
-                            aria-label="Vernieuwen"
-                            title="Vernieuwen"
-                        >
-                            <RefreshCw size={16} style={{ animation: isPending ? 'spin 1s linear infinite' : undefined }} />
-                        </ActionIcon>
-
-                        <BeheerVisibilityToggle
-                            isVisible={settings.show}
-                            onToggle={handleToggleVisibility}
-                            isPending={isPending}
-                        />
-
-                        <Button
-                            component={Link}
-                            href="/beheer/kroegentocht/nieuw"
-                            leftSection={<Plus size={16} />}
-                        >
-                            Nieuw Event
-                        </Button>
-                    </Group>
-                </Group>
+                        </Group>
+                    }
+                />
 
                 {error && (
                     <Alert color="error" icon={<AlertCircle size={18} />}>

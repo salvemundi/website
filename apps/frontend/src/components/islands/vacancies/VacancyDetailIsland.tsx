@@ -1,11 +1,10 @@
 'use client';
 
 import { Building2, MapPin, Calendar, Banknote, Clock, Briefcase, Mail, Globe, Phone } from 'lucide-react';
-import { Anchor, AspectRatio, Badge, Box, Button, Card, Container, Divider, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import BackButton from '@/components/ui/BackButton';
+import { Anchor, AspectRatio, Badge, Box, Button, Card, Divider, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import MediaAsset from '@/components/ui/media/MediaAsset';
 import DocumentAsset from '@/components/ui/media/DocumentAsset';
-import { SafeMarkdown } from '@/components/ui/security/SafeMarkdown';
+import { SafeMarkdown } from '@/shared/ui/SafeMarkdown';
 import type { VacancyDTO } from '@salvemundi/validations';
 
 interface VacancyDetailIslandProps {
@@ -20,17 +19,18 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
     const isInternship = vacancy.type === 'internship';
 
     return (
-        <Container size="md" p={0}>
-            <Stack gap="lg">
-                <Box>
-                    <BackButton href="/bijbanenbank" />
-                </Box>
-
-                <Card padding={0} shadow="lg" withBorder style={{ overflow: 'hidden' }}>
+        <Card padding={0} shadow="lg" withBorder style={{ overflow: 'hidden' }}>
                     {vacancy.image && (
                         <AspectRatio ratio={16 / 9} w="100%" pos="relative">
                             <Box pos="relative" w="100%" h="100%">
-                                <MediaAsset asset={vacancy.image} alt={vacancy.title} fill objectFit="cover" priority />
+                                <MediaAsset
+                                    asset={vacancy.image}
+                                    alt={vacancy.title}
+                                    fill
+                                    sizes="(max-width: 1280px) 100vw, 1280px"
+                                    objectFit="cover"
+                                    priority
+                                />
                             </Box>
                         </AspectRatio>
                     )}
@@ -180,9 +180,7 @@ export default function VacancyDetailIsland({ vacancy }: VacancyDetailIslandProp
                                 </Anchor>
                             )}
                         </Group>
-                    </Stack>
-                </Card>
-            </Stack>
-        </Container>
+                </Stack>
+            </Card>
     );
 }

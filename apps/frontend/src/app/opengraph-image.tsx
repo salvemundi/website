@@ -7,7 +7,7 @@ export const contentType = 'image/png';
 export default async function Image() {
     return generateGradientOGImage({
         title: 'Salve Mundi Eindhoven',
-        subtitle: 'De gezelligste community van Fontys ICT. Ontdek activiteiten, commissies en word lid!',
+        subtitle: 'De studievereniging van Fontys ICT. Bekijk activiteiten, commissies en word lid!',
         category: 'Studievereniging ICT'
     });
 }

@@ -19,7 +19,7 @@ import {
 import { useDebounce } from '@/hooks/use-debounce';
 import { searchMembersAction } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-signups.actions';
 import { type UserBasic } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface BeheerLedenSearchProps {
     onSelect: (user: UserBasic) => void;

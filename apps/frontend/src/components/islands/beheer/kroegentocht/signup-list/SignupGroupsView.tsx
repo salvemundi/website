@@ -38,7 +38,7 @@ interface SignupGroupsViewProps {
 
 const GROUP_COLORS: readonly GroupAccentColor[] = ['brand', 'accent', 'success'];
 
-export function getSignupParticipants(
+function getSignupParticipants(
     signup: ExtendedSignup,
     _getParticipants?: (signup: ExtendedSignup) => Participant[]
 ) {

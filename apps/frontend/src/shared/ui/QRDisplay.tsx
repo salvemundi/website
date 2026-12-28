@@ -5,7 +5,7 @@ import NextImage from 'next/image';
 import { Center, Paper } from '@mantine/core';
 import { buildSalveMundiQr, svgToDataUri, type LogoRgba } from '@/lib/qr/qr-render';
 import { QR_LOGO_SOURCES, getCachedLogo, loadPreparedLogo } from '@/lib/qr/qr-client';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface QRDisplayProps {
     qrToken: string;

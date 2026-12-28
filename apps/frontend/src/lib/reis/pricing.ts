@@ -8,6 +8,8 @@ export interface TripPricingResult {
     deposit: number;
     remaining: number;
     toPayNow: number;
+    depositPaid: boolean;
+    isFullPayment: boolean;
 }
 
 export interface ActivitySelection {
@@ -15,41 +17,58 @@ export interface ActivitySelection {
     options: Record<string, boolean>;
 }
 
-/**
- * Calculates the total pricing for a trip registration based on selected activities and member role.
- */
+function roundNonNegativeCents(value: number): number {
+    if (!Number.isFinite(value) || value <= 0) {
+        return 0;
+    }
+    const rounded = Math.round(value * 100) / 100;
+    return rounded <= 0 ? 0 : rounded;
+}
+
+export function formatTripCurrency(amount: number): string {
+    return new Intl.NumberFormat('nl-NL', {
+        style: 'currency',
+        currency: 'EUR',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(roundNonNegativeCents(amount));
+}
+
 export function calculateTripPricing(
     trip: Trip,
     userRole: string | null | undefined,
     activitySelections: ActivitySelection[],
     allActivities: TripActivity[],
-    paymentType: 'deposit' | 'final'
+    paymentType: 'deposit' | 'final',
+    depositPaid = true
 ): TripPricingResult {
-    const base = Number(trip.base_price || 0);
-    const discount = (userRole === 'crew' ? Number(trip.crew_discount || 0) : 0);
-    
-    const actPrice = activitySelections.reduce((sum, sel) => {
-        const activity = allActivities.find(a => a.id === sel.activityId);
-        if (!activity) return sum;
-        
-        let total = Number(activity.price || 0);
-        
-        // Add sub-option prices if any
-        if (activity.options && Array.isArray(activity.options)) {
+    const base = roundNonNegativeCents(Number(trip.base_price || 0));
+    const discount = userRole === 'crew' ? roundNonNegativeCents(Number(trip.crew_discount || 0)) : 0;
+
+    const actPrice = roundNonNegativeCents(
+        activitySelections.reduce((sum, sel) => {
+            const activity = allActivities.find((a) => a.id === sel.activityId);
+            if (!activity) return sum;
+
+            let total = Number(activity.price || 0);
+
+            if (activity.options && Array.isArray(activity.options)) {
                 const optionsMap = new Map(Object.entries(sel.options));
-                activity.options.forEach(opt => {
+                activity.options.forEach((opt) => {
                     const optId = opt.id;
                     if (optId && optionsMap.get(optId)) {
                         total += Number(opt.price || 0);
                     }
                 });
-        }
-        return sum + total;
-    }, 0);
+            }
+            return sum + total;
+        }, 0)
+    );
 
-    const total = base - discount + actPrice;
-    const deposit = Number(trip.deposit_amount || 0);
-    const remaining = total - deposit;
+    const total = roundNonNegativeCents(base - discount + actPrice);
+    const deposit = roundNonNegativeCents(Number(trip.deposit_amount || 0));
+    const isFullPayment = paymentType === 'final' && !depositPaid;
+    const remaining = depositPaid ? roundNonNegativeCents(total - deposit) : total;
     const toPayNow = paymentType === 'deposit' ? deposit : remaining;
 
     return {
@@ -59,6 +78,8 @@ export function calculateTripPricing(
         total,
         deposit,
         remaining,
-        toPayNow
+        toPayNow,
+        depositPaid,
+        isFullPayment,
     };
 }

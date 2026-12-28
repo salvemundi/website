@@ -62,6 +62,11 @@ export default async function BeheerPage() {
     const isLimitedAccess = visibleCount <= 2;
 
     const hideStickers = isIctMember(access.user.committees) || isBoardMember(access.user.committees);
+    const showStickers = !hideStickers && stickers.length > 0;
+    const hasActivities = activities.length > 0;
+    const hasBirthdays = birthdays.length > 0;
+    const hasLimitedRightColumn = hasBirthdays || showStickers;
+    const hasSidebar = hasActivities || hasBirthdays;
 
     return (
         <Container>
@@ -73,24 +78,28 @@ export default async function BeheerPage() {
                 {isLimitedAccess ? (
                     <Stack gap="xl" w="100%">
                         <DashboardHub permissions={permissions} stats={stats} />
-                        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-                            <ActivitySignupsList data={activities} />
-                            <Stack gap="lg">
-                                <BirthdaysList data={birthdays} />
-                                {!hideStickers && (
-                                    <Box hiddenFrom="md">
-                                        <TopStickersList data={stickers} />
-                                    </Box>
+                        {(hasActivities || hasLimitedRightColumn) && (
+                            <SimpleGrid cols={{ base: 1, md: hasActivities && hasBirthdays ? 2 : 1 }} spacing="lg">
+                                {hasActivities && <ActivitySignupsList data={activities} />}
+                                {hasLimitedRightColumn && (
+                                    <Stack gap="lg">
+                                        {hasBirthdays && <BirthdaysList data={birthdays} />}
+                                        {showStickers && (
+                                            <Box hiddenFrom="md">
+                                                <TopStickersList data={stickers} />
+                                            </Box>
+                                        )}
+                                    </Stack>
                                 )}
-                            </Stack>
-                        </SimpleGrid>
+                            </SimpleGrid>
+                        )}
                     </Stack>
                 ) : (
                     <Grid gap="xl" align="flex-start">
-                        <GridCol span={{ base: 12, lg: 8, xl: 9 }}>
+                        <GridCol span={hasSidebar ? { base: 12, lg: 8, xl: 9 } : 12}>
                             <Stack gap="xl">
                                 <DashboardHub permissions={permissions} stats={stats} />
-                                {!hideStickers && (
+                                {showStickers && (
                                     <Box visibleFrom="md">
                                         <TopStickersList data={stickers} />
                                     </Box>
@@ -98,12 +107,14 @@ export default async function BeheerPage() {
                             </Stack>
                         </GridCol>
 
-                        <GridCol span={{ base: 12, lg: 4, xl: 3 }}>
-                            <Stack gap="xl">
-                                <ActivitySignupsList data={activities} />
-                                <BirthdaysList data={birthdays} />
-                            </Stack>
-                        </GridCol>
+                        {hasSidebar && (
+                            <GridCol span={{ base: 12, lg: 4, xl: 3 }}>
+                                <Stack gap="xl">
+                                    {hasActivities && <ActivitySignupsList data={activities} />}
+                                    {hasBirthdays && <BirthdaysList data={birthdays} />}
+                                </Stack>
+                            </GridCol>
+                        )}
                     </Grid>
                 )}
             </Stack>

@@ -1,13 +1,15 @@
 import { connection } from 'next/server';
-import { Box, Card, Container, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { Box, Card, Container, SimpleGrid, Stack, Title } from '@mantine/core';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import MembershipFormIsland from '@/components/islands/membership/MembershipFormIsland';
+import MembershipPaybackCalculatorIsland from '@/components/islands/membership/MembershipPaybackCalculatorIsland';
 import MembershipStatusIsland from '@/components/islands/account/MembershipStatusIsland';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { fetchUserCommitteesDb, type Committee } from '@/server/internal/leden/leden-db.utils';
+import { getCachedMembershipPaybackActivities } from '@/server/queries/activiteiten/public-conversion.queries';
 import { hasActiveCommitteeMembership } from '@/shared/lib/permissions';
 import { isActiveMember } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const metadata = {
     title: 'Word Lid | Salve Mundi',
@@ -33,11 +35,10 @@ export default async function MembershipPage() {
 
     const isCommitteeMember = hasActiveCommitteeMembership(committees);
     const baseAmount = isCommitteeMember ? 10.00 : 20.00;
+    const paybackActivities = isGuest ? await getCachedMembershipPaybackActivities() : [];
 
     return (
-        <PublicPageShell
-            title={isGuest ? 'Word Lid!' : 'Mijn Lidmaatschap'}
-        >
+        <PublicPageShell>
             {isGuest ? (
                 <Container size="xl" py="xl">
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
@@ -51,17 +52,7 @@ export default async function MembershipPage() {
                         </Card>
 
                         <Box component="aside">
-                            <Card padding="xl">
-                                <Stack gap="md" align="center" ta="center">
-                                    <Title order={2} c="brand">
-                                        Waarom Lid Worden?
-                                    </Title>
-                                    <Text size="lg" c="dimmed">
-                                        Als lid van Salve Mundi krijg je toegang tot exclusieve activiteiten en workshops.
-                                        Word vandaag lid!
-                                    </Text>
-                                </Stack>
-                            </Card>
+                            <MembershipPaybackCalculatorIsland activities={paybackActivities} />
                         </Box>
                     </SimpleGrid>
                 </Container>
@@ -72,7 +63,11 @@ export default async function MembershipPage() {
                             <Title order={1} size="h2" c="brand">
                                 {isActiveMember(user) ? 'STATUS' : 'VERLENGEN'}
                             </Title>
-                            <MembershipStatusIsland user={user} baseAmount={baseAmount} />
+                            <MembershipStatusIsland
+                                user={user}
+                                baseAmount={baseAmount}
+                                isCommitteeMember={isCommitteeMember}
+                            />
                         </Stack>
                     </Card>
                 </Container>

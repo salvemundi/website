@@ -31,7 +31,7 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                             </Title>
 
                             <Text size="lg" c="dimmed" maw={640}>
-                                {committee.description || `De ${cleanedName} van Salve Mundi zet zich dagelijks in om de vereniging naar een hoger niveau te tillen en memorabele momenten te creëren voor al onze leden.`}
+                                {committee.description || `De ${cleanedName} organiseert activiteiten en regelt zaken achter de schermen voor de leden van Salve Mundi.`}
                             </Text>
 
                             <Group gap="md" wrap="wrap">
@@ -76,6 +76,7 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                                     src={getImageUrl(committee.image)}
                                     alt={cleanedName}
                                     fill
+                                    sizes="(max-width: 768px) 100vw, 420px"
                                     className="object-contain"
                                     style={{ filter: 'drop-shadow(0 20px 40px color-mix(in srgb, var(--mantine-color-brand-filled) 30%, transparent))' }}
                                     priority
@@ -108,9 +109,9 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                     <SimpleGrid cols={{ base: 1, xs: 2, sm: 3, md: 4 }} spacing="xl">
                         {members.map((member, idx) => {
                             const name = member.user_id?.first_name ? `${member.user_id.first_name} ${member.user_id.last_name || ''}` : 'Lid';
-                            const roleLabel = member.is_leader
-                                ? (isBestuur ? member.user_id?.title : 'Commissieleider')
-                                : (isBestuur ? (member.user_id?.title || 'Bestuurslid') : 'Commissielid');
+                            const roleLabel = isBestuur
+                                ? (member.user_id?.title?.trim() || 'Bestuurslid')
+                                : (member.is_leader ? 'Commissieleider' : 'Commissielid');
 
                             return (
                                 <Stack key={idx} align="center" gap="sm">
@@ -130,6 +131,7 @@ export const CommitteeDetail = ({ committee }: CommitteeDetailProps) => {
                                                 src={getImageUrl(member.user_id.avatar)}
                                                 alt={name}
                                                 fill
+                                                sizes="144px"
                                                 className="object-cover"
                                             />
                                         ) : (

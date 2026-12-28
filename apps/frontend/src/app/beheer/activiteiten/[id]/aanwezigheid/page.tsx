@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Container, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { notFound } from 'next/navigation';
-import { getActivityById } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
+import { getActivityById } from '@/server/queries/activiteiten/public-activiteiten.queries';
 import { getActivitySignups } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-core.actions';
 import AttendanceIsland from '@/components/islands/activiteiten/AttendanceIsland';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';

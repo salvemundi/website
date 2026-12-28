@@ -8,7 +8,7 @@ on:
       - "apps/frontend/src/server/services/**"
       - "apps/frontend/src/app/api/mobile/**"
       - "apps/services/mobile-notification-service/**"
-      - "apps/frontend/src/shared/lib/permissions-config.ts"
+      - "packages/validations/src/permissions.ts"
       - "packages/db/drizzle/mobile_*.sql"
       - ".github/workflows/mobile-acceptance.yml"
       - ".github/workflows/mobile-notifications-setup.yml"
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.5"
+          bun-version: "1.5.0"
       - uses: actions/setup-node@v7
         with:
           node-version: 26

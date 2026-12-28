@@ -5,7 +5,7 @@
  * deelnemer is altijd de persoon die zich heeft ingeschreven.
  */
 
-export interface KroegParticipant {
+interface KroegParticipant {
     name: string;
     initial: string;
 }
@@ -21,7 +21,7 @@ export interface KroegSignupLike {
     participants?: unknown;
 }
 
-export function parseParticipants(signup: KroegSignupLike): KroegParticipant[] {
+function parseParticipants(signup: KroegSignupLike): KroegParticipant[] {
     let raw = signup.participants;
     if (typeof raw === 'string') {
         try {
@@ -34,7 +34,7 @@ export function parseParticipants(signup: KroegSignupLike): KroegParticipant[] {
     return raw.filter((p): p is KroegParticipant => !!p && typeof p === 'object' && typeof (p as KroegParticipant).name === 'string');
 }
 
-export function formatParticipantName(p: KroegParticipant): string {
+function formatParticipantName(p: KroegParticipant): string {
     const name = (p.name || '').trim() || 'Onbekend';
     const initial = (p.initial || '').trim();
     return initial ? `${name} ${initial.replace(/\.$/, '')}.` : name;
@@ -91,7 +91,7 @@ export function extractGoogleSheetId(input: string | null | undefined): string |
     return /^[a-zA-Z0-9_-]{20,}$/.test(value) ? value : null;
 }
 
-export function normalizeAssociation(value: string | null | undefined): string {
+function normalizeAssociation(value: string | null | undefined): string {
     const trimmed = (value ?? '').trim().replace(/\s+/g, ' ');
     return trimmed || 'Onbekend';
 }

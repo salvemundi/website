@@ -45,7 +45,7 @@ function when(value) {
     if (Number.isNaN(date.getTime())) return String(value ?? '');
     return new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(date).replace(',', '');
 }
-export function describeEventChanges(previous, current) {
+function describeEventChanges(previous, current) {
     const parts = [];
     if (previous.title !== current.title) parts.push(`naam: ${previous.title} → ${current.title}`);
     if (previous.startsAt !== current.startsAt && Date.parse(previous.startsAt) !== Date.parse(current.startsAt)) parts.push(`nieuwe datum/tijd: ${when(current.startsAt)}`);

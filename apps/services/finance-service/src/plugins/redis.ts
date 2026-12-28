@@ -2,7 +2,6 @@ import { type FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import { Redis } from 'ioredis';
 import { CacheInvalidationService } from '../services/cache-invalidation.js';
-import { DirectusRetryService } from '../services/directus-retry.service.js';
 import { AzureRetryService } from '../services/azure-retry.service.js';
 
 declare module 'fastify' {
@@ -32,7 +31,6 @@ export default fp(async (fastify: FastifyInstance) => {
 
     fastify.addHook('onClose', async (instance) => {
         CacheInvalidationService.stopWorker();
-        DirectusRetryService.stopWorker();
         AzureRetryService.stopWorker();
         await instance.redis.quit();
     });

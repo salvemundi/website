@@ -18,8 +18,10 @@ const { DirectusService } = await import('../src/services/directus.service.js');
 const {
     GROUP_ACTIVE_LID,
     GROUP_EXPIRED_LID,
+    PUBLIC_COMMITTEES_CACHE_TAG,
     getInitialStatus,
 } = await import('../src/services/sync/sync-types.js');
+const { revalidateFrontendCache } = await import('../src/services/sync/sync-helpers.js');
 
 function createMockRedis() {
     const store = new Map<string, string>();
@@ -734,6 +736,371 @@ describe('GraphService & ManagementService resilience', () => {
                 delete process.env.AZURE_MANAGEMENT_SERVICE_URL;
             } else {
                 process.env.AZURE_MANAGEMENT_SERVICE_URL = originalMgmtUrl;
+            }
+        }
+    });
+});
+
+describe('SyncProcessor jobTitle -> title sync', () => {
+    const spies: Array<{ mockRestore: () => void }> = [];
+
+    afterEach(() => {
+        while (spies.length > 0) {
+            spies.pop()?.mockRestore();
+        }
+    });
+
+    function createExistingDbUser(overrides: Record<string, unknown> = {}) {
+        return {
+            id: 'db-board-1',
+            email: 'test.lid@lid.salvemundi.nl',
+            entra_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            status: 'active',
+            provider: 'microsoft',
+            external_identifier: 'test.lid@lid.salvemundi.nl',
+            emailverified: true,
+            phone_number: '0612345678',
+            date_of_birth: null,
+            membership_expiry: null,
+            originele_betaaldatum: null,
+            membership_status: 'active',
+            avatar: null,
+            title: null,
+            ...overrides,
+        } as never;
+    }
+
+    function createSyncCtx(redis: Redis, userMapEntries: Array<[string, never]> = []) {
+        return {
+            redis,
+            status: getInitialStatus(),
+            options: { fields: ['status'] as AzureSyncField[] },
+            token: 'token',
+            isUpnConversionEnabled: false,
+            committeeCache: new Map(),
+            ownerCache: new Map(),
+            userCacheByEntra: new Map(userMapEntries),
+            membershipCache: new Map(),
+            membershipMap: new Map(),
+            mainMembershipState: new Map(),
+        };
+    }
+
+    it('sets trimmed title when creating a new user with jobTitle', async () => {
+        const createSpy = spyOn(DbService, 'createUser').mockImplementation(async (data) => data as never);
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(createSpy, updateSpy);
+
+        const { redis } = createMockRedis();
+        const aUser = createAzureUser({ jobTitle: '  Voorzitter  ' });
+        const ctx = createSyncCtx(redis);
+
+        await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+        expect(createSpy).toHaveBeenCalledTimes(1);
+        expect(createSpy.mock.calls[0]?.[0]).toMatchObject({
+            title: 'Voorzitter',
+        });
+        expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('updates title when jobTitle changes in Azure', async () => {
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(updateSpy);
+
+        const { redis } = createMockRedis();
+        const aUser = createAzureUser({ jobTitle: '  Voorzitter  ' });
+        const existingUser = createExistingDbUser({ title: 'Secretaris' });
+        const ctx = createSyncCtx(redis, [[aUser.id, existingUser]]);
+
+        await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+        expect(updateSpy).toHaveBeenCalledTimes(1);
+        expect(updateSpy).toHaveBeenCalledWith('db-board-1', { title: 'Voorzitter' });
+        expect(ctx.status.successfulUsers[0]?.changes).toContainEqual({
+            field: 'Functietitel',
+            old: 'Secretaris',
+            new: 'Voorzitter',
+        });
+    });
+
+    it('clears title to null when jobTitle is empty, whitespace-only, or null in Azure', async () => {
+        for (const clearedJobTitle of [null, '', '   ', undefined]) {
+            const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+            spies.push(updateSpy);
+
+            const { redis } = createMockRedis();
+            const aUser = createAzureUser({ jobTitle: clearedJobTitle });
+            const existingUser = createExistingDbUser({ title: 'Penningmeester' });
+            const ctx = createSyncCtx(redis, [[aUser.id, existingUser]]);
+
+            await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+            expect(updateSpy).toHaveBeenCalledTimes(1);
+            expect(updateSpy).toHaveBeenCalledWith('db-board-1', { title: null });
+            expect(ctx.status.successfulUsers[0]?.changes).toContainEqual({
+                field: 'Functietitel',
+                old: 'Penningmeester',
+                new: 'Leeg',
+            });
+            updateSpy.mockRestore();
+        }
+    });
+
+    it('skips DB update when title is already synchronized', async () => {
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(updateSpy);
+
+        const { redis } = createMockRedis();
+        const aUser = createAzureUser({ jobTitle: 'Commissaris Intern' });
+        const existingUser = createExistingDbUser({ title: 'Commissaris Intern' });
+        const ctx = createSyncCtx(redis, [[aUser.id, existingUser]]);
+
+        await SyncProcessor.syncUserOptimized(ctx, aUser);
+
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(ctx.status.successfulUsers).toHaveLength(0);
+    });
+
+    it('posts tags to Next.js /api/revalidate with Bearer auth via revalidateFrontendCache', async () => {
+        const originalFetch = globalThis.fetch;
+        const originalNextUrl = process.env.NEXT_APP_INTERNAL_URL;
+        const originalToken = process.env.INTERNAL_SERVICE_TOKEN;
+        const requests: Array<{ url: string; method?: string; auth?: string; body?: string }> = [];
+
+        process.env.NEXT_APP_INTERNAL_URL = 'http://frontend:3000/';
+        process.env.INTERNAL_SERVICE_TOKEN = 'secret-internal-token';
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const headers = init?.headers as Record<string, string> | undefined;
+            requests.push({
+                url: typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url,
+                method: init?.method,
+                auth: headers?.Authorization,
+                body: typeof init?.body === 'string' ? init.body : undefined,
+            });
+            return new Response(JSON.stringify({ success: true }), { status: 200 });
+        }) as unknown as typeof fetch;
+
+        try {
+            await revalidateFrontendCache([PUBLIC_COMMITTEES_CACHE_TAG]);
+            expect(requests).toEqual([
+                {
+                    url: 'http://frontend:3000/api/revalidate',
+                    method: 'POST',
+                    auth: 'Bearer secret-internal-token',
+                    body: JSON.stringify({ tags: [PUBLIC_COMMITTEES_CACHE_TAG] }),
+                },
+            ]);
+        } finally {
+            globalThis.fetch = originalFetch;
+            if (originalNextUrl === undefined) {
+                delete process.env.NEXT_APP_INTERNAL_URL;
+            } else {
+                process.env.NEXT_APP_INTERNAL_URL = originalNextUrl;
+            }
+            if (originalToken === undefined) {
+                delete process.env.INTERNAL_SERVICE_TOKEN;
+            } else {
+                process.env.INTERNAL_SERVICE_TOKEN = originalToken;
+            }
+        }
+    });
+});
+
+describe('DirectusService.uploadUserAvatar', () => {
+    const spies: Array<{ mockRestore: () => void }> = [];
+
+    afterEach(() => {
+        while (spies.length > 0) {
+            spies.pop()?.mockRestore();
+        }
+    });
+
+    it('fails loudly when DIRECTUS_SERVICE_URL/DIRECTUS_URL or DIRECTUS_STATIC_TOKEN is missing', async () => {
+        const origServiceUrl = process.env.DIRECTUS_SERVICE_URL;
+        const origUrl = process.env.DIRECTUS_URL;
+        const origToken = process.env.DIRECTUS_STATIC_TOKEN;
+        delete process.env.DIRECTUS_SERVICE_URL;
+        delete process.env.DIRECTUS_URL;
+        delete process.env.DIRECTUS_STATIC_TOKEN;
+
+        try {
+            let caught: unknown = null;
+            try {
+                await DirectusService.uploadUserAvatar('user-1', Buffer.from('img'), 'avatar.jpg', 'image/jpeg');
+            } catch (error) {
+                caught = error;
+            }
+            expect(caught).toBeInstanceOf(Error);
+            expect((caught as Error).message).toContain('DIRECTUS_SERVICE_URL');
+        } finally {
+            if (origServiceUrl !== undefined) process.env.DIRECTUS_SERVICE_URL = origServiceUrl;
+            if (origUrl !== undefined) process.env.DIRECTUS_URL = origUrl;
+            if (origToken !== undefined) process.env.DIRECTUS_STATIC_TOKEN = origToken;
+        }
+    });
+
+    it('uploads avatar via fetch POST /files and persists fileId via DbService.updateUser', async () => {
+        const origFetch = globalThis.fetch;
+        const origServiceUrl = process.env.DIRECTUS_SERVICE_URL;
+        const origToken = process.env.DIRECTUS_STATIC_TOKEN;
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(updateSpy);
+
+        let capturedUrl = '';
+        let capturedMethod = '';
+        let capturedAuth = '';
+        let capturedFormData: FormData | undefined;
+
+        process.env.DIRECTUS_SERVICE_URL = 'http://directus:8055/';
+        process.env.DIRECTUS_STATIC_TOKEN = 'directus-static-secret';
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            capturedUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+            capturedMethod = init?.method ?? '';
+            const headers = init?.headers as Record<string, string> | undefined;
+            capturedAuth = headers?.Authorization ?? '';
+            capturedFormData = init?.body as FormData;
+            return new Response(JSON.stringify({ data: { id: 'uploaded-file-123' } }), { status: 200 });
+        }) as unknown as typeof fetch;
+
+        try {
+            const fileId = await DirectusService.uploadUserAvatar(
+                'user-42',
+                Buffer.from('avatar-bytes'),
+                'avatar_42.jpg',
+                'image/jpeg'
+            );
+
+            expect(fileId).toBe('uploaded-file-123');
+            expect(capturedUrl).toBe('http://directus:8055/files');
+            expect(capturedMethod).toBe('POST');
+            expect(capturedAuth).toBe('Bearer directus-static-secret');
+            expect(capturedFormData).toBeInstanceOf(FormData);
+            expect(updateSpy).toHaveBeenCalledWith('user-42', { avatar: 'uploaded-file-123' });
+        } finally {
+            globalThis.fetch = origFetch;
+            if (origServiceUrl === undefined) {
+                delete process.env.DIRECTUS_SERVICE_URL;
+            } else {
+                process.env.DIRECTUS_SERVICE_URL = origServiceUrl;
+            }
+            if (origToken === undefined) {
+                delete process.env.DIRECTUS_STATIC_TOKEN;
+            } else {
+                process.env.DIRECTUS_STATIC_TOKEN = origToken;
+            }
+        }
+    });
+
+    it('supports data[0].id response shape and DIRECTUS_URL fallback with trailing slashes', async () => {
+        const origFetch = globalThis.fetch;
+        const origServiceUrl = process.env.DIRECTUS_SERVICE_URL;
+        const origUrl = process.env.DIRECTUS_URL;
+        const origToken = process.env.DIRECTUS_STATIC_TOKEN;
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(updateSpy);
+
+        let capturedUrl = '';
+        delete process.env.DIRECTUS_SERVICE_URL;
+        process.env.DIRECTUS_URL = 'http://directus-fallback:8055///';
+        process.env.DIRECTUS_STATIC_TOKEN = 'directus-static-secret';
+        globalThis.fetch = (async (input: RequestInfo | URL) => {
+            capturedUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+            return new Response(JSON.stringify({ data: [{ id: 'uploaded-array-456' }] }), { status: 201 });
+        }) as unknown as typeof fetch;
+
+        try {
+            const fileId = await DirectusService.uploadUserAvatar(
+                'user-43',
+                Buffer.from('avatar-bytes'),
+                'avatar_43.jpg',
+                'image/jpeg'
+            );
+
+            expect(fileId).toBe('uploaded-array-456');
+            expect(capturedUrl).toBe('http://directus-fallback:8055/files');
+            expect(updateSpy).toHaveBeenCalledWith('user-43', { avatar: 'uploaded-array-456' });
+        } finally {
+            globalThis.fetch = origFetch;
+            if (origServiceUrl === undefined) {
+                delete process.env.DIRECTUS_SERVICE_URL;
+            } else {
+                process.env.DIRECTUS_SERVICE_URL = origServiceUrl;
+            }
+            if (origUrl === undefined) {
+                delete process.env.DIRECTUS_URL;
+            } else {
+                process.env.DIRECTUS_URL = origUrl;
+            }
+            if (origToken === undefined) {
+                delete process.env.DIRECTUS_STATIC_TOKEN;
+            } else {
+                process.env.DIRECTUS_STATIC_TOKEN = origToken;
+            }
+        }
+    });
+
+    it('throws without updating DB on non-2xx HTTP status, missing data.id, or missing DIRECTUS_STATIC_TOKEN', async () => {
+        const origFetch = globalThis.fetch;
+        const origServiceUrl = process.env.DIRECTUS_SERVICE_URL;
+        const origUrl = process.env.DIRECTUS_URL;
+        const origToken = process.env.DIRECTUS_STATIC_TOKEN;
+        const updateSpy = spyOn(DbService, 'updateUser').mockResolvedValue({} as never);
+        spies.push(updateSpy);
+
+        try {
+            process.env.DIRECTUS_SERVICE_URL = 'http://directus:8055';
+            delete process.env.DIRECTUS_STATIC_TOKEN;
+
+            let tokenErr: unknown = null;
+            try {
+                await DirectusService.uploadUserAvatar('user-44', Buffer.from('x'), 'a.jpg', 'image/jpeg');
+            } catch (error) {
+                tokenErr = error;
+            }
+            expect(tokenErr).toBeInstanceOf(Error);
+            expect((tokenErr as Error).message).toContain('DIRECTUS_STATIC_TOKEN');
+
+            process.env.DIRECTUS_STATIC_TOKEN = 'secret-token';
+            globalThis.fetch = (async () => new Response('Forbidden', { status: 403 })) as unknown as typeof fetch;
+
+            let statusErr: unknown = null;
+            try {
+                await DirectusService.uploadUserAvatar('user-44', Buffer.from('x'), 'a.jpg', 'image/jpeg');
+            } catch (error) {
+                statusErr = error;
+            }
+            expect(statusErr).toBeInstanceOf(Error);
+            expect((statusErr as Error).message).toContain('403');
+
+            globalThis.fetch = (async () =>
+                new Response(JSON.stringify({ data: {} }), { status: 200 })) as unknown as typeof fetch;
+
+            let missingIdErr: unknown = null;
+            try {
+                await DirectusService.uploadUserAvatar('user-44', Buffer.from('x'), 'a.jpg', 'image/jpeg');
+            } catch (error) {
+                missingIdErr = error;
+            }
+            expect(missingIdErr).toBeInstanceOf(Error);
+            expect((missingIdErr as Error).message).toContain('file ID');
+            expect(updateSpy).not.toHaveBeenCalled();
+        } finally {
+            globalThis.fetch = origFetch;
+            if (origServiceUrl === undefined) {
+                delete process.env.DIRECTUS_SERVICE_URL;
+            } else {
+                process.env.DIRECTUS_SERVICE_URL = origServiceUrl;
+            }
+            if (origUrl === undefined) {
+                delete process.env.DIRECTUS_URL;
+            } else {
+                process.env.DIRECTUS_URL = origUrl;
+            }
+            if (origToken === undefined) {
+                delete process.env.DIRECTUS_STATIC_TOKEN;
+            } else {
+                process.env.DIRECTUS_STATIC_TOKEN = origToken;
             }
         }
     });

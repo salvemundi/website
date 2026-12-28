@@ -1,6 +1,6 @@
 // OG-image route voor de reispagina
 import { generateEventOGImage } from '@/lib/utils/og-utils';
-import { getUpcomingTrips } from '@/server/actions/events/reis/reis-public.actions';
+import { getUpcomingTrips } from '@/server/queries/reis/public-reis.queries';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

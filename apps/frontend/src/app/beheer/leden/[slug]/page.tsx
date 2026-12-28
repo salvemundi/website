@@ -9,11 +9,13 @@ import {
     type Committee as DirectusCommittee
 } from '@salvemundi/validations';
 import { type DirectusUser } from '@salvemundi/validations/schema/members.zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { db, schema } from "@salvemundi/db";
-import { eq, or, desc } from "drizzle-orm";
+import { paidEventSignupWhere, paidTransactionWhere } from "@salvemundi/db/payment-visibility";
+import { and, eq, or, desc } from "drizzle-orm";
 import { type MemberTransaction } from '@/components/islands/beheer/leden/MemberTransactionsTab';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 interface AzureUserGroupsResponse {
     success: boolean;
@@ -25,6 +27,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LidDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+    await guardBeheerPage('leden');
     const resolvedParams = await params;
     const decodedSlug = decodeURIComponent(resolvedParams.slug);
 
@@ -96,7 +99,7 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
                 }
             }).from(schema.event_signups)
             .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
-            .where(eq(schema.event_signups.participant_email, memberEmail)),
+            .where(and(eq(schema.event_signups.participant_email, memberEmail), paidEventSignupWhere())),
 
             db.query.committees.findMany({
                 columns: { id: true, name: true, azure_group_id: true, is_visible: true }
@@ -112,9 +115,12 @@ export default async function LidDetailPage({ params }: { params: Promise<{ slug
                 product_type: schema.transactions.product_type
             }).from(schema.transactions)
             .where(
-                or(
-                    eq(schema.transactions.user_id, id),
-                    eq(schema.transactions.email, memberEmail)
+                and(
+                    or(
+                        eq(schema.transactions.user_id, id),
+                        eq(schema.transactions.email, memberEmail)
+                    ),
+                    paidTransactionWhere()
                 )
             )
             .orderBy(desc(schema.transactions.created_at))

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ChevronDown, Search, Check } from 'lucide-react';
 import { Button, Group, Popover, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
 import {
@@ -8,7 +8,8 @@ import {
     ALL_COUNTRIES,
     getCountryName,
     matchesCountrySearch,
-    parsePhoneNumber
+    parsePhoneNumber,
+    toInternationalPhoneNumber,
 } from '@/shared/lib/countries';
 
 export interface PhoneInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
@@ -28,19 +29,39 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(({
     const [nationalNumber, setNationalNumber] = useState<string>(parsed.nationalNumber);
     const [isOpen, setIsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const onChangeRef = useRef(props.onChange);
+    const nameRef = useRef(props.name);
+
+    useEffect(() => {
+        onChangeRef.current = props.onChange;
+        nameRef.current = props.name;
+    }, [props.onChange, props.name]);
 
     useEffect(() => {
         if (rawValue) {
             const currentParsed = parsePhoneNumber(rawValue);
             setSelectedCountry(currentParsed.country);
             setNationalNumber(currentParsed.nationalNumber);
+
+            const trimmed = rawValue.trim();
+            if (!trimmed.startsWith('+')) {
+                const normalized = toInternationalPhoneNumber(trimmed);
+                if (normalized && normalized !== rawValue) {
+                    onChangeRef.current?.({
+                        target: {
+                            value: normalized,
+                            name: nameRef.current ?? '',
+                        },
+                    } as unknown as React.ChangeEvent<HTMLInputElement>);
+                }
+            }
         } else if (rawValue === '') {
             setNationalNumber('');
         }
     }, [rawValue]);
 
     const emitChange = (country: Country, number: string) => {
-        const cleanedNumber = number.trim();
+        const cleanedNumber = number.trim().replace(/^0+/, '').replace(/\s+/g, ' ');
         const fullValue = cleanedNumber ? `${country.dialCode} ${cleanedNumber}` : '';
         props.onChange?.({
             target: {

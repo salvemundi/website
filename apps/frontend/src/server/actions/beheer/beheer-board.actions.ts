@@ -1,6 +1,6 @@
-import { db } from '@/lib/database/db';
+import { db } from '@salvemundi/db';
 import { boardHistorySchema, type Board } from '@salvemundi/validations/schema/board.zod';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function getBoardHistory(): Promise<Board[]> {
     try {

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Container, Group, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { getCoboBeheerSettings } from '@/server/actions/beheer/cobo/beheer-cobo.actions';
+import { getCoboBeheerSettings } from '@/server/queries/beheer/feature-flags.queries';
 import {
     getCoboEventsDb,
     getLatestActiveCoboDb,
@@ -14,6 +14,7 @@ import CoboVisibilityToggle from '@/components/islands/beheer/cobo/CoboVisibilit
 import { connection } from 'next/server';
 import { cookies } from 'next/headers';
 import type { CoboEvent } from '@salvemundi/validations';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export async function generateMetadata(): Promise<Metadata> {
     const latestEvent = await getLatestActiveCoboDb();
@@ -23,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function BeheerCoboPage() {
     await connection();
+    await guardBeheerPage('cobo');
 
     const [events, settings, cookieStore] = await Promise.all([
         getCoboEventsDb(),

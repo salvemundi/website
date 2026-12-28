@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
-import { Container } from '@mantine/core';
+import { Container, Stack } from '@mantine/core';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { isActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getCameraPageData } from '@/server/actions/public/camera.actions';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { CameraRequestIsland } from '@/components/islands/camera/CameraRequestIsland';
 
 export const dynamic = 'force-dynamic';
@@ -25,15 +26,18 @@ export default async function CameraPage() {
     const { events, committees, myCommitteeIds, photographers, mine } = await getCameraPageData();
 
     return (
-        <PublicPageShell title="Fotograaf aanvraag">
+        <PublicPageShell>
             <Container size="md" py="lg">
-                <CameraRequestIsland
-                    events={events}
-                    committees={committees}
-                    myCommitteeIds={myCommitteeIds}
-                    photographers={photographers}
-                    mine={mine}
-                />
+                <Stack gap="lg">
+                    <PageHeader title="Fotograaf aanvraag" backHref="/profiel" />
+                    <CameraRequestIsland
+                        events={events}
+                        committees={committees}
+                        myCommitteeIds={myCommitteeIds}
+                        photographers={photographers}
+                        mine={mine}
+                    />
+                </Stack>
             </Container>
         </PublicPageShell>
     );

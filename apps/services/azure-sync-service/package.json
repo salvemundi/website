@@ -7,12 +7,11 @@
     "dev": "bun --watch src/server.ts",
     "build": "bun build src/server.ts --target=bun --outdir dist",
     "type-check": "bun check",
-    "lint": "eslint src test",
+    "lint": "bun lint src test",
     "test": "bun test"
   },
   "dependencies": {
     "@azure/identity": "catalog:",
-    "@directus/sdk": "catalog:",
     "@microsoft/microsoft-graph-client": "catalog:",
     "@salvemundi/db": "workspace:*",
     "@salvemundi/logging": "workspace:*",
@@ -24,7 +23,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

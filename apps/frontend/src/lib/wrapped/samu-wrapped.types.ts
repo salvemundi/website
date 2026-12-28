@@ -5,7 +5,7 @@ export interface WrappedNamedCount {
     count: number;
 }
 
-export interface WrappedStickerHighlight {
+interface WrappedStickerHighlight {
     place: string;
     distanceKm: number;
 }
@@ -108,7 +108,7 @@ export interface SamuWrappedStats {
     topPercent: number | null;
 
     badges: {
-        /** De zeldzaamste verdiende badge — staat op de deelkaart. */
+        /** De zeldzaamste verdiende badge; staat op de deelkaart. */
         featured: WrappedBadge;
         /** true als er geen echte badge verdiend is en we een Samu-type tonen */
         isFallback: boolean;

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getActivities } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
+import { getActivities } from '@/server/services/activity-registration';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { verifyCalendarToken } from '@/server/auth/calendar-token';
 import { buildIcsResponse } from '@/lib/utils/ics';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import { resolveRequestOrigin } from '@/server/utils/request-utils';
 

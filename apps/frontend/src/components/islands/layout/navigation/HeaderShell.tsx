@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Box, Flex } from '@mantine/core';
 import { authClient } from '@/lib/auth';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface HeaderShellProps {
     children: React.ReactNode;

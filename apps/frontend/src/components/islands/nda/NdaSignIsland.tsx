@@ -81,13 +81,13 @@ export default function NdaSignIsland({ signatureId, committeeName, documentFile
             <Card padding="lg" withBorder>
                 <Stack gap="xs">
                     <Title order={2} size="h4">
-                        NDA — {committeeName}
+                        NDA - {committeeName}
                     </Title>
                     <Text size="sm" c="dimmed">
                         Dit document is al ondertekend door de secretaris namens SV Salve Mundi.
                     </Text>
                     <Anchor
-                        href={`/api/assets/${documentFileId}`}
+                        href={`/api/nda/document/${documentFileId}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         size="sm"

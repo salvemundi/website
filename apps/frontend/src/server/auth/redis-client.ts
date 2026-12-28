@@ -1,5 +1,5 @@
 import { Redis } from "ioredis";
-import { logInfo, logWarn } from '@/server/utils/logger';
+import { logInfo, logWarn } from '@/shared/lib/logger';
 import { dispatchServerTelemetryEvent } from '@/server/utils/error-telemetry';
 
 const REDIS_CONNECT_TIMEOUT_MS = 5000;

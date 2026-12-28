@@ -11,6 +11,7 @@ import StickerMap from '@/components/ui/maps/StickerMap';
 import { type EnrichedUser } from '@/types/auth';
 import { type StickerPublic } from '@salvemundi/validations';
 import { compressStickerImage, readFileAsDataUrl } from '@/shared/lib/utils/image-compression';
+import { isServerActionMismatchError } from '@/lib/utils/client-error-reporting';
 
 import StickerStats from '../components/map/StickerStats';
 import StickerFilters from '../components/map/StickerFilters';
@@ -161,10 +162,10 @@ export default function StickerMapIsland({
                 setImagePreview(null);
                 showToast('Sticker succesvol toegevoegd!', 'success');
             } catch (error: unknown) {
-                const errMsg = error instanceof Error ? error.message : String(error);
-                if (errMsg.includes('Failed to find Server Action')) {
-                    showToast('Serveractie niet gevonden. Herlaad de pagina en probeer opnieuw (mogelijke verouderde deployment).', 'error');
+                if (isServerActionMismatchError(error)) {
+                    showToast('De website is zojuist bijgewerkt. Ververs de pagina en probeer het opnieuw.', 'error');
                 } else {
+                    const errMsg = error instanceof Error ? error.message : String(error);
                     showToast(`Fout bij toevoegen: ${errMsg}`, 'error');
                 }
             }

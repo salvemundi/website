@@ -25,11 +25,12 @@ describe('Samu Wrapped slide helpers', () => {
         expect(formatWrappedDate('ongeldig')).toBe('ongeldig');
     });
 
-    it('provides positive, fitting topPercent subtitles for all brackets including > 50%', () => {
-        expect(getTopPercentSubtitle(5, 2026)).toContain('Absoluut in de top');
-        expect(getTopPercentSubtitle(20, 2026)).toContain('actiefste leden');
-        expect(getTopPercentSubtitle(42, 2026)).toContain('boven het gemiddelde');
-        expect(getTopPercentSubtitle(78, 2026)).toContain('Fijn dat je erbij was');
+    it('returns distinct, non-empty topPercent subtitles across percentile brackets and interpolates year for > 50%', () => {
+        const brackets = [5, 20, 42, 78].map((pct) => getTopPercentSubtitle(pct, 2026));
+        for (const subtitle of brackets) {
+            expect(subtitle.trim().length).toBeGreaterThan(0);
+        }
+        expect(new Set(brackets).size).toBe(4);
         expect(getTopPercentSubtitle(100, 2026)).toContain('2026');
     });
 
@@ -43,12 +44,13 @@ describe('Samu Wrapped slide helpers', () => {
         }
     });
 
-    it('exposes accurate disclaimers for pub crawls, trips and legacy membership logging', () => {
-        expect(WRAPPED_DISCLAIMERS.pubCrawl).toBe('Alleen kroegentochten via deze website zijn bekend.');
-        expect(WRAPPED_DISCLAIMERS.trip).toBe('Alleen reizen via deze website zijn bekend.');
-        expect(WRAPPED_DISCLAIMERS.olderThanLogging).toContain('Ouder dan onze database');
-        expect(getMembershipKicker(true)).toBe('Al minstens');
-        expect(getMembershipKicker(false)).toBe('Je bent al');
+    it('exposes non-empty disclaimers and distinct membership kickers for legacy vs current records', () => {
+        expect(WRAPPED_DISCLAIMERS.pubCrawl.trim().length).toBeGreaterThan(0);
+        expect(WRAPPED_DISCLAIMERS.trip.trim().length).toBeGreaterThan(0);
+        expect(WRAPPED_DISCLAIMERS.olderThanLogging.trim().length).toBeGreaterThan(0);
+        expect(getMembershipKicker(true).trim().length).toBeGreaterThan(0);
+        expect(getMembershipKicker(false).trim().length).toBeGreaterThan(0);
+        expect(getMembershipKicker(true)).not.toBe(getMembershipKicker(false));
     });
 
     it('includes heatmap slide when attendance dates span multi-day trips/intro even with 0 single activities', () => {

@@ -14,7 +14,16 @@ export interface ToggleCheckInSignupRecord {
     id: number;
     event_id: number;
     participant_name: string | null;
+    payment_status: string | null;
     checked_in: boolean | null;
+}
+
+export function canTogglePaidCheckIn(paymentStatus: string | null | undefined, checkedIn: boolean): boolean {
+    return !checkedIn || paymentStatus === 'paid';
+}
+
+export function maskActivityQrToken(paymentStatus: string | null | undefined, qrToken: string | null | undefined): string {
+    return paymentStatus === 'paid' ? qrToken || '' : '';
 }
 
 export interface ToggleCheckInAuditPayload {
@@ -54,6 +63,10 @@ export async function performToggleCheckIn(
     const existing = await deps.findSignupById(signupId);
     if (!existing || Number(existing.event_id) !== eventId) {
         return { success: false, error: 'Aanmelding niet gevonden voor deze activiteit.' };
+    }
+
+    if (!canTogglePaidCheckIn(existing.payment_status, checkedIn)) {
+        return { success: false, error: 'Deze aanmelding is niet betaald en kan niet worden ingecheckt.' };
     }
 
     const signupLabel = existing.participant_name || `Aanmelding #${signupId}`;

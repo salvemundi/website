@@ -7,7 +7,7 @@ import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { deleteSticker, updateSticker } from '@/server/actions/beheer/stickers/beheer-stickers.actions';
 import StickersTable from '@/components/beheer/stickers/StickersTable';
 import { type StickerPublic } from '@salvemundi/validations';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 type BeheerSticker = Omit<StickerPublic, 'user_updated' | 'date_updated'>;
 

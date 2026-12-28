@@ -1,6 +1,7 @@
-import { Box, Flex } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
-import { getPublicStickers, getStickerLeaderboardTop5 } from '@/server/actions/public/stickers.actions';
+import { Box, Flex, VisuallyHidden } from '@mantine/core';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
+import { getPublicStickers } from '@/server/queries/stickers/public-stickers.queries';
+import { getStickerLeaderboardTop5 } from '@/server/actions/public/stickers.actions';
 import { isActiveMember as checkActiveMember } from '@salvemundi/validations';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import StickerMapBridge from '@/features/stickers/islands/StickerMapBridge';
@@ -28,10 +29,8 @@ export default async function StickersPage() {
         : { top5: [], currentUserEntry: null };
 
     return (
-        <PublicPageShell
-            title="Stickerkaart"
-            description="Onze leden reizen de hele wereld over. Bekijk hier waar de Salve Mundi stickers allemaal te vinden zijn!"
-        >
+        <PublicPageShell>
+            <VisuallyHidden component="h1">Stickerkaart</VisuallyHidden>
             <Box
                 h={{ base: 'auto', lg: 'calc(100dvh - var(--header-total-height))' }}
                 mih={{ base: 0, lg: 600 }}
@@ -48,9 +47,10 @@ export default async function StickersPage() {
                     <Box
                         flex={{ base: 'none', lg: 1 }}
                         miw={0}
+                        pos="relative"
                         h={{ base: isLoggedIn ? '58dvh' : '72dvh', lg: '100%' }}
                         mih={{ base: 400, lg: 0 }}
-                        style={{ order: 1 }}
+                        style={{ order: 1, zIndex: 85, isolation: 'isolate' }}
                     >
                         <StickerMapBridge
                             initialStickers={stickers}

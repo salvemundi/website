@@ -54,8 +54,8 @@ async function harness() {
  const synthetic=(id,exports)=>modules.set(id,new SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context,identifier:id}));
  synthetic('server-only',{});synthetic('node:crypto',crypto);synthetic('zod',{z});synthetic('@salvemundi/validations',{activityBeheerSchema});
  synthetic('next/cache',{revalidateTag(){},revalidatePath(){}});
- synthetic(resolve(source,'lib/database/db.ts'),{pool});
- synthetic(resolve(source,'server/utils/logger.ts'),{safeConsoleError(){}});
+ synthetic(resolve(source,'server/auth/auth-pool.ts'),{pool});
+ synthetic(resolve(source,'shared/lib/logger.ts'),{safeConsoleError(){}});
  synthetic(resolve(source,'server/auth/redis-client.ts'),{getRedis:async()=>({eval:async()=>1})});
  synthetic(resolve(source,'server/queries/audit/audit.queries.ts'),{insertSystemLogInternal:async entry=>state.audit.push(entry)});
  synthetic(resolve(source,'server/utils/audit-logger.ts'),{logFrontendAction:async entry=>state.audit.push(entry)});
@@ -69,12 +69,14 @@ async function harness() {
   return mod;
  }
  const link=(specifier,referencing)=>load(specifier.startsWith('@/')?resolve(source,specifier.slice(2))+'.ts':specifier.startsWith('.')?resolve(dirname(referencing.identifier),specifier.replace(/\.js$/,''))+'.ts':specifier);
+ const permissionsPath=resolve(source,'../../../packages/validations/src/permissions.ts');
+ modules.set('@salvemundi/validations/permissions',new SourceTextModule(ts.transpileModule(readFileSync(permissionsPath,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText,{context,identifier:'@salvemundi/validations/permissions'}));
  const http=load(resolve(source,'server/mobile/http.ts'));await http.link(link);await http.evaluate();
  synthetic(resolve(source,'server/mobile/session.ts'),{requireMobileUser:async request=>{if(request.headers.get('authorization')!==`Bearer ${native}`)throw new http.namespace.MobileError('unauthorized','No session',401);return user;}});
  const api=load(resolve(source,'server/mobile/activity-admin-api.ts'));await api.link(link);await api.evaluate();
  const auth=load(resolve(source,'server/mobile/activity-admin-auth.ts'));await auth.evaluate();
  const operations=load(resolve(source,'server/mobile/activity-admin-operations.ts'));await operations.evaluate();
- const permissions=load(resolve(source,'shared/lib/permissions-config.ts'));await permissions.evaluate();
+ const permissions=modules.get('@salvemundi/validations/permissions');await permissions.evaluate();
  const committee=(id,key,leader=false)=>({id,name:key,azure_group_id:permissions.namespace.COMMITTEES[key],is_leader:leader});
  state.committees=[committee(1,'FEEST',true)];
  const call=async(name,args=[],body,method='GET',token=native)=>{
@@ -140,8 +142,8 @@ test('paid check-in is idempotent; unpaid and foreign QR do not change attendanc
  for(const expected of [false,true]){const response=await h.call('activityAdminScan',['event:1'],{token:'own-qr'},'POST');assert.equal(response.status,200);assert.equal((await response.json()).data.alreadyCheckedIn,expected);}
  assert.equal(h.db.prepare('SELECT checked_in FROM event_signups WHERE id=11').get().checked_in,0);
 });
-test('participant retrieval checks current event scope and only reports paid transaction amounts',async()=>{
- const h=await harness();const response=await h.call('activityAdminRegistrations',['event:1']);assert.equal(response.status,200);const {data}=await response.json();assert.equal(data.registrations.find(r=>r.id==='11').amountPaidCents,null);assert.equal(data.registrations.find(r=>r.id==='10').amountPaidCents,500);
+test('participant retrieval checks current event scope, excludes unpaid signups and only reports paid transaction amounts',async()=>{
+ const h=await harness();const response=await h.call('activityAdminRegistrations',['event:1']);assert.equal(response.status,200);const {data}=await response.json();assert.equal(data.registrations.find(r=>r.id==='11'),undefined);assert.equal(data.registrations.find(r=>r.id==='10').amountPaidCents,500);
  const actor=await h.actor();h.state.reassignBeforeRoster=true;assert.equal((await h.operations.listAdminRegistrations(actor,1)).length,0);
 });
 test('event messages resolve recipients server-side, deduplicate and never accept arbitrary addresses',async()=>{

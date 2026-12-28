@@ -1,4 +1,4 @@
-import { AZURE_SYNC_FIELDS, type AzureSyncField } from '@salvemundi/validations';
+import { AZURE_SYNC_FIELDS, type AzureSyncField } from '@salvemundi/validations/client';
 
 export interface SyncChange {
     field: string;
@@ -6,33 +6,33 @@ export interface SyncChange {
     new: unknown;
 }
 
-export interface SyncErrorLog {
+interface SyncErrorLog {
     email: string;
     message: string;
     timestamp: string;
     stack?: string;
 }
 
-export interface SyncWarningLog {
+interface SyncWarningLog {
     email: string;
     message: string;
 }
 
-export interface SyncMissingDataLog {
+interface SyncMissingDataLog {
     email: string;
     reason: string;
 }
 
-export interface SyncUserLog {
+interface SyncUserLog {
     email: string;
     changes?: SyncChange[];
 }
 
-export interface SyncExcludedLog {
+interface SyncExcludedLog {
     email: string;
 }
 
-export interface SyncMovedUser {
+interface SyncMovedUser {
     email: string;
     name?: string;
 }

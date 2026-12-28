@@ -1,12 +1,12 @@
-import BackButton from '@/components/ui/BackButton';
+import BackButton from '@/shared/ui/BackButton';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Lock, LogIn, ShieldAlert } from 'lucide-react';
-import { Card, Center, Container, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import { Card, Center, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { PaymentFlowShell } from '@/shared/ui/PaymentFlowShell';
 import WebshopCheckoutIsland from '@/components/islands/webshop/WebshopCheckoutIsland';
-import { getProductBySlug } from '@/server/actions/public/webshop.actions';
+import { getProductBySlug } from '@/server/queries/webshop/public-webshop.queries';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { isActiveMember } from '@salvemundi/validations';
 import { isProductSoldOut } from '@/shared/lib/utils/webshop-stock';
@@ -57,36 +57,32 @@ export default async function WebshopBestellenPage({ searchParams }: PageProps) 
     const isSoldOut = isProductSoldOut(product);
 
     return (
-        <PublicPageShell>
-            <Container size="md" py="xl">
-                <Stack gap="lg">
-                    <Group>
-                        <BackButton href={`/merch/${product.slug}`} title="Terug naar product" />
-                    </Group>
-
-                    {isSoldOut ? (
-                        <BlockedCard icon={Lock} title="Uitverkocht" message="Dit product is helaas uitverkocht." />
-                    ) : !isDropOpen ? (
-                        <BlockedCard icon={Lock} title="Drop gesloten" message="Deze drop is gesloten voor nieuwe bestellingen." />
-                    ) : !user ? (
-                        <BlockedCard icon={LogIn} title="Log in om te bestellen" message="Je moet ingelogd zijn met je Salve Mundi account om een bestelling te plaatsen." />
-                    ) : !isMember ? (
-                        <BlockedCard icon={ShieldAlert} title="Alleen voor leden" message="Bestellen in de webshop is op dit moment alleen mogelijk voor leden van Salve Mundi." />
-                    ) : (
-                        <Card padding="xl">
-                            <WebshopCheckoutIsland
-                                product={product}
-                                initialUser={{
-                                    ...resolveCheckoutName(user.first_name, user.last_name, user.name),
-                                    email: user.email,
-                                    phone_number: user.phone_number
-                                }}
-                            />
-                        </Card>
-                    )}
-                </Stack>
-            </Container>
-        </PublicPageShell>
+        <PaymentFlowShell
+            size="md"
+            backHref={`/merch/${product.slug}`}
+            backLabel="Terug naar product"
+        >
+            {isSoldOut ? (
+                <BlockedCard icon={Lock} title="Uitverkocht" message="Dit product is helaas uitverkocht." />
+            ) : !isDropOpen ? (
+                <BlockedCard icon={Lock} title="Drop gesloten" message="Deze drop is gesloten voor nieuwe bestellingen." />
+            ) : !user ? (
+                <BlockedCard icon={LogIn} title="Log in om te bestellen" message="Je moet ingelogd zijn met je Salve Mundi account om een bestelling te plaatsen." />
+            ) : !isMember ? (
+                <BlockedCard icon={ShieldAlert} title="Alleen voor leden" message="Bestellen in de webshop is op dit moment alleen mogelijk voor leden van Salve Mundi." />
+            ) : (
+                <Card padding="xl">
+                    <WebshopCheckoutIsland
+                        product={product}
+                        initialUser={{
+                            ...resolveCheckoutName(user.first_name, user.last_name, user.name),
+                            email: user.email,
+                            phone_number: user.phone_number
+                        }}
+                    />
+                </Card>
+            )}
+        </PaymentFlowShell>
     );
 }
 

@@ -7,7 +7,7 @@ import { Alert, Box, Button, Card, Group, InputWrapper, Stack, Text, Textarea, T
 import { submitIntroParentSignup } from '@/server/actions/public/intro.actions';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { Heart, Lock } from 'lucide-react';
-import { introParentSignupFormSchema, type IntroParentSignupForm } from '@salvemundi/validations/schema/intro.zod';
+import { introParentSignupFormSchema, type IntroParentSignupForm } from '@salvemundi/validations/client';
 import { formatPhoneNumber } from '@/lib/utils/phone-utils';
 
 interface IntroParentIslandProps {

@@ -1,6 +1,6 @@
 import { EnvConfig } from "./env.js";
 
-export type MonitorType = "http" | "port" | "ping" | "keyword";
+type MonitorType = "http" | "port" | "ping" | "keyword";
 
 export interface MonitorDefinition {
     name: string;
@@ -16,7 +16,7 @@ export interface MonitorDefinition {
     keyword?: string;
 }
 
-export function createHttpMonitor(
+function createHttpMonitor(
     name: string,
     url: string,
     description: string,
@@ -33,7 +33,7 @@ export function createHttpMonitor(
     };
 }
 
-export function createPortMonitor(
+function createPortMonitor(
     name: string,
     hostname: string,
     port: number,
@@ -52,7 +52,7 @@ export function createPortMonitor(
     };
 }
 
-export function createSslMonitor(
+function createSslMonitor(
     name: string,
     hostname: string,
     description: string,

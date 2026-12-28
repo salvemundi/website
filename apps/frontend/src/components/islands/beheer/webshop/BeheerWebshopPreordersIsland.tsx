@@ -1,10 +1,9 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { Fragment, useState, useTransition } from 'react';
-import { ClipboardList, Copy, ChevronDown, ChevronUp } from 'lucide-react';
+import { ClipboardList, ChevronDown, ChevronUp } from 'lucide-react';
 import {
-    ActionIcon,
     Button,
     Card,
     Center,
@@ -16,13 +15,9 @@ import {
     Stack,
     Table,
     Text,
-    Title,
 } from '@mantine/core';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import {
-    updatePreorderStatus,
-    getPreorderPaymentLink,
-} from '@/server/actions/beheer/webshop/beheer-webshop-preorders.actions';
+import { updatePreorderStatus } from '@/server/actions/beheer/webshop/beheer-webshop-preorders.actions';
 import { formatDate } from '@/shared/lib/utils/date';
 import { formatCustomFieldValues, type BeheerPreorder } from './webshop-beheer-types';
 
@@ -31,7 +26,6 @@ interface Props {
 }
 
 const STATUS_OPTIONS = [
-    { value: 'awaiting_deposit', label: 'Wacht op betaling' },
     { value: 'completed', label: 'Voltooid' },
     { value: 'cancelled', label: 'Geannuleerd' },
 ];
@@ -57,32 +51,10 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
         });
     };
 
-    const handleCopyLink = (id: number) => {
-        startTransition(async () => {
-            const res = await getPreorderPaymentLink(id);
-            if (res.success && res.link) {
-                await navigator.clipboard.writeText(res.link);
-                showToast('Link gekopieerd naar klembord', 'success');
-            } else {
-                showToast(res.error || 'Link ophalen mislukt', 'error');
-            }
-        });
-    };
-
     return (
-        <>
-            <Paper shadow="xs" py="md">
-                <Container size="xl" py={0}>
-                    <Group gap="md">
-                        <BackButton href="/beheer/webshop" />
-                        <Title order={1} size="h3" c="brand">
-                            Webshop Bestellingen
-                        </Title>
-                    </Group>
-                </Container>
-            </Paper>
-
-            <Container size="xl" py="lg">
+        <Container size="xl" py="lg">
+            <Stack gap="lg">
+                <PageHeader title="Webshop Bestellingen" backHref="/beheer/webshop" />
                 <Card p={0} shadow="md" style={{ overflow: 'hidden' }}>
                     {preorders.length === 0 ? (
                         <Center py={80}>
@@ -104,7 +76,6 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                                         <Table.Th visibleFrom="sm">Datum</Table.Th>
                                         <Table.Th>Totaal</Table.Th>
                                         <Table.Th>Status</Table.Th>
-                                        <Table.Th ta="right">Acties</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
                                 <Table.Tbody>
@@ -150,31 +121,20 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                                                     <NativeSelect
                                                         size="xs"
                                                         value={preorder.status || ''}
-                                                        disabled={isPending && updatingId === preorder.id}
+                                                        disabled={
+                                                            preorder.status === 'cancelled' ||
+                                                            (isPending && updatingId === preorder.id)
+                                                        }
                                                         onChange={(e) =>
                                                             handleStatusChange(preorder.id, e.target.value)
                                                         }
                                                         data={STATUS_OPTIONS}
                                                     />
                                                 </Table.Td>
-                                                <Table.Td>
-                                                    <Group justify="flex-end">
-                                                        {!preorder.deposit_paid && (
-                                                            <ActionIcon
-                                                                type="button"
-                                                                onClick={() => handleCopyLink(preorder.id)}
-                                                                title="Kopieer betaallink"
-                                                                aria-label="Kopieer betaallink"
-                                                            >
-                                                                <Copy size={16} />
-                                                            </ActionIcon>
-                                                        )}
-                                                    </Group>
-                                                </Table.Td>
                                             </Table.Tr>
                                             {expandedId === preorder.id && (
                                                 <Table.Tr>
-                                                    <Table.Td colSpan={5}>
+                                                    <Table.Td colSpan={4}>
                                                         <Paper withBorder p="md">
                                                             <Stack gap="xs">
                                                                 {preorder.lines.map((line) => (
@@ -204,8 +164,7 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                                                                 <Divider />
                                                                 <Group justify="space-between">
                                                                     <Text size="sm" fw={600} c="dimmed">
-                                                                        Betaald{' '}
-                                                                        {preorder.deposit_paid ? '(ja)' : '(nog niet)'}
+                                                                        Betaald
                                                                     </Text>
                                                                     <Text size="sm" fw={700} ff="monospace">
                                                                         €{Number(preorder.subtotal_amount).toFixed(2)}
@@ -233,7 +192,7 @@ export default function BeheerWebshopPreordersIsland({ initialPreorders }: Props
                         </Table.ScrollContainer>
                     )}
                 </Card>
-            </Container>
-        </>
+            </Stack>
+        </Container>
     );
 }

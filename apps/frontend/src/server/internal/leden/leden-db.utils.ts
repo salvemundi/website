@@ -5,11 +5,10 @@ import { toLocalISOString } from '@/lib/utils/date-utils';
 import { type Committee } from '@/shared/lib/permissions';
 import {
     type DirectusUser,
-    type UserBasic,
     type UserProfile,
     userProfileSchema
 } from '@salvemundi/validations';
-export type { Committee, UserBasic, UserProfile };
+export type { Committee, UserProfile };
 
 export type UserMetadata = Partial<Pick<
     DirectusUser,

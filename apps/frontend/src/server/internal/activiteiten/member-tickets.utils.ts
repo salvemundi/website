@@ -24,7 +24,7 @@ export interface TripTicketRow {
     trip_event_date: string | null;
 }
 
-export interface MemberTicketEventInfo {
+interface MemberTicketEventInfo {
     id?: number;
     name?: string;
     event_date?: string;
@@ -74,57 +74,60 @@ export function buildMemberTickets(
     pubCrawlSignups: EnrichedPubCrawlSignup[],
     tripSignups: TripTicketRow[]
 ): MemberTicket[] {
-    const formattedPubCrawl: MemberTicket[] = pubCrawlSignups.flatMap((s) => {
-        const isPaid = PAID_STATUSES.has(s.payment_status);
-        const baseEventInfo: MemberTicketEventInfo = {
-            name: s.pub_crawl_event_id.name || undefined,
-            event_date: s.pub_crawl_event_id.date ? String(s.pub_crawl_event_id.date) : undefined,
-            location: s.group_name ? `Groep ${s.group_name}` : undefined,
-        };
-        const dateCreated = s.created_at ? String(s.created_at) : undefined;
-        const signupId = Number(s.id);
+    const formattedPubCrawl: MemberTicket[] = pubCrawlSignups
+        .filter((s) => PAID_STATUSES.has(s.payment_status))
+        .flatMap((s) => {
+            const baseEventInfo: MemberTicketEventInfo = {
+                name: s.pub_crawl_event_id.name || undefined,
+                event_date: s.pub_crawl_event_id.date ? String(s.pub_crawl_event_id.date) : undefined,
+                location: s.group_name ? `Groep ${s.group_name}` : undefined,
+            };
+            const dateCreated = s.created_at ? String(s.created_at) : undefined;
+            const signupId = Number(s.id);
 
-        if (isPaid && s.tickets && s.tickets.length > 0) {
-            return s.tickets.map((ticket) => ({
+            if (s.tickets && s.tickets.length > 0) {
+                return s.tickets.map((ticket) => ({
+                    ...s,
+                    id: Number(ticket.id),
+                    signup_id: signupId,
+                    date_created: dateCreated,
+                    type: 'pub_crawl' as const,
+                    qr_token: ticket.qr_token || null,
+                    group_name: s.group_name ?? null,
+                    participant_name: formatParticipantName(ticket.name, ticket.initial, s.name),
+                    event_id: baseEventInfo,
+                }));
+            }
+
+            return [{
                 ...s,
-                id: Number(ticket.id),
+                id: signupId,
                 signup_id: signupId,
                 date_created: dateCreated,
                 type: 'pub_crawl' as const,
-                qr_token: ticket.qr_token || null,
+                qr_token: null,
                 group_name: s.group_name ?? null,
-                participant_name: formatParticipantName(ticket.name, ticket.initial, s.name),
+                participant_name: s.name || undefined,
                 event_id: baseEventInfo,
-            }));
-        }
+            }];
+        });
 
-        return [{
+    const formattedEvents: MemberTicket[] = eventSignups
+        .filter((s) => PAID_STATUSES.has(s.payment_status ?? ''))
+        .map((s) => ({
             ...s,
-            id: signupId,
-            signup_id: signupId,
-            date_created: dateCreated,
-            type: 'pub_crawl' as const,
-            qr_token: null,
-            group_name: s.group_name ?? null,
-            participant_name: s.name || undefined,
-            event_id: baseEventInfo,
-        }];
-    });
-
-    const formattedEvents: MemberTicket[] = eventSignups.map((s) => ({
-        ...s,
-        id: Number(s.id),
-        date_created: s.created_at ? String(s.created_at) : undefined,
-        type: 'event' as const,
-        qr_token: s.qr_token || null,
-        participant_name: s.participant_name || undefined,
-        group_name: null,
-        event_id: {
-            name: s.event?.name || undefined,
-            event_date: s.event?.event_date ? String(s.event.event_date) : undefined,
-            location: s.event?.location || undefined,
-        },
-    }));
+            id: Number(s.id),
+            date_created: s.created_at ? String(s.created_at) : undefined,
+            type: 'event' as const,
+            qr_token: s.qr_token || null,
+            participant_name: s.participant_name || undefined,
+            group_name: null,
+            event_id: {
+                name: s.event?.name || undefined,
+                event_date: s.event?.event_date ? String(s.event.event_date) : undefined,
+                location: s.event?.location || undefined,
+            },
+        }));
 
     const formattedTrips: MemberTicket[] = tripSignups.map((s) => ({
         ...s,

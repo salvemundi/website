@@ -18,10 +18,11 @@ import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions'
 import { calculateMembershipStatus } from '@/lib/profile/profile-beheer.utils';
 import { isCommitteeGroup } from '@/shared/lib/permissions';
 import { db, schema } from '@salvemundi/db';
-import { eq, or, desc } from 'drizzle-orm';
+import { paidTransactionWhere } from '@salvemundi/db/payment-visibility';
+import { and, eq, or, desc } from 'drizzle-orm';
 import { fetchUserEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';;
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { type z } from 'zod';
 
 function safeParseArray<T>(schema: z.Schema<T>, data: unknown[], context: string): T[] {
@@ -84,9 +85,12 @@ export async function getUserTransactions(): Promise<Transaction[]> {
 
     const res = await db.select().from(schema.transactions)
         .where(
-            or(
-                eq(schema.transactions.user_id, targetUserId),
-                eq(schema.transactions.email, user.email)
+            and(
+                or(
+                    eq(schema.transactions.user_id, targetUserId),
+                    eq(schema.transactions.email, user.email)
+                ),
+                paidTransactionWhere()
             )
         )
         .orderBy(desc(schema.transactions.created_at));

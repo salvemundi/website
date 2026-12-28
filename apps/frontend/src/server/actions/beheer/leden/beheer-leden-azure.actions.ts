@@ -1,11 +1,13 @@
 'use server';
 
 import { revalidateTag, revalidatePath } from 'next/cache';
+import { invalidateUserSessionsCache } from '@/server/auth/session-utils';
 import { z } from 'zod';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { revalidatePublicCommitteesCache } from '@/server/queries/commissies/public-committees.cache';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const AZURE_MGMT_URL = process.env.AZURE_MANAGEMENT_SERVICE_URL;
 const AZURE_SYNC_URL = process.env.AZURE_SYNC_SERVICE_URL;
@@ -70,6 +72,8 @@ const executeManageAzureMembership = withBeheerAction({
         revalidatePath(`/beheer/leden/${encodeURIComponent(emailSlug)}`);
         revalidateTag(`user_${directusUserId}`, 'max');
         revalidateTag(`user_committees_${directusUserId}`, 'max');
+        revalidatePublicCommitteesCache();
+        await invalidateUserSessionsCache(directusUserId);
 
         const memberLabel = `${firstRevalRow?.first_name ?? ''} ${firstRevalRow?.last_name ?? ''}`.trim() || directusUserId;
         ctx.setAudit({

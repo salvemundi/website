@@ -11,6 +11,7 @@ interface LocalPaymentSuccessEvent {
     email: string;
     registrationId?: string | number | null;
     registrationType?: 'event_signup' | 'pub_crawl_signup' | 'trip_signup' | 'membership';
+    paymentType?: 'deposit' | 'final' | 'full' | null;
     isContribution?: boolean;
     isNewMember?: boolean;
     qrToken?: string;
@@ -54,11 +55,14 @@ export class EventHandlers {
         mailData.hasAccount = data.userId ? true : (data.email ? await this.checkUserHasAccount(data.email) : false);
 
         const baseUrl = this.getPublicUrl();
+        mailData.dashboardUrl = `${baseUrl}/reis`;
+        mailData.profileUrl = `${baseUrl}/profiel`;
+        mailData.paymentType = data.paymentType ?? null;
         if (data.registrationId && data.accessToken) {
             const path = data.registrationType === 'membership' || data.isContribution ? '/lidmaatschap/bevestiging' :
                 data.registrationType === 'trip_signup' ? '/reis/bevestiging' :
                     '/activiteiten/bevestiging';
-            mailData.confirmationUrl = `${baseUrl}${path}?id=${data.registrationId}&t=${data.accessToken}`;
+            mailData.confirmationUrl = `${baseUrl}${path}?id=${data.registrationId}&t=${encodeURIComponent(data.accessToken)}`;
         }
 
         if (data.isContribution || data.registrationType === 'membership') {
@@ -230,6 +234,9 @@ export class EventHandlers {
                     .select({
                         first_name: schema.trip_signups.first_name,
                         trip_name: schema.trips.name,
+                        access_token: schema.trip_signups.access_token,
+                        deposit_paid: schema.trip_signups.deposit_paid,
+                        full_payment_paid: schema.trip_signups.full_payment_paid,
                     })
                     .from(schema.trip_signups)
                     .leftJoin(schema.trips, eq(schema.trip_signups.trip_id, schema.trips.id))
@@ -242,6 +249,20 @@ export class EventHandlers {
                 }
                 if (tripSignup?.trip_name) {
                     mailData.eventName = tripSignup.trip_name;
+                }
+
+                const baseUrl = this.getPublicUrl();
+                if (tripSignup?.access_token) {
+                    const trParam = data.accessToken ? `&tr=${encodeURIComponent(data.accessToken)}` : '';
+                    mailData.confirmationUrl = `${baseUrl}/reis/bevestiging?id=${data.registrationId}&t=${encodeURIComponent(tripSignup.access_token)}${trParam}`;
+                }
+
+                if (!mailData.paymentType && tripSignup) {
+                    if (tripSignup.full_payment_paid) {
+                        mailData.paymentType = 'final';
+                    } else if (tripSignup.deposit_paid) {
+                        mailData.paymentType = 'deposit';
+                    }
                 }
                 return;
             }

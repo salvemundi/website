@@ -4,13 +4,15 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import CommitteeManagementIsland from '@/components/islands/beheer/commissies/CommitteeManagementIsland';
 import { getCommittees, getCommitteeMembers, countUniqueCommitteeMembers } from '@/server/queries/commissies/beheer-commissies.queries';
 import { isCommitteeGroup, isTeamGroup } from '@/shared/lib/permissions';
-import { COMMITTEES } from '@/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata: Metadata = {
     title: 'Commissies Beheer | SV Salve Mundi'
 };
 
 export default async function CommissiesBeheerPage() {
+    await guardBeheerPage('commissies');
     const [committees, totalUniqueMembers] = await Promise.all([
         getCommittees().catch(() => []),
         countUniqueCommitteeMembers().catch(() => 0),

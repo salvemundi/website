@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { Box } from '@mantine/core';
-import { getTripSignupByToken } from '@/server/actions/events/reis/reis-payment.actions';
+import { resolvePaymentPageSignup } from '@/server/queries/reis/public-reis.queries';
 import ReisPaymentFlowIsland from '@/components/islands/reis/ReisPaymentFlowIsland';
 import { TripAccessDenied, TripWaitlisted } from '@/components/ui/reis/ReisPaymentStates';
+import { PaymentFlowShell } from '@/shared/ui/PaymentFlowShell';
+import { evaluatePaymentPageAccess } from '@/lib/reis';
 
 export const metadata: Metadata = {
-    title: 'Aanbetaling Reis | Salve Mundi'
+    title: 'Aanbetaling Reis | Salve Mundi',
 };
 
 interface PageProps {
@@ -15,41 +16,53 @@ interface PageProps {
 
 export default async function AanbetalingPage({ searchParams }: PageProps) {
     const params = await searchParams;
-    const signupId = params.id ? parseInt(params.id) : null;
+    const hasIdParam = params.id !== undefined && params.id.trim() !== '';
+    const signupId = hasIdParam ? Number(params.id) : null;
     const token = params.t;
 
-    if (!signupId) return notFound();
+    if (hasIdParam && (!Number.isInteger(signupId) || (signupId ?? 0) <= 0)) {
+        return notFound();
+    }
 
-    const res = await getTripSignupByToken(signupId, token);
+    const res = await resolvePaymentPageSignup(signupId, token);
 
     if (!res.success) {
         return <TripAccessDenied error={res.error} />;
     }
 
-    const { signup, trip, allActivities, selectedActivities } = res.data;
+    const { signup, trip, allActivities, initialActivitySelections } = res.data;
+    const access = evaluatePaymentPageAccess({
+        paymentType: 'deposit',
+        signup,
+        trip,
+    });
 
-    if (signup.status === 'waitlist') {
+    if (access.action === 'waitlist') {
         return <TripWaitlisted />;
     }
 
-    if (!trip.allow_deposit_payments && signup.role !== 'crew') {
-        return <TripAccessDenied error="De aanbetalingen zijn momenteel nog niet geopend voor deze reis. Je ontvangt een e-mail zodra je kunt betalen." />;
+    if (access.action === 'denied') {
+        return <TripAccessDenied error={access.error} />;
     }
 
-    if (signup.deposit_paid) {
-        redirect(`/reis/betalen/restbetaling?id=${signupId}${token ? `&t=${token}` : ''}`);
+    if (access.action === 'redirect_final') {
+        const redirectHref =
+            hasIdParam || token
+                ? `/reis/betalen/restbetaling?id=${signup.id}${token ? `&t=${encodeURIComponent(token)}` : ''}`
+                : '/reis/betalen/restbetaling';
+        redirect(redirectHref);
     }
 
     return (
-        <Box w="100%">
+        <PaymentFlowShell noContainer>
             <ReisPaymentFlowIsland
                 signup={signup}
                 trip={trip}
                 allActivities={allActivities}
-                selectedActivities={selectedActivities}
+                initialActivitySelections={initialActivitySelections}
                 paymentType="deposit"
                 token={token}
             />
-        </Box>
+        </PaymentFlowShell>
     );
 }

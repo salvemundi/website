@@ -26,6 +26,7 @@ export type EnrichedUser = Partial<DirectusProfileFields> & Omit<User, 'image'> 
     committees?: Committee[];
     permissions?: string[];
     impersonated?: boolean;
+    isBirthdayToday?: boolean;
 };
 
 export interface ImpersonationInfo {

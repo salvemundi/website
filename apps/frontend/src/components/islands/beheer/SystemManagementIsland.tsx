@@ -15,7 +15,10 @@ import {
     Settings2,
     Database,
     RefreshCcw,
-    Gamepad2
+    Gamepad2,
+    Sparkles,
+    Eye,
+    EyeOff
 } from 'lucide-react';
 import {
     Alert,
@@ -35,8 +38,10 @@ import {
 import { getServicesStatusAction, type ServiceStatus } from '@/server/actions/infrastructure/services-status.actions';
 import { toggleAutomationSetting, type AutomationSetting } from '@/server/actions/beheer/services/beheer-automation.actions';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
+import { useSeasonalEffects } from '@/components/providers/SeasonalEffectsProvider';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { safeConsoleError } from '@/server/utils/logger';
+import { SEASONAL_EFFECTS, type SeasonalEffectId } from '@/shared/lib/seasonal-effects';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface Props {
     initialStatuses?: ServiceStatus[];
@@ -58,12 +63,31 @@ export default function SystemManagementIsland({
     initialAutomationSettings = []
 }: Props) {
     const { showToast } = useBeheerToast();
+    const {
+        scheduledEffects,
+        previewEffectIds,
+        isVisitorDisabled,
+        isReducedMotion,
+        togglePreviewEffectId,
+        setVisitorDisabled,
+    } = useSeasonalEffects();
     const [statuses, setStatuses] = useState<ServiceStatus[]>(initialStatuses);
     const [automationSettings, setAutomationSettings] = useState<AutomationSetting[]>(initialAutomationSettings);
     const [lastUpdated, setLastUpdated] = useState<Date | null>(initialStatuses.length > 0 ? new Date() : null);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [togglingId, setTogglingId] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'status' | 'automation'>('status');
+    const [activeTab, setActiveTab] = useState<'status' | 'automation' | 'seasonal'>('status');
+
+    const handleTogglePreview = (effectId: SeasonalEffectId, label: string) => {
+        const isCurrentlyPreviewed = previewEffectIds.includes(effectId);
+        togglePreviewEffectId(effectId);
+        showToast(
+            isCurrentlyPreviewed
+                ? `Preview voor ${label} uitgezet`
+                : `Preview voor ${label} aangezet op deze browser`,
+            isCurrentlyPreviewed ? 'info' : 'success'
+        );
+    };
 
     const fetchStatus = useCallback(async () => {
         setIsRefreshing(true);
@@ -124,7 +148,7 @@ export default function SystemManagementIsland({
                 <Tabs
                     value={activeTab}
                     onChange={(val) => {
-                        if (val === 'status' || val === 'automation') {
+                        if (val === 'status' || val === 'automation' || val === 'seasonal') {
                             setActiveTab(val);
                         }
                     }}
@@ -135,6 +159,13 @@ export default function SystemManagementIsland({
                         </Tabs.Tab>
                         <Tabs.Tab value="automation" leftSection={<Settings2 size={14} />}>
                             Automatisering
+                        </Tabs.Tab>
+                        <Tabs.Tab
+                            value="seasonal"
+                            leftSection={<Sparkles size={14} />}
+                            rightSection={previewEffectIds.length > 0 ? <Badge size="xs" color="accent">Preview</Badge> : undefined}
+                        >
+                            Seizoenseffecten
                         </Tabs.Tab>
                     </Tabs.List>
                 </Tabs>
@@ -221,7 +252,7 @@ export default function SystemManagementIsland({
                         })
                     )}
                 </SimpleGrid>
-            ) : (
+            ) : activeTab === 'automation' ? (
                 <Stack gap="lg">
                     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
                         {automationSettings.map((setting) => (
@@ -280,6 +311,99 @@ export default function SystemManagementIsland({
                             Schakel processen alleen uit bij onderhoud of debugging om data-inconsistentie te voorkomen.
                         </Text>
                     </Alert>
+                </Stack>
+            ) : (
+                <Stack gap="lg">
+                    <Alert
+                        color={previewEffectIds.length > 0 ? 'accent' : 'brand'}
+                        icon={<Sparkles size={20} />}
+                        title="Lokale ICT-preview"
+                    >
+                        <Text size="xs" lh={1.6}>
+                            De preview wordt alleen in de <Text span fw={700}>localStorage</Text> van deze browser opgeslagen.
+                            Hij werkt zowel ingelogd als uitgelogd op de publieke site zonder cookies of impact op de CDN-cache,
+                            en blijft actief totdat je hem hier uitzet of sitegegevens wist. Op <Text span fw={700}>/beheer</Text>, <Text span fw={700}>/safe-havens</Text> en in betaalflows blijft het effect automatisch uit via Focusmodus.
+                        </Text>
+                    </Alert>
+
+                    {isVisitorDisabled && (
+                        <Alert color="accent" title="Bezoekers-uitknop staat uit in deze browser">
+                            <Group justify="space-between" align="center" gap="md" wrap="wrap">
+                                <Text size="xs" lh={1.6}>
+                                    Je hebt seizoenseffecten via de publieke header-knop uitgezet in deze browser. Zet die weer aan om de preview te zien.
+                                </Text>
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="light"
+                                    onClick={() => setVisitorDisabled(false)}
+                                >
+                                    Effect weer aanzetten
+                                </Button>
+                            </Group>
+                        </Alert>
+                    )}
+
+                    {isReducedMotion && (
+                        <Alert color="brand" title="Verminderde beweging staat aan">
+                            <Text size="xs" lh={1.6}>
+                                Je besturingssysteem of browser geeft <Text span fw={700}>prefers-reduced-motion: reduce</Text> door. Seizoenseffecten worden dan bewust niet getoond.
+                            </Text>
+                        </Alert>
+                    )}
+
+                    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+                        {SEASONAL_EFFECTS.map((effect) => {
+                            const isPreviewed = previewEffectIds.includes(effect.id);
+                            const isScheduledToday = scheduledEffects.some((item) => item.id === effect.id);
+                            return (
+                                <Card key={effect.id} withBorder padding="lg">
+                                    <Stack justify="space-between" h="100%" gap="md">
+                                        <Stack gap="sm">
+                                            <Group justify="space-between" align="flex-start" gap="sm">
+                                                <Group gap="md" wrap="nowrap">
+                                                    <ThemeIcon size="xl" color={isPreviewed || isScheduledToday ? 'accent' : 'brand'}>
+                                                        <Sparkles size={22} />
+                                                    </ThemeIcon>
+                                                    <Stack gap={2}>
+                                                        <Title order={3} size="h5">{effect.label}</Title>
+                                                        <Text size="xs" c="dimmed">{effect.dateRangeLabel}</Text>
+                                                    </Stack>
+                                                </Group>
+                                                <Badge color={isPreviewed ? 'accent' : isScheduledToday ? 'success' : 'brand'} size="md">
+                                                    {isPreviewed ? 'Preview actief' : isScheduledToday ? 'Automatisch actief' : 'Inactief'}
+                                                </Badge>
+                                            </Group>
+                                            <Text size="xs" c="dimmed" lh={1.6}>
+                                                {effect.description}
+                                            </Text>
+                                        </Stack>
+
+                                        <Stack gap="sm">
+                                            <Divider />
+                                            <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+                                                <Text size="xs" c="dimmed">
+                                                    {isPreviewed
+                                                        ? 'Actief op publieke pagina\'s (ook na uitloggen).'
+                                                        : 'Alleen zichtbaar voor deze browser tijdens preview.'}
+                                                </Text>
+                                                <Button
+                                                    type="button"
+                                                    size="xs"
+                                                    variant={isPreviewed ? 'outline' : 'filled'}
+                                                    color={isPreviewed ? 'error' : 'brand'}
+                                                    leftSection={isPreviewed ? <EyeOff size={14} /> : <Eye size={14} />}
+                                                    onClick={() => handleTogglePreview(effect.id, effect.label)}
+                                                >
+                                                    {isPreviewed ? 'Preview uitzetten' : 'Preview aanzetten'}
+                                                </Button>
+                                            </Group>
+                                        </Stack>
+                                    </Stack>
+                                </Card>
+                            );
+                        })}
+                    </SimpleGrid>
                 </Stack>
             )}
 

@@ -163,6 +163,33 @@ export class GraphService {
         };
     }
 
+    static async getUserDateOfBirth(entraId: string, token: string): Promise<string | null> {
+        const client = this.getClient(token);
+        const user = await client
+            .api(`/users/${encodeURIComponent(entraId)}`)
+            .select('customSecurityAttributes,birthday')
+            .get() as {
+                birthday?: string | null;
+                customSecurityAttributes?: {
+                    SalveMundiLidmaatschap?: {
+                        Geboortedatum?: string | null;
+                    };
+                };
+            };
+
+        const rawCsa = user.customSecurityAttributes?.SalveMundiLidmaatschap?.Geboortedatum?.trim();
+        if (rawCsa && !/^0001/.test(rawCsa) && !rawCsa.includes('0001-01-01')) {
+            return rawCsa;
+        }
+
+        const rawBirthday = user.birthday?.trim();
+        if (rawBirthday && !/^0001/.test(rawBirthday) && !rawBirthday.includes('0001-01-01')) {
+            return rawBirthday;
+        }
+
+        return null;
+    }
+
     static async updateUser(
         entraId: string,
         token: string,
@@ -211,7 +238,7 @@ export class GraphService {
             };
         }
 
-        return await client.api(`/users/${entraId}`).update(payload);
+        return await client.api(`/users/${encodeURIComponent(entraId)}`).update(payload);
     }
 
     static async getUserGroups(entraId: string, token: string): Promise<unknown[]> {

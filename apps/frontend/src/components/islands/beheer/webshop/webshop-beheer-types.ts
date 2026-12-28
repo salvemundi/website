@@ -1,4 +1,4 @@
-import { webshopCustomFieldsSchema, webshopCustomFieldValuesSchema } from '@salvemundi/validations/schema/webshop.zod';
+import { webshopCustomFieldsSchema, webshopCustomFieldValuesSchema } from '@salvemundi/validations/client';
 
 export interface BeheerDropWindow {
     id: number;
@@ -8,7 +8,7 @@ export interface BeheerDropWindow {
     closes_at: string | null;
 }
 
-export interface BeheerVariant {
+interface BeheerVariant {
     id: number;
     product_id: number;
     size: string | null;
@@ -18,7 +18,7 @@ export interface BeheerVariant {
     stock_quantity?: number | null;
 }
 
-export interface BeheerMedia {
+interface BeheerMedia {
     id: number;
     product_id: number;
     asset: string;
@@ -42,11 +42,9 @@ export interface BeheerProduct {
     sales?: BeheerProductSales;
 }
 
-// Units sold per product. `paid` = completed orders, `pending` = still awaiting payment.
 export interface BeheerProductSales {
     paid: number;
-    pending: number;
-    byVariant: { label: string; paid: number; pending: number }[];
+    byVariant: { label: string; paid: number }[];
 }
 
 export interface BeheerPreorderLine {
@@ -75,7 +73,7 @@ export interface BeheerPreorder {
     lines: BeheerPreorderLine[];
 }
 
-// Board-only pickup checklist row — a subset of BeheerPreorder, only what's needed to check
+// Board-only pickup checklist row: a subset of BeheerPreorder, only what's needed to check
 // off which member has collected their item.
 export interface BeheerPickupOrder {
     id: number;

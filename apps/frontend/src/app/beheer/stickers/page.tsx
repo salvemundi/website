@@ -2,6 +2,7 @@ import { Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { getStickers } from '@/server/actions/beheer/stickers/beheer-stickers.actions';
 import StickerManagementIsland from '@/components/islands/beheer/StickerManagementIsland';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata = {
     title: 'Sticker Beheer | SV Salve Mundi',
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function StickersBeheerPage() {
+    await guardBeheerPage('stickers');
     const stickers = await getStickers();
 
     const publishedCount = stickers.filter(s => s.status === 'published').length;

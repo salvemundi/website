@@ -1,6 +1,6 @@
 import 'server-only';
 import { MobileError } from './http';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 import { type ActivityAdminActor, type AdminEventRow, requireEventScope } from './activity-admin-auth';
 import { mobilePublicOrigin } from './policy';
@@ -17,14 +17,14 @@ export function adminISO(value: string | Date | null | undefined): string | null
 function eventStart(date: string | null, time: string | null): string | null {
     return date ? amsterdamToUTC(`${date.slice(0, 10)}T${time?.slice(0, 8) || '00:00:00'}`) : null;
 }
-export function adminActivitySummary(row: AdminEventRow, actor: ActivityAdminActor) {
+function adminActivitySummary(row: AdminEventRow, actor: ActivityAdminActor) {
     const publishAt = adminISO(row.publish_date);
     const scheduled = row.status === 'published' && publishAt !== null && Date.parse(publishAt) > Date.now();
     return {
         activity: {
             id: `event:${row.id}`, title: row.name, description: row.description || row.short_description || null,
             startsAt: eventStart(row.event_date, row.event_time), endsAt: eventStart(row.event_date_end, row.event_time_end),
-            location: row.location, imageURL: row.image ? (row.status === 'published' && !scheduled ? `${mobilePublicOrigin()}/api/mobile/v1/activities/event:${row.id}/image` : `${mobilePublicOrigin()}/api/assets/${row.image}`) : null,
+            location: row.location, imageURL: row.image ? (row.status === 'published' && !scheduled ? `${mobilePublicOrigin()}/api/mobile/v1/activities/event:${row.id}/image` : `${mobilePublicOrigin()}/api/assets/${row.image}?preset=mobile`) : null,
             memberPriceCents: Math.round(Number(row.price_members) * 100), guestPriceCents: Math.round(Number(row.price_non_members) * 100),
             membersOnly: row.only_members, registrationDeadline: adminISO(row.registration_deadline), capacity: row.max_sign_ups,
             signupCount: Number(row.confirmed_count || 0), kind: 'event', registrationViaWebsite: Boolean(row.custom_url),
@@ -35,8 +35,7 @@ export function adminActivitySummary(row: AdminEventRow, actor: ActivityAdminAct
         canEdit: actor.canCreate, canDelete: actor.canCreate, canManageSignups: actor.canCreate, canCheckIn: true
     };
 }
-export type AdminActivitySummary = ReturnType<typeof adminActivitySummary>;
-export function adminActivityForm(row: AdminEventRow) {
+function adminActivityForm(row: AdminEventRow) {
     const publishAt = adminISO(row.publish_date);
     return {
         title: row.name, description: row.description || '', shortDescription: row.short_description, memberDescription: row.description_logged_in,

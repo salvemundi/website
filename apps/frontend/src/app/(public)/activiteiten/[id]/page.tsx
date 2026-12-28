@@ -1,14 +1,12 @@
-import BackButton from '@/components/ui/BackButton';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { type Metadata } from 'next';
-import { Container, Group } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/actions/events/activiteiten/activiteiten-public.actions';
-import { getSignupStatus } from '@/server/actions/events/activiteiten/activiteiten-status.actions';
+import { getActivityBySlug, checkUserSignupStatus, getActivitySignupCount } from '@/server/queries/activiteiten/public-activiteiten.queries';
+import { getSignupStatus } from '@/server/actions/events/status/signup-status.actions';
 import ActivityDetailIsland from '@/components/islands/activiteiten/ActivityDetailIsland';
 import ActiviteitSignupIsland from '@/components/islands/activiteiten/ActiviteitSignupIsland';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { isActiveMember } from '@salvemundi/validations';
 import { isActivityPast, isDeadlinePassed } from '@/shared/lib/utils/date';
 
@@ -74,7 +72,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
 
     let signupId: number | undefined = undefined;
     if (user?.email) {
-        const signupStatus = await checkUserSignupStatus(Number(activity.id), user.email, user.id);
+        const signupStatus = await checkUserSignupStatus(Number(activity.id));
         if (signupStatus.isSignedUp) {
             isSignedUp = true;
             qrToken = signupStatus.qrToken;
@@ -93,14 +91,7 @@ async function ActivityContent({ params, searchParams }: PageProps) {
     }
 
     return (
-        <>
-            <Container size="xl" pt="xl" pb={0}>
-                <Group>
-                    <BackButton href="/activiteiten" title="Terug naar activiteiten" />
-                </Group>
-            </Container>
-
-            <ActivityDetailIsland activity={activity} isLoggedIn={!!session?.user}>
+        <ActivityDetailIsland activity={activity} isLoggedIn={!!session?.user}>
                 <ActiviteitSignupIsland
                     eventId={Number(activity.id)}
                     price={Number(price)}
@@ -119,6 +110,5 @@ async function ActivityContent({ params, searchParams }: PageProps) {
                     isMember={isMember}
                 />
             </ActivityDetailIsland>
-        </>
     );
 }

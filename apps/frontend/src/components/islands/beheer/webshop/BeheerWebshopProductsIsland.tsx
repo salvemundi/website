@@ -102,7 +102,7 @@ function StockBadge({ product }: { product: BeheerProduct }) {
 
 function SalesCell({ product }: { product: BeheerProduct }) {
     const sales = product.sales;
-    if (!sales || (sales.paid === 0 && sales.pending === 0)) {
+    if (!sales || sales.paid === 0) {
         return (
             <Text size="sm" c="dimmed">
                 0
@@ -113,22 +113,12 @@ function SalesCell({ product }: { product: BeheerProduct }) {
         <Stack gap={4}>
             <Text size="sm" fw={600}>
                 {sales.paid} betaald
-                {sales.pending > 0 && (
-                    <Text span size="xs" c="accent" fw={400} ml={4}>
-                        +{sales.pending} open
-                    </Text>
-                )}
             </Text>
             {sales.byVariant.length > 0 && (
                 <Group gap={4} maw={240}>
                     {sales.byVariant.map((v) => (
-                        <Badge
-                            key={v.label}
-                            size="xs"
-                            title={v.pending > 0 ? `${v.pending} wacht nog op betaling` : undefined}
-                        >
+                        <Badge key={v.label} size="xs">
                             {v.label}: {v.paid}
-                            {v.pending > 0 && ` +${v.pending}`}
                         </Badge>
                     ))}
                 </Group>

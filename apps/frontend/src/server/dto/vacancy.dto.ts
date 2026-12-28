@@ -1,8 +1,8 @@
 import type { VacancyBeheerForm, VacancyDTO, VacancySubmissionDTO, VacancyType } from '@salvemundi/validations';
 
-export type { VacancyDTO, VacancySubmissionDTO, VacancyType };
+export type { VacancyDTO, VacancySubmissionDTO };
 
-export interface VacancyDirectionLinkRecord {
+interface VacancyDirectionLinkRecord {
     vacancy_ict_direction?: {
         id?: number;
         name: string | null;

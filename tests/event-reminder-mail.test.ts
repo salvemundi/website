@@ -7,8 +7,8 @@ describe('mail-service event_reminder', () => {
         expect(resolveEmailSubject('event_reminder')).toBe(
             'Salve Mundi - Herinnering: Je ticket staat klaar!'
         );
-        expect(resolveEmailSubject('event_reminder', 'Vandaag: Cantus — je ticket staat klaar!')).toBe(
-            'Salve Mundi - Vandaag: Cantus — je ticket staat klaar!'
+        expect(resolveEmailSubject('event_reminder', 'Vandaag: Cantus - je ticket staat klaar!')).toBe(
+            'Salve Mundi - Vandaag: Cantus - je ticket staat klaar!'
         );
     });
 

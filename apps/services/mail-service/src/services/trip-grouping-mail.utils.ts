@@ -36,7 +36,7 @@ export interface GroupingMailSignupRecord {
     bus_id: number | null;
 }
 
-export interface TripGroupingMailGroupInfo {
+interface TripGroupingMailGroupInfo {
     name: string;
     notes: string | null;
     members: string[];

@@ -7,6 +7,7 @@ import { Button, Center, Container, Group, Stack, Text, ThemeIcon, Title } from 
 import {
     attemptChunkErrorRecovery,
     isChunkLoadError,
+    isServerActionMismatchError,
     reportClientError,
     resolveUserFriendlyErrorDescription,
 } from '@/lib/utils/client-error-reporting';
@@ -25,6 +26,8 @@ export default function GlobalError({
     description,
 }: GlobalErrorProps) {
     const chunkError = isChunkLoadError(error);
+    const serverActionMismatch = isServerActionMismatchError(error);
+    const requiresFullReload = chunkError || serverActionMismatch;
 
     useEffect(() => {
         const autoReloaded = isChunkLoadError(error) ? attemptChunkErrorRecovery() : false;
@@ -42,11 +45,12 @@ export default function GlobalError({
     const resolvedDescription = resolveUserFriendlyErrorDescription({
         errorMessage: error.message,
         chunkError,
+        serverActionMismatch,
         description,
     });
 
     const handleRetry = (): void => {
-        if (chunkError && typeof window !== 'undefined') {
+        if (requiresFullReload && typeof window !== 'undefined') {
             window.location.reload();
             return;
         }
@@ -76,7 +80,7 @@ export default function GlobalError({
                             onClick={handleRetry}
                             leftSection={<RefreshCcw size={16} />}
                         >
-                            {chunkError ? 'Pagina Vernieuwen' : 'Opnieuw Proberen'}
+                            {requiresFullReload ? 'Pagina verversen' : 'Opnieuw proberen'}
                         </Button>
 
                         <Button
@@ -91,8 +95,8 @@ export default function GlobalError({
                     </Group>
 
                     {error.digest && (
-                        <Text size="xs" ff="monospace" c="dimmed" tt="uppercase" opacity={0.6}>
-                            Err-ID: {error.digest}
+                        <Text size="xs" ff="monospace" c="dimmed" opacity={0.7}>
+                            Referentiecode: {error.digest}
                         </Text>
                     )}
                 </Stack>

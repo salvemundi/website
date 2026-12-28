@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
-import { Container } from '@mantine/core';
-import { getVacancyById } from '@/server/actions/vacancies/vacancies-public.actions';
+import { Container, Group, Stack } from '@mantine/core';
+import BackButton from '@/shared/ui/BackButton';
+import { getVacancyById } from '@/server/queries/vacancies/public-vacancies.queries';
 import VacancyDetailIsland from '@/components/islands/vacancies/VacancyDetailIsland';
 
 export const dynamic = 'force-dynamic';
@@ -28,8 +29,13 @@ export default async function VacancyDetailPage({ params }: VacancyDetailPagePro
     if (!vacancy) notFound();
 
     return (
-        <Container size="xl" py="xl">
-            <VacancyDetailIsland vacancy={vacancy} />
+        <Container size="md" py="xl">
+            <Stack gap="lg">
+                <Group>
+                    <BackButton href="/bijbanenbank" title="Terug naar bijbanenbank" />
+                </Group>
+                <VacancyDetailIsland vacancy={vacancy} />
+            </Stack>
         </Container>
     );
 }

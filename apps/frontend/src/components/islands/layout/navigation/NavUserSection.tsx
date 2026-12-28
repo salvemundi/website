@@ -48,7 +48,7 @@ export function NavUserSection({ user, canAccessBeheer }: NavUserSectionProps) {
                 >
                     <Group gap={8} wrap="nowrap">
                         <Avatar
-                            src={user.avatar ? getImageUrl(user.avatar) : undefined}
+                            src={user.avatar ? getImageUrl(user.avatar, 'avatar') : undefined}
                             alt={user.name || 'Profiel'}
                             size={22}
                             color="brand"

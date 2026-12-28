@@ -4,12 +4,14 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import NdaOverviewIsland from '@/components/islands/beheer/nda/NdaOverviewIsland';
 import { getNdaOverview } from '@/server/actions/beheer/nda/beheer-nda-templates.actions';
 import { getNdaSettings, getBestuurMembersForSecretaryPicker } from '@/server/actions/beheer/nda/beheer-nda-settings.actions';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata: Metadata = {
     title: 'NDA Beheer | SV Salve Mundi'
 };
 
 export default async function BeheerNdaPage() {
+    await guardBeheerPage('nda');
     const [overview, settings, bestuurMembers] = await Promise.all([
         getNdaOverview(),
         getNdaSettings(),

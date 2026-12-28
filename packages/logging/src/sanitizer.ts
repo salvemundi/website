@@ -232,7 +232,7 @@ function serializedByteLength(value: unknown): number {
     return 0;
   }
   const serialized = JSON.stringify(value);
-  return Buffer.byteLength(serialized, 'utf8');
+  return new TextEncoder().encode(serialized).byteLength;
 }
 
 function stripTrailingHighSurrogate(value: string): string {
@@ -292,7 +292,7 @@ function enforceByteLimit(value: unknown, maxBytes: number): unknown {
   }
 
   const serialized = JSON.stringify(value);
-  const originalBytes = Buffer.byteLength(serialized, 'utf8');
+  const originalBytes = new TextEncoder().encode(serialized).byteLength;
   if (originalBytes <= maxBytes) {
     return value;
   }

@@ -11,10 +11,6 @@ export type SubmitVacancyResult =
     | { success: true }
     | { success: false; error: string; message?: string; errors?: undefined };
 
-export type VerifySubmissionResult =
-    | { success: true; alreadyVerified?: boolean }
-    | { success: false; error: string };
-
 const submissionWithFilesSchema = z.object({
     fields: vacancySubmissionSchema,
     imageFile: z.custom<File | null>((value) => value === null || value instanceof File),
@@ -26,8 +22,6 @@ type ParsedSubmissionInput = {
     imageFile: File | null;
     documentFile: File | null;
 };
-
-const verifyTokenSchema = z.string().trim().min(1, 'Ongeldige verificatielink.');
 
 const executeSubmitVacancy = withAction<FormData, ParsedSubmissionInput, SubmitVacancyResult>({
     actionName: 'vacancies-submission.actions.ts][submitVacancy',
@@ -67,24 +61,6 @@ const executeSubmitVacancy = withAction<FormData, ParsedSubmissionInput, SubmitV
     },
 });
 
-const executeVerifySubmission = withAction<string, string, VerifySubmissionResult>({
-    actionName: 'vacancies-submission.actions.ts][verifySubmission',
-    schema: verifyTokenSchema,
-    validationErrorMessage: 'Ongeldige verificatielink.',
-    fallbackErrorMessage: 'Er ging iets mis bij het verifiëren van je e-mailadres.',
-    handler: async (token, ctx) => {
-        const baseUrl = await ctx.getBaseUrl();
-        return createVacancyService().verifySubmission(token, {
-            baseUrl,
-            scheduleBackground: (task) => after(task),
-        });
-    },
-});
-
 export async function submitVacancy(formData: FormData): Promise<SubmitVacancyResult> {
     return executeSubmitVacancy(formData);
-}
-
-export async function verifySubmission(token: string): Promise<VerifySubmissionResult> {
-    return executeVerifySubmission(token);
 }

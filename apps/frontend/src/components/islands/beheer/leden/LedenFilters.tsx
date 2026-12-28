@@ -10,6 +10,7 @@ interface LedenFiltersProps {
     onTabChange: (tab: 'active' | 'inactive') => void;
     isPending: boolean;
     onExport?: () => void;
+    isExporting?: boolean;
     onReminder?: () => void;
     isSendingReminder?: boolean;
 }
@@ -21,6 +22,7 @@ export default function LedenFilters({
     onTabChange,
     isPending,
     onExport,
+    isExporting = false,
     onReminder,
     isSendingReminder,
 }: LedenFiltersProps) {
@@ -55,6 +57,8 @@ export default function LedenFilters({
                     <Button
                         type="button"
                         onClick={onExport}
+                        loading={isExporting}
+                        disabled={isExporting}
                         leftSection={<Download size={16} />}
                     >
                         Export

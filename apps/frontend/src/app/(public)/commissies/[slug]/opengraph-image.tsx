@@ -1,7 +1,7 @@
 // OG-image route voor de commissie detailpagina (Refactored)
 import { ImageResponse } from 'next/og';
 import { BRAND_COLORS } from '@/lib/config/theme';
-import { getCommitteeBySlug } from '@/server/actions/public/committees.actions';
+import { getCommitteeBySlug } from '@/server/queries/commissies/public-committees.queries';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     const committee = await getCommitteeBySlug(slug);
     
     const title = committee?.name || 'Commissie';
-    const description = committee?.description || 'Ontdek wat deze commissie doet voor Salve Mundi.';
+    const description = committee?.description || 'Lees meer over wat deze commissie doet voor Salve Mundi.';
 
     return new ImageResponse(
         (

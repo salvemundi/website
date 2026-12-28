@@ -34,7 +34,7 @@ import {
     type CameraRequestStatus,
     type CameraScheduleEventOption,
     type CameraScheduleEventSource,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import { formatDate } from '@/shared/lib/utils/date';
 import { periodsOverlap } from '@/shared/lib/camera-period';
 import { STATUS_LABEL } from '@/components/islands/camera/camera-utils';
@@ -62,7 +62,7 @@ const STATUS_LABEL_MAP = new Map<string, string>(Object.entries(STATUS_LABEL));
 const PHOTO_STATUS_LABEL_MAP = new Map<string, string>(Object.entries(CAMERA_PHOTO_STATUS_LABEL));
 
 function formatScheduleOptionLabel(opt: CameraScheduleEventOption): string {
-    const suffix = opt.status === 'draft' ? ' – concept' : opt.status === 'scheduled' ? ' – gepland' : '';
+    const suffix = opt.status === 'draft' ? ' - concept' : opt.status === 'scheduled' ? ' - gepland' : '';
     const dateRange =
         opt.end_date !== opt.start_date
             ? `${formatDate(opt.start_date, 'd MMM')} – ${formatDate(opt.end_date, 'd MMM yyyy')}`

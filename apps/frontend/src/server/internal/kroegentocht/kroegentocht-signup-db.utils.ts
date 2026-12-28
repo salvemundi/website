@@ -1,9 +1,10 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, desc, asc, sql, inArray } from 'drizzle-orm';
+import { paidPubCrawlSignupWhere } from '@salvemundi/db/payment-visibility';
+import { and, eq, desc, asc, sql, inArray } from 'drizzle-orm';
 import { pubCrawlSignupSchema, enrichedPubCrawlSignupSchema, type PubCrawlSignup, type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { type EnrichedPubCrawlSignup } from './kroegentocht-types';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 function parseParticipants(nameInitials: unknown, context: string): { name: string; initial: string }[] {
     if (!nameInitials) return [];
@@ -68,7 +69,12 @@ async function toEnrichedPubCrawlSignup(
 }
 
 export async function fetchPubCrawlSignupsDb(eventId: number): Promise<(PubCrawlSignup & { participants: { name: string, initial: string }[] })[]> {
-    const rows = await db.select().from(schema.pub_crawl_signups).where(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId)).orderBy(desc(schema.pub_crawl_signups.id)).limit(1000);
+    const rows = await db
+        .select()
+        .from(schema.pub_crawl_signups)
+        .where(and(eq(schema.pub_crawl_signups.pub_crawl_event_id, eventId), paidPubCrawlSignupWhere()))
+        .orderBy(desc(schema.pub_crawl_signups.id))
+        .limit(1000);
 
     return rows.map(raw => {
         const participants = parseParticipants(raw.name_initials, 'fetchPubCrawlSignupsDb');
@@ -105,13 +111,20 @@ export async function fetchPubCrawlSignupsDb(eventId: number): Promise<(PubCrawl
     });
 }
 
-export async function fetchPubCrawlSignupByIdDb(signupId: number): Promise<EnrichedPubCrawlSignup | null> {
+export async function fetchPubCrawlSignupByIdDb(
+    signupId: number,
+    options?: { paidOnly?: boolean }
+): Promise<EnrichedPubCrawlSignup | null> {
+    const whereClause = options?.paidOnly
+        ? and(eq(schema.pub_crawl_signups.id, signupId), paidPubCrawlSignupWhere())
+        : eq(schema.pub_crawl_signups.id, signupId);
+
     const rows = await db.select({
         s: schema.pub_crawl_signups,
         e: schema.pub_crawl_events
     }).from(schema.pub_crawl_signups)
       .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
-      .where(eq(schema.pub_crawl_signups.id, signupId))
+      .where(whereClause)
       .limit(1);
 
     if (rows.length === 0) return null;
@@ -132,7 +145,7 @@ export async function fetchUserPubCrawlSignupsDb(email: string): Promise<Enriche
         e: schema.pub_crawl_events
     }).from(schema.pub_crawl_signups)
       .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
-      .where(sql`LOWER(${schema.pub_crawl_signups.email}) = LOWER(${email})`)
+      .where(and(sql`LOWER(${schema.pub_crawl_signups.email}) = LOWER(${email})`, paidPubCrawlSignupWhere()))
       .orderBy(desc(schema.pub_crawl_signups.created_at));
 
     if (rows.length === 0) return [];

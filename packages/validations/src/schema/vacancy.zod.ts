@@ -38,7 +38,7 @@ const vacancyBaseSchema = z.object({
 
 // Public submission form: internships must select at least one ICT direction, plus a honeypot field.
 export const vacancySubmissionSchema = vacancyBaseSchema.extend({
-    hp_confirm: z.string().optional(), // Honeypot, must stay empty — checked explicitly in the action
+    hp_confirm: z.string().optional(), // Honeypot, must stay empty; checked explicitly in the action
 }).refine((data) => data.type !== 'internship' || data.directions.length > 0, {
     message: 'Selecteer minimaal één ICT-richting voor een stage',
     path: ['directions'],

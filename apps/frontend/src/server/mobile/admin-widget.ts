@@ -1,5 +1,5 @@
 import 'server-only';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { getRedis } from '@/server/auth/redis-client';
 import { activityAdminForUser, requireActivityAdmin } from './activity-admin-auth';
 import { listAdminActivitySummaries } from './activity-admin-data';

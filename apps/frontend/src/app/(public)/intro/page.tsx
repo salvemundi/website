@@ -1,6 +1,6 @@
 import { connection } from 'next/server';
 import Link from '@/components/ui/Link';
-import { CalendarClock, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { CalendarClock, ArrowRight, CheckCircle2, Star } from 'lucide-react';
 import {
     Anchor,
     Card,
@@ -16,11 +16,12 @@ import {
     VisuallyHidden
 } from '@mantine/core';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
-import { hasParentSignup, getIntroSignupStatusPublic, getIntroGalleryPublic } from '@/server/actions/public/intro.actions';
+import { hasParentSignup } from '@/server/actions/public/intro.actions';
+import { getIntroSignupStatusPublic, getIntroGalleryPublic } from '@/server/queries/intro/public-intro.queries';
 import { IntroStudentIsland } from '@/components/islands/intro/IntroStudentIsland';
 import { IntroParentIsland } from '@/components/islands/intro/IntroParentIsland';
 import { IntroLightboxIsland } from '@/components/islands/intro/IntroLightboxIsland';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 
 export const metadata = {
     title: 'Introductie | Salve Mundi',
@@ -33,7 +34,7 @@ const IntroInfoStudent = () => (
             Klaar om je studententijd met een knal te beginnen?
         </Title>
         <Text size="lg" c="dimmed">
-            Voordat de boeken opengaan en de eerste regels code geschreven worden, is er maar één plek waar je moet zijn: de Salve Mundi Introductie!
+            Voordat de laptops opengaan en de eerste regels code geschreven worden, is er maar één plek waar je moet zijn: de Salve Mundi Introductie!
         </Text>
 
         <Stack gap="sm">
@@ -44,7 +45,7 @@ const IntroInfoStudent = () => (
                 <Group gap="sm" align="flex-start" wrap="nowrap">
                     <Text fw={900} c="brand">01</Text>
                     <Text c="dimmed">
-                        <Text span fw={700}>Legendarische Feesten:</Text> Ontdek het Eindhovense nachtleven met mensen die dezelfde passie delen.
+                        <Text span fw={700}>Legendarische Feesten:</Text> Ga samen met je nieuwe studiegenoten op pad in het Eindhovense nachtleven.
                     </Text>
                 </Group>
                 <Group gap="sm" align="flex-start" wrap="nowrap">
@@ -56,7 +57,7 @@ const IntroInfoStudent = () => (
                 <Group gap="sm" align="flex-start" wrap="nowrap">
                     <Text fw={900} c="brand">03</Text>
                     <Text c="dimmed">
-                        <Text span fw={700}>Gezelligheid boven alles:</Text> Geen ontgroening, maar een warm welkom bij dè studievereniging van Fontys ICT.
+                        <Text span fw={700}>Gezelligheid boven alles:</Text> Een ontspannen start bij dé studievereniging van Fontys ICT, zonder ontgroening.
                     </Text>
                 </Group>
             </Stack>
@@ -91,21 +92,27 @@ const IntroInfoParent = () => (
             </Title>
             <Stack gap="sm">
                 <Group gap="sm" align="flex-start" wrap="nowrap">
-                    <Text fw={900} c="brand">★</Text>
+                    <ThemeIcon variant="transparent" color="brand" size="sm" mt={2}>
+                        <Star size={16} aria-hidden="true" />
+                    </ThemeIcon>
                     <Text c="dimmed">
                         <Text span fw={700}>Begeleiden:</Text> Help kleine groepjes nieuwe leden tijdens activiteiten en zorg voor een veilige sfeer.
                     </Text>
                 </Group>
                 <Group gap="sm" align="flex-start" wrap="nowrap">
-                    <Text fw={900} c="brand">★</Text>
+                    <ThemeIcon variant="transparent" color="brand" size="sm" mt={2}>
+                        <Star size={16} aria-hidden="true" />
+                    </ThemeIcon>
                     <Text c="dimmed">
                         <Text span fw={700}>Mentorschap:</Text> Geef tips over studie, rooster en het vinden van de weg in Eindhoven.
                     </Text>
                 </Group>
                 <Group gap="sm" align="flex-start" wrap="nowrap">
-                    <Text fw={900} c="brand">★</Text>
+                    <ThemeIcon variant="transparent" color="brand" size="sm" mt={2}>
+                        <Star size={16} aria-hidden="true" />
+                    </ThemeIcon>
                     <Text c="dimmed">
-                        <Text span fw={700}>Gezelligheid:</Text> Organiseer leuke momenten binnen je groep – simpele spellen en samen eten doen wonderen.
+                        <Text span fw={700}>Gezelligheid:</Text> Organiseer leuke momenten binnen je groep: simpele spellen en samen eten doen wonderen.
                     </Text>
                 </Group>
             </Stack>
@@ -140,9 +147,9 @@ export default async function IntroPage() {
                         <Card>
                             <Group justify="space-between" wrap="nowrap" gap="md">
                                 <Group gap="md" wrap="nowrap">
-                                    <ThemeIcon size="lg">
+                                    <Text span c="brand" lh={1} aria-hidden="true">
                                         <CalendarClock size={22} />
-                                    </ThemeIcon>
+                                    </Text>
                                     <Stack gap={2}>
                                         <Text fw={900} size="lg">
                                             Bekijk de planning van de introweek
@@ -152,9 +159,9 @@ export default async function IntroPage() {
                                         </Text>
                                     </Stack>
                                 </Group>
-                                <ThemeIcon size="lg">
+                                <Text span c="dimmed" lh={1} aria-hidden="true">
                                     <ArrowRight size={18} />
-                                </ThemeIcon>
+                                </Text>
                             </Group>
                         </Card>
                     </Anchor>

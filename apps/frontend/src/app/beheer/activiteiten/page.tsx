@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 import BeheerActivitiesIsland from '@/components/islands/beheer/activities/BeheerActivitiesIsland';
 import { getBeheerActivities } from '@/server/actions/events/activiteiten/activiteiten-read.actions';
-import { getCommittees } from '@/server/actions/public/committees.actions';
+import { getCommittees } from '@/server/queries/commissies/public-committees.queries';
 import { fetchUserCommitteesDb } from '@/server/internal/leden/leden-db.utils';
 import { getPermissions } from '@/shared/lib/permissions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { type BeheerActivity } from '@salvemundi/validations';
 import { type Committee } from '@salvemundi/validations/schema/committees.zod';
 
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BeheerActiviteitenPage() {
+    await guardBeheerPage('activiteiten');
     const session = await getEnrichedSession();
     const user = session?.user;
 

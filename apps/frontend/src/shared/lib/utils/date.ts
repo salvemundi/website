@@ -2,7 +2,7 @@ import { amsterdamToUTC, toLocalISOString } from '@/lib/utils/date-utils';
 
 const TIMEZONE = 'Europe/Amsterdam';
 
-export const toDate = (d: string | Date | number): Date => {
+const toDate = (d: string | Date | number): Date => {
     if (d instanceof Date) return d;
     if (typeof d === 'number') return new Date(d);
     if (typeof d === 'string') {
@@ -83,46 +83,9 @@ export function formatDate(
     }
 }
 
-export function startOfDay(date: Date): Date {
-    const d = new Date(date);
-    d.setHours(0, 0, 0, 0);
-    return d;
-}
-
-export function endOfDay(date: Date): Date {
+function endOfDay(date: Date): Date {
     const d = new Date(date);
     d.setHours(23, 59, 59, 999);
-    return d;
-}
-
-export function isBefore(date: Date, compare: Date): boolean {
-    return date.getTime() < compare.getTime();
-}
-
-export function isSameDay(date1: Date, date2: Date): boolean {
-    return date1.getFullYear() === date2.getFullYear() &&
-        date1.getMonth() === date2.getMonth() &&
-        date1.getDate() === date2.getDate();
-}
-
-export function differenceInYears(dateLeft: Date, dateRight: Date): number {
-    let age = dateLeft.getFullYear() - dateRight.getFullYear();
-    const m = dateLeft.getMonth() - dateRight.getMonth();
-    if (m < 0 || (m === 0 && dateLeft.getDate() < dateRight.getDate())) {
-        age--;
-    }
-    return age;
-}
-
-export function addMonths(date: Date, months: number): Date {
-    const d = new Date(date);
-    d.setMonth(d.getMonth() + months);
-    return d;
-}
-
-export function subMonths(date: Date, months: number): Date {
-    const d = new Date(date);
-    d.setMonth(d.getMonth() - months);
     return d;
 }
 
@@ -190,7 +153,7 @@ function resolveExplicitEventDate(trimmed: string, datePart: string, timeStr?: s
     return null;
 }
 
-export function isEventPast(dateStr?: string, timeStr?: string | null, isEndTime: boolean = false, now: Date = new Date()): boolean {
+function isEventPast(dateStr?: string, timeStr?: string | null, isEndTime: boolean = false, now: Date = new Date()): boolean {
     if (!dateStr) return false;
     try {
         const trimmed = dateStr.trim();

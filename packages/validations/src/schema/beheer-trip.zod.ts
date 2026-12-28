@@ -1,6 +1,30 @@
 import { z } from 'zod';
 import { createSelectSchema } from 'drizzle-zod';
 import { trips as tripsTable, trip_activities as trip_activitiesTable, trip_groups as trip_groupsTable } from '@salvemundi/db/schema';
+import {
+    TRIP_SIGNUP_STATUSES,
+    TRIP_PAYMENT_TYPES,
+    TRIP_GROUP_TYPES,
+    TRIP_GROUP_MAIL_AUDIENCES,
+} from '../forms/trip.forms';
+export {
+    TRIP_SIGNUP_ROLES,
+    TRIP_SIGNUP_STATUSES,
+    TRIP_PAYMENT_TYPES,
+    TRIP_GROUP_TYPES,
+    TRIP_GROUP_MAIL_AUDIENCES,
+    filterTripGroupingMailRecipients,
+    summarizeTripGroupingMailAudience,
+} from '../forms/trip.forms';
+export type {
+    TripSignupRole,
+    TripSignupStatus,
+    TripPaymentType,
+    TripGroupType,
+    TripGroupMailAudience,
+    TripGroupingMailCandidate,
+    TripGroupingMailAudienceSummary,
+} from '../forms/trip.forms';
 
 const selectTripsSchema = createSelectSchema(tripsTable);
 const selectTripActivitiesSchema = createSelectSchema(trip_activitiesTable);
@@ -15,7 +39,29 @@ const coerceBoolean = (defaultValue: boolean) =>
         return Boolean(value);
     }, z.boolean());
 
-export const tripSchema = selectTripsSchema.extend({
+const normalizeComparableDate = (value: string | null | undefined): string | null => {
+    if (!value) return null;
+    const trimmed = value.trim();
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+    return match ? match[1] : null;
+};
+
+const validateTripDateRange = (
+    data: { start_date?: string | null; end_date?: string | null },
+    ctx: z.RefinementCtx
+): void => {
+    const start = normalizeComparableDate(data.start_date);
+    const end = normalizeComparableDate(data.end_date);
+    if (start && end && end < start) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['end_date'],
+            message: 'Einddatum mag niet vóór de startdatum liggen.',
+        });
+    }
+};
+
+const tripBaseSchema = selectTripsSchema.extend({
     id: z.coerce.number().int(),
     description: z.preprocess((value) => {
         if (value === null || value === undefined || value === '') return null;
@@ -57,15 +103,26 @@ export const tripSchema = selectTripsSchema.extend({
         if (typeof value === 'number' || typeof value === 'boolean') return String(value);
         return null;
     }, z.string().nullable().optional()),
+    status: z.string().nullable().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
     registration_open: coerceBoolean(false).optional(),
+    is_bus_trip: coerceBoolean(false).optional(),
+    allow_final_payments: coerceBoolean(false).optional(),
+    allow_deposit_payments: coerceBoolean(false).optional(),
     allow_group_selection: coerceBoolean(false).optional(),
     show_group_members: coerceBoolean(true).optional(),
-    max_participants: z.coerce.number().int(),
-    base_price: z.coerce.number().nonnegative().optional().nullable(),
-    crew_discount: z.coerce.number().nonnegative().optional().nullable(),
-    deposit_amount: z.coerce.number().nonnegative().optional().nullable(),
+    max_participants: z.coerce.number().int().nonnegative('Maximaal aantal deelnemers mag niet negatief zijn'),
+    max_crew: z.coerce.number().int().nonnegative('Maximaal aantal crew mag niet negatief zijn').nullable().optional(),
+    base_price: z.coerce.number().nonnegative('Totale prijs mag niet negatief zijn').optional().nullable(),
+    crew_discount: z.coerce.number().nonnegative('Crewkorting mag niet negatief zijn').optional().nullable(),
+    deposit_amount: z.coerce.number().nonnegative('Aanbetaling mag niet negatief zijn').optional().nullable(),
     location: z.string().nullable().optional(),
 });
+
+export const tripSchema = tripBaseSchema.superRefine(validateTripDateRange);
+export const createTripInputSchema = tripBaseSchema.omit({ id: true }).superRefine(validateTripDateRange);
+export const updateTripInputSchema = tripBaseSchema.omit({ id: true }).partial().superRefine(validateTripDateRange);
 
 export type Trip = z.infer<typeof tripSchema>;
 export type BeheerTrip = Trip;
@@ -73,7 +130,7 @@ export type BeheerTrip = Trip;
 export const tripActivityOptionSchema = z.object({
     id: z.string().optional().nullable(),
     name: z.string().optional().nullable(),
-    price: z.coerce.number().optional().nullable(),
+    price: z.coerce.number().nonnegative('Optieprijs mag niet negatief zijn').optional().nullable(),
 });
 export type TripActivityOption = z.infer<typeof tripActivityOptionSchema>;
 
@@ -104,7 +161,7 @@ export const tripActivitySchema = selectTripActivitiesSchema.extend({
             type: z.string().nullable().optional()
         })
     ]).nullable().optional()),
-    max_participants: z.coerce.number().int().nullable().optional(),
+    max_participants: z.coerce.number().int().nonnegative('Maximaal aantal deelnemers mag niet negatief zijn').nullable().optional(),
     is_active: z.preprocess((value) => {
         if (value === undefined || value === null) return true;
         if (typeof value === 'boolean') return value;
@@ -124,13 +181,19 @@ export const tripActivitySchema = selectTripActivitiesSchema.extend({
         return Array.isArray(value) ? value : [];
     }, z.array(tripActivityOptionSchema).optional().nullable()),
     max_selections: z.coerce.number().int().nullable().optional(),
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
 });
+
+export const createTripActivityInputSchema = tripActivitySchema
+    .omit({ id: true })
+    .extend({
+        name: z.string().trim().min(1, 'Naam is verplicht'),
+    });
+export const updateTripActivityInputSchema = tripActivitySchema.omit({ id: true }).partial();
 
 export type TripActivity = z.infer<typeof tripActivitySchema>;
 export type BeheerTripActivity = TripActivity;
-
-export const TRIP_GROUP_TYPES = ['room', 'bus'] as const;
-export type TripGroupType = typeof TRIP_GROUP_TYPES[number];
 
 export const tripGroupSchema = selectTripGroupsSchema.extend({
     id: z.coerce.number().int(),
@@ -173,72 +236,55 @@ export const assignTripGroupSchema = z.object({
 });
 export type AssignTripGroupInput = z.infer<typeof assignTripGroupSchema>;
 
-export const TRIP_GROUP_MAIL_AUDIENCES = ['guests_only', 'assigned_only', 'all_deposit_paid'] as const;
-export type TripGroupMailAudience = typeof TRIP_GROUP_MAIL_AUDIENCES[number];
-
 export const sendTripGroupingMailSchema = z.object({
     tripId: z.coerce.number().int().positive('Ongeldige reis'),
     audience: z.enum(TRIP_GROUP_MAIL_AUDIENCES),
 });
 export type SendTripGroupingMailInput = z.infer<typeof sendTripGroupingMailSchema>;
 
-export interface TripGroupingMailCandidate {
-    id: number;
-    email?: string | null;
-    status: string;
-    deposit_paid: boolean | null;
-    directus_relations: string | null;
-    room_id: number | null;
-    bus_id: number | null;
-}
+export const updateTripSignupStatusSchema = z.object({
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    status: z.enum(TRIP_SIGNUP_STATUSES, { message: 'Ongeldige status' }),
+});
+export type UpdateTripSignupStatusInput = z.infer<typeof updateTripSignupStatusSchema>;
 
-export interface TripGroupingMailAudienceSummary {
-    totalRecipients: number;
-    withoutRoomCount: number;
-    withoutBusCount: number;
-}
+export const updateTripSignupActivitiesSchema = z.object({
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    activityIds: z.array(z.coerce.number().int().positive('Ongeldige activiteit')).max(50, 'Maximaal 50 activiteiten toegestaan'),
+});
+export type UpdateTripSignupActivitiesInput = z.infer<typeof updateTripSignupActivitiesSchema>;
 
-export function filterTripGroupingMailRecipients<T extends TripGroupingMailCandidate>(
-    signups: readonly T[],
-    audience: TripGroupMailAudience,
-    isBusTrip: boolean
-): T[] {
-    return signups.filter((signup) => {
-        if (signup.status === 'cancelled' || signup.status === 'waitlist') return false;
-        if (signup.deposit_paid !== true) return false;
-        if (!signup.email || !signup.email.trim()) return false;
+export const sendTripPaymentEmailSchema = z.object({
+    signupId: z.coerce.number().int().positive('Ongeldige aanmelding'),
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    paymentType: z.enum(TRIP_PAYMENT_TYPES, { message: 'Ongeldig betaaltype' }),
+});
+export type SendTripPaymentEmailInput = z.infer<typeof sendTripPaymentEmailSchema>;
 
-        if (audience === 'guests_only') {
-            return signup.directus_relations === null || signup.directus_relations === '';
-        }
+export const sendBulkTripPaymentEmailsSchema = z.object({
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    signupIds: z
+        .array(z.coerce.number().int().positive('Ongeldige aanmelding'))
+        .min(1, 'Selecteer minimaal één deelnemer')
+        .max(500, 'Maximaal 500 deelnemers per keer'),
+    paymentType: z.enum(TRIP_PAYMENT_TYPES, { message: 'Ongeldig betaaltype' }),
+});
+export type SendBulkTripPaymentEmailsInput = z.infer<typeof sendBulkTripPaymentEmailsSchema>;
 
-        if (audience === 'assigned_only') {
-            return signup.room_id !== null || (isBusTrip && signup.bus_id !== null);
-        }
-
-        return true;
-    });
-}
-
-export function summarizeTripGroupingMailAudience<T extends TripGroupingMailCandidate>(
-    signups: readonly T[],
-    audience: TripGroupMailAudience,
-    isBusTrip: boolean
-): TripGroupingMailAudienceSummary {
-    const recipients = filterTripGroupingMailRecipients(signups, audience, isBusTrip);
-    let withoutRoomCount = 0;
-    let withoutBusCount = 0;
-
-    for (const recipient of recipients) {
-        if (recipient.room_id === null) withoutRoomCount++;
-        if (isBusTrip && recipient.bus_id === null) withoutBusCount++;
-    }
-
-    return {
-        totalRecipients: recipients.length,
-        withoutRoomCount,
-        withoutBusCount,
-    };
-}
+export const sendBulkTripEmailSchema = z.object({
+    tripId: z.coerce.number().int().positive('Ongeldige reis'),
+    recipients: z
+        .array(
+            z.object({
+                email: z.email('Ongeldig e-mailadres'),
+                name: z.string().trim().min(1, 'Naam is verplicht').max(200, 'Naam is te lang'),
+            })
+        )
+        .min(1, 'Selecteer minimaal één ontvanger')
+        .max(500, 'Maximaal 500 ontvangers per keer'),
+    subject: z.string().trim().min(1, 'Onderwerp is verplicht').max(200, 'Onderwerp is te lang'),
+    message: z.string().trim().min(1, 'Bericht is verplicht').max(20000, 'Bericht is te lang'),
+});
+export type SendBulkTripEmailInput = z.infer<typeof sendBulkTripEmailSchema>;
 
 

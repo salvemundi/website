@@ -1,4 +1,4 @@
-# Mobile notifications — acceptance only
+# Mobile notifications - acceptance only
 
 This service is deliberately absent from the normal deployment stack. It polls
 committed PostgreSQL records, so ordinary event signups and changes made through

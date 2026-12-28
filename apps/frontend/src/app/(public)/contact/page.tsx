@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Button, Card, Container, Group, Stack, Title, VisuallyHidden } from '@mantine/core';
 import ContactInfoCard from '@/components/ui/social/ContactInfoCard';
-import { getDocumenten } from '@/server/actions/public/website.actions';
+import { getDocumenten } from '@/server/queries/website/public-website.queries';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import {
     InstagramIcon as SiInstagram,

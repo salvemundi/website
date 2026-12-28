@@ -117,6 +117,7 @@ export default function WebshopGalleryIsland({ media, productName }: WebshopGall
                         asset={{ id: active.asset, type: active.asset_type }}
                         alt={`${productName} - vergrote foto ${activeIndex + 1}`}
                         fill
+                        sizes="90vw"
                         objectFit="contain"
                     />
                 </Box>

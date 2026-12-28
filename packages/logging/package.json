@@ -8,11 +8,12 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./constants": "./src/constants.ts"
+    "./constants": "./src/constants.ts",
+    "./sanitizer": "./src/sanitizer.ts"
   },
   "scripts": {
     "type-check": "bun check",
-    "lint": "eslint src test",
+    "lint": "bun lint src test",
     "test": "bun test"
   },
   "dependencies": {
@@ -20,9 +21,8 @@
     "drizzle-orm": "catalog:"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
     "typescript": "catalog:"
   }
 }

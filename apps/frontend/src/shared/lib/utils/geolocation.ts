@@ -1,4 +1,4 @@
-export interface NominatimAddress {
+interface NominatimAddress {
     city?: string;
     town?: string;
     village?: string;
@@ -8,7 +8,7 @@ export interface NominatimAddress {
     country?: string;
 }
 
-export interface NominatimResponse {
+interface NominatimResponse {
     address?: NominatimAddress;
 }
 

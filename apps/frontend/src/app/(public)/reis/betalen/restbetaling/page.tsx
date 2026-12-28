@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Box } from '@mantine/core';
-import { getTripSignupByToken } from '@/server/actions/events/reis/reis-payment.actions';
-import { getParticipantTripGroupsAction } from '@/server/actions/events/reis/reis-groups.actions';
+import { getParticipantTripGroupsAction, resolvePaymentPageSignup } from '@/server/queries/reis/public-reis.queries';
 import ReisPaymentFlowIsland from '@/components/islands/reis/ReisPaymentFlowIsland';
 import { TripAccessDenied, TripWaitlisted, TripAlreadyPaid } from '@/components/ui/reis/ReisPaymentStates';
+import { PaymentFlowShell } from '@/shared/ui/PaymentFlowShell';
+import { evaluatePaymentPageAccess } from '@/lib/reis';
 
 export const metadata: Metadata = {
-    title: 'Restbetaling Reis | Salve Mundi'
+    title: 'Restbetaling Reis | Salve Mundi',
 };
 
 interface PageProps {
@@ -16,33 +16,42 @@ interface PageProps {
 
 export default async function RestbetalingPage({ searchParams }: PageProps) {
     const params = await searchParams;
-    const signupId = params.id ? parseInt(params.id, 10) : null;
+    const hasIdParam = params.id !== undefined && params.id.trim() !== '';
+    const signupId = hasIdParam ? Number(params.id) : null;
     const token = params.t;
 
-    if (!signupId || Number.isNaN(signupId)) return notFound();
+    if (hasIdParam && (!Number.isInteger(signupId) || (signupId ?? 0) <= 0)) {
+        return notFound();
+    }
 
-    const res = await getTripSignupByToken(signupId, token);
+    const res = await resolvePaymentPageSignup(signupId, token);
 
     if (!res.success) {
         return <TripAccessDenied error={res.error} />;
     }
 
-    const { signup, trip, allActivities, selectedActivities } = res.data;
+    const { signup, trip, allActivities, initialActivitySelections } = res.data;
+    const access = evaluatePaymentPageAccess({
+        paymentType: 'final',
+        signup,
+        trip,
+    });
 
-    if (signup.status === 'waitlist') {
+    if (access.action === 'waitlist') {
         return <TripWaitlisted />;
     }
 
-    if (signup.status === 'cancelled') {
-        return <TripAccessDenied error="Je aanmelding voor deze reis is geannuleerd." />;
+    if (access.action === 'denied') {
+        return <TripAccessDenied error={access.error} />;
     }
 
-    const groupsRes = signup.deposit_paid === true
-        ? await getParticipantTripGroupsAction(signupId, token)
-        : null;
+    const groupsRes =
+        signup.deposit_paid === true
+            ? await getParticipantTripGroupsAction(signup.id, token)
+            : null;
     const groupsData = groupsRes?.success ? groupsRes.data : null;
 
-    if (signup.full_payment_paid) {
+    if (access.action === 'already_paid') {
         return (
             <TripAlreadyPaid
                 tripName={trip.name || 'deze reis'}
@@ -54,17 +63,17 @@ export default async function RestbetalingPage({ searchParams }: PageProps) {
     }
 
     return (
-        <Box w="100%">
+        <PaymentFlowShell noContainer>
             <ReisPaymentFlowIsland
                 signup={signup}
                 trip={trip}
                 allActivities={allActivities}
-                selectedActivities={selectedActivities}
+                initialActivitySelections={initialActivitySelections}
                 paymentType="final"
                 token={token}
                 initialGroupsData={groupsData}
                 initialStep={params.step === 'groups' ? 'groups' : undefined}
             />
-        </Box>
+        </PaymentFlowShell>
     );
 }

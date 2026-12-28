@@ -27,7 +27,7 @@ interface ReisFormSidebarProps {
     imagePreview: string | { id: string; type?: string | null } | null;
     onImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onRemoveImage: () => void;
-    onCancel: () => void;
+    onCancel?: () => void;
     registrationOpen: boolean;
     setRegistrationOpen: (open: boolean) => void;
     allowFinalPayments: boolean;
@@ -239,14 +239,17 @@ export default function ReisFormSidebar({
                     {pending ? 'Bezig...' : isAdding ? 'Reis Aanmaken' : 'Wijzigingen Opslaan'}
                 </Button>
 
-                <Button
-                    type="button"
-                    onClick={onCancel}
-                    fullWidth
-                    size="md"
-                >
-                    Annuleren
-                </Button>
+                {onCancel && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onCancel}
+                        fullWidth
+                        size="md"
+                    >
+                        Annuleren
+                    </Button>
+                )}
             </Stack>
         </Stack>
     );

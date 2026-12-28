@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 const MC_WHITELIST_WEBHOOK_URL = process.env.MC_WHITELIST_WEBHOOK_URL;
 const MC_WHITELIST_WEBHOOK_TOKEN = process.env.MC_WHITELIST_WEBHOOK_TOKEN?.replace(/^"|"$/g, '').trim();

@@ -80,6 +80,7 @@ export default function ActivityCard({
                             asset={event.image}
                             alt={event.name}
                             fill
+                            sizes="224px"
                             objectFit="contain"
                         />
                     </Box>

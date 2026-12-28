@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
-import { Center, Container, Paper, Stack, Text } from '@mantine/core';
-import { PageHeader } from '@/shared/ui/PageHeader';
+import BeheerReisNoActiveTrip from '@/components/beheer/reis/BeheerReisNoActiveTrip';
 import ReisActivitiesIsland from '@/components/islands/beheer/reis/ReisActivitiesIsland';
 import type { Signup } from '@/components/islands/beheer/reis/ReisActivitySignupsModal';
 import { getTrips, getTripActivities } from '@/server/queries/reis/beheer-reis.queries';
 import { notFound } from 'next/navigation';
 import { getTripSignupActivitiesAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
-import { safeConsoleError } from '@/server/utils/logger';
 import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
+import { requireBeheerFeature } from '@/server/auth/auth-utils';
+import { resolveSelectedBeheerTrip } from '@/lib/reis/trip-beheer.utils';
 
 interface PageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -16,61 +17,62 @@ interface PageProps {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
     const resolvedSearchParams = await searchParams;
-    const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
+    const tripIdParam =
+        typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
+    const defaultTitle = 'Reis activiteiten beheer | SV Salve Mundi';
 
-    let title = 'Reis activiteiten beheer | SV Salve Mundi';
-
-    if (tripIdParam) {
-        try {
-            const trip = await db.query.trips.findFirst({
-                where: eq(schema.trips.id, Number(tripIdParam)),
-                columns: { name: true }
-            });
-            if (trip && trip.name) {
-                title = `${trip.name} - Activiteiten | SV Salve Mundi`;
-            }
-        } catch (error) {
-            safeConsoleError('[page.tsx][generateMetadata] ', error);
-        }
+    if (!tripIdParam) {
+        return { title: defaultTitle };
     }
 
-    return { title };
+    const tripId = Number(tripIdParam);
+    if (!Number.isFinite(tripId) || !Number.isInteger(tripId) || tripId <= 0) {
+        return { title: defaultTitle };
+    }
+
+    try {
+        await requireBeheerFeature('reis');
+        const trip = await db.query.trips.findFirst({
+            where: eq(schema.trips.id, tripId),
+            columns: { name: true },
+        });
+        if (trip?.name) {
+            return { title: `${trip.name} - Activiteiten | SV Salve Mundi` };
+        }
+    } catch {
+        return { title: defaultTitle };
+    }
+
+    return { title: defaultTitle };
 }
 
 export default async function ReisActiviteitenPage({ searchParams }: PageProps) {
+    await guardBeheerPage('reis');
     const resolvedSearchParams = await searchParams;
-    const tripIdParam = typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
+    const tripIdParam =
+        typeof resolvedSearchParams.tripId === 'string' ? resolvedSearchParams.tripId : undefined;
 
     const trips = await getTrips();
 
-    if (trips.length === 0) {
-        return (
-            <Container size="xl" py="lg">
-                <Stack gap="lg">
-                    <PageHeader title="Reis Activiteiten" backHref="/beheer/reis" />
-
-                    <Paper withBorder p="xl">
-                        <Center py="xl">
-                            <Text fw={700} c="dimmed">
-                                Geen reizen gevonden.
-                            </Text>
-                        </Center>
-                    </Paper>
-                </Stack>
-            </Container>
-        );
-    }
-
-    const activeTripId = tripIdParam ? Number(tripIdParam) : trips[0].id;
-    const activeTrip = trips.find(t => t.id === activeTripId);
-
-    if (!activeTrip) {
+    const resolved = resolveSelectedBeheerTrip(trips, tripIdParam);
+    if (resolved.notFound) {
         notFound();
     }
 
+    if (!resolved.selectedTrip) {
+        return (
+            <BeheerReisNoActiveTrip
+                title="Reis Activiteiten"
+                backHref="/beheer/reis"
+                trips={trips}
+            />
+        );
+    }
+
+    const activeTrip = resolved.selectedTrip;
     const [activities, allSignups] = await Promise.all([
-        getTripActivities(activeTripId),
-        getTripSignupActivitiesAction(activeTripId)
+        getTripActivities(activeTrip.id),
+        getTripSignupActivitiesAction(activeTrip.id),
     ]);
 
     const signupsByActivity = new Map<number, Signup[]>();
@@ -91,11 +93,13 @@ export default async function ReisActiviteitenPage({ searchParams }: PageProps) 
 
     return (
         <ReisActivitiesIsland
+            key={activeTrip.id}
             initialTrips={trips}
+            activeTrip={activeTrip}
+            isArchived={resolved.isArchived}
+            defaultActiveTrip={resolved.activeTrips[0] ?? null}
             initialActivities={activities}
-            initialSelectedTripId={activeTripId}
             initialSignupsByActivity={signupsByActivityObj}
-            tripName={activeTrip.name || 'Onbekende reis'}
         />
     );
 }

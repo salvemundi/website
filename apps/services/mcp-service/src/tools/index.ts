@@ -12,7 +12,7 @@ import { SERVER_INSTRUCTIONS } from '../instructions.js';
 const FRAGMENT_MAX = 500;
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
-export function tokenize(q: string): string[] {
+function tokenize(q: string): string[] {
     return [...new Set(q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length >= 2))].slice(0, 8);
 }
 
@@ -61,7 +61,7 @@ function matchText(tekst: string, title: string, tokens: string[]): { score: num
     return { score, fragment: rest.slice(0, FRAGMENT_MAX), afgekapt: rest.length > FRAGMENT_MAX };
 }
 
-export function searchPages(pages: BijbelPage[], tokens: string[]) {
+function searchPages(pages: BijbelPage[], tokens: string[]) {
     const hits: { page: BijbelPage; sectie: BijbelPage['secties'][number]; score: number; fragment: string; afgekapt: boolean }[] = [];
     for (const page of pages) {
         for (const sectie of page.secties) {

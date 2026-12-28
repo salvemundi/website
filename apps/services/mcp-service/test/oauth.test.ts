@@ -71,7 +71,7 @@ describe('OAuth-voorportaal', () => {
         });
     });
 
-    it('registreert alleen toegestane redirect-URI’s (Claude en loopback), geen secret in het antwoord', async () => {
+    it("registreert alleen toegestane redirect-URI's (Claude en loopback), geen secret in het antwoord", async () => {
         const ok = await register([CLAUDE_CB, 'http://localhost:6274/callback']);
         expect(ok.statusCode).toBe(201);
         expect(JSON.stringify(ok.json())).not.toContain(baseEnv.MCP_ENTRA_CLIENT_SECRET);

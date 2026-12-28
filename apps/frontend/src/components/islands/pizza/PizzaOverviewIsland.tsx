@@ -21,7 +21,7 @@ import {
     TextInput,
 } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
-import { createPizzaRoundSchema, type CreatePizzaRoundInput, type PizzaRoundSummary } from '@salvemundi/validations';
+import { createPizzaRoundSchema, type CreatePizzaRoundInput, type PizzaRoundSummary } from '@salvemundi/validations/client';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';

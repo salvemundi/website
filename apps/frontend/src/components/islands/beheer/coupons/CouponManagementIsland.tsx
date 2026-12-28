@@ -6,7 +6,7 @@ import {
 import {
     Ticket, Plus, CheckCircle, Clock, ToggleLeft, ToggleRight
 } from 'lucide-react';
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
     Badge,
     Button,
@@ -139,22 +139,19 @@ export default function CouponManagementIsland({
     return (
         <Container size="xl" py="xl">
             <Stack gap="xl">
-                <Group justify="space-between" align="center" wrap="wrap" gap="md">
-                    <Group gap="md" align="center">
-                        <BackButton href="/beheer" />
-                        <Title order={1} size="h2" c="brand">
-                            Coupons Beheer
-                        </Title>
-                    </Group>
-
-                    <Button
-                        type="button"
-                        onClick={() => setIsAdding(true)}
-                        leftSection={<Plus size={16} />}
-                    >
-                        Nieuwe Coupon
-                    </Button>
-                </Group>
+                <PageHeader
+                    title="Coupons Beheer"
+                    backHref="/beheer"
+                    actions={
+                        <Button
+                            type="button"
+                            onClick={() => setIsAdding(true)}
+                            leftSection={<Plus size={16} />}
+                        >
+                            Nieuwe Coupon
+                        </Button>
+                    }
+                />
 
                 <Modal
                     opened={isAdding}

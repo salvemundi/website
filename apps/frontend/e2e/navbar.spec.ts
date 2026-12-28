@@ -256,7 +256,7 @@ test.describe('Desktop navbar SSR, hydration & responsive layout', () => {
     }) => {
         test.skip(
             !fs.existsSync(AUTH_STATE_PATH),
-            'No saved Playwright auth state at playwright/.auth/user.json — run e2e/auth-login.mjs first.'
+            'No saved Playwright auth state at playwright/.auth/user.json; run e2e/auth-login.mjs first.'
         );
 
         await verifyNavbarForState(browser, baseURL || 'http://127.0.0.1:3000', AUTH_STATE_PATH);

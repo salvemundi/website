@@ -3,18 +3,15 @@
 import { useState, useOptimistic, useActionState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, Trash, X } from 'lucide-react';
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
     Box,
     Button,
     Container,
     Divider,
     Grid,
-    Group,
     SimpleGrid,
     Stack,
-    Text,
-    Title,
 } from '@mantine/core';
 import { updateActivityAction, deleteActivity } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
@@ -140,6 +137,7 @@ export default function ActiviteitBewerkenIsland({
 
             <Button
                 type="button"
+                variant="outline"
                 size="md"
                 fullWidth
                 onClick={() => router.back()}
@@ -168,17 +166,11 @@ export default function ActiviteitBewerkenIsland({
     return (
         <Container size="xl" py="xl" pb={80}>
             <Stack gap="xl">
-                <Group gap="md" align="center">
-                    <BackButton href="/beheer/activiteiten" />
-                    <Stack gap={2}>
-                        <Title order={1} size="h2" c="brand">
-                            Activiteit bewerken
-                        </Title>
-                        <Text size="sm" c="dimmed">
-                            {`Wijzig "${event.name}"`}
-                        </Text>
-                    </Stack>
-                </Group>
+                <PageHeader
+                    title="Activiteit bewerken"
+                    subtitle={`Wijzig "${event.name}"`}
+                    backHref="/beheer/activiteiten"
+                />
 
                 <Box component="form" action={formAction}>
                     <Stack gap="lg">

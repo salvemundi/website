@@ -1,10 +1,10 @@
-'use server';
+import 'server-only';
 
 import { Container } from '@mantine/core';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
 import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
-import { canToggleBeheerVisibility, checkFeatureAccess } from '@/shared/lib/permissions';
-import type { BeheerFeature } from '@/shared/lib/permissions-config';
+import { canExportFeature, canToggleBeheerVisibility, checkFeatureAccess } from '@/shared/lib/permissions';
+import type { BeheerFeature } from '@salvemundi/validations/permissions';
 import type { ReactNode } from 'react';
 import { GuardAccessClientProvider } from './BeheerGuardClient';
 
@@ -43,9 +43,10 @@ export default async function BeheerGuard({
     }
 
     const canToggleVisibility = canToggleBeheerVisibility(committeesList, feature);
+    const canExport = canExportFeature(committeesList, feature);
 
     return (
-        <GuardAccessClientProvider canToggleVisibility={canToggleVisibility}>
+        <GuardAccessClientProvider canToggleVisibility={canToggleVisibility} canExport={canExport}>
             {children}
         </GuardAccessClientProvider>
     );

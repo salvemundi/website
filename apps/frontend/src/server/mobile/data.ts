@@ -1,5 +1,5 @@
 import 'server-only';
-import { pool } from '@/lib/database/db';
+import { pool } from '@/server/auth/auth-pool';
 import { getActivities, getActivityById, signupForActivityForUser, checkUserSignupStatus } from '@/server/services/activity-registration';
 import { getTicketsForEmail } from '@/server/services/member-tickets';
 import { updateUserProfileForUser } from '@/server/services/member-profile';
@@ -10,6 +10,7 @@ import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 import { z } from 'zod';
 import { limitMobileUser } from './limits';
 import { fetchFinancePaymentStatus } from '@/server/integrations/FinanceApiClient';
+import { buildPresetTransformParams } from '@/server/security/directus-assets';
 import { mobilePublicOrigin } from './policy';
 
 const origin = mobilePublicOrigin;
@@ -19,7 +20,7 @@ function eventISO(date?: string | null, time?: string | null): string | null {
     return amsterdamToUTC(date.includes('T') ? date : `${date.slice(0,10)}T00:00:00`);
 }
 // Public, activity-scoped image URL: /api/assets/* proxies any Directus file and stays behind the VPN.
-export function mobileActivityImageURL(eventID: string | number): string { return `${origin()}/api/mobile/v1/activities/event:${eventID}/image`; }
+function mobileActivityImageURL(eventID: string | number): string { return `${origin()}/api/mobile/v1/activities/event:${eventID}/image`; }
 function activityDTO(activity: Activiteit) {
     const image = typeof activity.image === 'string' ? activity.image : activity.image?.id;
     return {
@@ -39,7 +40,7 @@ export async function mobileActivities() {
     const published = activities.filter(a => a.status === 'published' && (!a.publish_date || new Date(amsterdamToUTC(a.publish_date) || a.publish_date).getTime() <= Date.now()));
     return mobileResponse(published.map(activityDTO).sort((a,b) => (a.startsAt || '').localeCompare(b.startsAt || '')));
 }
-export async function publishedActivity(id: string) {
+async function publishedActivity(id: string) {
     const match = id.match(/^event:([1-9]\d*)$/);
     if (!match) throw new MobileError('not_found', 'Activiteit niet gevonden.', 404);
     const activity = await getActivityById(match[1]);
@@ -56,7 +57,8 @@ export async function mobileActivityImage(id: string) {
     const directusURL = process.env.INTERNAL_DIRECTUS_URL || process.env.DIRECTUS_SERVICE_URL;
     const token = process.env.DIRECTUS_STATIC_TOKEN;
     if (!image || !/^[0-9a-f-]{36}$/i.test(image) || !directusURL || !token) throw new MobileError('not_found', 'Afbeelding niet gevonden.', 404);
-    const upstream = await fetch(`${directusURL}/assets/${image}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+    const query = buildPresetTransformParams('mobile').toString();
+    const upstream = await fetch(`${directusURL}/assets/${image}?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
     const contentType = upstream.headers.get('content-type') || '';
     if (!upstream.ok || !contentType.startsWith('image/')) throw new MobileError('not_found', 'Afbeelding niet gevonden.', 404);
     return new Response(await upstream.arrayBuffer(), {
@@ -120,7 +122,7 @@ export async function mobileTickets(request: Request) {
         };
     }));
 }
-export function profileDTO(user: MobileUser) {
+function profileDTO(user: MobileUser) {
     return { id: user.id, name: user.name, email: user.email, firstName: user.first_name || '', lastName: user.last_name || '', phoneNumber: user.phone_number,
         membershipStatus: user.membership_status, membershipExpiry: user.membership_expiry ? (user.membership_expiry.includes('T') ? user.membership_expiry : `${user.membership_expiry}T00:00:00Z`) : null };
 }

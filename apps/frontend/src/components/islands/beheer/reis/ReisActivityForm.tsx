@@ -42,9 +42,26 @@ interface Props {
     onSave: (formData: FormData, options: ActivityOption[]) => Promise<void>;
     onCancel: () => void;
     pending: boolean;
+    error?: string | null;
+    fieldErrors?: Record<string, string[] | undefined>;
 }
 
-export default function ReisActivityForm({ activity, onSave, onCancel, pending }: Props) {
+const KNOWN_FIELD_ERROR_KEYS = new Set([
+    'name',
+    'description',
+    'price',
+    'max_participants',
+    'display_order',
+]);
+
+export default function ReisActivityForm({
+    activity,
+    onSave,
+    onCancel,
+    pending,
+    error,
+    fieldErrors,
+}: Props) {
     const initialOptions = parseActivityOptions(activity?.options);
     const [options, setOptions] = useState<ActivityOption[]>(initialOptions);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -128,6 +145,10 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
         void onSave(formData, options);
     };
 
+    const extraFieldErrorMessages = Object.entries(fieldErrors ?? {})
+        .filter(([key, messages]) => !KNOWN_FIELD_ERROR_KEYS.has(key) && messages && messages.length > 0)
+        .flatMap(([key, messages]) => (messages ?? []).map((msg) => `${key}: ${msg}`));
+
     return (
         <Card p="xl" shadow="md" mb="xl">
             <Stack gap="xl">
@@ -155,6 +176,19 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
                     <TextInput display="none" name="existing_image_id" value={existingImageId || ''} readOnly />
 
                     <Stack gap="xl">
+                        {error && (
+                            <Alert color="error" icon={<Info size={16} />} title="Opslaan mislukt">
+                                <Stack gap={4}>
+                                    <Text size="sm">{error}</Text>
+                                    {extraFieldErrorMessages.map((msg) => (
+                                        <Text key={msg} size="xs">
+                                            {msg}
+                                        </Text>
+                                    ))}
+                                </Stack>
+                            </Alert>
+                        )}
+
                         {imageError && (
                             <Alert color="error" icon={<Info size={16} />}>
                                 {imageError}
@@ -170,6 +204,7 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
                                         required
                                         defaultValue={activity?.name || ''}
                                         placeholder="Bijv. Skiën"
+                                        error={fieldErrors?.name?.[0]}
                                     />
                                     <Textarea
                                         name="description"
@@ -179,6 +214,7 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
                                         minRows={4}
                                         defaultValue={activity?.description || ''}
                                         placeholder="Wat houdt deze activiteit precies in?"
+                                        error={fieldErrors?.description?.[0]}
                                     />
                                 </Stack>
                             </Grid.Col>
@@ -260,12 +296,14 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
                                             name="price"
                                             label="Basisprijs (€)"
                                             required
+                                            min={0}
                                             step={0.01}
                                             decimalScale={2}
                                             leftSection={<Euro size={14} />}
                                             defaultValue={
                                                 activity?.price ? Number(activity.price) : 0
                                             }
+                                            error={fieldErrors?.price?.[0]}
                                         />
                                     </Grid.Col>
 
@@ -273,9 +311,11 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
                                         <NumberInput
                                             name="max_participants"
                                             label="Max Reizigers"
+                                            min={0}
                                             allowDecimal={false}
                                             placeholder="Onbeperkt"
                                             defaultValue={activity?.max_participants ?? undefined}
+                                            error={fieldErrors?.max_participants?.[0]}
                                         />
                                     </Grid.Col>
 
@@ -285,6 +325,7 @@ export default function ReisActivityForm({ activity, onSave, onCancel, pending }
                                             label="Sorteer Volgorde"
                                             allowDecimal={false}
                                             defaultValue={activity?.display_order ?? 0}
+                                            error={fieldErrors?.display_order?.[0]}
                                         />
                                     </Grid.Col>
 

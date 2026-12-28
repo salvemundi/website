@@ -36,7 +36,7 @@ import {
 
 const PAGE_SIZE = 50;
 
-export interface LogsTabFilters {
+interface LogsTabFilters {
     search?: string;
     domain?: LogDomain | null;
     severity?: LogSeverity | null;

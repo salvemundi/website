@@ -1,9 +1,14 @@
 import React from 'react';
 import { type Activiteit } from '@salvemundi/validations/schema/activity.zod';
-import { Calendar, Tag, ChevronRight } from 'lucide-react';
+import { Calendar, Tag, ChevronRight, Users } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { Anchor, Card, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { formatDateRange } from '@/shared/lib/utils/date';
+import {
+    getActivitySocialProof,
+    getMemberDiscountInfo,
+    isActivityClosedOrPast,
+} from '@/shared/lib/conversion-ux';
 
 interface ActiviteitCardProps {
     activity?: Activiteit;
@@ -11,6 +16,7 @@ interface ActiviteitCardProps {
     category?: string;
     date?: string;
     href?: string;
+    isMember?: boolean;
 }
 
 export const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
@@ -18,7 +24,8 @@ export const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
     title,
     category,
     date,
-    href = '#'
+    href = '#',
+    isMember = false,
 }) => {
     const displayTitle = title || activity?.name;
 
@@ -33,6 +40,22 @@ export const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
     const displayCategory = cleanCategory(rawCategory);
 
     const displayDate = date || formatDateRange(activity?.event_date, activity?.event_date_end);
+    const isClosedOrPast = activity ? isActivityClosedOrPast(activity) : false;
+    const socialProof = getActivitySocialProof(activity?.signup_count, activity?.max_sign_ups, {
+        showSignupCounter: activity?.show_signup_counter,
+        thresholdType: activity?.signup_counter_threshold_type,
+        thresholdValue: activity?.signup_counter_threshold_value,
+        isPastOrClosed: isClosedOrPast,
+    });
+    const memberDiscount = getMemberDiscountInfo(
+        activity?.price_members,
+        activity?.price_non_members,
+        activity?.only_members,
+        {
+            isActiveMember: isMember,
+            isPastOrClosed: isClosedOrPast,
+        }
+    );
 
     return (
         <Anchor component={Link} href={href} prefetch={false} underline="never" h="100%">
@@ -51,6 +74,26 @@ export const ActiviteitCard: React.FC<ActiviteitCardProps> = ({
                         <Text size="xl" fw={900} lineClamp={2}>
                             {displayTitle}
                         </Text>
+
+                        {(socialProof || memberDiscount) && (
+                            <Stack gap={4} pt={2}>
+                                {socialProof && (
+                                    <Group gap={6} wrap="nowrap">
+                                        <Text span c="dimmed" lh={1}>
+                                            <Users size={14} />
+                                        </Text>
+                                        <Text size="xs" c="dimmed">
+                                            {socialProof}
+                                        </Text>
+                                    </Group>
+                                )}
+                                {memberDiscount && (
+                                    <Text size="xs" fw={600} c="success">
+                                        {memberDiscount.label}
+                                    </Text>
+                                )}
+                            </Stack>
+                        )}
                     </Stack>
 
                     <Group justify="space-between" pt="sm">

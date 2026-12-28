@@ -22,7 +22,6 @@ export class PendingUpnWorkerService {
 
         while (!this.shouldStop) {
             try {
-                // Fetch tasks that are due
                 const tasks = await redis.zrangebyscore(this.QUEUE_KEY, 0, Date.now(), 'LIMIT', 0, 5);
 
                 if (tasks.length === 0) {
@@ -52,10 +51,8 @@ export class PendingUpnWorkerService {
 
                         logInfo(`[pending-upn-worker.ts][start] Processing scheduled UPN change for user ${task.entraId} to ${task.targetUpn}...`);
                         try {
-                            // Update UPN in Azure
                             await ManagementService.updateUserPrincipalName(task.entraId, task.targetUpn);
 
-                            // Trigger immediate sync in DB (Directus)
                             const token = await TokenService.getAccessToken(redis);
                             await SyncJob.syncByEntraId(redis, task.entraId, token);
 

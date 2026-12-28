@@ -49,7 +49,7 @@ function foldLine(line: string): string {
     return chunks.join('\r\n');
 }
 
-export function buildIcsCalendar(events: IcsEvent[], calendarName: string): string {
+function buildIcsCalendar(events: IcsEvent[], calendarName: string): string {
     const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 
     const lines: string[] = [

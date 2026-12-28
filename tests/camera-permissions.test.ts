@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { canAccess, canManageCamera, type Committee } from '../apps/frontend/src/shared/lib/permissions';
-import { COMMITTEES } from '../apps/frontend/src/shared/lib/permissions-config';
+import { COMMITTEES } from '@salvemundi/validations/permissions';
 
 const makeCommittee = (
     azureGroupId: string,

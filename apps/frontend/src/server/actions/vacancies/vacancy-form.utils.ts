@@ -1,4 +1,4 @@
-export function parseJsonArray(value: FormDataEntryValue | null): string[] {
+function parseJsonArray(value: FormDataEntryValue | null): string[] {
     if (typeof value !== 'string' || !value) return [];
     try {
         const parsed: unknown = JSON.parse(value);
@@ -42,7 +42,7 @@ export function extractBaseVacancyFormFields(formData: FormData): VacancyFormBas
     };
 }
 
-export function extractOptionalFile(entry: FormDataEntryValue | null): File | null {
+function extractOptionalFile(entry: FormDataEntryValue | null): File | null {
     if (typeof File !== 'undefined' && entry instanceof File) {
         return entry;
     }

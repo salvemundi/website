@@ -8,14 +8,14 @@ import { ManagementService } from './management.service.js';
 import { GROUP_ACTIVE_LID, GROUP_EXPIRED_LID } from './sync/sync-types.js';
 import { z } from 'zod';
 
-export const ProvisionTaskSchema = z.object({
+const ProvisionTaskSchema = z.object({
     userId: z.string(),
     paymentId: z.string().optional(),
     retries: z.number(),
     maxRetries: z.number()
 });
 
-export type ProvisionTask = z.infer<typeof ProvisionTaskSchema>;
+type ProvisionTask = z.infer<typeof ProvisionTaskSchema>;
 
 export class ProvisionWorkerService {
     private static readonly QUEUE_KEY = 'v7:queue:provision:sync_existing';

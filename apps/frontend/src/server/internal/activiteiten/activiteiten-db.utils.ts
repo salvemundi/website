@@ -1,31 +1,41 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
-import { eq, and, or, count, sql, desc } from 'drizzle-orm';
+import {
+    ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES,
+    activeEventSignupCountWhere,
+    activeEventSignupWhere as sharedActiveEventSignupWhere,
+    paidEventSignupWhere,
+} from '@salvemundi/db/payment-visibility';
+import { eq, and, count, sql, desc, type SQL } from 'drizzle-orm';
 import { type EventSignup } from '@salvemundi/validations/schema/activity.zod';
+
+const ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES = ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES;
+
+export function activeEventSignupWhere(
+    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
+): SQL<unknown> {
+    return sharedActiveEventSignupWhere(pendingWindowMinutes);
+}
+
+export function activeEventSignupCountSubquery(
+    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES
+): SQL<number> {
+    return sql<number>`(SELECT COUNT(*) FROM ${schema.event_signups} es WHERE es.event_id = ${schema.events.id} AND (es.payment_status = 'paid' OR (es.payment_status = 'open' AND es.created_at >= NOW() - (${pendingWindowMinutes} || ' minutes')::interval)))`.mapWith(Number);
+}
 
 export async function countActiveEventSignupsDb(
     eventId: number,
-    pendingWindowMinutes: number = 15
+    pendingWindowMinutes: number = ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES,
+    excludeSignupId?: number
 ): Promise<number> {
     const result = await db.select({ value: count() })
         .from(schema.event_signups)
-        .where(
-            and(
-                eq(schema.event_signups.event_id, eventId),
-                or(
-                    eq(schema.event_signups.payment_status, 'paid'),
-                    and(
-                        eq(schema.event_signups.payment_status, 'open'),
-                        sql`${schema.event_signups.created_at} >= NOW() - (${pendingWindowMinutes} || ' minutes')::interval`
-                    )
-                )
-            )
-        );
+        .where(activeEventSignupCountWhere(eventId, excludeSignupId, pendingWindowMinutes));
 
     return result[0]?.value ?? 0;
 }
 
-export type EventSignupDbRow = typeof schema.event_signups.$inferSelect;
+type EventSignupDbRow = typeof schema.event_signups.$inferSelect;
 export type EventDbRow = typeof schema.events.$inferSelect;
 
 export type EventSignupWithEvent = EventSignupDbRow & {
@@ -95,7 +105,7 @@ export async function fetchUserEventSignupsDb(email: string): Promise<EventSignu
     })
     .from(schema.event_signups)
     .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
-    .where(sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${email})`)
+    .where(and(sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${email})`, paidEventSignupWhere()))
     .orderBy(desc(schema.events.event_date));
 
     return rows.map((row): EventSignupWithEvent => ({
@@ -112,24 +122,6 @@ export async function fetchEventSignupByIdDb(id: number): Promise<EventSignupWit
     .from(schema.event_signups)
     .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
     .where(eq(schema.event_signups.id, id))
-    .limit(1);
-
-    if (rows.length === 0) return null;
-
-    return {
-        ...rows[0].signup,
-        event: rows[0].event
-    };
-}
-
-export async function fetchEventSignupByTokenDb(token: string): Promise<EventSignupWithEvent | null> {
-    const rows = await db.select({
-        signup: schema.event_signups,
-        event: schema.events
-    })
-    .from(schema.event_signups)
-    .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
-    .where(eq(schema.event_signups.qr_token, token))
     .limit(1);
 
     if (rows.length === 0) return null;

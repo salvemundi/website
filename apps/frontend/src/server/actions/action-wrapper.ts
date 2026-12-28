@@ -3,13 +3,14 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import type { EventAction, LogActor, LogImpersonator, LogResource } from '@salvemundi/logging';
-import type { BeheerFeature } from '@/shared/lib/permissions-config';
+import type { BeheerFeature } from '@salvemundi/validations/permissions';
 import { requireBeheerFeature, type BeheerUser } from '@/server/auth/auth-utils';
 import { sessionService, type ActiveSession } from '@/server/security/SessionService';
+import { resolveClientIpFromHeaders, resolveTrustedOrigin } from '@/server/security/client-ip';
 import { checkRateLimit } from '@/server/utils/ratelimit';
 import { logFrontendAction, type AuditMap } from '@/server/utils/audit-logger';
 import { dispatchServerTelemetryEvent } from '@/server/utils/error-telemetry';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 function isNextControlFlowError(error: unknown): boolean {
     if (typeof error !== 'object' || error === null || !('digest' in error)) {
@@ -53,7 +54,7 @@ async function logActionException(
     );
 }
 
-export interface ActionRateLimitOptions {
+interface ActionRateLimitOptions {
     key: string;
     limit: number;
     windowSeconds: number;
@@ -72,12 +73,12 @@ export interface ActionFailureResult {
     fieldErrors?: ActionFieldErrors;
 }
 
-export interface PublicActionContext {
+interface PublicActionContext {
     getClientIp: () => Promise<string>;
     getBaseUrl: () => Promise<string>;
 }
 
-export interface MemberActionContext {
+interface MemberActionContext {
     session: ActiveSession;
     userId: string;
     getBaseUrl: () => Promise<string>;
@@ -102,14 +103,15 @@ interface BeheerQueryContext {
     userId: string;
     isLeader: boolean;
     canToggleVisibility: boolean;
+    canExport: boolean;
 }
 
-export interface BeheerActionContext extends BeheerQueryContext {
+interface BeheerActionContext extends BeheerQueryContext {
     setAudit: (data: BeheerActionAuditData) => void;
     reportFailure: (error: unknown, metadata?: AuditMap) => Promise<void>;
 }
 
-export interface BaseActionOptions<TRaw, TParsed> {
+interface BaseActionOptions<TRaw, TParsed> {
     actionName: string;
     schema?: z.ZodType<TParsed>;
     mapInput?: (raw: TRaw) => unknown;
@@ -149,44 +151,15 @@ export interface BeheerQueryOptions<TRaw, TParsed, TResult> {
     handler: (input: TParsed, ctx: BeheerQueryContext) => Promise<TResult>;
 }
 
-export interface PublicQueryOptions<TRaw, TParsed, TResult> {
-    actionName: string;
-    schema?: z.ZodType<TParsed>;
-    mapInput?: (raw: TRaw) => unknown;
-    fallbackValue: TResult;
-    handler: (input: TParsed) => Promise<TResult>;
+async function resolveActionClientIp(): Promise<string> {
+    const headerList = await headers();
+    return resolveClientIpFromHeaders(headerList);
 }
 
-export async function resolveActionClientIp(): Promise<string> {
+async function resolveActionBaseUrl(): Promise<string> {
     const headerList = await headers();
-    const trustedIp = headerList.get('x-trusted-ip');
-    if (trustedIp && trustedIp !== 'unknown') return trustedIp;
-
-    const forwarded = headerList.get('x-forwarded-for');
-    if (forwarded) {
-        return forwarded.split(',').at(0)?.trim() || 'unknown';
-    }
-
-    return headerList.get('x-real-ip') || 'unknown';
-}
-
-export async function resolveActionBaseUrl(): Promise<string> {
-    const publicUrl = process.env.PUBLIC_URL?.replace(/\/$/, '');
-    if (publicUrl) return publicUrl;
-
-    const headerList = await headers();
-    const forwardedHost = headerList.get('x-forwarded-host');
-    if (forwardedHost) {
-        const proto = headerList.get('x-forwarded-proto') || 'https';
-        return `${proto}://${forwardedHost.split(',').at(0)?.trim() || ''}`;
-    }
-
-    const host = headerList.get('host');
-    if (host) {
-        const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-        const proto = headerList.get('x-forwarded-proto') || (isLocal ? 'http' : 'https');
-        return `${proto}://${host}`;
-    }
+    const resolved = resolveTrustedOrigin(headerList);
+    if (resolved) return resolved;
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '');
     return appUrl || '';
@@ -458,6 +431,7 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
                 userId: beheerAccess.user.id,
                 isLeader: beheerAccess.isLeader,
                 canToggleVisibility: beheerAccess.canToggleVisibility,
+                canExport: beheerAccess.canExport,
                 setAudit,
                 reportFailure: logAuditFailure,
             });
@@ -494,32 +468,6 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
     };
 }
 
-export function withQueryAction<TRaw, TParsed, TResult>(
-    options: PublicQueryOptions<TRaw, TParsed, TResult>
-): (rawInput: TRaw) => Promise<TResult> {
-    return async (rawInput: TRaw): Promise<TResult> => {
-        try {
-            const candidate = options.mapInput ? options.mapInput(rawInput) : rawInput;
-            let parsedInput: TParsed;
-            if (options.schema) {
-                const parsed = options.schema.safeParse(candidate);
-                if (!parsed.success) {
-                    return options.fallbackValue;
-                }
-                parsedInput = parsed.data;
-            } else {
-                parsedInput = candidate as TParsed;
-            }
-
-            return await options.handler(parsedInput);
-        } catch (error: unknown) {
-            safeConsoleError(`[${options.actionName}]`, error);
-            await logActionException(options.actionName, 'public_query', error);
-            return options.fallbackValue;
-        }
-    };
-}
-
 export function withBeheerQueryAction<TRaw, TParsed, TResult>(
     options: BeheerQueryOptions<TRaw, TParsed, TResult>
 ): (rawInput: TRaw) => Promise<TResult> {
@@ -544,6 +492,7 @@ export function withBeheerQueryAction<TRaw, TParsed, TResult>(
                 userId: access.user.id,
                 isLeader: access.isLeader,
                 canToggleVisibility: access.canToggleVisibility,
+                canExport: access.canExport,
             });
         } catch (error: unknown) {
             safeConsoleError(`[${options.actionName}]`, error);

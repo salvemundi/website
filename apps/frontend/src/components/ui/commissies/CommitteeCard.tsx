@@ -48,6 +48,7 @@ export const CommitteeCard = ({
     const hasHistory = (committee as Committee & { has_history?: boolean }).has_history ?? false;
     const hasImage = !!committee.image;
     const imageUrl = getImageUrl(committee.image);
+    const blurImageUrl = getImageUrl(committee.image, 'blur');
 
     return (
         <Anchor component={NextLink} href={`/commissies/${slug}`} prefetch={false} underline="never" h="100%" display="block">
@@ -71,7 +72,7 @@ export const CommitteeCard = ({
                 >
                     {hasImage && isBestuur && (
                         <Image
-                            src={imageUrl}
+                            src={blurImageUrl}
                             alt=""
                             fill
                             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

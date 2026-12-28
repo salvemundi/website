@@ -1,10 +1,6 @@
 'use server';
 
-import { toggleFeatureFlag, getFeatureFlagSettings } from '@/server/actions/beheer/beheer-utils.actions';
-
-export async function getCoboBeheerSettings() {
-    return await getFeatureFlagSettings('/cobo');
-}
+import { toggleFeatureFlag } from '@/server/actions/beheer/beheer-utils.actions';
 
 export async function toggleCoboVisibility() {
     return await toggleFeatureFlag(

@@ -6,7 +6,7 @@ import { stripHtml } from '@/shared/lib/text';
 import ActiviteitCard from './ActiviteitCard';
 import { isActivityPast } from '@/shared/lib/utils/date';
 import { useAuth } from '@/features/auth/providers/auth-provider';
-import { isActiveMember } from '@salvemundi/validations';
+import { isActiveMember } from '@salvemundi/validations/client';
 import type { Activiteit } from '@salvemundi/validations/schema/activity.zod';
 
 const PAST_ACTIVITIES_PAGE_SIZE = 12;
@@ -81,6 +81,13 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                                 endTime={event.event_time_end ?? undefined}
                                 location={event.location ?? undefined}
                                 price={isMember ? event.price_members : event.price_non_members}
+                                priceMembers={event.price_members}
+                                priceNonMembers={event.price_non_members}
+                                signupCount={event.signup_count}
+                                maxSignUps={event.max_sign_ups}
+                                showSignupCounter={event.show_signup_counter}
+                                thresholdType={event.signup_counter_threshold_type}
+                                thresholdValue={event.signup_counter_threshold_value}
                                 image={event.afbeelding_id ?? undefined}
                                 isPast={isActivityPast(event, referenceDate)}
                                 serverTime={serverTime}
@@ -119,6 +126,13 @@ export default function ActiviteitList({ events, onEventClick, variant = 'list',
                         endTime={event.event_time_end ?? undefined}
                         location={event.location ?? undefined}
                         price={isMember ? event.price_members : event.price_non_members}
+                        priceMembers={event.price_members}
+                        priceNonMembers={event.price_non_members}
+                        signupCount={event.signup_count}
+                        maxSignUps={event.max_sign_ups}
+                        showSignupCounter={event.show_signup_counter}
+                        thresholdType={event.signup_counter_threshold_type}
+                        thresholdValue={event.signup_counter_threshold_value}
                         image={event.afbeelding_id ?? undefined}
                         isPast={isActivityPast(event, referenceDate)}
                         serverTime={serverTime}

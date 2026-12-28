@@ -6,16 +6,18 @@ import { cookies, headers } from "next/headers";
 import { type schema } from "@salvemundi/db";
 import { auth } from "@/server/auth/auth";
 import {
+    canExportFeature,
     canToggleBeheerVisibility,
     checkFeatureAccess,
     getPermissions,
     hasAnyBeheerAccess,
 } from "@/shared/lib/permissions";
-import { type BeheerFeature } from "@/shared/lib/permissions-config";
+import { type BeheerFeature } from "@salvemundi/validations/permissions";
 import { type LogImpersonator } from "@salvemundi/logging";
 import { type EnrichedUser, type ExtendedSession, type ImpersonationInfo } from "@/types/auth";
 import { fetchUserCommitteesDb, fetchUserMetadataDb } from "@/server/internal/leden/leden-db.utils";
-import { safeConsoleError } from '../utils/logger';
+import { isBirthdayTodayInAmsterdam } from '@/shared/lib/seasonal-effects';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 type DirectusUserSelect = typeof schema.directus_users.$inferSelect;
 type CommitteeSelect = typeof schema.committees.$inferSelect;
@@ -36,6 +38,7 @@ export interface BeheerFeatureAccess {
     user: BeheerUser;
     isLeader: boolean;
     canToggleVisibility: boolean;
+    canExport: boolean;
     impersonatedBy: LogImpersonator | null;
 }
 
@@ -82,6 +85,7 @@ export async function resolveBeheerAccess(): Promise<BeheerAccessResult> {
                 user.minecraft_username = metadata.minecraft_username;
                 user.phone_number = metadata.phone_number;
                 user.date_of_birth = metadata.date_of_birth;
+                user.isBirthdayToday = isBirthdayTodayInAmsterdam(metadata.date_of_birth);
                 user.entra_id = metadata.entra_id;
             }
             if (committees) {
@@ -172,6 +176,7 @@ export async function requireBeheerFeature(feature: BeheerFeature): Promise<Behe
     }
 
     const canToggleVisibility = canToggleBeheerVisibility(user.committees, feature);
+    const canExport = canExportFeature(user.committees, feature);
     const impersonatedBy: LogImpersonator | null = impersonation
         ? {
               id: impersonation.id || null,
@@ -179,7 +184,7 @@ export async function requireBeheerFeature(feature: BeheerFeature): Promise<Behe
           }
         : null;
 
-    return { user, isLeader, canToggleVisibility, impersonatedBy };
+    return { user, isLeader, canToggleVisibility, canExport, impersonatedBy };
 }
 
 async function fetchEnrichedSession(requestHeaders?: Headers): Promise<ExtendedSession | null> {

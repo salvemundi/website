@@ -10,12 +10,12 @@ import { MantineAppProvider } from '@/components/providers/MantineAppProvider';
 import { BRAND_COLORS } from '@/lib/config/theme';
 import './globals.css';
 
-import { getDocumenten } from '@/server/actions/public/website.actions';
-import { getCommittees } from '@/server/actions/public/committees.actions';
+import { getDocumenten } from '@/server/queries/website/public-website.queries';
+import { getCachedPublicCommittees } from '@/server/queries/commissies/public-committees.cache';
 import { getCachedDisabledRoutes } from '@/lib/config/feature-flags';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import type { ExtendedSession, ImpersonationInfo } from '@/types/auth';
 
 import NavigationHeader from '@/components/islands/layout/NavigationHeader';
@@ -54,12 +54,6 @@ const getCachedFooterDocuments = unstable_cache(
     { revalidate: 300 }
 );
 
-const getCachedFooterCommittees = unstable_cache(
-    async () => getCommittees(),
-    ['layout:footer:committees'],
-    { revalidate: 300 }
-);
-
 export const viewport: Viewport = {
     themeColor: [
         { media: '(prefers-color-scheme: light)', color: BRAND_COLORS.lightSurface },
@@ -74,7 +68,7 @@ export const metadata: Metadata = {
         default: 'Salve Mundi | Studievereniging Fontys ICT',
         template: '%s | Salve Mundi'
     },
-    description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Ontdek onze activiteiten, commissies en word lid!',
+    description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Bekijk onze activiteiten, commissies en word lid!',
     keywords: ['Fontys ICT', 'Studievereniging', 'Eindhoven', 'Salve Mundi', 'Studenten'],
     authors: [{ name: 'Salve Mundi ICT Commissie' }],
     creator: 'Salve Mundi',
@@ -118,7 +112,7 @@ export const metadata: Metadata = {
         url: 'https://salvemundi.nl',
         siteName: 'Salve Mundi',
         title: 'Salve Mundi | Studievereniging Fontys ICT',
-        description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Ontdek onze activiteiten, commissies en word lid!',
+        description: 'Salve Mundi is de studievereniging voor Fontys ICT in Eindhoven. Bekijk onze activiteiten, commissies en word lid!',
     },
     twitter: {
         card: 'summary_large_image',
@@ -202,14 +196,14 @@ async function HeaderWrapper() {
 async function FooterWrapper() {
     let documents: Awaited<ReturnType<typeof getDocumenten>> = [];
     let disabledRoutes: string[] = [];
-    let committees: Awaited<ReturnType<typeof getCommittees>> = [];
+    let committees: Awaited<ReturnType<typeof getCachedPublicCommittees>> = [];
     const authState = await getLayoutAuthState();
 
     try {
         const results = await Promise.all([
             getCachedFooterDocuments(),
             getCachedDisabledRoutes(),
-            getCachedFooterCommittees(),
+            getCachedPublicCommittees(),
         ]);
         documents = results[0];
         disabledRoutes = results[1];

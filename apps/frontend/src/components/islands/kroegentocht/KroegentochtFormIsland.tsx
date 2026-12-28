@@ -22,11 +22,11 @@ import {
     Title,
 } from '@mantine/core';
 import { initiateKroegentochtPayment } from '@/server/actions/events/kroegentocht/kroegentocht-public.actions';
+import type { PubCrawlEvent } from '@salvemundi/validations/schema/pub-crawl.zod';
 import {
-    type PubCrawlEvent,
     pubCrawlSignupFormSchema,
     PUB_CRAWL_ASSOCIATIONS
-} from '@salvemundi/validations/schema/pub-crawl.zod';
+} from '@salvemundi/validations/client';
 import { Plus, Minus, Mail, Building, Ticket } from 'lucide-react';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 

@@ -54,7 +54,7 @@ export interface VacancyRepositoryPort {
     findBoardNotificationRecipients(): Promise<{ email: string; name: string }[]>;
 }
 
-export type VacancyUploadOutcome =
+type VacancyUploadOutcome =
     | { success: true; id: string | null }
     | { success: false; error: string };
 

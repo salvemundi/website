@@ -12,7 +12,7 @@ async function fixture({notifications=true}={}){
  const exports={
   'server-only':{},'zod':{z},'./http':{MobileError},'./policy':{mobileNotificationsAvailable:()=>notifications},
   './activity-admin-auth':{activityAdminForUser:async()=>{if(!state.admin)throw new MobileError('forbidden','No access',403);return {global:false,committeeIDs:[1]};}},
-  '@/lib/database/db':{pool:{async query(sql,args){
+  '@/server/auth/auth-pool':{pool:{async query(sql,args){
    if(sql.includes('SELECT id,name'))return {rows:state.committees};
    if(sql.includes('INSERT INTO mobile_notification_preferences')){state.writes.push(args);return {rows:[]};}
    return {rows:state.stored?[state.stored]:[]};

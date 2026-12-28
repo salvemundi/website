@@ -1,30 +1,22 @@
 'use server';
 
 import 'server-only';
+import { z } from 'zod';
 import { db, schema } from '@salvemundi/db';
 import { and, eq, sql } from 'drizzle-orm';
-import { unstable_noStore as noStore, revalidateTag } from 'next/cache';
+import { revalidateTag } from 'next/cache';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
+import { checkRateLimit } from '@/server/utils/ratelimit';
+import { getPubCrawlScanner } from '@/server/queries/kroegentocht/public-kroegentocht.queries';
 
 const key = (eventId: number) => `kroegentocht-scanner:event:${eventId}`;
 
-export async function getPubCrawlScanner(eventId: number) {
-    noStore();
-    if (!Number.isSafeInteger(eventId) || eventId < 1) return null;
-    const flags = await db.select().from(schema.feature_flags).where(eq(schema.feature_flags.route_match, key(eventId))).limit(1);
-    const flag = flags.at(0);
-    if (!flag?.is_active) return null;
-    const events = await db.select({ name: schema.pub_crawl_events.name, groups: schema.pub_crawl_events.groups }).from(schema.pub_crawl_events).where(eq(schema.pub_crawl_events.id, eventId)).limit(1);
-    const event = events.at(0);
-    if (!event) return null;
-    const groups = (Array.isArray(event.groups) ? event.groups : []).map((group: unknown) => {
-        if (typeof group === 'string') return group;
-        if (group && typeof group === 'object' && 'name' in group && typeof group.name === 'string') return group.name;
-        return '';
-    }).filter(Boolean);
-    return { name: event.name, groups };
-}
+const scanPubCrawlTicketSchema = z.object({
+    eventId: z.number().int().positive(),
+    group: z.string().trim().min(1).max(120),
+    token: z.string().trim().min(1).max(255),
+});
 
 export async function getPubCrawlScannerEnabled(eventId: number) {
     await requireBeheerFeature('kroegentocht');
@@ -96,15 +88,20 @@ export async function setPubCrawlScannerEnabled(
 }
 
 export async function scanPubCrawlTicket(eventId: number, group: string, token: string) {
-    const scanner = await getPubCrawlScanner(eventId);
+    const rateLimitResult = await checkRateLimit('kroegentocht-scan', 60, 60, 'Te veel scans. Probeer het over een minuut opnieuw.');
+    if (!rateLimitResult.success) return { status: 'error', message: rateLimitResult.error };
+
+    const parsed = scanPubCrawlTicketSchema.safeParse({ eventId, group, token });
+    if (!parsed.success) return { status: 'error', message: 'Ongeldige scan-invoer.' };
+
+    const scanner = await getPubCrawlScanner(parsed.data.eventId);
     if (!scanner) return { status: 'inactive', message: 'De scanner is gedeactiveerd.' };
-    if (typeof group !== 'string' || !scanner.groups.includes(group)) return { status: 'error', message: 'Kies eerst je groep.' };
-    if (typeof token !== 'string' || !token.trim() || token.length > 255) return { status: 'error', message: 'Ongeldige QR-code.' };
+    if (!scanner.groups.includes(parsed.data.group)) return { status: 'error', message: 'Kies eerst je groep.' };
     const tickets = schema.pub_crawl_tickets;
     const signups = schema.pub_crawl_signups;
     const rows = await db.select({ id: tickets.id, name: tickets.name, checkedIn: tickets.checked_in, group: signups.group_name, payment: signups.payment_status }).from(tickets)
         .innerJoin(signups, eq(tickets.signup_id, signups.id))
-        .where(and(eq(tickets.qr_token, token.trim()), eq(signups.pub_crawl_event_id, eventId))).limit(1);
+        .where(and(eq(tickets.qr_token, parsed.data.token), eq(signups.pub_crawl_event_id, parsed.data.eventId))).limit(1);
     const row = rows.at(0);
     if (!row) return { status: 'error', message: 'Geen ticket gevonden voor deze kroegentocht.' };
     if (row.payment !== 'paid') return { status: 'error', message: 'Ticket is niet betaald.' };

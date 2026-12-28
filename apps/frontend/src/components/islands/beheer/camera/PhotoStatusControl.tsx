@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { SegmentedControl } from '@mantine/core';
-import { CAMERA_PHOTO_STATUSES, CAMERA_PHOTO_STATUS_LABEL, type CameraPhotoStatus } from '@salvemundi/validations';
+import { CAMERA_PHOTO_STATUSES, CAMERA_PHOTO_STATUS_LABEL, type CameraPhotoStatus } from '@salvemundi/validations/client';
 import { setCameraPhotoStatusAction } from '@/server/actions/beheer/camera/beheer-camera.actions';
 
 type Toast = (message: string, type: 'success' | 'error') => void;

@@ -3,6 +3,8 @@
 import { Search, Download, Mail, Compass, BedDouble } from 'lucide-react';
 import Link from 'next/link';
 import { Button, Group, Paper, Select, TextInput } from '@mantine/core';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
+import { buildBeheerReisHref } from '@/lib/reis/trip-beheer.utils';
 
 interface ReisFiltersProps {
     searchQuery: string;
@@ -12,6 +14,7 @@ interface ReisFiltersProps {
     roleFilter: string;
     onRoleChange: (value: string) => void;
     onDownloadCSV: () => void;
+    isExporting?: boolean;
     tripId: number;
 }
 
@@ -38,8 +41,11 @@ export default function ReisFilters({
     roleFilter,
     onRoleChange,
     onDownloadCSV,
+    isExporting = false,
     tripId
 }: ReisFiltersProps) {
+    const { canExport } = useGuardAccess();
+
     return (
         <Paper withBorder p="sm">
             <Group gap="sm" wrap="wrap" align="center">
@@ -76,7 +82,7 @@ export default function ReisFilters({
                 <Group gap="xs" wrap="wrap" justify="center">
                     <Button
                         component={Link}
-                        href={`/beheer/reis/activiteiten?tripId=${tripId}`}
+                        href={buildBeheerReisHref('/beheer/reis/activiteiten', tripId)}
                         size="sm"
                         leftSection={<Compass size={14} />}
                     >
@@ -84,7 +90,7 @@ export default function ReisFilters({
                     </Button>
                     <Button
                         component={Link}
-                        href={`/beheer/reis/indeling?tripId=${tripId}`}
+                        href={buildBeheerReisHref('/beheer/reis/indeling', tripId)}
                         size="sm"
                         leftSection={<BedDouble size={14} />}
                     >
@@ -92,21 +98,25 @@ export default function ReisFilters({
                     </Button>
                     <Button
                         component={Link}
-                        href="/beheer/reis/mail"
+                        href={buildBeheerReisHref('/beheer/reis/mail', tripId)}
                         size="sm"
                         leftSection={<Mail size={14} />}
                     >
                         Mailen
                     </Button>
-                    <Button
-                        type="button"
-                        color="success"
-                        size="sm"
-                        onClick={onDownloadCSV}
-                        leftSection={<Download size={14} />}
-                    >
-                        Exporteer CSV
-                    </Button>
+                    {canExport && (
+                        <Button
+                            type="button"
+                            color="success"
+                            size="sm"
+                            onClick={onDownloadCSV}
+                            loading={isExporting}
+                            disabled={isExporting}
+                            leftSection={<Download size={14} />}
+                        >
+                            Exporteer CSV
+                        </Button>
+                    )}
                 </Group>
             </Group>
         </Paper>

@@ -3,18 +3,35 @@
 <p>Beste {{firstName}},</p>
 
 {{#if (eq registrationType 'trip_signup')}}
+{{#if (eq paymentType 'deposit')}}
+<p>Hoera! Je <strong>aanbetaling</strong> voor de <strong>Reis ({{eventName}})</strong> is succesvol verwerkt.</p>
+<p>Je plek is gereserveerd. Zodra de restbetaling openstaat, ontvang je hiervan automatisch bericht.</p>
+{{else if (eq paymentType 'final')}}
+<p>Hoera! Je <strong>restbetaling</strong> voor de <strong>Reis ({{eventName}})</strong> is succesvol verwerkt.</p>
+<p>Je deelname is nu volledig betaald! Je kunt alle details van je inschrijving op elk moment bekijken via je dashboard.</p>
+{{else if (eq paymentType 'full')}}
+<p>Hoera! Je <strong>volledige betaling (incl. aanbetaling)</strong> voor de <strong>Reis ({{eventName}})</strong> is succesvol verwerkt.</p>
+<p>Je deelname is in één keer volledig betaald! Je kunt alle details van je inschrijving op elk moment bekijken via je dashboard.</p>
+{{else}}
 <p>Hoera! Je betaling voor de <strong>Reis ({{eventName}})</strong> is succesvol verwerkt.</p>
 <p>Je kunt de status van je aanmelding en de details van de reis op elk moment bekijken via je dashboard.</p>
+{{/if}}
 <p style="text-align: center;">
-    <a href="https://salvemundi.nl/reis" class="button">Naar Reis Dashboard</a>
+    {{#if confirmationUrl}}
+    <a href="{{confirmationUrl}}" class="button">Bekijk Reisstatus &amp; Bevestiging</a>
+    {{else if dashboardUrl}}
+    <a href="{{dashboardUrl}}" class="button">Naar Reis Dashboard</a>
+    {{/if}}
 </p>
 {{else if (eq registrationType 'pub_crawl_signup')}}
 <p>Hoera! Je betaling voor de <strong>{{eventName}}</strong> is succesvol verwerkt.</p>
 <p>Je tickets zijn nu beschikbaar in je Salve Mundi profiel. Je kunt ze op elk moment bekijken via de onderstaande knop.
 </p>
+{{#if profileUrl}}
 <p style="text-align: center;">
-    <a href="https://salvemundi.nl/profiel" class="button">Bekijk Mijn Tickets</a>
+    <a href="{{profileUrl}}" class="button">Bekijk Mijn Tickets</a>
 </p>
+{{/if}}
 <p>Vergeet niet je QR-code(s) mee te nemen naar het startpunt van de kroegentocht! We hebben er zin in.</p>
 {{else}}
 <p>Hoera! Je betaling voor de <strong>{{eventName}}</strong> is succesvol verwerkt.</p>
@@ -35,7 +52,9 @@
 
 <p style="text-align: center;">
     {{#if hasAccount}}
-    <a href="https://salvemundi.nl/profiel" class="button">Bekijk Mijn Tickets</a>
+    {{#if profileUrl}}
+    <a href="{{profileUrl}}" class="button">Bekijk Mijn Tickets</a>
+    {{/if}}
     {{else if confirmationUrl}}
     <a href="{{confirmationUrl}}" class="button">Toon Mijn Ticket Online</a>
     {{else}}

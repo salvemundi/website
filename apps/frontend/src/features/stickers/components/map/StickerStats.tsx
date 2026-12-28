@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { SimpleGrid } from '@mantine/core';
 import { type StickerPublic } from '@salvemundi/validations';
-import { normalizeCountryNameToDutch } from '../../utils/country-names';
+import { normalizeCountryNameToDutch } from '@/features/stickers/utils/country-names';
 import StatCard from './StatCard';
 
 interface StickerStatsProps {

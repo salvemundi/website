@@ -3,7 +3,7 @@ import { Container, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { getPizzaOverview } from '@/server/actions/public/pizza.actions';
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import { PizzaOverviewIsland } from '@/components/islands/pizza/PizzaOverviewIsland';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ export default async function PizzaPage() {
     const overview = await getPizzaOverview();
 
     return (
-        <PublicPageShell title="Pizza-rondes">
+        <PublicPageShell>
             <Container size="xl" py="lg">
                 <Stack gap="lg">
                     <PageHeader title="Pizza-rondes" backHref="/profiel" />

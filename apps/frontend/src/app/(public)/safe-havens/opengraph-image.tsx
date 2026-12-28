@@ -10,7 +10,7 @@ export const contentType = 'image/png';
 export default async function Image() {
     return generateOGImage({
         title: 'Safe Havens',
-        description: 'Ontdek veilige plekken en hulpbronnen voor studenten.',
+        description: 'Overzicht van vertrouwenspersonen, veilige plekken en hulpbronnen voor studenten.',
         category: 'Support' });
 }
 

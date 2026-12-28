@@ -1,5 +1,5 @@
 import { formatDomainLabel, LOG_DOMAINS } from '@salvemundi/logging/constants';
-import { LOG_SEVERITIES, type LogSeverity, type SystemLog } from '@salvemundi/validations';
+import { LOG_SEVERITIES, type LogSeverity, type SystemLog } from '@salvemundi/validations/client';
 
 export function buildDomainOptions(
     extraDomains?: Iterable<string | null | undefined>,
@@ -84,7 +84,7 @@ export function resolveSummary(log: Pick<SystemLog, 'summary' | 'type'>): string
 }
 
 export function formatDiffValue(value: unknown): string {
-    if (value === undefined || value === null) return '—';
+    if (value === undefined || value === null) return '-';
     if (typeof value === 'string') return value;
     return JSON.stringify(value);
 }

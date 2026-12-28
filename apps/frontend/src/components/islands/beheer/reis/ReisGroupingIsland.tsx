@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BedDouble, Bus, Car, Download, Mail, Plus, Users } from 'lucide-react';
 import {
     Alert,
@@ -19,11 +19,14 @@ import {
     Title,
 } from '@mantine/core';
 import type { Trip, TripGroup, TripGroupType, TripSignup } from '@salvemundi/validations';
-import BackButton from '@/components/ui/BackButton';
-import BeheerReisSwitcher from '@/components/ui/beheer/BeheerReisSwitcher';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { ConfirmModal } from '@/shared/ui/ConfirmModal';
+import BeheerReisSwitcher, { ArchivedTripBanner } from '@/components/ui/beheer/BeheerReisSwitcher';
+import { buildBeheerReisHref, type BeheerTripSummary } from '@/lib/reis/trip-beheer.utils';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
-import { downloadCSV } from '@/lib/utils/export';
-import { generateTripGroupingCSVData } from '@/lib/reis/trip-export';
+import { useGuardAccess } from '@/components/ui/beheer/BeheerGuardClient';
+import { triggerCsvDownload } from '@/lib/utils/export';
+import { exportTripGroupingCsvAction } from '@/server/actions/beheer/reis/beheer-reis-signups.actions';
 import {
     assignTripGroupAction,
     createTripGroupAction,
@@ -37,6 +40,8 @@ import ReisGroupingMailModal from './ReisGroupingMailModal';
 interface ReisGroupingIslandProps {
     trips: Trip[];
     trip: Trip;
+    isArchived: boolean;
+    defaultActiveTrip: BeheerTripSummary | null;
     initialGroups: TripGroup[];
     initialSignups: TripSignup[];
 }
@@ -44,15 +49,25 @@ interface ReisGroupingIslandProps {
 export default function ReisGroupingIsland({
     trips,
     trip,
+    isArchived,
+    defaultActiveTrip,
     initialGroups,
     initialSignups,
 }: ReisGroupingIslandProps) {
     const { showToast } = useBeheerToast();
+    const { canExport } = useGuardAccess();
+    const [isExporting, setIsExporting] = useState(false);
     const isBusTrip = Boolean(trip.is_bus_trip);
 
     const [activeTab, setActiveTab] = useState<TripGroupType>('room');
     const [groups, setGroups] = useState<TripGroup[]>(initialGroups);
     const [signups, setSignups] = useState<TripSignup[]>(initialSignups);
+    const [groupPendingDelete, setGroupPendingDelete] = useState<TripGroup | null>(null);
+
+    useEffect(() => {
+        setGroups(initialGroups);
+        setSignups(initialSignups);
+    }, [initialGroups, initialSignups, trip.id]);
 
     const [modalOpen, setModalOpen] = useState(false);
     const [mailModalOpen, setMailModalOpen] = useState(false);
@@ -199,17 +214,14 @@ export default function ReisGroupingIsland({
         }
     };
 
-    const handleDeleteGroup = async (group: TripGroup) => {
-        const assignedCount = membersByGroupId.get(group.id)?.length ?? 0;
-        const confirmText =
-            assignedCount > 0
-                ? `Weet je zeker dat je "${group.name}" wilt verwijderen? ${assignedCount} deelnemer(s) komen terug bij Oningedeeld.`
-                : `Weet je zeker dat je "${group.name}" wilt verwijderen?`;
-        if (!confirm(confirmText)) return;
+    const handleConfirmDeleteGroup = async () => {
+        if (!groupPendingDelete) return;
+        const group = groupPendingDelete;
 
         setDeletingGroupId(group.id);
         try {
             const res = await deleteTripGroupAction(group.id);
+            setGroupPendingDelete(null);
             if (!res.success) {
                 showToast(res.error, 'error');
                 return;
@@ -271,70 +283,86 @@ export default function ReisGroupingIsland({
         }
     };
 
-    const handleExportGroupingCSV = () => {
-        const rows = generateTripGroupingCSVData(groups, signups, isBusTrip);
-        if (rows.length === 0) {
-            showToast('Geen indeling of deelnemers om te exporteren.', 'info');
-            return;
+    const handleExportGroupingCSV = async () => {
+        if (!canExport || isExporting) return;
+        setIsExporting(true);
+        try {
+            const res = await exportTripGroupingCsvAction(trip.id);
+            if (!res.success) {
+                showToast(res.error || 'Exporteren mislukt.', 'error');
+                return;
+            }
+            if (res.rowCount === 0) {
+                showToast('Geen indeling of deelnemers om te exporteren.', 'info');
+                return;
+            }
+            triggerCsvDownload(res.csv, res.filename);
+            showToast('Indelings-CSV succesvol gegenereerd', 'success');
+        } catch {
+            showToast('Exporteren mislukt.', 'error');
+        } finally {
+            setIsExporting(false);
         }
-        const date = new Date().toISOString().split('T')[0];
-        downloadCSV(rows, `reis-indeling-${trip.name || 'export'}-${date}.csv`);
-        showToast('Indelings-CSV succesvol gegenereerd', 'success');
     };
 
     return (
         <Container size="xl" py="lg">
             <Stack gap="lg">
-                <Group justify="space-between" wrap="wrap" gap="md">
-                    <Group gap="md" wrap="wrap">
-                        <BackButton href={`/beheer/reis?tripId=${trip.id}`} />
-                        <Stack gap={2}>
-                            <Title order={1} size="h2" c="brand">
-                                {trip.name ?? 'Reis'} — Indeling
-                            </Title>
-                            <Group gap="xs" wrap="wrap">
-                                <Badge color={trip.allow_group_selection ? 'success' : 'accent'} variant="light">
-                                    {trip.allow_group_selection
-                                        ? 'Deelnemerkeuze open'
-                                        : 'Deelnemerkeuze gesloten'}
-                                </Badge>
-                                <Badge color="brand" variant="light" leftSection={<Users size={12} />}>
-                                    {totalAssigned} / {activeSignups.length} ingedeeld (cap. {totalCapacity})
-                                </Badge>
-                            </Group>
-                        </Stack>
-                    </Group>
+                <PageHeader
+                    title={`${trip.name ?? 'Reis'} - Indeling`}
+                    backHref={buildBeheerReisHref('/beheer/reis', trip.id)}
+                    badge={
+                        <Group gap="xs" wrap="wrap">
+                            <Badge color={trip.allow_group_selection ? 'success' : 'accent'} variant="light">
+                                {trip.allow_group_selection
+                                    ? 'Deelnemerkeuze open'
+                                    : 'Deelnemerkeuze gesloten'}
+                            </Badge>
+                            <Badge color="brand" variant="light" leftSection={<Users size={12} />}>
+                                {totalAssigned} / {activeSignups.length} ingedeeld (cap. {totalCapacity})
+                            </Badge>
+                        </Group>
+                    }
+                    actions={
+                        <Group gap="xs" wrap="wrap">
+                            <BeheerReisSwitcher trips={trips} activeTripId={trip.id} />
+                            <Button
+                                type="button"
+                                variant="light"
+                                size="sm"
+                                leftSection={<Mail size={14} />}
+                                onClick={() => setMailModalOpen(true)}
+                            >
+                                Indeling mailen
+                            </Button>
+                            {canExport && (
+                                <Button
+                                    type="button"
+                                    color="success"
+                                    size="sm"
+                                    loading={isExporting}
+                                    disabled={isExporting}
+                                    leftSection={<Download size={14} />}
+                                    onClick={() => { void handleExportGroupingCSV(); }}
+                                >
+                                    Exporteer Indeling (CSV)
+                                </Button>
+                            )}
+                            <Button
+                                type="button"
+                                size="sm"
+                                leftSection={<Plus size={14} />}
+                                onClick={openCreateModal}
+                            >
+                                Nieuwe {typeLabel}
+                            </Button>
+                        </Group>
+                    }
+                />
 
-                    <Group gap="xs" wrap="wrap">
-                        <BeheerReisSwitcher trips={trips} activeTripId={trip.id} />
-                        <Button
-                            type="button"
-                            variant="light"
-                            size="sm"
-                            leftSection={<Mail size={14} />}
-                            onClick={() => setMailModalOpen(true)}
-                        >
-                            Indeling mailen
-                        </Button>
-                        <Button
-                            type="button"
-                            color="success"
-                            size="sm"
-                            leftSection={<Download size={14} />}
-                            onClick={handleExportGroupingCSV}
-                        >
-                            Exporteer Indeling (CSV)
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            leftSection={<Plus size={14} />}
-                            onClick={openCreateModal}
-                        >
-                            Nieuwe {typeLabel}
-                        </Button>
-                    </Group>
-                </Group>
+                {isArchived && (
+                    <ArchivedTripBanner trip={trip} defaultActiveTrip={defaultActiveTrip} />
+                )}
 
                 <Tabs
                     value={effectiveTab}
@@ -458,7 +486,7 @@ export default function ReisGroupingIsland({
                                     void handleToggleLock(g);
                                 }}
                                 onDelete={(g) => {
-                                    void handleDeleteGroup(g);
+                                    setGroupPendingDelete(g);
                                 }}
                                 onAssign={(signupId, targetGroupId) => {
                                     void handleAssign(signupId, targetGroupId);
@@ -493,6 +521,25 @@ export default function ReisGroupingIsland({
                         'success'
                     );
                 }}
+            />
+
+            <ConfirmModal
+                opened={groupPendingDelete !== null}
+                onClose={() => setGroupPendingDelete(null)}
+                onConfirm={() => {
+                    void handleConfirmDeleteGroup();
+                }}
+                title={`${typeLabel === 'kamer' ? 'Kamer' : 'Bus'} verwijderen`}
+                message={
+                    groupPendingDelete
+                        ? (membersByGroupId.get(groupPendingDelete.id)?.length ?? 0) > 0
+                            ? `Weet je zeker dat je "${groupPendingDelete.name}" wilt verwijderen? ${membersByGroupId.get(groupPendingDelete.id)?.length ?? 0} deelnemer(s) komen terug bij Oningedeeld.`
+                            : `Weet je zeker dat je "${groupPendingDelete.name}" wilt verwijderen?`
+                        : ''
+                }
+                confirmLabel="Verwijderen"
+                confirmColor="error"
+                loading={deletingGroupId !== null}
             />
         </Container>
     );

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { Badge } from '@mantine/core';
 import BeheerVisibilityToggle from '@/components/ui/beheer/BeheerVisibilityToggle';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { toggleReisVisibility } from '@/server/actions/beheer/reis/beheer-reis-core.actions';
@@ -9,9 +10,14 @@ import { toggleReisVisibility } from '@/server/actions/beheer/reis/beheer-reis-c
 interface Props {
     initialVisible: boolean;
     canToggle: boolean;
+    showReadOnlyBadge?: boolean;
 }
 
-export default function ReisVisibilityToggle({ initialVisible, canToggle }: Props) {
+export default function ReisVisibilityToggle({
+    initialVisible,
+    canToggle,
+    showReadOnlyBadge = false,
+}: Props) {
     const router = useRouter();
     const [isVisible, setIsVisible] = useState(initialVisible);
     const [isPending, startTransition] = useTransition();
@@ -39,7 +45,14 @@ export default function ReisVisibilityToggle({ initialVisible, canToggle }: Prop
         });
     };
 
-    if (!canToggle) return null;
+    if (!canToggle) {
+        if (!showReadOnlyBadge) return null;
+        return (
+            <Badge variant="light" color={isVisible ? 'success' : 'accent'} size="md">
+                Publieke pagina: {isVisible ? 'Zichtbaar' : 'Verborgen'}
+            </Badge>
+        );
+    }
 
     return (
         <BeheerVisibilityToggle

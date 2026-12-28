@@ -19,7 +19,11 @@ export const SUBJECT_MAP = new Map<string, string>([
     ['camera-request-decision', 'Camera-aanvraag beoordeeld'],
     ['camera-photographer-new-request', 'Nieuwe camera-aanvraag'],
     ['camera-photographer-assigned', 'Je bent ingepland als fotograaf'],
+    ['trip-signup', 'Bevestiging van je reisaanmelding'],
+    ['trip-payment-request', 'Betaalverzoek voor de reis'],
+    ['trip_status_update', 'Update over je reisaanmelding'],
     ['trip_grouping', 'Jouw kamer- en busindeling'],
+    ['trip-announcement', 'Belangrijke update over de reis'],
 ]);
 
 export function resolveEmailSubject(templateId: string, customSubject?: string): string {

@@ -17,7 +17,7 @@ export const SponsorsSection: React.FC<SponsorsSectionProps> = ({
     const scrollDuration = Math.max(2, sponsors.length * 0.8 * 2.5);
 
     return (
-        <Box component="section" py="xl" style={{ '--scroll-duration': `${scrollDuration}s` } as React.CSSProperties}>
+        <Box component="section" py={0} style={{ '--scroll-duration': `${scrollDuration}s` } as React.CSSProperties}>
             <Title order={2} ta="center" mb="xl" fz={{ base: '2rem', md: '3rem' }}>
                 Onze sponsoren
             </Title>

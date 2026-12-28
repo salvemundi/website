@@ -8,9 +8,10 @@ import { AZURE_SYNC_FIELDS } from '@salvemundi/validations';
 import {
     type SyncStatus, type SyncOptions, type SyncContext,
     SYNC_REDIS_KEY, SYNC_ABORT_KEY, GROUP_ACTIVE_LID, GROUP_EXPIRED_LID,
+    PUBLIC_COMMITTEES_CACHE_TAG,
     getInitialStatus
 } from './sync-types.js';
-import { getSyncStatus, persistSyncStatus, shouldExcludeUser } from './sync-helpers.js';
+import { getSyncStatus, persistSyncStatus, revalidateFrontendCache, shouldExcludeUser } from './sync-helpers.js';
 import { SyncProcessor } from './sync-processor.js';
 import { SyncCache } from './sync-cache.js';
 import { DbService } from '../db.service.js';
@@ -159,6 +160,9 @@ export class SyncJob {
             status.status = 'completed';
             status.endTime = new Date().toISOString();
             await persistSyncStatus(redis, status);
+            if (status.createdCount > 0 || status.successCount > 0) {
+                await revalidateFrontendCache([PUBLIC_COMMITTEES_CACHE_TAG]);
+            }
             await this.logSummary(jobId, status);
         } catch (error) {
             safeConsoleError(`[sync-job.ts][run] [${jobId}] Fatal error:`, error);
@@ -367,6 +371,9 @@ export class SyncJob {
             status.status = 'completed';
             status.endTime = new Date().toISOString();
             await this.persistSingleSyncStatus(redis, status);
+            if (status.createdCount > 0 || status.successCount > 0) {
+                await revalidateFrontendCache([PUBLIC_COMMITTEES_CACHE_TAG]);
+            }
         } catch (error) {
             status.active = false;
             status.status = 'failed';

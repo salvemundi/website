@@ -1,7 +1,19 @@
 import { z } from 'zod';
-import { dateOfBirthSchema, phoneNumberSchema } from './shared.zod';
 import { createSelectSchema } from 'drizzle-zod';
 import { intro_signups as intro_signupsTable, intro_parent_signups as intro_parent_signupsTable, intro_blogs as intro_blogsTable, intro_planning as intro_planningTable, intro_confidants as intro_confidantsTable, intro_gallery as intro_galleryTable, intro_groups as intro_groupsTable, intro_group_leaders as intro_group_leadersTable, intro_group_members as intro_group_membersTable, intro_group_attendance as intro_group_attendanceTable, intro_group_member_notes as intro_group_member_notesTable, intro_group_attendance_log as intro_group_attendance_logTable } from '@salvemundi/db/schema';
+import { introGroupAttendanceStatusEnum } from '../forms/intro.forms';
+export {
+    introSignupFormSchema,
+    introParentSignupFormSchema,
+    introGalleryUpdateSchema,
+    introGalleryReorderSchema,
+    introGroupAttendanceStatusEnum,
+} from '../forms/intro.forms';
+export type {
+    IntroSignupForm,
+    IntroParentSignupForm,
+    IntroGroupAttendanceStatus,
+} from '../forms/intro.forms';
 
 const selectIntroSignupsSchema = createSelectSchema(intro_signupsTable);
 const selectIntroParentSignupsSchema = createSelectSchema(intro_parent_signupsTable);
@@ -15,26 +27,6 @@ const selectIntroGroupMembersSchema = createSelectSchema(intro_group_membersTabl
 const selectIntroGroupAttendanceSchema = createSelectSchema(intro_group_attendanceTable);
 const selectIntroGroupMemberNotesSchema = createSelectSchema(intro_group_member_notesTable);
 const selectIntroGroupAttendanceLogSchema = createSelectSchema(intro_group_attendance_logTable);
-
-export const introSignupFormSchema = z.object({
-    voornaam: z.string().min(1, 'Voornaam is verplicht'),
-    tussenvoegsel: z.string().optional(),
-    achternaam: z.string().min(1, 'Achternaam is verplicht'),
-    geboortedatum: dateOfBirthSchema,
-    email: z.string().email('Ongeldig e-mailadres'),
-    telefoonnummer: phoneNumberSchema,
-    favorieteGif: z.string().url('Ongeldige URL').optional().or(z.literal('')),
-    website: z.string().optional(),
-});
-
-export type IntroSignupForm = z.infer<typeof introSignupFormSchema>;
-
-export const introParentSignupFormSchema = z.object({
-    telefoonnummer: phoneNumberSchema,
-    motivation: z.string().min(1, 'Motivatie is verplicht'),
-});
-
-export type IntroParentSignupForm = z.infer<typeof introParentSignupFormSchema>;
 
 // --- Intro Signups Schemas ---
 
@@ -144,15 +136,6 @@ export const introGalleryItemSchema = selectIntroGallerySchema.extend({
 
 export type IntroGalleryItem = z.infer<typeof introGalleryItemSchema>;
 
-export const introGalleryUpdateSchema = z.object({
-    alt: z.string().trim().max(255).nullable().optional(),
-    sort_order: z.coerce.number().int().min(0).optional(),
-});
-
-export const introGalleryReorderSchema = z.object({
-    orderedIds: z.array(z.coerce.number().int().positive()).min(1),
-});
-
 // --- Intro Groups (aanwezigheid) ---
 
 export const introGroupSchema = selectIntroGroupsSchema.extend({
@@ -179,9 +162,6 @@ export const introGroupMemberSchema = selectIntroGroupMembersSchema.extend({
 });
 
 export type IntroGroupMember = z.infer<typeof introGroupMemberSchema>;
-
-export const introGroupAttendanceStatusEnum = z.enum(['not_reported', 'present', 'went_home', 'home', 'staying_out']);
-export type IntroGroupAttendanceStatus = z.infer<typeof introGroupAttendanceStatusEnum>;
 
 export const introGroupAttendanceSchema = selectIntroGroupAttendanceSchema.extend({
     id: z.coerce.number(),

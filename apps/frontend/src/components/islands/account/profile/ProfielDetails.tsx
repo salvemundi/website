@@ -1,14 +1,16 @@
 'use client';
 
-import { Mail, Phone, Calendar, Pen, Save, LogOut } from 'lucide-react';
+import { Mail, Phone, Calendar, Pen, Save, LogOut, X } from 'lucide-react';
 import { ActionIcon, Box, Button, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { Tile, formatForBreak } from './ProfielUI';
 import { formatDate } from '@/shared/lib/utils/date';
+import { parseNlDate } from '@/lib/utils/date-utils';
 import { formatPhoneNumber } from '@/lib/utils/phone-utils';
 import { authClient } from '@/lib/auth';
 import { useRouter } from 'next/navigation';
 import { UseFormRegister, UseFormHandleSubmit } from 'react-hook-form';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import BorrelBarClaimCard from './BorrelBarClaimCard';
 import { type BorrelBarClaimStatus } from '@/server/actions/profile/borrelbar-claim.actions';
@@ -26,6 +28,11 @@ interface ProfielDetailsProps {
     registerPhone: UseFormRegister<{ phone_number?: string | null }>;
     handleSubmitPhone: UseFormHandleSubmit<{ phone_number?: string | null }>;
     onSavePhone?: (data: { phone_number?: string | null }) => void;
+    isEditingDateOfBirth?: boolean;
+    setIsEditingDateOfBirth?: (val: boolean) => void;
+    dateOfBirthInput?: string | null;
+    setDateOfBirthInput?: (val: string | null) => void;
+    onSaveDateOfBirth?: () => void;
     isPending?: boolean;
 }
 
@@ -37,6 +44,11 @@ export default function ProfielDetails({
     registerPhone,
     handleSubmitPhone,
     onSavePhone = () => { },
+    isEditingDateOfBirth = false,
+    setIsEditingDateOfBirth = () => { },
+    dateOfBirthInput = null,
+    setDateOfBirthInput = () => { },
+    onSaveDateOfBirth = () => { },
     isPending = false
 }: ProfielDetailsProps) {
     const router = useRouter();
@@ -160,17 +172,83 @@ export default function ProfielDetails({
                 </Stack>
 
                 <Stack gap={6}>
-                    <Text size="xs" fw={900} tt="uppercase" c="brand" pl={4}>
-                        Geboortedatum
-                    </Text>
+                    <Group justify="space-between" align="center" pl={4} h={20}>
+                        <Text size="xs" fw={900} tt="uppercase" c="brand">
+                            Geboortedatum
+                        </Text>
+                        {!user.date_of_birth && !isEditingDateOfBirth && (
+                            <ActionIcon
+                                type="button"
+                                size="sm"
+                                onClick={() => setIsEditingDateOfBirth(true)}
+                                aria-label="Geboortedatum eenmalig invullen"
+                            >
+                                <Pen size={14} />
+                            </ActionIcon>
+                        )}
+                    </Group>
                     <Paper p="md" withBorder mih={68}>
-                        <Group gap="md" wrap="nowrap" h="100%">
-                            <Text span c="brand" lh={1}>
+                        <Group gap="md" wrap="nowrap" h="100%" align="flex-start">
+                            <Text span c="brand" lh={1} mt={isEditingDateOfBirth ? 8 : 2}>
                                 <Calendar size={20} />
                             </Text>
-                            <Text size="sm" fw={700}>
-                                {formatDate(user.date_of_birth, 'd MMMM yyyy')}
-                            </Text>
+                            {!user.date_of_birth && isEditingDateOfBirth ? (
+                                <Box
+                                    component="form"
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        onSaveDateOfBirth();
+                                    }}
+                                    style={{ flex: 1, minWidth: 0 }}
+                                    autoComplete="off"
+                                >
+                                    <Stack gap={6}>
+                                        <Group gap="xs" wrap="nowrap" align="flex-start">
+                                            <Box flex={1} miw={0}>
+                                                <DateInput
+                                                    aria-label="Geboortedatum"
+                                                    value={dateOfBirthInput}
+                                                    onChange={(val) => setDateOfBirthInput(val)}
+                                                    valueFormat="DD-MM-YYYY"
+                                                    dateParser={parseNlDate}
+                                                    placeholder="dd-mm-jjjj"
+                                                    maxDate={new Date()}
+                                                    clearable
+                                                />
+                                            </Box>
+                                            <ActionIcon
+                                                type="submit"
+                                                size="lg"
+                                                loading={isPending}
+                                                disabled={!dateOfBirthInput}
+                                                aria-label="Geboortedatum opslaan"
+                                            >
+                                                <Save size={16} />
+                                            </ActionIcon>
+                                            <ActionIcon
+                                                type="button"
+                                                size="lg"
+                                                variant="subtle"
+                                                disabled={isPending}
+                                                onClick={() => {
+                                                    setIsEditingDateOfBirth(false);
+                                                    setDateOfBirthInput(null);
+                                                }}
+                                                aria-label="Annuleren"
+                                            >
+                                                <X size={16} />
+                                            </ActionIcon>
+                                        </Group>
+                                        <Text size="xs" c="dimmed">
+                                            Je kunt je geboortedatum maar een keer invullen. Klopt er later iets niet? Neem dan contact op met het bestuur.
+                                        </Text>
+                                    </Stack>
+                                </Box>
+                            ) : (
+                                <Text size="sm" fw={700}>
+                                    {user.date_of_birth ? formatDate(user.date_of_birth, 'd MMMM yyyy') : 'Niet ingesteld'}
+                                </Text>
+                            )}
                         </Group>
                     </Paper>
                 </Stack>

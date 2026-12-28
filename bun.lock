@@ -6,6 +6,7 @@
       "name": "salve-mundi-v7",
       "devDependencies": {
         "@eslint/js": "^10.0.1",
+        "@salvemundi/validations": "workspace:*",
         "eslint": "catalog:",
         "eslint-plugin-security": "^4.2.1",
         "eslint-plugin-unused-imports": "^4.4.1",
@@ -111,7 +112,6 @@
       "version": "1.0.0",
       "dependencies": {
         "@azure/identity": "catalog:",
-        "@directus/sdk": "catalog:",
         "@microsoft/microsoft-graph-client": "catalog:",
         "@salvemundi/db": "workspace:*",
         "@salvemundi/logging": "workspace:*",
@@ -123,7 +123,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "catalog:",
         "typescript": "catalog:",
       },
@@ -132,7 +132,6 @@
       "name": "@salvemundi/finance-service",
       "version": "1.0.0",
       "dependencies": {
-        "@directus/sdk": "catalog:",
         "@mollie/api-client": "^4.5.0",
         "@salvemundi/db": "workspace:*",
         "@salvemundi/logging": "workspace:*",
@@ -184,7 +183,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "catalog:",
         "typescript": "catalog:",
       },
@@ -218,7 +217,7 @@
         "postgres": "^3.4.4",
       },
       "devDependencies": {
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "catalog:",
         "drizzle-kit": "^0.31.10",
         "drizzle-orm": "catalog:",
@@ -236,9 +235,8 @@
         "drizzle-orm": "catalog:",
       },
       "devDependencies": {
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "catalog:",
-        "eslint": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -254,7 +252,6 @@
       "devDependencies": {
         "@types/node": "catalog:",
         "drizzle-orm": "catalog:",
-        "eslint": "catalog:",
         "typescript": "catalog:",
       },
       "peerDependencies": {
@@ -272,7 +269,6 @@
     "@better-auth/telemetry": "1.7.7",
     "@better-auth/utils": "0.4.0",
     "@fastify/busboy": "^3.2.2",
-    "@img/sharp-linuxmusl-x64": "0.35.5",
     "@img/sharp-win32-x64": "0.35.5",
     "axios": "1.15.0",
     "better-auth": "1.7.7",
@@ -310,7 +306,6 @@
   },
   "catalog": {
     "@azure/identity": "^4.13.1",
-    "@directus/sdk": "^22.0.0",
     "@microsoft/microsoft-graph-client": "^3.0.7",
     "@types/node": "^26.0.0",
     "@types/qrcode": "^1.5.6",
@@ -402,8 +397,6 @@
     "@better-auth/utils": ["@better-auth/utils@0.4.0", "", { "dependencies": { "@noble/hashes": "^2.0.1" } }, "sha512-RpMtLUIQAEWMgdPLNVbIF5ON2mm+CH0U3rCdUCU1VyeAUui4m38DyK7/aXMLZov2YDjG684pS1D0MBllrmgjQA=="],
 
     "@better-fetch/fetch": ["@better-fetch/fetch@1.3.2", "", {}, "sha512-Gs7n99b5tqUC6cQAPbV0uED3IraHB6xQbHLQ/C3l7ZFafHScOx9pQ+DYmP5blbLFShVWLqxNUlI9wi4xU/X+ow=="],
-
-    "@directus/sdk": ["@directus/sdk@22.0.0", "", {}, "sha512-1D3cgjg2jnA7S1LXwKoYSw7yyJCs/DyKUOUDMLbvLtljafWJ5KOef7O8bVDPuQkVw6Bvoo6GUCbAMYI6Ff8Igg=="],
 
     "@discoveryjs/json-ext": ["@discoveryjs/json-ext@0.5.7", "", {}, "sha512-dBVuXR082gk3jsFp7Rd/JI4kytwGHecnCoTtXFb7DB6CNHp4rg5k1bhg0nWdLGLnOV71lmDzGQaLMy8iPLY0pw=="],
 
@@ -855,7 +848,7 @@
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
-    "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/d3-array": ["@types/d3-array@3.2.2", "", {}, "sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw=="],
 
@@ -1067,7 +1060,7 @@
 
     "buffer-from": ["buffer-from@1.1.2", "", {}, "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="],
 
-    "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "bundle-name": ["bundle-name@4.1.1", "", { "dependencies": { "run-applescript": "^7.0.0" } }, "sha512-DdH81/zPLVS11EUgWq3tEu/xn+EzljlMYooDNdzWEnFha3R3NBMpMV1UqYIpjYHV/SgpFKMIX1Oh7o06SjM/oA=="],
 

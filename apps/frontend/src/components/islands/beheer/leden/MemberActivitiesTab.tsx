@@ -13,7 +13,7 @@ import {
     Title,
 } from '@mantine/core';
 import { SignupStatus } from './LedenSharedComponents';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface Signup {
     id: number;

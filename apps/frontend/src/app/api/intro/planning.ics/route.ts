@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getIntroPlanningPublic } from '@/server/actions/public/intro.actions';
+import { getIntroPlanningPublic } from '@/server/queries/intro/public-intro.queries';
 import { buildIcsResponse } from '@/lib/utils/ics';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export const runtime = 'nodejs';
 

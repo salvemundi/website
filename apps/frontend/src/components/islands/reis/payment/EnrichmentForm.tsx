@@ -1,8 +1,7 @@
 'use client';
 
-import React from 'react';
 import { useFormContext, Controller } from 'react-hook-form';
-import { Bus, AlertCircle, Briefcase, User } from 'lucide-react';
+import { Bus, Briefcase, User } from 'lucide-react';
 import {
     Box,
     Divider,
@@ -21,6 +20,7 @@ import {
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
+import { parseNlDate } from '@/lib/utils/date-utils';
 import { type ReisPaymentEnrichment } from '@salvemundi/validations/schema/trip.zod';
 import { type Trip } from '@salvemundi/validations';
 
@@ -29,22 +29,15 @@ interface EnrichmentFormProps {
     hideHeader?: boolean;
 }
 
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
-};
-
 export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps) {
-    const { register, control, formState: { errors } } = useFormContext<ReisPaymentEnrichment>();
+    const {
+        register,
+        control,
+        formState: { errors },
+    } = useFormContext<ReisPaymentEnrichment>();
 
     return (
         <Stack gap="lg">
-            <TextInput type="hidden" display="none" {...register('is_bus_trip')} />
             {!hideHeader && (
                 <Stack gap={4}>
                     <Group gap="sm">
@@ -63,25 +56,17 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
             )}
 
             <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                <Stack gap={4}>
-                    <TextInput
-                        id="first_name"
-                        label="Voornaam (zoals op ID/Paspoort)"
-                        required
-                        placeholder="Volledige voornaam"
-                        autoComplete="one-time-code"
-                        rightSection={
-                            <Text span c="error" lh={1}>
-                                <AlertCircle size={18} />
-                            </Text>
-                        }
-                        error={errors.first_name?.message}
-                        {...register('first_name')}
-                    />
-                    <Text size="xs" fw={700} c="error">
-                        → LET OP: MOET EXACT OVEREENKOMEN MET JE ID-BEWIJS!
-                    </Text>
-                </Stack>
+                <TextInput
+                    id="first_name"
+                    label="Voornaam (zoals op paspoort of ID)"
+                    description="Moet exact overeenkomen met je identiteitsbewijs."
+                    inputWrapperOrder={['label', 'input', 'description', 'error']}
+                    required
+                    placeholder="Volledige voornaam"
+                    autoComplete="one-time-code"
+                    error={errors.first_name?.message}
+                    {...register('first_name')}
+                />
 
                 <TextInput
                     id="last_name"
@@ -102,6 +87,7 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                             required
                             value={field.value || null}
                             onChange={(val) => field.onChange(val ?? '')}
+                            onBlur={field.onBlur}
                             valueFormat="DD-MM-YYYY"
                             dateParser={parseNlDate}
                             placeholder="dd-mm-jjjj"
@@ -112,8 +98,8 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                 />
 
                 <InputWrapper
-                    id="phone_number"
                     label="Telefoonnummer"
+                    labelProps={{ htmlFor: 'phone_number' }}
                     required
                     error={errors.phone_number?.message}
                 >
@@ -124,7 +110,7 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                             <PhoneInput
                                 {...field}
                                 id="phone_number"
-                                error={!!errors.phone_number}
+                                error={Boolean(errors.phone_number)}
                             />
                         )}
                     />
@@ -138,7 +124,7 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                             render={({ field }) => (
                                 <Select
                                     id="id_document"
-                                    label="ID Document Type"
+                                    label="ID-document type"
                                     required
                                     data={[
                                         { value: 'none', label: 'Maak een keuze...' },
@@ -146,7 +132,10 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                                         { value: 'passport', label: 'Paspoort' },
                                     ]}
                                     value={field.value}
-                                    onChange={(val) => field.onChange((val ?? 'none') as ReisPaymentEnrichment['id_document'])}
+                                    onChange={(val) =>
+                                        field.onChange((val ?? 'none') as ReisPaymentEnrichment['id_document'])
+                                    }
+                                    onBlur={field.onBlur}
                                     allowDeselect={false}
                                     error={errors.id_document?.message}
                                 />
@@ -171,10 +160,11 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                             render={({ field }) => (
                                 <DateInput
                                     id="document_expiry_date"
-                                    label="Vervaldatum Document"
+                                    label="Vervaldatum document"
                                     required
                                     value={field.value || null}
                                     onChange={(val) => field.onChange(val ?? '')}
+                                    onBlur={field.onBlur}
                                     valueFormat="DD-MM-YYYY"
                                     dateParser={parseNlDate}
                                     placeholder="dd-mm-jjjj"
@@ -188,8 +178,8 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
 
                 <Textarea
                     id="allergies"
-                    label="Allergieën & Medisch"
-                    placeholder="Bijv. Notenallergie, medicijngebruik..."
+                    label="Allergieën & medisch"
+                    placeholder="Bijv. notenallergie, medicijngebruik..."
                     minRows={3}
                     autosize
                     autoComplete="off"
@@ -199,7 +189,7 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
 
                 <Textarea
                     id="special_notes"
-                    label="Speciale Opmerkingen"
+                    label="Speciale opmerkingen"
                     placeholder="Overige zaken..."
                     minRows={3}
                     autosize
@@ -213,12 +203,12 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                         <Paper p="md" withBorder>
                             <Group justify="space-between" align="center" gap="md">
                                 <Group gap="sm">
-                                    <ThemeIcon size="lg">
+                                    <ThemeIcon size="lg" variant="light" color="brand">
                                         <Bus size={20} />
                                     </ThemeIcon>
                                     <Stack gap={2}>
                                         <Text size="sm" fw={700}>
-                                            Vrijwillige Chauffeur?
+                                            Vrijwillige chauffeur?
                                         </Text>
                                         <Text size="xs" c="dimmed">
                                             Bereid om een busje te rijden.
@@ -242,15 +232,15 @@ export function EnrichmentForm({ trip, hideHeader = false }: EnrichmentFormProps
                         <Paper p="md" withBorder>
                             <Group justify="space-between" align="center" gap="md">
                                 <Group gap="sm">
-                                    <ThemeIcon size="lg">
+                                    <ThemeIcon size="lg" variant="light" color="brand">
                                         <Briefcase size={20} />
                                     </ThemeIcon>
                                     <Stack gap={2}>
                                         <Text size="sm" fw={700}>
-                                            Extra Koffer?
+                                            Extra koffer?
                                         </Text>
                                         <Text size="xs" c="dimmed">
-                                            Ik wil een grote koffer meenemen.
+                                            Ik wil een grote koffer meenemen (hier kunnen extra kosten voor worden gerekend).
                                         </Text>
                                     </Stack>
                                 </Group>

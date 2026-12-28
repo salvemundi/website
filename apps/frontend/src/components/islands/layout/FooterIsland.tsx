@@ -148,6 +148,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                     component={Link}
                                     href={ROUTES.COMMITTEES}
                                     size="xs"
+                                    variant="light"
                                 >
                                     Alle commissies bekijken
                                 </Button>
@@ -182,6 +183,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                                         component={Link}
                                         href={ROUTES.SAFE_HAVENS}
                                         size="xs"
+                                        variant="light"
                                     >
                                         Safe Havens
                                     </Button>
@@ -254,7 +256,7 @@ const FooterIsland: React.FC<FooterIslandProps> = async ({
                 </Grid>
 
                 <Text size="sm" c="dimmed" ta="center" mt="md">
-                    Copyright © 2026 Salve Mundi — alle rechten voorbehouden.{' '}
+                    Copyright © 2026 Salve Mundi - alle rechten voorbehouden.{' '}
                     <Anchor
                         href="https://github.com/salvemundi/website"
                         target="_blank"

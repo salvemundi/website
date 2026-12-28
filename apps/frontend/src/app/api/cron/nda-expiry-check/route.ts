@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeCompare } from '@salvemundi/validations/security';
-import { runNdaExpiryCheckInternal } from '@/server/actions/beheer/nda/beheer-nda-signatures.actions';
+import { runNdaExpiryCheckInternal } from '@/server/actions/beheer/nda/nda-expiry.utils';
 import { getNdaSettingsInternal } from '@/server/queries/nda/beheer-nda.queries';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function GET(request: NextRequest) {
     const secret = (process.env.CRON_SECRET || '').trim();

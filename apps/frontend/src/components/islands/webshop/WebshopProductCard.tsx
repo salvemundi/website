@@ -43,6 +43,7 @@ export default function WebshopProductCard({ product }: WebshopProductCardProps)
                                     asset={{ id: video.asset, type: video.asset_type }}
                                     alt={`${product.name} - video preview`}
                                     fill
+                                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 25vw"
                                     objectFit="cover"
                                 />
                             ) : cover ? (

@@ -7,23 +7,14 @@ import { Box, Button, Divider, Group, InputWrapper, Paper, SimpleGrid, Stack, Te
 import { DateInput } from '@mantine/dates';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { validateCouponAction, initiateMembershipPaymentAction } from '@/server/actions/profile/membership.actions';
-import { signupSchema, type SignupFormData } from '@salvemundi/validations/schema/membership.zod';
+import { signupSchema, type SignupFormData } from '@salvemundi/validations/client';
 import { calculateDiscountedPrice } from '@/shared/lib/price-utils';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
+import { parseNlDate } from '@/lib/utils/date-utils';
 
 interface MembershipFormIslandProps {
     baseAmount: number;
 }
-
-const parseNlDate = (input: string): string | null => {
-    const trimmed = input.trim();
-    const nlMatch = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(trimmed);
-    if (nlMatch) {
-        return `${nlMatch[3]}-${nlMatch[2].padStart(2, '0')}-${nlMatch[1].padStart(2, '0')}`;
-    }
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    return isoMatch ? trimmed : null;
-};
 
 export default function MembershipFormIsland({ baseAmount }: MembershipFormIslandProps) {
     const { showToast } = useBeheerToast();

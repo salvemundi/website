@@ -8,7 +8,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 import { fetchPubCrawlEventsDb } from '@/server/internal/kroegentocht/kroegentocht-event-db.utils';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 import { extractGoogleSheetId } from '@/lib/utils/kroegentocht-signups';
 import { scheduleKroegSheetSync } from '@/server/internal/kroegentocht/kroegentocht-google-sheet.utils';
 import { uploadToDirectus } from '@/server/utils/media';

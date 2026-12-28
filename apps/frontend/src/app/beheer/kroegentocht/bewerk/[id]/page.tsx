@@ -3,6 +3,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import KroegentochtEventForm from '@/components/islands/beheer/kroegentocht/KroegentochtEventForm';
 import { getPubCrawlEvent } from '@/server/actions/beheer/kroegentocht/beheer-kroegentocht-core.actions';
 import { notFound } from 'next/navigation';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata = {
     title: 'Kroegentocht Event Bewerken | Salve Mundi'
@@ -13,6 +14,7 @@ interface EditKroegentochtPageProps {
 }
 
 export default async function EditKroegentochtPage({ params }: EditKroegentochtPageProps) {
+    await guardBeheerPage('kroegentocht');
     const { id } = await params;
     const event = await getPubCrawlEvent(id).catch(() => null);
 

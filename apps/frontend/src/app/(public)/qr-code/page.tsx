@@ -2,7 +2,7 @@ import * as nextServer from 'next/server';
 import { ShieldCheck, MessageCircle, BookOpen } from 'lucide-react';
 import { Card, Container, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 
-import PublicPageShell from '@/components/ui/layout/PublicPageShell';
+import PublicPageShell from '@/shared/ui/PublicPageShell';
 import IntroConfidantCard from '@/components/ui/social/IntroConfidantCard';
 import IntroGroupsAppButtons from '@/components/ui/social/IntroGroupsAppButtons';
 import IntroPlanningLiveIsland from '@/components/islands/intro/IntroPlanningLiveIsland';
@@ -15,7 +15,7 @@ import {
     getIntroPlanningImagePublic,
     getIntroInfoBookletPublic,
     incrementIntroQrScanCount
-} from '@/server/actions/public/intro.actions';
+} from '@/server/queries/intro/public-intro.queries';
 
 export const metadata = {
     title: 'QR Code | Salve Mundi Introductie',

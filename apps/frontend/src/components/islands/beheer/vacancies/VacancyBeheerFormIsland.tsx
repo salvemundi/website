@@ -1,6 +1,6 @@
 'use client';
 
-import BackButton from '@/components/ui/BackButton';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
@@ -18,7 +18,6 @@ import {
     Group,
     Input,
     NativeSelect,
-    Paper,
     SimpleGrid,
     Stack,
     Switch,
@@ -32,7 +31,7 @@ import MediaAsset from '@/components/ui/media/MediaAsset';
 import DocumentAsset from '@/components/ui/media/DocumentAsset';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { createVacancyAction, updateVacancyAction } from '@/server/actions/vacancies/vacancies-beheer.actions';
-import { vacancyBeheerSchema, type VacancyBeheerForm, ICT_DIRECTIONS } from '@salvemundi/validations';
+import { vacancyBeheerSchema, type VacancyBeheerForm, ICT_DIRECTIONS } from '@salvemundi/validations/client';
 
 interface VacancyBeheerFormIslandProps {
     vacancyId?: number;
@@ -125,19 +124,13 @@ export default function VacancyBeheerFormIsland({ vacancyId, initialData }: Vaca
 
     return (
         <Box pb={64}>
-            <Paper shadow="xs" py="md">
-                <Container size="xl" py={0}>
-                    <Group gap="md">
-                        <BackButton href="/beheer/bijbanenbank" />
-                        <Title order={1} size="h3" c="brand">
-                            {isEditing ? 'Vacature Bewerken' : 'Nieuwe Vacature'}
-                        </Title>
-                    </Group>
-                </Container>
-            </Paper>
-
             <Container size="md" py="lg">
-                <Card p="xl" shadow="md">
+                <Stack gap="lg">
+                    <PageHeader
+                        title={isEditing ? 'Vacature Bewerken' : 'Nieuwe Vacature'}
+                        backHref="/beheer/bijbanenbank"
+                    />
+                    <Card p="xl" shadow="md">
                     <Stack gap="lg">
                         <Group gap="sm">
                             <ThemeIcon size="xl">
@@ -414,7 +407,8 @@ export default function VacancyBeheerFormIsland({ vacancyId, initialData }: Vaca
                             </Stack>
                         </Box>
                     </Stack>
-                </Card>
+                    </Card>
+                </Stack>
             </Container>
         </Box>
     );

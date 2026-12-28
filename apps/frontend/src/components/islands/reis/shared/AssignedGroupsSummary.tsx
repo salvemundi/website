@@ -1,5 +1,3 @@
-'use client';
-
 import { BedDouble, Bus, Lock } from 'lucide-react';
 import { Badge, Group, Paper, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
 import type { ParticipantTripGroupsData } from '@/server/internal/reis/reis-participant-groups';

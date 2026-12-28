@@ -7,7 +7,7 @@ import { db, schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
 import { requireBeheerFeature } from '@/server/auth/auth-utils';
 import { toggleFeatureFlag } from '@/server/actions/beheer/beheer-utils.actions';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 export async function toggleKroegentochtVisibility(): Promise<{ success: boolean; show?: boolean; error?: string }> {
     return toggleFeatureFlag(

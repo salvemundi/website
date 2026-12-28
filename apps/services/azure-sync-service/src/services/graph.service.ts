@@ -11,7 +11,7 @@ export interface AzureUser {
     userPrincipalName: string;
     mobilePhone: string;
     businessPhones: string[];
-    jobTitle: string;
+    jobTitle?: string | null;
     birthday?: string;
     otherMails?: string[];
     customSecurityAttributes?: {

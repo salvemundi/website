@@ -26,7 +26,7 @@ import {
     Title,
     UnstyledButton,
 } from '@mantine/core';
-import { safeConsoleError } from '@/server/utils/logger';
+import { safeConsoleError } from '@/shared/lib/logger';
 
 interface CalendarExportButtonProps {
     feedPath?: string;

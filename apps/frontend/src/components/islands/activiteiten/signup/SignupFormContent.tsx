@@ -19,7 +19,7 @@ import {
     ThemeIcon,
     Title,
 } from '@mantine/core';
-import { eventSignupFormSchema, phoneNumberSchema, type EventSignupForm } from '@salvemundi/validations';
+import { eventSignupFormSchema, phoneNumberSchema, type EventSignupForm } from '@salvemundi/validations/client';
 import { PhoneInput } from '@/shared/ui/PhoneInput';
 import { type EnrichedUser } from '@/types/auth';
 

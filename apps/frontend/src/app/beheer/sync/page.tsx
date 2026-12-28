@@ -5,12 +5,14 @@ import { SyncProvider } from '@/components/islands/beheer/sync/SyncContext';
 import SyncHeaderIsland from '@/components/islands/beheer/sync/SyncHeaderIsland';
 import SyncControlIsland from '@/components/islands/beheer/sync/SyncControlIsland';
 import SyncMonitorIsland from '@/components/islands/beheer/sync/SyncMonitorIsland';
+import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
 
 export const metadata: Metadata = {
     title: 'Beheer Sync | SV Salve Mundi'
 };
 
 export default async function AzureSyncPage() {
+    await guardBeheerPage('sync');
     const statusResult = await getSyncStatusAction();
     const initialStatus = statusResult.success ? statusResult.status : null;
     const initialError = statusResult.success ? null : statusResult.error;

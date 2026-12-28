@@ -14,12 +14,11 @@ import {
     Stack,
     Text,
 } from '@mantine/core';
+import type { Trip, TripSignup } from '@salvemundi/validations';
 import {
     summarizeTripGroupingMailAudience,
-    type Trip,
     type TripGroupMailAudience,
-    type TripSignup,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import { sendTripGroupingMailAction } from '@/server/actions/beheer/reis/beheer-reis-mail.actions';
 
 interface ReisGroupingMailModalProps {
@@ -38,7 +37,7 @@ const AUDIENCE_OPTIONS: Array<{
     {
         value: 'guests_only',
         label: 'Alleen gasten',
-        description: 'Gasten zonder Salve Mundi-account (aanbetaald & actief) — handig om hun persoonlijke link toe te sturen.',
+        description: 'Gasten zonder Salve Mundi-account (aanbetaald & actief), handig om hun persoonlijke link toe te sturen.',
     },
     {
         value: 'assigned_only',

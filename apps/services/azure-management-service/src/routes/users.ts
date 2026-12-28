@@ -1,20 +1,70 @@
 import { type FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { dateOfBirthSchema } from '@salvemundi/validations';
 import { TokenService } from '../services/token.service.js';
 import { GraphService } from '../services/graph.service.js';
 import { verifyInternalToken } from '../middleware/auth.js';
 
+const updateUserBodySchema = z.object({
+    displayName: z.string().trim().min(1).optional(),
+    phoneNumber: z.string().trim().min(1).optional().nullable(),
+    dateOfBirth: dateOfBirthSchema.optional().nullable(),
+    onlyIfDateOfBirthEmpty: z.boolean().optional(),
+    membershipExpiry: z.string().trim().min(1).optional(),
+    originalPaymentDate: z.string().trim().min(1).optional(),
+    userPrincipalName: z.string().trim().min(1).optional(),
+    mail: z.string().trim().min(1).optional(),
+});
+
 export default async function userRoutes(fastify: FastifyInstance) {
     fastify.patch('/:entraId', { preHandler: [verifyInternalToken] }, async (request, reply) => {
         const { entraId } = request.params as { entraId: string };
-        const { displayName, phoneNumber, dateOfBirth, membershipExpiry, originalPaymentDate, userPrincipalName, mail } = request.body as Record<string, string>;
+        const parsedBody = updateUserBodySchema.safeParse(request.body ?? {});
+        if (!parsedBody.success) {
+            return reply.status(400).send({
+                error: 'Ongeldige gebruikersgegevens',
+                details: parsedBody.error.issues[0]?.message ?? 'Validatiefout',
+            });
+        }
+
+        const {
+            displayName,
+            phoneNumber,
+            dateOfBirth,
+            onlyIfDateOfBirthEmpty,
+            membershipExpiry,
+            originalPaymentDate,
+            userPrincipalName,
+            mail,
+        } = parsedBody.data;
 
         try {
             const token = await TokenService.getAccessToken(fastify.redis);
-            await GraphService.updateUser(entraId, token, { displayName, phoneNumber, dateOfBirth, membershipExpiry, originalPaymentDate, userPrincipalName, mail });
+
+            if (onlyIfDateOfBirthEmpty && dateOfBirth) {
+                const existingDateOfBirth = await GraphService.getUserDateOfBirth(entraId, token);
+                if (existingDateOfBirth) {
+                    return reply.status(409).send({
+                        error: 'Geboortedatum is al ingesteld in Microsoft Entra ID.',
+                        code: 'DATE_OF_BIRTH_ALREADY_SET',
+                    });
+                }
+            }
+
+            await GraphService.updateUser(entraId, token, {
+                displayName,
+                phoneNumber: phoneNumber ?? undefined,
+                dateOfBirth: dateOfBirth ?? undefined,
+                membershipExpiry,
+                originalPaymentDate,
+                userPrincipalName,
+                mail,
+            });
             return { success: true, message: 'User updated in Microsoft Entra ID' };
-        } catch (error: any) {
-            fastify.log.error(`[USERS] Failed to update user ${entraId}:`, error.message);
-            return reply.status(500).send({ error: 'Failed to update user in Azure AD', details: error.message });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            fastify.log.error(`[USERS] Failed to update user ${entraId}: ${message}`);
+            return reply.status(500).send({ error: 'Failed to update user in Azure AD', details: message });
         }
     });
 

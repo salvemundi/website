@@ -44,7 +44,7 @@ import {
     type CameraPhotographerOption,
     type CameraRequestStatus,
     type CameraScheduleEventOption,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import CameraLoansPanel from './CameraLoansPanel';
 import { PHOTO_STATUS_DISPLAY, PhotoStatusSegments, photoStatusColor, usePhotoStatus } from './PhotoStatusControl';
 import CameraRequestModal from './CameraRequestModal';
@@ -603,9 +603,9 @@ export default function BeheerCameraIsland({
                 >
                     <Text size="xs" fw={700}>
                         {openLoan
-                            ? `Uitgeleend aan ${openLoan.borrower_name} (${openLoan.event_name}), tot ${formatDate(openLoan.agreed_end_date, 'd MMM')}${openLoan.days_late > 0 ? ` – ${openLoan.days_late}d te laat` : ''}`
+                            ? `Uitgeleend aan ${openLoan.borrower_name} (${openLoan.event_name}), tot ${formatDate(openLoan.agreed_end_date, 'd MMM')}${openLoan.days_late > 0 ? ` (${openLoan.days_late}d te laat)` : ''}`
                             : todayReservation
-                              ? `Vandaag gereserveerd: ${todayReservation.event_name}${todayReservation.start_time ? ` (${todayReservation.start_time})` : ''}${todayReservation.assigned_photographer_name ? ` – ${todayReservation.assigned_photographer_name}` : ''} (nog niet meegegeven)`
+                              ? `Vandaag gereserveerd: ${todayReservation.event_name}${todayReservation.start_time ? ` (${todayReservation.start_time})` : ''}${todayReservation.assigned_photographer_name ? ` - ${todayReservation.assigned_photographer_name}` : ''} (nog niet meegegeven)`
                               : nextUpcoming
                                 ? `In het hok · vrij tot ${formatDate(nextUpcoming.start_date, 'd MMM yyyy')}`
                                 : 'In het hok · geen aankomende reserveringen'}

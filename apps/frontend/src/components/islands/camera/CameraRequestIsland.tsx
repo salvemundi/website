@@ -29,9 +29,8 @@ import {
     type CameraRequestStatus,
     type CameraRequestSummary,
     type CreateCameraRequestInput,
-} from '@salvemundi/validations';
+} from '@salvemundi/validations/client';
 import { Tile } from '@/components/islands/account/profile/ProfielUI';
-import BackButton from '@/components/ui/BackButton';
 import { useBeheerToast } from '@/hooks/use-beheer-toast';
 import { formatDate } from '@/shared/lib/utils/date';
 import {
@@ -209,9 +208,9 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
         for (const ev of visibleEvents) {
             const requestSuffix =
                 ev.existing_request_status === 'approved'
-                    ? ' – al gereserveerd'
+                    ? ' - al gereserveerd'
                     : ev.existing_request_status === 'requested'
-                      ? ' – al aangevraagd'
+                      ? ' - al aangevraagd'
                       : '';
             opts.push({
                 value: String(ev.id),
@@ -234,9 +233,8 @@ export function CameraRequestIsland({ events, committees, myCommitteeIds, photog
     return (
         <Stack gap="xl">
             <Tile
-                title="Fotograaf aanvraag"
+                title="Nieuwe aanvraag"
                 icon={<Camera size={22} />}
-                actions={<BackButton href="/profiel" />}
             >
                 <Box component="form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate>
                     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">

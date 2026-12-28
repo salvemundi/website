@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
 import { events as eventsTable, event_signups as event_signupsTable } from '@salvemundi/db/schema';
-import { phoneNumberSchema } from './shared.zod';
 import { userBasicSchema } from './members.zod';
+import type { SignupCounterThresholdType } from '../forms/activity.forms';
+import {
+    signupCounterThresholdTypeSchema,
+    eventSignupFormSchema,
+} from '../forms/activity.forms';
+export type { SignupCounterThresholdType, EventSignupForm } from '../forms/activity.forms';
+export { signupCounterThresholdTypeSchema, eventSignupFormSchema };
 
 const selectEventsSchema = createSelectSchema(eventsTable);
 const insertEventsSchema = createInsertSchema(eventsTable);
@@ -27,7 +33,12 @@ export const activitySchema = selectEventsSchema.extend({
         })
     ]).optional().nullable(),
     image_type: z.string().nullable().optional(),
-    signup_count: z.number().optional()
+    created_at: z.string().nullable().optional(),
+    updated_at: z.string().nullable().optional(),
+    signup_count: z.number().optional(),
+    show_signup_counter: z.boolean().optional().default(true),
+    signup_counter_threshold_type: signupCounterThresholdTypeSchema.nullable().optional(),
+    signup_counter_threshold_value: z.number().int().nullable().optional(),
 });
 export type Activiteit = z.infer<typeof activitySchema>;
 export type Activity = Activiteit;
@@ -37,16 +48,6 @@ export const activitiesSchema = z.array(activitySchema);
 export const activitiesResponseSchema = z.object({
     data: activitiesSchema,
 });
-
-export const eventSignupFormSchema = z.object({
-    event_id: z.number(),
-    name: z.string().min(1, 'Naam is verplicht'),
-    email: z.string().email('Ongeldig e-mailadres'),
-    phoneNumber: phoneNumberSchema.optional().or(z.literal('')),
-    website: z.string().optional(),
-});
-
-export type EventSignupForm = z.infer<typeof eventSignupFormSchema>;
 
 export const attendanceSchema = z.object({
     signupId: z.number(),
@@ -89,6 +90,19 @@ export const activityBeheerSchema = insertEventsSchema.extend({
     }),
     contact: z.string().nullable().optional().transform(contactString => contactString === '' ? null : contactString),
     only_members: z.union([z.boolean(), z.string()]).optional().transform(onlyMembersValue => onlyMembersValue === true || onlyMembersValue === 'on' || onlyMembersValue === 'true'),
+    show_signup_counter: z.union([z.boolean(), z.string()]).optional().transform((val) => {
+        if (val === undefined) return true;
+        return val === true || val === 'on' || val === 'true';
+    }),
+    signup_counter_threshold_type: z.union([z.string(), z.null()]).optional().transform((val): SignupCounterThresholdType | null => {
+        if (val === 'count' || val === 'percentage') return val;
+        return null;
+    }),
+    signup_counter_threshold_value: z.union([z.string(), z.number(), z.null()]).optional().transform((val) => {
+        if (val === '' || val === undefined || val === null) return null;
+        const parsed = typeof val === 'string' ? Number(val) : val;
+        return Number.isFinite(parsed) ? parsed : Number.NaN;
+    }),
     status: z.enum(['published', 'draft', 'scheduled']).optional().default('published'),
     publish_date: z.string().nullable().optional().transform(publishDateString => publishDateString === '' ? null : publishDateString),
     image_type: z.string().nullable().optional(),
@@ -118,6 +132,36 @@ export const activityBeheerSchema = insertEventsSchema.extend({
 }, {
     message: "Inschrijfdeadline mag niet na de startdatum en -tijd liggen.",
     path: ["registration_deadline"]
+}).superRefine((data, ctx) => {
+    const thresholdType = data.signup_counter_threshold_type;
+    const thresholdValue = data.signup_counter_threshold_value;
+
+    if (thresholdValue !== null) {
+        if (!Number.isInteger(thresholdValue) || thresholdValue < 1) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Drempelwaarde moet een geheel getal van minimaal 1 zijn.',
+                path: ['signup_counter_threshold_value'],
+            });
+        }
+    }
+
+    if (thresholdType === 'percentage') {
+        if (data.max_sign_ups === null || data.max_sign_ups <= 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Percentage-drempel vereist een maximaal aantal deelnemers.',
+                path: ['signup_counter_threshold_type'],
+            });
+        }
+        if (thresholdValue !== null && thresholdValue > 100) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Percentage moet tussen 1 en 100 liggen.',
+                path: ['signup_counter_threshold_value'],
+            });
+        }
+    }
 });
 
 export type ActivityBeheer = z.infer<typeof activityBeheerSchema>;
