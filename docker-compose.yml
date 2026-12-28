@@ -41,7 +41,6 @@ services:
       - DB_POOL_MAX=${FRONTEND_DB_POOL_MAX:-8}
       - DB_AUTH_POOL_MAX=${FRONTEND_DB_AUTH_POOL_MAX:-8}
       - REDIS_URL=${REDIS_URL}
-      - NODE_OPTIONS=--max-old-space-size=${FRONTEND_MAX_OLD_SPACE_SIZE:-1152}
       - NEXT_APP_INTERNAL_URL=http://localhost:3000
       - TRUST_PROXY=true
       - HOSTNAME=0.0.0.0

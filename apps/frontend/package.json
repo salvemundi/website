@@ -3,17 +3,17 @@
   "version": "4.2.0",
   "private": true,
   "scripts": {
-    "dev": "cross-env NODE_OPTIONS=\"--no-deprecation\" next dev --turbo -H 127.0.0.1",
-    "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=4096\" next build",
-    "start": "next start",
+    "dev": "bun --bun next dev --turbo -H 127.0.0.1",
+    "build": "bun --bun next build",
+    "start": "bun --bun next start",
     "lint": "bun lint src",
-    "type-check": "next typegen && bun check",
-    "knip": "knip --directory ../.. --workspace apps/frontend",
+    "type-check": "bun --bun next typegen && bun check",
+    "knip": "bunx --bun knip --directory ../.. --workspace apps/frontend",
     "test": "bun run test:unit",
     "test:unit": "bun test --isolate ./src",
     "validate": "bun run type-check && bun run lint && bun run knip && bun run build",
     "audit:security": "bun audit",
-    "audit:duplication": "jscpd src"
+    "audit:duplication": "bun --bun jscpd src"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
@@ -69,7 +69,6 @@
     "@types/topojson-client": "^3.1.5",
     "@typescript-eslint/eslint-plugin": "^8.73.0",
     "@typescript-eslint/parser": "^8.73.0",
-    "cross-env": "^10.1.0",
     "eslint": "catalog:",
     "eslint-config-next": "16.4.6",
     "eslint-plugin-eslint-comments": "^3.2.0",

@@ -1,4 +1,4 @@
-import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from 'jose';
+import { generateKeyPair, SignJWT, type CryptoKey } from 'jose';
 import { buildApp } from '../src/app.js';
 import { createVerifier } from '../src/auth/jwt.js';
 import { audienceOf, loadConfig, type Config } from '../src/config.js';
@@ -7,7 +7,7 @@ import type { BijbelPage, BijbelSource } from '../src/graph/source.js';
 
 export const TENANT = '11111111-1111-4111-8111-111111111111';
 export const CLIENT_ID = '22222222-2222-4222-8222-222222222222';
-export const AUD = `api://${CLIENT_ID}`;
+const AUD = `api://${CLIENT_ID}`;
 export const HOST = 'mcp.acc.example.nl';
 
 export const baseEnv: NodeJS.ProcessEnv = {
@@ -106,5 +106,3 @@ export async function callTool(app: App, name: string, args: unknown) {
     const text = body.result?.content[0]?.text;
     return { status: res.statusCode, isError: body.result?.isError === true, rpcError: body.error, data: parse(text) };
 }
-
-export { exportJWK };
