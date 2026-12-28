@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
     },
     devIndicators: false,
     output: 'standalone',
+    // The image build sets this: CI already checks types with `bun run type-check`, which must pass before a deploy.
+    typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPE_CHECK === '1' },
     poweredByHeader: false,
     cacheComponents: false,
     productionBrowserSourceMaps: false,

@@ -7,7 +7,7 @@
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=4096\" next build",
     "start": "next start",
     "lint": "bun lint src",
-    "type-check": "bun check",
+    "type-check": "next typegen && bun check",
     "knip": "knip --directory ../.. --workspace apps/frontend",
     "test": "bun run test:unit",
     "test:unit": "bun test --isolate ./src",
