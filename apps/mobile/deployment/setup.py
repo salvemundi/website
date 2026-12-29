@@ -180,7 +180,7 @@ def execute(payload, scope, image, environment_file):
             # Inspect schema only: the doctor uses BEGIN READ ONLY / ROLLBACK.
             # Keep a failing readiness result: this database is still not isolated.
             command = docker_command(image, environment_file, production, False)
-            result = subprocess.run(command + ['node', 'src/readiness.mjs', '--database'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            result = subprocess.run(command + ['bun', 'src/readiness.mjs', '--database'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             for line in result.stdout.decode(errors='replace').splitlines():
                 if line.startswith(('PASS ', 'FAIL ', 'No notifications sent.')):
                     print(line)
@@ -192,12 +192,12 @@ def execute(payload, scope, image, environment_file):
     verify = "import pg from 'pg';const c=new pg.Client({connectionString:process.env.DATABASE_URL,host:process.env.DB_HOST,port:Number(process.env.DB_PORT||5432),database:process.env.DB_NAME,user:process.env.DB_USER,password:process.env.DB_PASSWORD,connectionTimeoutMillis:5000});try{await c.connect();const r=await c.query('SELECT current_database() AS name');if(r.rows[0]?.name!==process.env.EXPECTED_ACC_DB||r.rows[0]?.name===process.env.PRODUCTION_DB_NAME)process.exitCode=1}finally{await c.end()}"
     if shared:
         verify = verify.replace('r.rows[0]?.name===process.env.PRODUCTION_DB_NAME', 'r.rows[0]?.name!==process.env.PRODUCTION_DB_NAME')
-    verify_command = command[:-1] + ['--env', f'EXPECTED_ACC_DB={acceptance}', image, 'node', '--input-type=module', '-e', verify]
+    verify_command = command[:-1] + ['--env', f'EXPECTED_ACC_DB={acceptance}', image, 'bun', '-e', verify]
     run(verify_command)
     print('PASS explicit shared-database pilot verified; database is NOT isolated' if shared else 'PASS actual acceptance database differs from production')
     if (action == 'configure' or shared) and payload.get('test_user_email'):
         lookup = "import pg from 'pg';let s='';for await(const c of process.stdin)s+=c;const email=JSON.parse(s).email;const c=new pg.Client({connectionString:process.env.DATABASE_URL,host:process.env.DB_HOST,port:Number(process.env.DB_PORT||5432),database:process.env.DB_NAME,user:process.env.DB_USER,password:process.env.DB_PASSWORD});try{await c.connect();await c.query('BEGIN READ ONLY');const r=await c.query(\"SELECT id::text AS id FROM directus_users WHERE lower(email)=lower($1) AND status='active' LIMIT 2\",[email]);if(r.rows.length!==1)process.exitCode=1;else process.stdout.write(JSON.stringify({id:r.rows[0].id}));await c.query('ROLLBACK')}finally{await c.end()}"
-        result = run(command[:-1] + ['-i', image, 'node', '--input-type=module', '-e', lookup], input=json.dumps({'email': payload['test_user_email']}).encode())
+        result = run(command[:-1] + ['-i', image, 'bun', '-e', lookup], input=json.dumps({'email': payload['test_user_email']}).encode())
         resolved = json.loads(result)['id']
         if not re.fullmatch(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', resolved):
             raise ValueError('Test member could not be resolved')
@@ -210,7 +210,7 @@ def execute(payload, scope, image, environment_file):
                     raise ValueError('Shared pilot configuration must match the single approved account and APNs choice')
     if action == 'configure':
         # Validate the key cryptographically before persisting secrets.
-        run(['docker', 'run', '--rm', '--network=none', '-i', image, 'node', '--input-type=module', '-e',
+        run(['docker', 'run', '--rm', '--network=none', '-i', image, 'bun', '-e',
              "import{createPrivateKey}from'node:crypto';let s='';for await(const c of process.stdin)s+=c;const k=createPrivateKey(s.replace(/\\\\n/g,'\\n'));if(k.asymmetricKeyType!=='ec'||k.asymmetricKeyDetails?.namedCurve!=='prime256v1')process.exit(1)"], input=payload['private_key'].encode())
         configure(payload)
         print('PASS acceptance-only APNs configuration stored with mode 600; worker not started')
@@ -219,13 +219,13 @@ def execute(payload, scope, image, environment_file):
         # Source is fixed to the checked-out commit, never supplied as arbitrary SQL.
         migration = (scope / 'packages/db/drizzle/mobile_notifications.sql').read_bytes()
         apply = "import pg from 'pg';let s='';for await(const c of process.stdin)s+=c;const c=new pg.Client({connectionString:process.env.DATABASE_URL,host:process.env.DB_HOST,port:Number(process.env.DB_PORT||5432),database:process.env.DB_NAME,user:process.env.DB_USER,password:process.env.DB_PASSWORD});try{await c.connect();await c.query(s)}finally{await c.end()}"
-        run(command[:-1] + ['-i', image, 'node', '--input-type=module', '-e', apply], input=migration)
+        run(command[:-1] + ['-i', image, 'bun', '-e', apply], input=migration)
         print('PASS reviewed acceptance notification migration applied; worker not started')
         return
     if action in {'start', 'test'}:
         command = command[:-1] + ['--env', 'MOBILE_NOTIFICATIONS_ENABLED=true', image]
     # This doctor never prints secrets; still filter output to known status labels.
-    result = subprocess.run(command + ['node', 'src/readiness.mjs', '--database'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    result = subprocess.run(command + ['bun', 'src/readiness.mjs', '--database'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     for line in result.stdout.decode(errors='replace').splitlines():
         if line.startswith(('PASS ', 'FAIL ', 'No notifications sent.')):
             print(line)
@@ -235,7 +235,7 @@ def execute(payload, scope, image, environment_file):
         print('PASS read-only check complete; no settings, schema, registrations or delivery changed')
         return
     if action == 'test':
-        output = run(command + ['node', 'src/test-delivery.mjs'])
+        output = run(command + ['bun', 'src/test-delivery.mjs'])
         # Entrypoint owns fixed status-only output; don't expose driver responses.
         print('PASS controlled APNs test request completed; check the approved iPhone for receipt')
         return

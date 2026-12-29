@@ -91,7 +91,7 @@ jobs:
             apps/services/mobile-notification-service/package.json \
             apps/services/mobile-notification-service/Dockerfile \
             apps/services/mobile-notification-service/src \
-            apps/frontend/src/shared/lib/permissions-config.ts \
+            packages/validations/src/permissions.ts \
             packages/db/drizzle/mobile_notifications.sql apps/mobile/deployment/setup.py
           scp -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key "$RUNNER_TEMP/mobile-setup.tgz" "$SSH_USER@$VPN_IP:$target/source.tgz"
           ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -i ~/.ssh/deploy_key "$SSH_USER@$VPN_IP" "tar -xzf '$target/source.tgz' -C '$target'; rm '$target/source.tgz'"

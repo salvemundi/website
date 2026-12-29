@@ -32,7 +32,7 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
   - `shared/lib/permissions-config.ts`: `COMMITTEES`, `FEATURE_ACCESS` = the only source of beheer access.
   - `lib/config/`: `routes.ts` (`ROUTES`, `SITE_ROUTES`, `PUBLIC_ROUTES`), `feature-flags.ts`, `theme/` (colors, Mantine theme).
   - `proxy.ts`: login redirect, CSP nonce, CDN cache for `CACHEABLE_PUBLIC_EXACT_PATHS`.
-- `apps/services/`: `finance-service` (Mollie), `mail-service` (templates in `src/templates/`), `azure-sync-service`, `azure-management-service`, `mobile-notification-service` (Node, the others run on Bun), `mcp-service`, `monitoring-service`.
+- `apps/services/`: `finance-service` (Mollie), `mail-service` (templates in `src/templates/`), `azure-sync-service`, `azure-management-service`, `mobile-notification-service`, `mcp-service`, `monitoring-service`.
 - `apps/mobile/`: deployment, docs and tests of the mobile API; the API itself is `apps/frontend/src/server/mobile/`.
 - `packages/db`: `drizzle/schema.ts` = source, `src/schema.ts` re-exports it, migrations `drizzle/000X_*.sql`. `packages/validations/src/schema/*.zod.ts`: shared zod schemas. `packages/logging`: audit events (`src/registry.ts`), sanitizing.
 - `infrastructure/`: core compose files (`dev/` = local; `dev-server/`, only on the `dev` branch = dev.salvemundi.nl). `.github/workflows/v7-stack.yml`: checks, images, deploy.

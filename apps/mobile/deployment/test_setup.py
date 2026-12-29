@@ -111,7 +111,7 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(run.call_count, 1)
             self.assertEqual(run.call_args.args[0][:2], ['docker', 'build'])
             self.assertEqual(process.call_count, 1)
-            self.assertEqual(process.call_args.args[0][-3:], ['node', 'src/readiness.mjs', '--database'])
+            self.assertEqual(process.call_args.args[0][-3:], ['bun', 'src/readiness.mjs', '--database'])
 
     def test_only_one_exact_email_is_resolved_with_bound_query(self):
         source = Path(__file__).with_name('setup.py').read_text()

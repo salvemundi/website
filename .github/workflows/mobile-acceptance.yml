@@ -45,7 +45,7 @@ jobs:
       - name: Mobile auth, activity administration, widget and preference tests
         run: bun test apps/mobile/tests/mobile-auth-flow.test.mjs apps/mobile/tests/mobile-admin*.test.mjs apps/mobile/tests/mobile-notification-preferences.test.mjs
       - name: APNs and notification worker tests
-        run: node --test apps/services/mobile-notification-service/test/*.test.mjs
+        run: bun run --filter=@salvemundi/mobile-notification-service test
       - name: Acceptance setup safety tests
         run: python3 -m unittest discover -s apps/mobile/deployment -p 'test_*.py'
       - name: Worker lint

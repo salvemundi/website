@@ -3,8 +3,8 @@
 Run the doctor on the acceptance server with the worker's existing environment securely injected by the operator. It does not load files, apply a migration, register a device, change a record or send a notification. Never paste keys or environment contents into chat or logs.
 
 ```sh
-node apps/services/mobile-notification-service/src/readiness.mjs
-node apps/services/mobile-notification-service/src/readiness.mjs --database
+bun apps/services/mobile-notification-service/src/readiness.mjs
+bun apps/services/mobile-notification-service/src/readiness.mjs --database
 ```
 
 The first command checks environment gates, test-member allowlisting, Apple ID/topic format and whether the supplied key is an ES256-compatible EC key. It deliberately returns an unsuccessful status because database verification was not requested. It cannot prove that Apple issued this key for the given account or that it has the correct APNs permissions.

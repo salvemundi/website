@@ -3,13 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
-    "start": "node src/server.mjs",
-    "once": "node src/server.mjs --once",
-    "test": "node --test test/*.test.mjs",
+    "start": "bun src/server.mjs",
+    "once": "bun src/server.mjs --once",
+    "test": "bun test",
     "lint": "bun lint src"
   },
   "dependencies": {
