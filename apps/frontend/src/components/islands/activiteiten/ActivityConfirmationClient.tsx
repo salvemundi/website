@@ -12,6 +12,7 @@ import StatusPaidActivity, {
     type ActivitySignupData,
 } from '@/components/islands/activiteiten/confirmation/StatusPaidActivity';
 import type { PaymentPollingStatus, PaymentStatus } from '@/shared/lib/payment-status';
+import { ROUTES } from '@/lib/config/routes';
 import { isSafeRedirectUrl } from '@/shared/lib/utils/safe-redirect';
 
 interface ActivityConfirmationClientProps {
@@ -110,7 +111,7 @@ export function ActivityConfirmationClient({
                 isLoggedIn ? (
                     <Button
                         component={Link}
-                        href="/profiel/tickets"
+                        href={ROUTES.MY_TICKETS}
                         color="brand"
                         leftSection={<QrCode size={16} />}
                     >

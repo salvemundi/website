@@ -49,6 +49,12 @@ const nextConfig: NextConfig = {
                 permanent: true,
             },
             {
+                // Eerder geïmporteerde agenda-items verwijzen nog naar dit pad.
+                source: '/mijn-tickets',
+                destination: '/profiel/tickets',
+                permanent: true,
+            },
+            {
                 source: '/:path(declaratie|declareren)',
                 destination: 'https://forms.cloud.microsoft/r/kN2T95wzRm',
                 permanent: false,

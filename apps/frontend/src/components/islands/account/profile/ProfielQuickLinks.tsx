@@ -21,7 +21,7 @@ export default function ProfielQuickLinks({ user = {} }: ProfielQuickLinksProps)
                 <QuickLink
                     label="Mijn tickets"
                     icon={<Ticket size={22} />}
-                    href="/profiel/tickets"
+                    href={ROUTES.MY_TICKETS}
                 />
                 <QuickLink
                     label="Lidmaatschap"
