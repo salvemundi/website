@@ -4,13 +4,14 @@ import { revalidateTag, revalidatePath } from 'next/cache';
 import { invalidateUserSessionsCache } from '@/server/auth/session-utils';
 import { z } from 'zod';
 import { db, schema } from '@salvemundi/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { revalidatePublicCommitteesCache } from '@/server/queries/commissies/public-committees.cache';
 import { safeConsoleError } from '@/shared/lib/logger';
+import { fetchInternalService } from '@/server/utils/internal-service';
+import { requestAzureGroupMembershipChange } from './beheer-leden-azure.helpers';
 
 const AZURE_MGMT_URL = process.env.AZURE_MANAGEMENT_SERVICE_URL;
-const AZURE_SYNC_URL = process.env.AZURE_SYNC_SERVICE_URL;
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN?.replace(/^"|"$/g, '').trim();
 
 const manageAzureMembershipSchema = z.object({
@@ -40,29 +41,54 @@ const executeManageAzureMembership = withBeheerAction({
             metadata: { azure_group_id: azureGroupId, action },
         });
 
-        const mgmtEndpoint = action === 'add'
-            ? `${AZURE_MGMT_URL}/api/groups/${encodeURIComponent(azureGroupId)}/members`
-            : `${AZURE_MGMT_URL}/api/groups/${encodeURIComponent(azureGroupId)}/members/${encodeURIComponent(userId)}`;
-
-        const mgmtRes = await fetch(mgmtEndpoint, {
-            method: action === 'add' ? 'POST' : 'DELETE',
-            headers: {
-                Authorization: `Bearer ${INTERNAL_TOKEN}`,
-                'Content-Type': 'application/json',
+        const mgmtResult = await requestAzureGroupMembershipChange({
+            azureGroupId,
+            userId,
+            action,
+            fetchService: (path, init) =>
+                fetchInternalService('Azure Management Service', process.env.AZURE_MANAGEMENT_SERVICE_URL, path, init),
+            onHttpError: ({ status, action: failedAction, reason }) => {
+                safeConsoleError(
+                    `[beheer-leden-azure.actions.ts][manageAzureMembershipAction] Azure Management HTTP ${status} during ${failedAction}: ${reason}`
+                );
             },
-            body: action === 'add' ? JSON.stringify({ userId }) : undefined,
         });
 
-        if (!mgmtRes.ok) {
-            const errorText = await mgmtRes.text().catch(() => 'Unknown Error');
-            ctx.setAudit({ metadata: { response_error: errorText } });
-            return { success: false, error: 'Fout bij communicatie met de Azure Management service.' };
+        if (!mgmtResult.ok) {
+            ctx.setAudit({ metadata: { response_error: mgmtResult.responseError } });
+            return { success: false, error: mgmtResult.error };
         }
 
-        await fetch(`${AZURE_SYNC_URL}/api/sync/run/${encodeURIComponent(directusUserId)}`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${INTERNAL_TOKEN}` },
+        const committee = await db.query.committees.findFirst({
+            columns: { id: true },
+            where: eq(schema.committees.azure_group_id, azureGroupId),
         });
+        if (committee) {
+            if (action === 'remove') {
+                await db.delete(schema.committee_members).where(
+                    and(
+                        eq(schema.committee_members.user_id, directusUserId),
+                        eq(schema.committee_members.committee_id, committee.id)
+                    )
+                );
+            } else {
+                const existing = await db.query.committee_members.findFirst({
+                    columns: { id: true },
+                    where: and(
+                        eq(schema.committee_members.user_id, directusUserId),
+                        eq(schema.committee_members.committee_id, committee.id)
+                    ),
+                });
+                if (!existing) {
+                    await db.insert(schema.committee_members).values({
+                        user_id: directusUserId,
+                        committee_id: committee.id,
+                        is_leader: false,
+                        is_visible: true,
+                    });
+                }
+            }
+        }
 
         const firstRevalRow = await db.query.directus_users.findFirst({
             columns: { email: true, first_name: true, last_name: true },
@@ -70,6 +96,7 @@ const executeManageAzureMembership = withBeheerAction({
         });
         const emailSlug = firstRevalRow?.email?.split('@')[0]?.replace(/\./g, '-') ?? directusUserId;
         revalidatePath(`/beheer/leden/${encodeURIComponent(emailSlug)}`);
+        revalidatePath('/beheer/commissies');
         revalidateTag(`user_${directusUserId}`, 'max');
         revalidateTag(`user_committees_${directusUserId}`, 'max');
         revalidatePublicCommitteesCache();

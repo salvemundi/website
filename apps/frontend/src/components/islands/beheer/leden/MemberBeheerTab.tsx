@@ -13,6 +13,7 @@ import {
 import {
     ActionIcon,
     Alert,
+    Badge,
     Box,
     Button,
     Card,
@@ -178,6 +179,7 @@ export default function MemberBeheerTab({
                                         const isLeader =
                                             m.is_leader &&
                                             !isBoardGroupId(m.committee_id.azure_group_id);
+                                        const isUnmanagedAzureGroup = m.id.startsWith('azure-mock-');
                                         return (
                                             <Paper key={m.id} p="md" withBorder>
                                                 <Group justify="space-between" wrap="nowrap">
@@ -189,21 +191,27 @@ export default function MemberBeheerTab({
                                                             {cleanName(m.committee_id.name)}
                                                         </Text>
                                                     </Group>
-                                                    <ActionIcon
-                                                        type="button"
-                                                        color="error"
-                                                        onClick={() => {
-                                                            void onMembershipChange(
-                                                                groupId,
-                                                                'remove',
-                                                                m.committee_id.name
-                                                            );
-                                                        }}
-                                                        loading={isActionInProgress === `remove-${groupId}`}
-                                                        aria-label={`Verwijder uit ${cleanName(m.committee_id.name)}`}
-                                                    >
-                                                        <Trash size={16} />
-                                                    </ActionIcon>
+                                                    {isUnmanagedAzureGroup ? (
+                                                        <Badge variant="default" size="sm">
+                                                            Alleen-lezen
+                                                        </Badge>
+                                                    ) : (
+                                                        <ActionIcon
+                                                            type="button"
+                                                            color="error"
+                                                            onClick={() => {
+                                                                void onMembershipChange(
+                                                                    groupId,
+                                                                    'remove',
+                                                                    m.committee_id.name
+                                                                );
+                                                            }}
+                                                            loading={isActionInProgress === `remove-${groupId}`}
+                                                            aria-label={`Verwijder uit ${cleanName(m.committee_id.name)}`}
+                                                        >
+                                                            <Trash size={16} />
+                                                        </ActionIcon>
+                                                    )}
                                                 </Group>
                                             </Paper>
                                         );

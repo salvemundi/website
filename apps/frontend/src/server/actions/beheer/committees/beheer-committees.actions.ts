@@ -17,6 +17,10 @@ import { revalidateUserCache } from '@/server/queries/beheer/feature-flags.queri
 import { invalidateUserSessionsCache } from '@/server/auth/session-utils';
 import { withBeheerAction } from '@/server/actions/action-wrapper';
 import { safeConsoleError } from '@/shared/lib/logger';
+import {
+    isLastAzureGroupOwnerError,
+    LAST_AZURE_GROUP_OWNER_ERROR_MESSAGE,
+} from '@/server/actions/beheer/leden/beheer-leden-azure.helpers';
 
 interface AzureErrorResponse {
     details?: string;
@@ -50,7 +54,7 @@ function triggerUserSync(entraId: string, context: string): void {
             Authorization: `Bearer ${internalToken}`,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ convertUpn: true }),
+        body: JSON.stringify({ fields: ['status'], convertUpn: true }),
     }).catch((syncErr: unknown) => {
         safeConsoleError(`[beheer-committees.actions.ts][${context}] Failed to trigger sync for user ${entraId}:`, syncErr);
     });
@@ -228,19 +232,21 @@ const executeRemoveCommitteeMember = withBeheerAction({
             },
         });
 
-        if (isLeader) {
-            try {
-                const ownerRes = await fetch(`${getAzureManagementUrl()}/api/groups/${encodeURIComponent(azureGroupId)}/owners/${encodeURIComponent(entraId)}`, {
-                    method: 'DELETE',
-                    headers: serviceHeaders(false),
-                });
-                if (!ownerRes.ok) {
-                    const body = await ownerRes.json().catch(() => ({})) as AzureErrorResponse;
-                    safeConsoleError(`[beheer-committees.actions.ts][removeCommitteeMember] Failed to remove owner ${entraId} from ${azureGroupId}:`, body);
+        try {
+            const ownerRes = await fetch(`${getAzureManagementUrl()}/api/groups/${encodeURIComponent(azureGroupId)}/owners/${encodeURIComponent(entraId)}`, {
+                method: 'DELETE',
+                headers: serviceHeaders(false),
+            });
+            if (!ownerRes.ok) {
+                const body = await ownerRes.json().catch(() => ({})) as AzureErrorResponse;
+                safeConsoleError(`[beheer-committees.actions.ts][removeCommitteeMember] Failed to remove owner ${entraId} from ${azureGroupId}:`, body);
+                if (isLastAzureGroupOwnerError(body.details ?? '')) {
+                    ctx.setAudit({ metadata: { azure_details: body.details ?? `Azure HTTP ${ownerRes.status}` } });
+                    return { success: false, error: LAST_AZURE_GROUP_OWNER_ERROR_MESSAGE };
                 }
-            } catch (error: unknown) {
-                safeConsoleError(`[beheer-committees.actions.ts][removeCommitteeMember] Fetch error removing owner ${entraId}:`, error);
             }
+        } catch (error: unknown) {
+            safeConsoleError(`[beheer-committees.actions.ts][removeCommitteeMember] Fetch error removing owner ${entraId}:`, error);
         }
 
         const azureResponse = await fetch(`${getAzureManagementUrl()}/api/groups/${encodeURIComponent(azureGroupId)}/members/${encodeURIComponent(entraId)}`, {
@@ -267,7 +273,6 @@ const executeRemoveCommitteeMember = withBeheerAction({
             }
             revalidatePath('/beheer/commissies');
             revalidatePublicCommitteesCache();
-            triggerUserSync(entraId, 'removeCommitteeMember');
         } catch (error: unknown) {
             safeConsoleError(`[beheer-committees.actions.ts][removeCommitteeMember] Failed to delete local membership from Directus:`, error);
             await ctx.reportFailure(error, { stage: 'local_db_delete' });
@@ -360,6 +365,13 @@ const executeToggleCommitteeLeader = withBeheerAction({
                     const body = await response.json().catch(() => ({})) as AzureErrorResponse;
                     const errMsg = body.details || `Azure HTTP ${response.status}`;
                     safeConsoleError(`[beheer-committees.actions.ts][toggleCommitteeLeader] Failed to toggle leader in Azure for ${entraId}:`, body);
+                    if (currentIsLeader && isLastAzureGroupOwnerError(errMsg)) {
+                        await db.update(schema.committee_members)
+                            .set({ is_leader: true })
+                            .where(eq(schema.committee_members.id, membershipId));
+                        ctx.setAudit({ metadata: { azure_details: errMsg } });
+                        return { success: false, error: LAST_AZURE_GROUP_OWNER_ERROR_MESSAGE };
+                    }
                     await ctx.reportFailure(errMsg, { stage: 'azure_owner_sync' });
                 }
             } catch (error: unknown) {
