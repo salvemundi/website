@@ -9,15 +9,15 @@ process.env.BETTER_AUTH_SECRET = 'test-secret-voor-agenda-feed';
 const activity = { name: 'Activiteit', event_date: '2027-01-14', event_time: '20:00', event_time_end: '21:00' };
 
 void mock.module('server-only', () => ({}));
-void mock.module(`${FRONTEND_SRC}/server/services/activity-registration`, () => ({
+void mock.module('@/server/services/activity-registration', () => ({
     getActivities: async (email?: string) => [
         { ...activity, id: 1, is_signed_up: Boolean(email) },
         { ...activity, id: 2, is_signed_up: false },
     ],
 }));
-void mock.module(`${FRONTEND_SRC}/server/auth/auth-utils`, () => ({ getEnrichedSession: async () => null }));
-void mock.module(`${FRONTEND_SRC}/server/utils/ratelimit`, () => ({ checkRateLimit: async () => ({ success: true }) }));
-void mock.module(`${FRONTEND_SRC}/server/utils/request-utils`, () => ({
+void mock.module('@/server/auth/auth-utils', () => ({ getEnrichedSession: async () => null }));
+void mock.module('@/server/utils/ratelimit', () => ({ checkRateLimit: async () => ({ success: true }) }));
+void mock.module('@/server/utils/request-utils', () => ({
     resolveRequestOrigin: () => 'https://salvemundi.nl',
 }));
 

@@ -87,4 +87,5 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 - Everything runs on Bun, Node is not needed. CLIs with a Node shebang (`next`, `knip`, `drizzle-kit`) need `bun --bun <cli>`, otherwise they start Node when it is installed. In a script with the same name as the CLI: `bunx --bun`, else it calls itself.
 - `apps/frontend/Dockerfile` only packages the output of `next build` and smoke-tests `sharp` from it. The Bun version is in `packageManager` and in every Dockerfile.
 - `bun run db:sync` is broken: it calls `packages/db/scripts/normalize-schema.mjs`, which was never committed (`scripts/` is in `.gitignore`).
+- In `tests/`, pass `@/...` aliases (or `path.join(...)`) to `mock.module`, never `${join(...)}/...`: mixing backslashes and forward slashes silently misses the mock on Windows.
 - Microsoft login doesn't work locally without real Entra credentials in `.env.local`.
