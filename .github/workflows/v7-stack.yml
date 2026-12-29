@@ -68,9 +68,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.mobile_setup_action || 'stack' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  NODE_OPTIONS: "--no-deprecation"
-
 jobs:
   prepare:
     if: github.event_name != 'workflow_dispatch' || inputs.mobile_setup_action == 'none'
@@ -197,17 +194,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
       - name: Verify mobile auth, pilot/production policy, administration and widget permissions
         run: bun test apps/mobile/tests/*.test.mjs
@@ -236,8 +222,7 @@ jobs:
       - run: bun run --filter=@salvemundi/finance-service test
       - run: bun run --filter=@salvemundi/mail-service test
       - run: bun run --filter=@salvemundi/frontend test
-      - run: bun test --isolate ./tests/*.test.ts ./tests/redis-session.test.mjs
-      - run: node --experimental-vm-modules --test tests/client-error-logging.test.mjs
+      - run: bun test --isolate ./tests/*.test.ts ./tests/*.test.mjs
 
   build-frontend:
     needs: prepare
@@ -266,11 +251,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.5.0"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
       - run: bun install --frozen-lockfile --filter=@salvemundi/frontend...
       # PRs only read the cache, saving one per PR push would evict the other caches (10 GB per repository).
       - uses: actions/cache/restore@v4
@@ -292,9 +272,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v4
-        with:
-          cleanup: false
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -529,7 +506,6 @@ jobs:
             echo "FRONTEND_MEM_LIMIT=1536m" >> ".env.${ENV_NAME}"
             echo "FRONTEND_CPUS=2.0" >> ".env.${ENV_NAME}"
             echo "FRONTEND_PIDS_LIMIT=256" >> ".env.${ENV_NAME}"
-            echo "FRONTEND_MAX_OLD_SPACE_SIZE=1152" >> ".env.${ENV_NAME}"
             echo "FRONTEND_DB_POOL_MAX=8" >> ".env.${ENV_NAME}"
             echo "FRONTEND_DB_AUTH_POOL_MAX=8" >> ".env.${ENV_NAME}"
             echo "SERVICE_MEM_LIMIT=384m" >> ".env.${ENV_NAME}"
@@ -540,7 +516,6 @@ jobs:
             echo "FRONTEND_MEM_LIMIT=768m" >> ".env.${ENV_NAME}"
             echo "FRONTEND_CPUS=1.0" >> ".env.${ENV_NAME}"
             echo "FRONTEND_PIDS_LIMIT=192" >> ".env.${ENV_NAME}"
-            echo "FRONTEND_MAX_OLD_SPACE_SIZE=576" >> ".env.${ENV_NAME}"
             echo "FRONTEND_DB_POOL_MAX=4" >> ".env.${ENV_NAME}"
             echo "FRONTEND_DB_AUTH_POOL_MAX=4" >> ".env.${ENV_NAME}"
             echo "SERVICE_MEM_LIMIT=256m" >> ".env.${ENV_NAME}"

@@ -16,10 +16,10 @@
     "lint": "bun lint src test",
     "test": "bun test",
     "migrate": "bun src/migrate.ts",
-    "generate": "drizzle-kit generate",
-    "pull": "drizzle-kit pull",
-    "dev:init": "node dev/init-local-db.mjs",
-    "dev:seed": "node dev/seed-local-db.mjs"
+    "generate": "bun --bun drizzle-kit generate",
+    "pull": "bun --bun drizzle-kit pull",
+    "dev:init": "bun dev/init-local-db.mjs",
+    "dev:seed": "bun dev/seed-local-db.mjs"
   },
   "dependencies": {
     "postgres": "^3.4.4"

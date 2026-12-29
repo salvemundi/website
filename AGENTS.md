@@ -13,7 +13,7 @@ bun run check:fast:backend             # types + lint of services and packages
 bun test --isolate ./tests/<x>.test.ts # one test file
 bun run test                           # all tests
 bun run knip                           # unused files, exports, dependencies; CI fails on it
-bun run validate                       # everything incl. frontend build (needs ~4 GB heap)
+bun run validate                       # everything incl. frontend build
 bun dev:infra                          # local Postgres, Redis, Directus
 bun dev:db:init
 bun dev:db:seed                        # pages are empty without it
@@ -84,6 +84,7 @@ Run the `check:fast` of what you touched, the related tests and `knip` before op
 
 ## Pitfalls
 
-- `sharp` is linked by hand in `apps/frontend/Dockerfile` and smoke-tested there: check that when changing its version.
+- Everything runs on Bun, Node is not needed. CLIs with a Node shebang (`next`, `knip`, `drizzle-kit`) need `bun --bun <cli>`, otherwise they start Node when it is installed. In a script with the same name as the CLI: `bunx --bun`, else it calls itself.
+- `apps/frontend/Dockerfile` only packages the output of `next build` and smoke-tests `sharp` from it. The Bun version is in `packageManager` and in every Dockerfile.
 - `bun run db:sync` is broken: it calls `packages/db/scripts/normalize-schema.mjs`, which was never committed (`scripts/` is in `.gitignore`).
 - Microsoft login doesn't work locally without real Entra credentials in `.env.local`.
