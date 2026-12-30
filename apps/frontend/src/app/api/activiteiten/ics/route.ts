@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getActivities } from '@/server/services/activity-registration';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
+import { fetchUserIdByEmailDb } from '@/server/internal/leden/leden-db.utils';
+import { type SignupOwner } from '@/server/internal/leden/signup-owner';
 import { verifyCalendarToken } from '@/server/auth/calendar-token';
 import { ROUTES } from '@/lib/config/routes';
 import { buildIcsResponse } from '@/lib/utils/ics';
@@ -25,27 +27,27 @@ export async function GET(request: NextRequest) {
         const token = searchParams.get('token');
         const download = searchParams.get('download') === '1';
 
-        let email: string | undefined = undefined;
+        let owner: SignupOwner | undefined = undefined;
 
         if (token) {
             const verified = verifyCalendarToken(token);
             if (verified?.email) {
-                email = verified.email;
+                owner = { id: await fetchUserIdByEmailDb(verified.email), email: verified.email };
             }
         }
 
-        if (!email) {
+        if (!owner) {
             const session = await getEnrichedSession().catch(() => null);
             if (session?.user.email) {
-                email = session.user.email;
+                owner = session.user;
             }
         }
 
-        const activities = await getActivities(email);
+        const activities = await getActivities(owner);
         const origin = resolveRequestOrigin(request);
 
         const events = activities.map(activity => {
-            const isPersonalized = Boolean(email);
+            const isPersonalized = Boolean(owner);
             const isSignedUp = Boolean(activity.is_signed_up);
             const emoji = isPersonalized ? (isSignedUp ? '🟢 ' : '🔴 ') : '';
             const title = `${emoji}${activity.name || 'Activiteit'}`;
@@ -82,11 +84,11 @@ export async function GET(request: NextRequest) {
             };
         });
 
-        const calendarName = email ? 'Salve Mundi Mijn Activiteiten' : 'Salve Mundi Activiteiten';
+        const calendarName = owner ? 'Salve Mundi Mijn Activiteiten' : 'Salve Mundi Activiteiten';
 
         return buildIcsResponse(events, calendarName, {
             filename: 'salve-mundi-activiteiten.ics',
-            cacheControl: email ? 'private' : 'public',
+            cacheControl: owner ? 'private' : 'public',
             download,
         });
     } catch (error: unknown) {
