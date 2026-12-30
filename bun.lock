@@ -78,7 +78,6 @@
         "eslint-plugin-eslint-comments": "^3.2.0",
         "eslint-plugin-tailwindcss": "^4.4.0",
         "jscpd": "^5.0.12",
-        "knip": "catalog:",
         "postcss": "8.5.23",
         "serwist": "^9.5.15",
         "tailwindcss": "^4.3.3",

@@ -8,19 +8,17 @@ Changes go through a normal PR. Keep it short: only what an agent can't guess, n
 
 ```bash
 bun install --frozen-lockfile
-bun run check:fast:frontend            # types + lint; the first lint takes minutes, then cached
-bun run check:fast:backend             # types + lint of services and packages
+bun run check                          # types, lint and knip of the whole repo, in parallel; CI fails on all three
 bun test --isolate ./tests/<x>.test.ts # one test file
 bun run test                           # all tests
-bun run knip                           # unused files, exports, dependencies; CI fails on it
-bun run validate                       # everything incl. frontend build
+bun run validate                       # check + build
 bun dev:infra                          # local Postgres, Redis, Directus
 bun dev:db:init
 bun dev:db:seed                        # pages are empty without it
 bun dev                                # local site
 ```
 
-Run the `check:fast` of what you touched, the related tests and `knip` before opening a PR.
+Run `check` and the related tests before opening a PR.
 
 ## Map
 
