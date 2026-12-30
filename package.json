@@ -33,6 +33,7 @@
     "dev:db:init": "bun run --filter @salvemundi/db dev:init",
     "dev:db:seed": "bun run --filter @salvemundi/db dev:seed",
     "build": "bun run --filter '*' build",
+    "build:frontend": "bun run --filter @salvemundi/frontend build",
     "lint": "bun run --parallel --if-present --filter '*' lint",
     "lint:frontend": "bun run --filter @salvemundi/frontend lint",
     "lint:backend": "bun run --parallel --if-present --filter './apps/services/*' --filter './packages/*' lint",

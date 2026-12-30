@@ -13,7 +13,7 @@ bun run lint                           # everything; or lint:frontend, lint:back
 bun test --isolate ./tests/<x>.test.ts # one test file
 bun run test                           # all tests
 bun run knip                           # unused files, exports, dependencies; CI fails on it
-bun run build                          # takes minutes; needs apps/frontend/.env.local (copy .env.example)
+bun run build                          # everything; or build:frontend. Takes minutes, needs apps/frontend/.env.local (copy .env.example)
 bun dev:infra                          # local Postgres, Redis, Directus
 bun dev:db:init
 bun dev:db:seed                        # pages are empty without it
@@ -21,7 +21,7 @@ bun dev                                # local site
 ```
 
 Before opening a PR: run only the checks and tests that fit what you touched. CI runs everything.
-`build` only for changes that types and lint can't judge: new pages or routes, `"use client"`/`"use server"` boundaries, `next.config`, dependencies.
+`build:frontend` only for changes that types and lint can't judge: new pages or routes, `"use client"`/`"use server"` boundaries, `next.config`, dependencies.
 
 ## Map
 
