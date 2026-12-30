@@ -8,19 +8,21 @@ Changes go through a normal PR. Keep it short: only what an agent can't guess, n
 
 ```bash
 bun install --frozen-lockfile
-bun run check:fast:frontend            # types + lint; the first lint takes minutes, then cached
-bun run check:fast:backend             # types + lint of services and packages
+bun run type-check:frontend            # or :backend (services and packages)
+bun run lint:frontend                  # or :backend
 bun test --isolate ./tests/<x>.test.ts # one test file
 bun run test                           # all tests
 bun run knip                           # unused files, exports, dependencies; CI fails on it
-bun run validate                       # everything incl. frontend build
+bun run build:frontend                 # takes minutes; needs apps/frontend/.env.local (copy .env.example)
 bun dev:infra                          # local Postgres, Redis, Directus
 bun dev:db:init
 bun dev:db:seed                        # pages are empty without it
 bun dev                                # local site
 ```
 
-Run the `check:fast` of what you touched, the related tests and `knip` before opening a PR.
+Before opening a PR: run only what fits your change, CI runs everything. Changed `packages/` → both `:frontend` and `:backend`.
+Plain `type-check`, `lint` and `build` cover the whole repo, but take longer: prefer the targeted ones.
+`build:frontend` only for new pages or routes, `"use client"`/`"use server"` boundaries, `next.config` or dependencies.
 
 ## Map
 
