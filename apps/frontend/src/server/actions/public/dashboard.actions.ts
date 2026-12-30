@@ -8,7 +8,7 @@ import {
     type DashboardStats,
     type Birthday,
     BirthdaySchema,
-    type RecentActivity,
+    type DashboardActivity,
     type TopSticker,
     TopStickerSchema
 } from "@salvemundi/validations/schema/beheer-dashboard.zod";
@@ -16,7 +16,8 @@ import {
     getDashboardStatsInternal,
     getRecentActivitiesInternal
 } from "@/server/queries/dashboard/beheer-dashboard.queries";
-import { getPermissions } from '@/shared/lib/permissions';
+import { hasActivityCommitteeAccess } from '@/server/internal/activiteiten/activity-bola.utils';
+import { canAccess, getPermissions } from '@/shared/lib/permissions';
 import { checkBeheerAccess } from "@/server/actions/beheer/beheer-utils.actions";
 import { safeConsoleError } from '@/shared/lib/logger';
 
@@ -91,11 +92,16 @@ export async function getUpcomingBirthdays(): Promise<Birthday[]> {
     }
 }
 
-export async function getRecentActivities(): Promise<RecentActivity[]> {
-    const { isAuthorized } = await checkBeheerAccess();
-    if (!isAuthorized) return [];
+export async function getRecentActivities(): Promise<DashboardActivity[]> {
+    const { isAuthorized, user } = await checkBeheerAccess();
+    if (!isAuthorized || !user) return [];
 
-    return await getRecentActivitiesInternal();
+    const canManageActivities = canAccess(user.committees, 'activiteiten');
+    const activities = await getRecentActivitiesInternal();
+    return activities.map((activity) => ({
+        ...activity,
+        canViewSignups: canManageActivities && hasActivityCommitteeAccess(user.committees, activity.committee_id),
+    }));
 }
 
 export async function getTopStickers(): Promise<TopSticker[]> {

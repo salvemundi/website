@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Button, Container, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { guardBeheerPage } from '@/server/auth/beheer-page-guard';
+import BeheerUnauthorized from '@/components/ui/beheer/BeheerUnauthorized';
 import { notFound } from 'next/navigation';
 import Link from '@/components/ui/Link';
 import ActiviteitAanmeldingenIsland from '@/components/islands/beheer/activities/ActiviteitAanmeldingenIsland';
@@ -28,7 +29,13 @@ export default async function AanmeldingenPage({ params }: { params: Promise<{ i
 
     const userCommittees = user.committees;
     if (!hasActivityCommitteeAccess(userCommittees, eventData.committee_id)) {
-        return notFound();
+        return (
+            <BeheerUnauthorized
+                title="Aanmeldingen"
+                description="Je mag alleen de aanmeldingen van activiteiten van je eigen commissie bekijken."
+                backHref="/beheer/activiteiten"
+            />
+        );
     }
 
     const event: BeheerEvent = {
