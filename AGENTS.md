@@ -21,6 +21,7 @@ bun dev                                # local site
 ```
 
 Before opening a PR: run only what fits your change, CI runs everything. Changed `packages/` → both `:frontend` and `:backend`.
+Plain `type-check`, `lint` and `build` cover the whole repo, but take longer: prefer the targeted ones.
 `build:frontend` only for new pages or routes, `"use client"`/`"use server"` boundaries, `next.config` or dependencies.
 
 ## Map
