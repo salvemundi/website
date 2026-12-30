@@ -8,6 +8,7 @@ import {
 } from '@salvemundi/db/payment-visibility';
 import { eq, and, count, sql, desc, type SQL } from 'drizzle-orm';
 import { type EventSignup } from '@salvemundi/validations/schema/activity.zod';
+import { signupOwnerWhere, type SignupOwner } from '@/server/internal/leden/signup-owner';
 
 const ACTIVE_SIGNUP_PENDING_WINDOW_MINUTES = ACTIVE_CHECKOUT_PENDING_WINDOW_MINUTES;
 
@@ -98,14 +99,14 @@ export async function deleteEventSignupDb(id: number): Promise<boolean> {
     return result.count > 0;
 }
 
-export async function fetchUserEventSignupsDb(email: string): Promise<EventSignupWithEvent[]> {
+export async function fetchUserEventSignupsDb(owner: SignupOwner): Promise<EventSignupWithEvent[]> {
     const rows = await db.select({
         signup: schema.event_signups,
         event: schema.events
     })
     .from(schema.event_signups)
     .innerJoin(schema.events, eq(schema.event_signups.event_id, schema.events.id))
-    .where(and(sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${email})`, paidEventSignupWhere()))
+    .where(and(signupOwnerWhere(schema.event_signups, owner), paidEventSignupWhere()))
     .orderBy(desc(schema.events.event_date));
 
     return rows.map((row): EventSignupWithEvent => ({

@@ -16,6 +16,7 @@ import { executeKroegentochtPaymentWithRollback } from '@/server/internal/kroege
 import { createPubCrawlSignupDb, deletePubCrawlSignupDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
 import { createPubCrawlTicketsDb, deletePubCrawlTicketsBySignupIdDb } from '@/server/internal/kroegentocht/kroegentocht-ticket-db.utils';
 import { fetchPubCrawlEventsDb } from '@/server/internal/kroegentocht/kroegentocht-event-db.utils';
+import { signupOwnerWhere } from '@/server/internal/leden/signup-owner';
 
 import { db, schema } from '@salvemundi/db';
 import { eq, and } from 'drizzle-orm';
@@ -25,8 +26,7 @@ const PUB_CRAWL_TICKET_PRICE_EUR = 1;
 
 export async function getKroegentochtTickets(): Promise<PubCrawlTicket[]> {
     const session = await getEnrichedSession();
-    const email = session?.user.email;
-    if (!email) {
+    if (!session?.user.email) {
         return [];
     }
 
@@ -44,7 +44,7 @@ export async function getKroegentochtTickets(): Promise<PubCrawlTicket[]> {
         .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
         .where(
             and(
-                eq(schema.pub_crawl_signups.email, email),
+                signupOwnerWhere(schema.pub_crawl_signups, session.user),
                 eq(schema.pub_crawl_signups.payment_status, 'paid')
             )
         );
