@@ -8,8 +8,10 @@
     "start": "bun --bun next start",
     "lint": "bun lint src",
     "type-check": "bun --bun next typegen && bun check",
+    "knip": "bunx --bun knip --directory ../.. --workspace apps/frontend",
     "test": "bun run test:unit",
     "test:unit": "bun test --isolate ./src",
+    "validate": "bun run type-check && bun run lint && bun run knip && bun run build",
     "audit:security": "bun audit",
     "audit:duplication": "bun --bun jscpd src"
   },
@@ -72,6 +74,7 @@
     "eslint-plugin-eslint-comments": "^3.2.0",
     "eslint-plugin-tailwindcss": "^4.4.0",
     "jscpd": "^5.0.12",
+    "knip": "catalog:",
     "postcss": "8.5.23",
     "serwist": "^9.5.15",
     "tailwindcss": "^4.3.3",

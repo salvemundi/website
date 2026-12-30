@@ -8,17 +8,19 @@ Changes go through a normal PR. Keep it short: only what an agent can't guess, n
 
 ```bash
 bun install --frozen-lockfile
-bun run check                          # types, lint and knip of the whole repo, in parallel; CI fails on all three
+bun run type-check                     # everything; or type-check:frontend, type-check:backend (services and packages)
+bun run lint                           # everything; or lint:frontend, lint:backend
 bun test --isolate ./tests/<x>.test.ts # one test file
 bun run test                           # all tests
-bun run validate                       # check + build
+bun run knip                           # unused files, exports, dependencies; CI fails on it
+bun run validate                       # everything incl. frontend build
 bun dev:infra                          # local Postgres, Redis, Directus
 bun dev:db:init
 bun dev:db:seed                        # pages are empty without it
 bun dev                                # local site
 ```
 
-Run `check` and the related tests before opening a PR.
+Before opening a PR: run only the checks and tests that fit what you touched. CI runs everything.
 
 ## Map
 
