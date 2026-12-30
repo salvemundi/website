@@ -2,13 +2,12 @@
 
 import { type WhatsAppGroup } from '@salvemundi/validations/schema/profiel.zod';
 import { MessageCircle, ExternalLink, ShieldAlert, Info, ArrowRight } from 'lucide-react';
-import Link from 'next/link';
 import { Alert, Anchor, Badge, Button, Card, Container, Divider, Group, List, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { stripHtml } from '@/shared/lib/text';
 
 interface WhatsAppGroupsIslandProps {
     groups: WhatsAppGroup[];
-    gedragscodeUrl: string;
+    gedragscodeUrl: string | null;
 }
 
 export const WhatsAppGroupsIsland: React.FC<WhatsAppGroupsIslandProps> = ({ groups, gedragscodeUrl }) => {
@@ -96,16 +95,19 @@ export const WhatsAppGroupsIsland: React.FC<WhatsAppGroupsIslandProps> = ({ grou
                             <List.Item>Geen spam of promotionele inhoud</List.Item>
                             <List.Item>
                                 Volg de{' '}
-                                <Anchor
-                                    component={Link}
-                                    href={gedragscodeUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    c="brand"
-                                    fw={600}
-                                >
-                                    gedragscode van Salve Mundi <ExternalLink size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />
-                                </Anchor>
+                                {gedragscodeUrl ? (
+                                    <Anchor
+                                        href={gedragscodeUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        c="brand"
+                                        fw={600}
+                                    >
+                                        gedragscode van Salve Mundi <ExternalLink size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />
+                                    </Anchor>
+                                ) : (
+                                    'gedragscode van Salve Mundi'
+                                )}
                             </List.Item>
                         </List>
                     </Stack>

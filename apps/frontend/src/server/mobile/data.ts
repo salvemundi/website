@@ -1,7 +1,7 @@
 import 'server-only';
 import { pool } from '@/server/auth/auth-pool';
 import { getActivities, getActivityById, signupForActivityForUser, checkUserSignupStatus } from '@/server/services/activity-registration';
-import { getTicketsForEmail } from '@/server/services/member-tickets';
+import { getTicketsForOwner } from '@/server/services/member-tickets';
 import { updateUserProfileForUser } from '@/server/services/member-profile';
 import { amsterdamToUTC } from '@/lib/utils/date-utils';
 import { MobileError, mobileResponse, readMobileJSON } from './http';
@@ -71,7 +71,7 @@ export async function registerMobileActivity(request: Request, id: string) {
     if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json') || Object.keys(await readMobileJSON(request)).length !== 0) throw new MobileError('invalid_request', 'Ongeldig inschrijfverzoek.');
     const activity = await publishedActivity(id);
     if (activity.custom_url) throw new MobileError('website_required', 'Schrijf je voor deze activiteit in via de website.', 409);
-    const existing = await checkUserSignupStatus(Number(activity.id), user.email, user.id);
+    const existing = await checkUserSignupStatus(Number(activity.id), user);
     // A retry after an interrupted response must not create another booking/payment.
     if (existing.isSignedUp && existing.id) {
         const payment = await pool.query<{ access_token: string | null }>(
@@ -101,7 +101,7 @@ export async function registerMobileActivity(request: Request, id: string) {
 }
 export async function mobileTickets(request: Request) {
     const user = await requireMobileUser(request);
-    const tickets = await getTicketsForEmail(user.email);
+    const tickets = await getTicketsForOwner(user);
     const pubCrawlIDs = tickets.filter(t => t.type === 'pub_crawl').map(t => 'pub_crawl_event_id' in t ? t.pub_crawl_event_id.id : 0);
     let pubCrawls: { rows: { id: number; date: string | null }[] } = { rows: [] };
     if (pubCrawlIDs.length) pubCrawls = await pool.query<{ id: number; date: string | null }>('SELECT id,date::text FROM pub_crawl_events WHERE id=ANY($1::int[])', [pubCrawlIDs]);

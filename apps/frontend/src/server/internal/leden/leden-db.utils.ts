@@ -46,6 +46,15 @@ export async function fetchUserProfileByEmailDb(email: string): Promise<UserProf
     });
 }
 
+export async function fetchUserIdByEmailDb(email: string): Promise<string | null> {
+    const rows = await db.select({ id: schema.directus_users.id })
+        .from(schema.directus_users)
+        .where(sql`LOWER(${schema.directus_users.email}) = LOWER(${email})`)
+        .limit(1);
+
+    return rows.at(0)?.id ?? null;
+}
+
 export async function fetchUserCommitteesDb(userId: string): Promise<Committee[]> {
     if (!userId || userId === '') return [];
     

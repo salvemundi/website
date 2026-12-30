@@ -1,20 +1,21 @@
 import 'server-only';
 
 import { db, schema } from '@salvemundi/db';
-import { eq, desc, sql } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import { fetchUserEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
 import { buildMemberTickets, type MemberTicket } from '@/server/internal/activiteiten/member-tickets.utils';
+import { signupOwnerWhere, type SignupOwner } from '@/server/internal/leden/signup-owner';
 import { safeConsoleError } from '@/shared/lib/logger';
 
 /**
  * Fetches the tickets (signups) for the current logged-in user.
  */
-export async function getTicketsForEmail(email: string): Promise<MemberTicket[]> {
+export async function getTicketsForOwner(owner: SignupOwner): Promise<MemberTicket[]> {
     try {
         const [eventSignups, pubCrawlSignups, tripSignupRows] = await Promise.all([
-            fetchUserEventSignupsDb(email),
-            fetchUserPubCrawlSignupsDb(email),
+            fetchUserEventSignupsDb(owner),
+            fetchUserPubCrawlSignupsDb(owner),
             db.select({
                 id: schema.trip_signups.id,
                 status: schema.trip_signups.status,
@@ -27,7 +28,7 @@ export async function getTicketsForEmail(email: string): Promise<MemberTicket[]>
             })
                 .from(schema.trip_signups)
                 .leftJoin(schema.trips, eq(schema.trip_signups.trip_id, schema.trips.id))
-                .where(sql`LOWER(${schema.trip_signups.email}) = LOWER(${email})`)
+                .where(signupOwnerWhere(schema.trip_signups, owner))
                 .orderBy(desc(schema.trip_signups.created_at)),
         ]);
 
