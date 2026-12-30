@@ -8,25 +8,20 @@ Changes go through a normal PR. Keep it short: only what an agent can't guess, n
 
 ```bash
 bun install --frozen-lockfile
-bun run type-check:frontend            # types, only apps/frontend
-bun run type-check:backend             # types, only services and packages
-bun run type-check                     # types, both
-bun run lint:frontend                  # lint, only apps/frontend
-bun run lint:backend                   # lint, only services and packages
-bun run lint                           # lint, both
+bun run type-check:frontend            # or :backend (services and packages)
+bun run lint:frontend                  # or :backend
 bun test --isolate ./tests/<x>.test.ts # one test file
 bun run test                           # all tests
 bun run knip                           # unused files, exports, dependencies; CI fails on it
 bun run build:frontend                 # takes minutes; needs apps/frontend/.env.local (copy .env.example)
-bun run build                          # frontend and services
 bun dev:infra                          # local Postgres, Redis, Directus
 bun dev:db:init
 bun dev:db:seed                        # pages are empty without it
 bun dev                                # local site
 ```
 
-Before opening a PR: run only the checks and tests that fit what you touched: `:frontend` or `:backend` when you changed one side, both when you changed `packages/`. CI runs everything.
-`build:frontend` only for changes that types and lint can't judge: new pages or routes, `"use client"`/`"use server"` boundaries, `next.config`, dependencies.
+Before opening a PR: run only what fits your change, CI runs everything. Changed `packages/` → both `:frontend` and `:backend`.
+`build:frontend` only for new pages or routes, `"use client"`/`"use server"` boundaries, `next.config` or dependencies.
 
 ## Map
 
