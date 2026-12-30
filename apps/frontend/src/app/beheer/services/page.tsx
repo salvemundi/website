@@ -29,7 +29,7 @@ export default async function ServicesStatusPage() {
                     title="Systeem & Automatisering"
                     backHref="/beheer"
                     actions={
-                        <Paper withBorder px="md" py="xs">
+                        <Paper withBorder px="md" py="xs" visibleFrom="md">
                             <Group gap="md" wrap="nowrap">
                                 <Stack gap={2} align="center" px={4}>
                                     <Text size="xs" c="dimmed" fw={600} lh={1}>Systemen</Text>
