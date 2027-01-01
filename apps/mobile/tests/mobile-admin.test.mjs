@@ -53,6 +53,7 @@ async function harness() {
  },async connect(){return {...pool,release(){}};}};
  const synthetic=(id,exports)=>modules.set(id,new SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context,identifier:id}));
  synthetic('server-only',{});synthetic('node:crypto',crypto);synthetic('zod',{z});synthetic('@salvemundi/validations',{activityBeheerSchema});
+ synthetic('@salvemundi/logging',{CORRELATION_ID_HEADER:'x-correlation-id',runWithCorrelationId:(_id,fn)=>fn()});
  synthetic('next/cache',{revalidateTag(){},revalidatePath(){}});
  synthetic(resolve(source,'server/auth/auth-pool.ts'),{pool});
  synthetic(resolve(source,'shared/lib/logger.ts'),{safeConsoleError(){}});
