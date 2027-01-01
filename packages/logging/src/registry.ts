@@ -412,15 +412,6 @@ export const EVENT_REGISTRY = {
     'system_finance_webhook_failed',
     'Verwerken van betaalwebhook mislukt'
   ),
-  'finance.directus_retry.exhausted': defineEvent(
-    'finance.directus_retry.exhausted',
-    'alert',
-    'finance',
-    'error',
-    'failure',
-    'system_directus_retry_exhausted',
-    'Directus-herpogingen voor betaling uitgeput'
-  ),
   'sync.job.failed': defineEvent(
     'sync.job.failed',
     'alert',

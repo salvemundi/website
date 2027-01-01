@@ -105,7 +105,7 @@ describe('EVENT_REGISTRY', () => {
     );
 
     const parsed = JSON.parse(stdout.trim()) as { len: number; redact: string; log: string; cleanup: string };
-    expect(parsed.len).toBe(182);
+    expect(parsed.len).toBe(181);
     expect(parsed.redact).toBe('function');
     expect(parsed.log).toBe('function');
     expect(parsed.cleanup).toBe('function');
