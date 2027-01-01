@@ -1,5 +1,6 @@
 import { type FastifyInstance, type FastifyRequest, type FastifyReply } from 'fastify';
-import { type MolliePaymentMetadata } from '@salvemundi/validations';
+import { mollieWebhookSchema, type MolliePaymentMetadata } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { timingSafeCompare } from '@salvemundi/validations/security';
 import { getMollieClient } from '../services/mollie.service.js';
 import { PaymentService } from '../services/payment.service.js';
@@ -46,12 +47,10 @@ async function verifyMollieWebhook(request: FastifyRequest<{ Querystring: { toke
 export default async function mollieRoutes(fastify: FastifyInstance) {
     await Promise.resolve();
 
-    fastify.post<{ Body: { id: string }, Querystring: { token?: string } }>('/webhook/mollie', { preHandler: [verifyMollieWebhook] }, async (request, reply) => {
-        const { id } = request.body;
-
-        if (!id) {
-            return reply.status(400).send({ error: 'Missing payment ID' });
-        }
+    fastify.post<{ Querystring: { token?: string } }>('/webhook/mollie', { preHandler: [verifyMollieWebhook] }, async (request, reply) => {
+        const parsed = parseOrReply400(mollieWebhookSchema, request.body, reply);
+        if (!parsed) return;
+        const { id } = parsed;
 
         request.log.info({ paymentId: id }, `[FINANCE] Received Mollie webhook for payment ${id}`);
 

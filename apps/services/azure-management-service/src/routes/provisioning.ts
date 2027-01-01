@@ -1,24 +1,25 @@
 import { type FastifyInstance } from 'fastify';
 import { getCorrelationId } from '@salvemundi/logging';
+import { azureProvisionUserSchema } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { ProvisionWorkerService } from '../services/provision-worker.js';
 import { verifyInternalToken } from '../middleware/auth.js';
 
 export default async function provisioningRoutes(fastify: FastifyInstance) {
     fastify.post('/user', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { email, firstName, lastName, phoneNumber, dateOfBirth, paymentId } = request.body as Record<string, string | undefined>;
+        const parsed = parseOrReply400(azureProvisionUserSchema, request.body, reply);
+        if (!parsed) return;
 
-        if (!email || !firstName || !lastName) {
-            return reply.status(400).send({ error: 'Missing required fields (email, firstName, lastName)' });
-        }
+        const { email, firstName, lastName, phoneNumber, dateOfBirth, paymentId } = parsed;
 
         try {
             await ProvisionWorkerService.queueProvisioning(fastify.redis, {
                 email,
                 firstName,
                 lastName,
-                phoneNumber,
-                dateOfBirth,
-                paymentId,
+                phoneNumber: phoneNumber ?? undefined,
+                dateOfBirth: dateOfBirth ?? undefined,
+                paymentId: paymentId ?? undefined,
                 correlationId: getCorrelationId(),
             });
 

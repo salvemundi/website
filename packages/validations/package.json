@@ -12,7 +12,9 @@
         "./forms/*": "./src/forms/*.ts",
         "./schema/*": "./src/schema/*.ts",
         "./permissions": "./src/permissions.ts",
-        "./security": "./src/security.ts"
+        "./security": "./src/security.ts",
+        "./zod-nl": "./src/zod-nl.ts",
+        "./fastify": "./src/fastify.ts"
     },
     "scripts": {
         "type-check": "bun check",

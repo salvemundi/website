@@ -1,25 +1,18 @@
 import { type FastifyInstance } from 'fastify';
-import { z } from 'zod';
 import { SyncJob } from '../services/sync/sync-job.js';
 import { TokenService } from '../services/token.service.js';
-import { azureSyncRunSchema } from '@salvemundi/validations';
+import { azureSyncRunSchema, azureUserIdParamSchema } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { SYNC_REDIS_KEY, SYNC_ABORT_KEY, DEFAULT_SYNC_STATUS } from '../services/sync/sync-types.js';
 import { verifyInternalToken } from '../middleware/auth.js';
 
-const uuidSchema = z.string().uuid();
-
 export default async function syncRoutes(fastify: FastifyInstance) {
     fastify.post('/run', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const parsed = azureSyncRunSchema.safeParse(request.body || {});
-        if (!parsed.success) {
-            return reply.status(400).send({
-                error: 'Ongeldige sync-opties',
-                details: parsed.error.issues.map(i => i.message).join(', ')
-            });
-        }
+        const parsed = parseOrReply400(azureSyncRunSchema, request.body, reply);
+        if (!parsed) return;
 
         try {
-            SyncJob.run(fastify.redis, parsed.data).catch((error: unknown) => {
+            SyncJob.run(fastify.redis, parsed).catch((error: unknown) => {
                 const message = error instanceof Error ? error.message : String(error);
                 request.log.error(`[SYNC] Full job failed: ${message}`);
             });
@@ -35,33 +28,22 @@ export default async function syncRoutes(fastify: FastifyInstance) {
         }
     });
 
-    fastify.post<{ Params: { userId: string } }>('/run/:userId', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { userId } = request.params;
-        const parsedId = uuidSchema.safeParse(userId);
-        if (!parsedId.success) {
-            return reply.status(400).send({
-                error: 'Ongeldige Entra ID',
-                details: 'Entra ID moet een geldige UUID zijn.'
-            });
-        }
+    fastify.post('/run/:userId', { preHandler: [verifyInternalToken] }, async (request, reply) => {
+        const parsedParams = parseOrReply400(azureUserIdParamSchema, request.params, reply);
+        if (!parsedParams) return;
 
-        const parsedOptions = azureSyncRunSchema.safeParse(request.body || {});
-        if (!parsedOptions.success) {
-            return reply.status(400).send({
-                error: 'Ongeldige sync-opties',
-                details: parsedOptions.error.issues.map(i => i.message).join(', ')
-            });
-        }
+        const parsedOptions = parseOrReply400(azureSyncRunSchema, request.body, reply);
+        if (!parsedOptions) return;
 
         try {
             const accessToken = await TokenService.getAccessToken(fastify.redis);
-            await SyncJob.syncByEntraId(fastify.redis, parsedId.data, accessToken, parsedOptions.data);
-            return { message: `Sync for Entra ID ${parsedId.data} completed` };
+            await SyncJob.syncByEntraId(fastify.redis, parsedParams.userId, accessToken, parsedOptions);
+            return { message: `Sync for Entra ID ${parsedParams.userId} completed` };
         } catch (error: unknown) {
             const err = error as { stack?: string; message?: string };
             const errMsg = err.message || (typeof error === 'string' ? error : 'Onbekende fout');
             const errStack = err.stack || errMsg;
-            request.log.error(`[SYNC] Failed to sync user ${parsedId.data}: ${errStack}`);
+            request.log.error(`[SYNC] Failed to sync user ${parsedParams.userId}: ${errStack}`);
             return reply.status(500).send({
                 error: 'Failed to sync user',
                 details: errMsg

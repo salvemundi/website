@@ -1,3 +1,4 @@
+import '@salvemundi/validations/zod-nl';
 import { buildApp } from './app.js';
 import { createVerifier } from './auth/jwt.js';
 import { audienceOf, loadConfig } from './config.js';

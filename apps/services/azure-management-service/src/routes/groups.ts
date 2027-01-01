@@ -1,5 +1,7 @@
 import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { db, schema } from '@salvemundi/db';
+import { azureGroupOwnerSchema, azureUserIdParamSchema } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { eq } from 'drizzle-orm';
 import { TokenService } from '../services/token.service.js';
 import { GraphService } from '../services/graph.service.js';
@@ -49,11 +51,9 @@ function requireAllowedGroup(scope: GroupMutationScope) {
 export default async function groupRoutes(fastify: FastifyInstance) {
     fastify.post('/:groupId/members', { preHandler: [verifyInternalToken, requireAllowedGroup('members')] }, async (request, reply) => {
         const { groupId } = request.params as { groupId: string };
-        const { userId } = request.body as { userId: string };
-
-        if (!userId) {
-            return reply.status(400).send({ error: 'Missing userId' });
-        }
+        const parsedBody = parseOrReply400(azureGroupOwnerSchema, request.body, reply);
+        if (!parsedBody) return;
+        const { userId } = parsedBody;
 
         try {
             const token = await TokenService.getAccessToken(fastify.redis);
@@ -72,7 +72,10 @@ export default async function groupRoutes(fastify: FastifyInstance) {
     });
 
     fastify.delete('/:groupId/members/:userId', { preHandler: [verifyInternalToken, requireAllowedGroup('members')] }, async (request, reply) => {
-        const { groupId, userId } = request.params as { groupId: string; userId: string };
+        const { groupId } = request.params as { groupId: string };
+        const parsedParams = parseOrReply400(azureUserIdParamSchema, request.params, reply);
+        if (!parsedParams) return;
+        const { userId } = parsedParams;
 
         try {
             const token = await TokenService.getAccessToken(fastify.redis);
@@ -92,7 +95,9 @@ export default async function groupRoutes(fastify: FastifyInstance) {
 
     fastify.post('/:groupId/owners', { preHandler: [verifyInternalToken, requireAllowedGroup('owners')] }, async (request, reply) => {
         const { groupId } = request.params as { groupId: string };
-        const { userId } = request.body as { userId: string };
+        const parsedBody = parseOrReply400(azureGroupOwnerSchema, request.body, reply);
+        if (!parsedBody) return;
+        const { userId } = parsedBody;
 
         try {
             const token = await TokenService.getAccessToken(fastify.redis);
@@ -110,7 +115,10 @@ export default async function groupRoutes(fastify: FastifyInstance) {
     });
 
     fastify.delete('/:groupId/owners/:userId', { preHandler: [verifyInternalToken, requireAllowedGroup('owners')] }, async (request, reply) => {
-        const { groupId, userId } = request.params as { groupId: string; userId: string };
+        const { groupId } = request.params as { groupId: string };
+        const parsedParams = parseOrReply400(azureUserIdParamSchema, request.params, reply);
+        if (!parsedParams) return;
+        const { userId } = parsedParams;
 
         try {
             const token = await TokenService.getAccessToken(fastify.redis);

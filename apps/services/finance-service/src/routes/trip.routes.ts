@@ -6,14 +6,8 @@ import { withCorrelationHeader } from '@salvemundi/logging';
 import { getFinanceLogger } from '../utils/logger.js';
 import { schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
-import type { TripPaymentEventType } from '@salvemundi/validations';
-
-interface TripPaymentRequest {
-    signupId?: number;
-    tripId?: number;
-    paymentType?: 'deposit' | 'final';
-    isConfirmedByUser?: boolean;
-}
+import { tripPaymentRequestSchema, type TripPaymentEventType } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 
 interface TripActivityOptionInput {
     id?: string | null;
@@ -120,11 +114,9 @@ export default async function tripRoutes(fastify: FastifyInstance) {
     await Promise.resolve();
 
     fastify.post('/trip-payment-request', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { signupId, tripId, paymentType, isConfirmedByUser } = request.body as TripPaymentRequest;
-
-        if (!signupId || !tripId || (paymentType !== 'deposit' && paymentType !== 'final')) {
-            return reply.status(400).send({ error: 'Onjuiste velden' });
-        }
+        const parsed = parseOrReply400(tripPaymentRequestSchema, request.body, reply);
+        if (!parsed) return;
+        const { signupId, tripId, paymentType, isConfirmedByUser } = parsed;
 
         const publicUrl = process.env.PUBLIC_URL?.replace(/\/$/, '').trim();
         if (!publicUrl) {

@@ -175,6 +175,7 @@
         "@fastify/rate-limit": "11.2.2",
         "@modelcontextprotocol/sdk": "1.32.2",
         "@salvemundi/logging": "workspace:*",
+        "@salvemundi/validations": "workspace:*",
         "fastify": "catalog:",
         "jose": "6.2.17",
         "jszip": "3.10.1",
