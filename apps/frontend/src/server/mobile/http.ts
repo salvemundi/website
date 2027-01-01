@@ -1,4 +1,5 @@
 import 'server-only';
+import { CORRELATION_ID_HEADER, runWithCorrelationId } from '@salvemundi/logging';
 import { safeConsoleError } from '@/shared/lib/logger';
 
 export class MobileError extends Error {
@@ -20,13 +21,17 @@ export function mobileError(code: string, message: string, status = 400): Respon
 }
 export function mobileRoute(handler: (request: Request) => Promise<Response>) {
     return async (request: Request): Promise<Response> => {
-        if (!mobileEnabled()) return mobileError('not_found', 'Niet gevonden.', 404);
-        try { return await handler(request); }
-        catch (error) {
-            if (error instanceof MobileError) return mobileError(error.code, error.message, error.status);
-            safeConsoleError('[mobile] Request failed', { name: error instanceof Error ? error.name : 'unknown' });
-            return mobileError('server_error', 'De verbinding is tijdelijk niet beschikbaar. Probeer opnieuw.', 503);
-        }
+        const incomingCorrelationId =
+            request.headers instanceof Headers ? request.headers.get(CORRELATION_ID_HEADER) : null;
+        return runWithCorrelationId(incomingCorrelationId, async () => {
+            if (!mobileEnabled()) return mobileError('not_found', 'Niet gevonden.', 404);
+            try { return await handler(request); }
+            catch (error) {
+                if (error instanceof MobileError) return mobileError(error.code, error.message, error.status);
+                safeConsoleError('[mobile] Request failed', { name: error instanceof Error ? error.name : 'unknown' });
+                return mobileError('server_error', 'De verbinding is tijdelijk niet beschikbaar. Probeer opnieuw.', 503);
+            }
+        });
     };
 }
 export interface MobileJSON { [key: string]: unknown }

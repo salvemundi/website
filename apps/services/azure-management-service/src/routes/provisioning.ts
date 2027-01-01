@@ -1,10 +1,11 @@
 import { type FastifyInstance } from 'fastify';
+import { getCorrelationId } from '@salvemundi/logging';
 import { ProvisionWorkerService } from '../services/provision-worker.js';
 import { verifyInternalToken } from '../middleware/auth.js';
 
 export default async function provisioningRoutes(fastify: FastifyInstance) {
     fastify.post('/user', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { email, firstName, lastName, phoneNumber, dateOfBirth } = request.body as Record<string, string>;
+        const { email, firstName, lastName, phoneNumber, dateOfBirth, paymentId } = request.body as Record<string, string | undefined>;
 
         if (!email || !firstName || !lastName) {
             return reply.status(400).send({ error: 'Missing required fields (email, firstName, lastName)' });
@@ -16,7 +17,9 @@ export default async function provisioningRoutes(fastify: FastifyInstance) {
                 firstName,
                 lastName,
                 phoneNumber,
-                dateOfBirth
+                dateOfBirth,
+                paymentId,
+                correlationId: getCorrelationId(),
             });
 
             return reply.status(202).send({
@@ -25,7 +28,7 @@ export default async function provisioningRoutes(fastify: FastifyInstance) {
             });
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);
-            fastify.log.error(`[PROVISIONING] Failed for ${email}: ${msg}`);
+            request.log.error({ paymentId: paymentId ?? null, err: msg }, '[PROVISIONING] Failed to queue provisioning task');
             return reply.status(500).send({ error: 'Failed to queue provisioning task' });
         }
     });

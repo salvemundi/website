@@ -121,7 +121,7 @@ export const committees = [
         token: 'kas',
         email: 'kas@salvemundi.nl',
         image: 'e3a1ac6a-e3cf-4fc9-a9ab-a89a155436c4',
-        short_description: 'De kascommissie controleerd de financiën',
+        short_description: 'De kascommissie controleert de financiën',
         description: 'Een kleine commissie die controleert hoe het bestuur met de financiën van de vereniging omgaat en daar jaarlijks verslag van uitbrengt.',
         leaders: ['Anouk de Bakker'],
         members: ['Anouk de Bakker', 'Bente Boer', 'Cas Lammers', 'Teun Dijkstra'],

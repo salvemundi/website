@@ -2,7 +2,14 @@ import 'server-only';
 
 import { headers } from 'next/headers';
 import { z } from 'zod';
-import type { EventAction, LogActor, LogImpersonator, LogResource } from '@salvemundi/logging';
+import {
+    CORRELATION_ID_HEADER,
+    runWithCorrelationId,
+    type EventAction,
+    type LogActor,
+    type LogImpersonator,
+    type LogResource,
+} from '@salvemundi/logging';
 import type { BeheerFeature } from '@salvemundi/validations/permissions';
 import { requireBeheerFeature, type BeheerUser } from '@/server/auth/auth-utils';
 import { sessionService, type ActiveSession } from '@/server/security/SessionService';
@@ -151,6 +158,17 @@ export interface BeheerQueryOptions<TRaw, TParsed, TResult> {
     handler: (input: TParsed, ctx: BeheerQueryContext) => Promise<TResult>;
 }
 
+async function withActionCorrelation<T>(fn: () => Promise<T>): Promise<T> {
+    let incomingCorrelationId: string | null = null;
+    try {
+        const headerList = await headers();
+        incomingCorrelationId = headerList.get(CORRELATION_ID_HEADER);
+    } catch {
+        incomingCorrelationId = null;
+    }
+    return runWithCorrelationId(incomingCorrelationId, fn);
+}
+
 async function resolveActionClientIp(): Promise<string> {
     const headerList = await headers();
     return resolveClientIpFromHeaders(headerList);
@@ -220,39 +238,40 @@ export function withAction<TRaw, TParsed, TResult>(
     const validationError = options.validationErrorMessage ?? 'Vul alle verplichte velden correct in.';
     const honeypotError = options.honeypotErrorMessage ?? 'Ongeldige aanvraag.';
 
-    return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> => {
-        try {
-            if (options.honeypot && Boolean(options.honeypot(rawInput))) {
-                return { success: false, error: honeypotError };
-            }
-
-            if (options.rateLimit) {
-                const rateResult = await checkRateLimit(
-                    options.rateLimit.key,
-                    options.rateLimit.limit,
-                    options.rateLimit.windowSeconds,
-                    options.rateLimit.errorMessage
-                );
-                if (!rateResult.success) {
-                    return rateResult;
+    return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> =>
+        withActionCorrelation(async () => {
+            try {
+                if (options.honeypot && Boolean(options.honeypot(rawInput))) {
+                    return { success: false, error: honeypotError };
                 }
-            }
 
-            const validated = validateInput(rawInput, options.schema, options.mapInput, validationError);
-            if (!validated.ok) {
-                return validated.failure;
-            }
+                if (options.rateLimit) {
+                    const rateResult = await checkRateLimit(
+                        options.rateLimit.key,
+                        options.rateLimit.limit,
+                        options.rateLimit.windowSeconds,
+                        options.rateLimit.errorMessage
+                    );
+                    if (!rateResult.success) {
+                        return rateResult;
+                    }
+                }
 
-            return await options.handler(validated.data, {
-                getClientIp: resolveActionClientIp,
-                getBaseUrl: resolveActionBaseUrl,
-            });
-        } catch (error: unknown) {
-            safeConsoleError(`[${options.actionName}]`, error);
-            await logActionException(options.actionName, 'public', error);
-            return { success: false, error: fallbackError };
-        }
-    };
+                const validated = validateInput(rawInput, options.schema, options.mapInput, validationError);
+                if (!validated.ok) {
+                    return validated.failure;
+                }
+
+                return await options.handler(validated.data, {
+                    getClientIp: resolveActionClientIp,
+                    getBaseUrl: resolveActionBaseUrl,
+                });
+            } catch (error: unknown) {
+                safeConsoleError(`[${options.actionName}]`, error);
+                await logActionException(options.actionName, 'public', error);
+                return { success: false, error: fallbackError };
+            }
+        });
 }
 
 export function withMemberAction<TRaw, TParsed, TResult>(
@@ -264,48 +283,49 @@ export function withMemberAction<TRaw, TParsed, TResult>(
     const unauthenticatedError = options.unauthenticatedErrorMessage ?? 'Je moet ingelogd zijn.';
     const nonMemberError = options.nonMemberErrorMessage ?? 'Alleen toegankelijk voor actieve leden.';
 
-    return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> => {
-        try {
-            if (options.honeypot && Boolean(options.honeypot(rawInput))) {
-                return { success: false, error: honeypotError };
-            }
-
-            if (options.rateLimit) {
-                const rateResult = await checkRateLimit(
-                    options.rateLimit.key,
-                    options.rateLimit.limit,
-                    options.rateLimit.windowSeconds,
-                    options.rateLimit.errorMessage
-                );
-                if (!rateResult.success) {
-                    return rateResult;
+    return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> =>
+        withActionCorrelation(async () => {
+            try {
+                if (options.honeypot && Boolean(options.honeypot(rawInput))) {
+                    return { success: false, error: honeypotError };
                 }
-            }
 
-            const membership = await sessionService.verifyMemberSession();
-            if (!membership.ok) {
-                return {
-                    success: false,
-                    error: membership.reason === 'unauthenticated' ? unauthenticatedError : nonMemberError,
-                };
-            }
+                if (options.rateLimit) {
+                    const rateResult = await checkRateLimit(
+                        options.rateLimit.key,
+                        options.rateLimit.limit,
+                        options.rateLimit.windowSeconds,
+                        options.rateLimit.errorMessage
+                    );
+                    if (!rateResult.success) {
+                        return rateResult;
+                    }
+                }
 
-            const validated = validateInput(rawInput, options.schema, options.mapInput, validationError);
-            if (!validated.ok) {
-                return validated.failure;
-            }
+                const membership = await sessionService.verifyMemberSession();
+                if (!membership.ok) {
+                    return {
+                        success: false,
+                        error: membership.reason === 'unauthenticated' ? unauthenticatedError : nonMemberError,
+                    };
+                }
 
-            return await options.handler(validated.data, {
-                session: membership.session,
-                userId: membership.session.user.id,
-                getBaseUrl: resolveActionBaseUrl,
-            });
-        } catch (error: unknown) {
-            safeConsoleError(`[${options.actionName}]`, error);
-            await logActionException(options.actionName, 'member', error);
-            return { success: false, error: fallbackError };
-        }
-    };
+                const validated = validateInput(rawInput, options.schema, options.mapInput, validationError);
+                if (!validated.ok) {
+                    return validated.failure;
+                }
+
+                return await options.handler(validated.data, {
+                    session: membership.session,
+                    userId: membership.session.user.id,
+                    getBaseUrl: resolveActionBaseUrl,
+                });
+            } catch (error: unknown) {
+                safeConsoleError(`[${options.actionName}]`, error);
+                await logActionException(options.actionName, 'member', error);
+                return { success: false, error: fallbackError };
+            }
+        });
 }
 
 export function withBeheerAction<TRaw, TParsed, TResult>(
@@ -321,7 +341,8 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
 
     const auditConfig = options.audit === false ? null : options.audit;
 
-    return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> => {
+    return async (rawInput: TRaw): Promise<TResult | ActionFailureResult> =>
+        withActionCorrelation(async () => {
         const auditState: BeheerActionAuditData = {};
         let resolvedActor: LogActor | undefined;
         let resolvedImpersonator: LogImpersonator | null = null;
@@ -465,39 +486,40 @@ export function withBeheerAction<TRaw, TParsed, TResult>(
             }
             return { success: false, error: fallbackError };
         }
-    };
+        });
 }
 
 export function withBeheerQueryAction<TRaw, TParsed, TResult>(
     options: BeheerQueryOptions<TRaw, TParsed, TResult>
 ): (rawInput: TRaw) => Promise<TResult> {
-    return async (rawInput: TRaw): Promise<TResult> => {
-        const access = await requireBeheerFeature(options.feature);
+    return async (rawInput: TRaw): Promise<TResult> =>
+        withActionCorrelation(async () => {
+            const access = await requireBeheerFeature(options.feature);
 
-        try {
-            const candidate = options.mapInput ? options.mapInput(rawInput) : rawInput;
-            let parsedInput: TParsed;
-            if (options.schema) {
-                const parsed = options.schema.safeParse(candidate);
-                if (!parsed.success) {
-                    return options.fallbackValue;
+            try {
+                const candidate = options.mapInput ? options.mapInput(rawInput) : rawInput;
+                let parsedInput: TParsed;
+                if (options.schema) {
+                    const parsed = options.schema.safeParse(candidate);
+                    if (!parsed.success) {
+                        return options.fallbackValue;
+                    }
+                    parsedInput = parsed.data;
+                } else {
+                    parsedInput = candidate as TParsed;
                 }
-                parsedInput = parsed.data;
-            } else {
-                parsedInput = candidate as TParsed;
-            }
 
-            return await options.handler(parsedInput, {
-                user: access.user,
-                userId: access.user.id,
-                isLeader: access.isLeader,
-                canToggleVisibility: access.canToggleVisibility,
-                canExport: access.canExport,
-            });
-        } catch (error: unknown) {
-            safeConsoleError(`[${options.actionName}]`, error);
-            await logActionException(options.actionName, 'beheer_query', error);
-            return options.fallbackValue;
-        }
-    };
+                return await options.handler(parsedInput, {
+                    user: access.user,
+                    userId: access.user.id,
+                    isLeader: access.isLeader,
+                    canToggleVisibility: access.canToggleVisibility,
+                    canExport: access.canExport,
+                });
+            } catch (error: unknown) {
+                safeConsoleError(`[${options.actionName}]`, error);
+                await logActionException(options.actionName, 'beheer_query', error);
+                return options.fallbackValue;
+            }
+        });
 }

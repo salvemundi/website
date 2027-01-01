@@ -1,4 +1,5 @@
 import { mailLogger, safeConsoleError, safeConsoleLog } from '../utils/logger.js';
+import { runWithCorrelationId } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { ZodError } from 'zod';
 import { ActivitySignupEventSchema, PaymentSuccessEventSchema } from '@salvemundi/validations';
@@ -167,67 +168,87 @@ export class EventListenerService {
                 ? (parsedJson as { event?: unknown }).event
                 : undefined;
 
-        if (eventName !== 'PAYMENT_SUCCESS' && eventName !== 'ACTIVITY_SIGNUP_SUCCESS') {
-            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
-            return { acked: true, reason: 'ignored_event' };
-        }
+        const incomingCorrelationId =
+            parsedJson && typeof parsedJson === 'object' && 'correlationId' in parsedJson
+                ? (parsedJson as { correlationId?: unknown }).correlationId
+                : undefined;
 
-        let dedupKey: string;
-        try {
-            if (eventName === 'PAYMENT_SUCCESS') {
-                const validated = PaymentSuccessEventSchema.parse(parsedJson);
-                dedupKey = `mail:event-dedup:PAYMENT_SUCCESS:${validated.paymentId}`;
-            } else {
-                const validated = ActivitySignupEventSchema.parse(parsedJson);
-                dedupKey = `mail:event-dedup:ACTIVITY_SIGNUP_SUCCESS:${String(validated.signupId)}`;
+        return runWithCorrelationId(
+            typeof incomingCorrelationId === 'string' ? incomingCorrelationId : undefined,
+            async () => {
+                if (eventName !== 'PAYMENT_SUCCESS' && eventName !== 'ACTIVITY_SIGNUP_SUCCESS') {
+                    await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+                    return { acked: true, reason: 'ignored_event' as const };
+                }
+
+                let dedupKey: string;
+                let domainMeta: Record<string, unknown>;
+                try {
+                    if (eventName === 'PAYMENT_SUCCESS') {
+                        const validated = PaymentSuccessEventSchema.parse(parsedJson);
+                        dedupKey = `mail:event-dedup:PAYMENT_SUCCESS:${validated.paymentId}`;
+                        domainMeta = {
+                            streamId: id,
+                            event: eventName,
+                            paymentId: validated.paymentId,
+                            userId: validated.userId ?? null,
+                            registrationId: validated.registrationId ?? null,
+                        };
+                    } else {
+                        const validated = ActivitySignupEventSchema.parse(parsedJson);
+                        dedupKey = `mail:event-dedup:ACTIVITY_SIGNUP_SUCCESS:${String(validated.signupId)}`;
+                        domainMeta = {
+                            streamId: id,
+                            event: eventName,
+                            signupId: validated.signupId,
+                        };
+                    }
+                } catch (error: unknown) {
+                    const issueCount = error instanceof ZodError ? error.issues.length : 1;
+                    safeConsoleError(
+                        '[event-listener.ts][processStreamMessage]',
+                        `Permanent schema validation failure for ${eventName} message ${id} (${issueCount} issues)`
+                    );
+                    await mailLogger.error('mail.message.failed', error, {
+                        resourceType: 'redis_stream',
+                        resourceId: this.STREAM_KEY,
+                        resourceLabel: 'v7:events',
+                        metadata: { message_id: id, event: eventName, stage: 'schema_validation', permanent: true },
+                    });
+                    await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+                    return { acked: true, reason: 'invalid_payload' as const };
+                }
+
+                const claimed = await redis.set(dedupKey, id, 'EX', this.DEDUP_TTL_SECONDS, 'NX');
+                if (claimed !== 'OK') {
+                    mailLogger.logInfo('[event-listener.ts][processStreamMessage] Duplicate event skipped via idempotency key', domainMeta);
+                    await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+                    return { acked: true, reason: 'duplicate' as const };
+                }
+
+                try {
+                    mailLogger.logInfo('[event-listener.ts][processStreamMessage] Processing event', domainMeta);
+                    if (eventName === 'PAYMENT_SUCCESS') {
+                        await EventHandlers.handlePaymentSuccess(redis, parsedJson);
+                    } else {
+                        await EventHandlers.handleActivitySignup(redis, parsedJson);
+                    }
+                    await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
+                    return { acked: true, reason: 'processed' as const };
+                } catch (error: unknown) {
+                    await redis.del(dedupKey).catch(() => undefined);
+                    const typedError = error instanceof Error ? error : new Error(String(error));
+                    safeConsoleError('[event-listener.ts][processStreamMessage] ', `Transient error handling event ${id}: ${typedError.message}`);
+                    await mailLogger.error('mail.message.failed', error, {
+                        resourceType: 'redis_stream',
+                        resourceId: this.STREAM_KEY,
+                        resourceLabel: 'v7:events',
+                        metadata: { message_id: id, event: eventName, stage: 'event_handler', retryable: true },
+                    });
+                    return { acked: false, reason: 'retryable_error' as const };
+                }
             }
-        } catch (error: unknown) {
-            const issueCount = error instanceof ZodError ? error.issues.length : 1;
-            safeConsoleError(
-                '[event-listener.ts][processStreamMessage]',
-                `Permanent schema validation failure for ${eventName} message ${id} (${issueCount} issues)`
-            );
-            await mailLogger.error('mail.message.failed', error, {
-                resourceType: 'redis_stream',
-                resourceId: this.STREAM_KEY,
-                resourceLabel: 'v7:events',
-                metadata: { message_id: id, event: eventName, stage: 'schema_validation', permanent: true },
-            });
-            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
-            return { acked: true, reason: 'invalid_payload' };
-        }
-
-        const claimed = await redis.set(dedupKey, id, 'EX', this.DEDUP_TTL_SECONDS, 'NX');
-        if (claimed !== 'OK') {
-            safeConsoleLog(
-                'event-listener.service.ts][processStreamMessage]',
-                `Duplicate event ${eventName} (${id}) skipped via idempotency key`
-            );
-            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
-            return { acked: true, reason: 'duplicate' };
-        }
-
-        try {
-            safeConsoleLog('event-listener.service.ts][processStreamMessage]', `Processing event: ${eventName}`);
-            if (eventName === 'PAYMENT_SUCCESS') {
-                await EventHandlers.handlePaymentSuccess(redis, parsedJson);
-            } else {
-                await EventHandlers.handleActivitySignup(redis, parsedJson);
-            }
-            await redis.xack(this.STREAM_KEY, this.GROUP_NAME, id);
-            return { acked: true, reason: 'processed' };
-        } catch (error: unknown) {
-            await redis.del(dedupKey).catch(() => undefined);
-            const typedError = error instanceof Error ? error : new Error(String(error));
-            safeConsoleError('[event-listener.ts][processStreamMessage] ', `Transient error handling event ${id}: ${typedError.message}`);
-            await mailLogger.error('mail.message.failed', error, {
-                resourceType: 'redis_stream',
-                resourceId: this.STREAM_KEY,
-                resourceLabel: 'v7:events',
-                metadata: { message_id: id, event: eventName, stage: 'event_handler', retryable: true },
-            });
-            return { acked: false, reason: 'retryable_error' };
-        }
+        );
     }
 
     static stop() {

@@ -11,7 +11,7 @@ import * as service from '@/server/services/activity-registration';
 export async function getPublicActivitiesWithPast(): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
     const session = await getEnrichedSession();
     const [events, conversionStats] = await Promise.all([
-        service.getActivities(session?.user.email, { includePast: true, forPublicList: true }),
+        service.getActivities(session?.user, { includePast: true, forPublicList: true }),
         getCachedPublicConversionStats(),
     ]);
     return events.map((event) => ({

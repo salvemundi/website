@@ -18,7 +18,7 @@ export async function getActivities(
 ): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
     const session = await getEnrichedSession();
     const isLoggedIn = Boolean(session?.user);
-    const activities = await service.getActivities(session?.user.email, options);
+    const activities = await service.getActivities(session?.user, options);
     return activities.map((activity) => redactForAnonymous(activity, isLoggedIn));
 }
 
@@ -51,5 +51,5 @@ export async function checkUserSignupStatus(
     if (!session?.user.email) {
         return { isSignedUp: false };
     }
-    return service.checkUserSignupStatus(eventId, session.user.email, session.user.id);
+    return service.checkUserSignupStatus(eventId, session.user);
 }

@@ -40,7 +40,7 @@ export function hasActiveCommitteeMembership(
     committees: Pick<Committee, 'is_visible' | 'azure_group_id'>[] | undefined | null
 ): boolean {
     if (!Array.isArray(committees)) return false;
-    return committees.some(isCommitteeGroup);
+    return committees.some((c) => isCommitteeGroup(c) || isBoardGroupId(c.azure_group_id));
 }
 
 const featureAccessMap = new Map<string, readonly string[]>(Object.entries(FEATURE_ACCESS));

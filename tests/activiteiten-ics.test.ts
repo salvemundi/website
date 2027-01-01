@@ -8,12 +8,21 @@ process.env.BETTER_AUTH_SECRET = 'test-secret-voor-agenda-feed';
 
 const activity = { name: 'Activiteit', event_date: '2027-01-14', event_time: '20:00', event_time_end: '21:00' };
 
+const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
+let receivedOwner: unknown;
+
 void mock.module('server-only', () => ({}));
 void mock.module('@/server/services/activity-registration', () => ({
-    getActivities: async (email?: string) => [
-        { ...activity, id: 1, is_signed_up: Boolean(email) },
-        { ...activity, id: 2, is_signed_up: false },
-    ],
+    getActivities: async (owner?: unknown) => {
+        receivedOwner = owner;
+        return [
+            { ...activity, id: 1, is_signed_up: Boolean(owner) },
+            { ...activity, id: 2, is_signed_up: false },
+        ];
+    },
+}));
+void mock.module('@/server/internal/leden/leden-db.utils', () => ({
+    fetchUserIdByEmailDb: async (email: string) => (email === 'lid@example.com' ? ACCOUNT_ID : null),
 }));
 void mock.module('@/server/auth/auth-utils', () => ({ getEnrichedSession: async () => null }));
 void mock.module('@/server/utils/ratelimit', () => ({ checkRateLimit: async () => ({ success: true }) }));
@@ -37,6 +46,22 @@ describe('activiteiten agenda-feed', () => {
 
         expect(feed).toContain('Bekijk je tickets op: https://salvemundi.nl/profiel/tickets');
         expect(feed).toContain('schrijf je in via: https://salvemundi.nl/activiteiten/2');
+    });
+
+    it('zoekt bij een agendatoken het account op', async () => {
+        await fetchFeed(`?token=${generateCalendarToken('lid@example.com')}`);
+        expect(receivedOwner).toEqual({ id: ACCOUNT_ID, email: 'lid@example.com' });
+
+        await fetchFeed(`?token=${generateCalendarToken('onbekend@example.com')}`);
+        expect(receivedOwner).toEqual({ id: null, email: 'onbekend@example.com' });
+    });
+
+    it('negeert een vervalst agendatoken', async () => {
+        const [, signature] = generateCalendarToken('lid@example.com').split('.');
+        const otherEmail = Buffer.from('ander@example.com').toString('base64url');
+
+        await fetchFeed(`?token=${otherEmail}.${signature}`);
+        expect(receivedOwner).toBeUndefined();
     });
 
     it('toont zonder token geen ticketlink', async () => {

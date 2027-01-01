@@ -351,6 +351,14 @@ describe('Activiteiten BOLA & server-side export', () => {
         expect(source).toContain("guardBeheerPage('activiteiten')");
         expect(source).toContain('hasActivityCommitteeAccess(');
         expect(source).toContain("canExportFeature(userCommittees, 'activiteiten'");
+        expect(source).toContain('<BeheerUnauthorized');
+    });
+
+    it('only links to signups the viewer may open', () => {
+        const read = (file: string) => readFileSync(path.join(repoRoot, 'apps/frontend/src', file), 'utf8');
+        expect(read('app/beheer/activiteiten/page.tsx')).toContain('manageableEventIds={manageableEventIds}');
+        expect(read('components/islands/beheer/activities/ActivityCard.tsx')).toContain('{canManage ? (');
+        expect(read('components/ui/beheer/dashboard/DashboardSections.tsx')).toContain('href={ev.canViewSignups ?');
     });
 
     it('blocks FEEST member and FEEST leader from viewing or exporting KAMP activity', async () => {

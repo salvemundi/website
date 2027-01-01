@@ -1,4 +1,5 @@
 import { safeConsoleError } from './utils/logger.js';
+import { createFastifyLoggerOptions, registerFastifyCorrelation } from '@salvemundi/logging/fastify';
 import Fastify from 'fastify';
 import dbPlugin from './plugins/db.js';
 import redisPlugin from './plugins/redis.js';
@@ -8,9 +9,10 @@ import tripRoutes from './routes/trip.routes.js';
 import statusRoutes from './routes/status.routes.js';
 
 const fastify = Fastify({
-    logger: true,
+    ...createFastifyLoggerOptions('finance-service'),
     trustProxy: ['127.0.0.1', '10.0.0.0/8', '100.64.0.0/10']
 });
+registerFastifyCorrelation(fastify);
 
 fastify.get('/health', { logLevel: 'silent' }, () => {
     return {

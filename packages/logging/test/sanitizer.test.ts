@@ -47,6 +47,26 @@ describe('redactString', () => {
     );
   });
 
+  it('redacts sensitive URL query parameters and additional internal service URLs', () => {
+    const url = 'https://salvemundi.nl/activiteiten/bevestiging?id=42&t=secret-access-token&signature=sig123';
+    const redacted = redactString(url);
+    expect(redacted).toBe('https://salvemundi.nl/activiteiten/bevestiging?id=42&t=[REDACTED]&signature=[REDACTED]');
+    expect(redacted).not.toContain('secret-access-token');
+    expect(redacted).not.toContain('sig123');
+
+    const oauthUrl = 'https://salvemundi.nl/oauth/callback?code=entra-code-123&token=tok1&access_token=at2&secret=s3&key=k4';
+    const redactedOauth = redactString(oauthUrl);
+    expect(redactedOauth).not.toContain('entra-code-123');
+    expect(redactedOauth).not.toContain('tok1');
+    expect(redactedOauth).not.toContain('at2');
+    expect(redactedOauth).not.toContain('s3');
+    expect(redactedOauth).not.toContain('k4');
+
+    expect(redactString('http://mcp-service:3005/mcp')).toBe('[REDACTED_INTERNAL_URL]');
+    expect(redactString('http://monitoring-service:3006/status')).toBe('[REDACTED_INTERNAL_URL]');
+    expect(redactString('http://v7-core-redis:6379')).toBe('[REDACTED_INTERNAL_URL]');
+  });
+
   it('masks lowercase IBANs case-insensitively', () => {
     expect(redactString('iban=nl91abna0417164300')).toBe('iban=[MASKED_IBAN]');
   });
@@ -97,6 +117,37 @@ describe('sanitizePayload', () => {
     expect(result.bsn).toBe('[REDACTED]');
     expect(result.email).toBe('[MASKED_EMAIL]');
     expect(result.emptyEmail).toBe('');
+  });
+
+  it('redacts DOB and phone PII keys and URL tokens in objects while preserving error.name and non-PII names', () => {
+    const err = new TypeError('Failed');
+    const result = sanitizePayload({
+      dateOfBirth: '2001-05-12',
+      date_of_birth: '2001-05-12',
+      geboortedatum: '12-05-2001',
+      phoneNumber: '+31612345678',
+      phone_number: '0612345678',
+      telefoon: '0612345678',
+      telefoonnummer: '0612345678',
+      confirmationUrl: 'https://salvemundi.nl/reis/bevestiging?id=9&t=abc-secret-token',
+      name: 'ICT Commissie',
+      eventName: 'Kroegentocht',
+      productName: 'Hoodie',
+      err,
+    }) as Record<string, unknown>;
+
+    expect(result.dateOfBirth).toBe('[REDACTED]');
+    expect(result.date_of_birth).toBe('[REDACTED]');
+    expect(result.geboortedatum).toBe('[REDACTED]');
+    expect(result.phoneNumber).toBe('[REDACTED]');
+    expect(result.phone_number).toBe('[REDACTED]');
+    expect(result.telefoon).toBe('[REDACTED]');
+    expect(result.telefoonnummer).toBe('[REDACTED]');
+    expect(result.confirmationUrl).toBe('https://salvemundi.nl/reis/bevestiging?id=9&t=[REDACTED]');
+    expect(result.name).toBe('ICT Commissie');
+    expect(result.eventName).toBe('Kroegentocht');
+    expect(result.productName).toBe('Hoodie');
+    expect((result.err as Record<string, unknown>).name).toBe('TypeError');
   });
 
   it('handles Error instances (with cause), circular references, shared DAG refs, BigInt, Date, NaN/Infinity, Map/Set, and prototype keys', () => {

@@ -1,6 +1,7 @@
 import { finished } from 'node:stream';
 import rateLimit from '@fastify/rate-limit';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { createFastifyLoggerOptions, registerFastifyCorrelation } from '@salvemundi/logging/fastify';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { AuthError, type TokenVerifier, type UserContext } from './auth/jwt.js';
 import { protectedResourceMetadata, resourceMetadataUrl } from './auth/metadata.js';
@@ -20,15 +21,13 @@ export interface Deps {
 
 export async function buildApp({ config, verifier, sourceFor, filesFor, docsFor, logger = true, fetchFn }: Deps): Promise<FastifyInstance> {
     const app = Fastify({
-        // Geen querystring in de logs: /oauth/callback?code=… bevat een Entra-autorisatiecode. Geen headers (tokens/cookies).
-        logger: logger
-            ? { serializers: { req: (r: { method: string; url: string; ip?: string }) => ({ method: r.method, url: r.url.split('?')[0], remoteAddress: r.ip }) } }
-            : false,
+        ...createFastifyLoggerOptions('mcp-service', { enabled: logger }),
         trustProxy: ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10'],
         bodyLimit: 64 * 1024,
         requestTimeout: config.MCP_REQUEST_TIMEOUT_MS,
         connectionTimeout: config.MCP_REQUEST_TIMEOUT_MS,
     });
+    registerFastifyCorrelation(app);
 
     const publicHost = new URL(config.MCP_PUBLIC_URL).host;
     const slots = new Slots(config.MCP_MAX_CONCURRENT, 100);

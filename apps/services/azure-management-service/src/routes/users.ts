@@ -63,7 +63,7 @@ export default async function userRoutes(fastify: FastifyInstance) {
             return { success: true, message: 'User updated in Microsoft Entra ID' };
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
-            fastify.log.error(`[USERS] Failed to update user ${entraId}: ${message}`);
+            request.log.error({ entraId, err: message }, '[USERS] Failed to update user');
             return reply.status(500).send({ error: 'Failed to update user in Azure AD', details: message });
         }
     });
@@ -75,9 +75,10 @@ export default async function userRoutes(fastify: FastifyInstance) {
             const token = await TokenService.getAccessToken(fastify.redis);
             const groups = await GraphService.getUserGroups(entraId, token);
             return { success: true, groups };
-        } catch (error: any) {
-            fastify.log.error(`[USERS] Failed to fetch groups for user ${entraId}:`, error.message);
-            return reply.status(500).send({ error: 'Failed to fetch groups', details: error.message });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            request.log.error({ entraId, err: message }, '[USERS] Failed to fetch groups for user');
+            return reply.status(500).send({ error: 'Failed to fetch groups', details: message });
         }
     });
 
@@ -96,9 +97,10 @@ export default async function userRoutes(fastify: FastifyInstance) {
             await GraphService.updateUserPhoto(entraId, buffer, token);
 
             return { success: true, message: 'Photo updated in Microsoft Entra ID' };
-        } catch (error: any) {
-            fastify.log.error(`[USERS] Failed to update photo for user ${entraId}:`, error.message);
-            return reply.status(500).send({ error: 'Failed to update photo in Azure AD', details: error.message });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            request.log.error({ entraId, err: message }, '[USERS] Failed to update photo for user');
+            return reply.status(500).send({ error: 'Failed to update photo in Azure AD', details: message });
         }
     });
 }

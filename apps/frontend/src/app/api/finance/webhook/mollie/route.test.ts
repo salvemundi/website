@@ -5,12 +5,13 @@ import { POST } from './route';
 import { calculateTripPricing } from '@/lib/reis/pricing';
 import type { Trip } from '@salvemundi/validations';
 
-function createFormRequest(id?: string): NextRequest {
+function createFormRequest(id?: string, headers?: HeadersInit): NextRequest {
     const formData = new FormData();
     if (id !== undefined) {
         formData.set('id', id);
     }
     return {
+        headers: new Headers(headers),
         formData: async () => formData,
     } as unknown as NextRequest;
 }
@@ -57,10 +58,20 @@ void describe('Mollie webhook proxy (/api/finance/webhook/mollie)', () => {
         assert.equal(res.status, 502);
     });
 
-    void it('returns 200 when finance-service succeeds and 400/500 on invalid id or missing config', async () => {
-        globalThis.fetch = (async () => new Response('OK', { status: 200 })) as unknown as typeof fetch;
-        const okRes = await POST(createFormRequest('tr_valid123'));
+    void it('returns 200 when finance-service succeeds, forwards x-correlation-id, and handles 400/500', async () => {
+        let forwardedCorrelationId: string | undefined;
+        globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+            const headersObj = init?.headers as Record<string, string> | undefined;
+            forwardedCorrelationId = headersObj?.['x-correlation-id'];
+            return new Response('OK', { status: 200 });
+        }) as unknown as typeof fetch;
+
+        const okRes = await POST(
+            createFormRequest('tr_valid123', { 'x-correlation-id': 'webhook-corr-99' })
+        );
         assert.equal(okRes.status, 200);
+        assert.equal(forwardedCorrelationId, 'webhook-corr-99');
+        assert.equal(okRes.headers.get('x-correlation-id'), 'webhook-corr-99');
 
         const badId = await POST(createFormRequest('invalid_id'));
         assert.equal(badId.status, 400);

@@ -31,12 +31,16 @@ interface Props {
     userId?: string;
     userCommittees?: Committee[];
     permissions?: string[];
+    manageableEventIds?: number[];
+    editableEventIds?: number[];
 }
 
 export default function BeheerActivitiesIsland({
     initialEvents = [],
     committees = [],
-    permissions
+    permissions,
+    manageableEventIds = [],
+    editableEventIds = []
 }: Props) {
     const router = useRouter();
     const [events] = useState(initialEvents);
@@ -144,7 +148,8 @@ export default function BeheerActivitiesIsland({
                         <ActivityCard
                             key={event.id}
                             event={event}
-                            canEdit={canEdit}
+                            canManage={manageableEventIds.includes(event.id)}
+                            canEdit={canEdit && editableEventIds.includes(event.id)}
                             isPending={isPending}
                             onViewSignups={(id) => router.push(`/beheer/activiteiten/${id}/aanmeldingen`)}
                             onViewAttendance={(id) => router.push(`/beheer/activiteiten/${id}/aanwezigheid`)}

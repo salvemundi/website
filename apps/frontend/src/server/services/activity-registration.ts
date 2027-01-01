@@ -20,25 +20,27 @@ import {
     fetchUserEventSignupsDb
 } from '@/server/internal/activiteiten/activiteiten-db.utils';
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
+import { signupOwnerWhere, type SignupOwner } from '@/server/internal/leden/signup-owner';
 import { generateActivityQrToken, maskActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
+import { getCorrelationId, resolveCorrelationId } from '@salvemundi/logging';
 import { financeApiClient } from '@/server/integrations/FinanceApiClient';
 import { requireActionOrigin } from '@/server/utils/request-utils';
 import { safeConsoleError } from '@/shared/lib/logger';
 import { isDeadlinePassed } from '@/shared/lib/utils/date';
 
 export async function getActivities(
-    email?: string,
+    owner?: SignupOwner,
     options?: GetActivitiesOptions
 ): Promise<(Activiteit & { is_signed_up?: boolean })[]> {
     const activities = await getActivitiesInternal(true, options);
 
-    if (!email) return activities;
+    if (!owner) return activities;
 
     try {
-        const userSignups = await fetchUserEventSignupsDb(email);
+        const userSignups = await fetchUserEventSignupsDb(owner);
         const signedUpEventIds = new Set(userSignups.filter(s => s.payment_status === 'paid').map(s => Number(s.event_id)));
 
-        const pubCrawlSignups = await fetchUserPubCrawlSignupsDb(email);
+        const pubCrawlSignups = await fetchUserPubCrawlSignupsDb(owner);
         const signedUpPubCrawlIds = new Set(pubCrawlSignups.filter(s => s.payment_status === 'paid').map(s => Number(s.pub_crawl_event_id.id)));
 
         return activities.map(activity => ({
@@ -68,10 +70,10 @@ export async function getActivitySignupCount(eventId: number): Promise<number> {
     return await countActiveEventSignupsDb(eventId);
 }
 
-export async function checkUserSignupStatus(eventId: number, email: string, userId?: string | null) {
+export async function checkUserSignupStatus(eventId: number, owner: SignupOwner) {
     try {
         const { db, schema } = await import('@salvemundi/db');
-        const { eq, and, or, sql, desc, isNotNull } = await import('drizzle-orm');
+        const { eq, and, desc } = await import('drizzle-orm');
 
         const rows = await db.select({
             id: schema.event_signups.id,
@@ -81,13 +83,7 @@ export async function checkUserSignupStatus(eventId: number, email: string, user
         .where(
             and(
                 eq(schema.event_signups.event_id, eventId),
-                or(
-                    sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${email})`,
-                    and(
-                        isNotNull(schema.event_signups.directus_relations),
-                        eq(schema.event_signups.directus_relations, userId || '')
-                    )
-                ),
+                signupOwnerWhere(schema.event_signups, owner),
                 activeEventSignupWhere()
             )
         )
@@ -173,7 +169,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
         const price = Number(priceRaw);
 
         const { db, schema } = await import('@salvemundi/db');
-        const { eq, and, or, sql } = await import('drizzle-orm');
+        const { eq, and } = await import('drizzle-orm');
 
         let participantName = parsed.data.name;
         let participantEmail = parsed.data.email;
@@ -200,19 +196,12 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
             }
         }
 
-        const duplicateCondition = userId
-            ? or(
-                sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${participantEmail})`,
-                eq(schema.event_signups.directus_relations, userId)
-            )
-            : sql`LOWER(${schema.event_signups.participant_email}) = LOWER(${participantEmail})`;
-
         const rows = await db.select({
             id: schema.event_signups.id
         }).from(schema.event_signups).where(
             and(
                 eq(schema.event_signups.event_id, parsed.data.event_id),
-                duplicateCondition,
+                signupOwnerWhere(schema.event_signups, { id: userId, email: participantEmail }),
                 activeEventSignupWhere()
             )
         ).limit(1);
@@ -275,6 +264,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
             const eventPayload = {
                 event: 'ACTIVITY_SIGNUP_SUCCESS',
                 timestamp: new Date().toISOString(),
+                correlationId: resolveCorrelationId(getCorrelationId()),
                 email: parsed.data.email,
                 name: parsed.data.name,
                 eventName: activity.name,

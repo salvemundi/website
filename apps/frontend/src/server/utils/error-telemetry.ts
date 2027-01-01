@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import {
     buildFingerprint,
     normalizeLogEnvironment,
+    writeNdjsonLog,
     type LogEventInput,
     type LogSeverity,
     type LogStream,
@@ -58,7 +59,11 @@ export function isErrorTelemetryEnabled(
 }
 
 function defaultWriteFallback(line: string): void {
-    process.stderr.write(`${line}\n`);
+    writeNdjsonLog({
+        service: 'frontend',
+        level: 'error',
+        msg: line,
+    });
 }
 
 async function defaultWriteEvent(input: LogEventInput): Promise<boolean> {

@@ -1,4 +1,5 @@
 import { safeConsoleError, logInfo } from './utils/logger.js';
+import { createFastifyLoggerOptions, registerFastifyCorrelation } from '@salvemundi/logging/fastify';
 import Fastify from 'fastify';
 import redisPlugin from './plugins/redis.js';
 import syncRoutes from './routes/sync.js';
@@ -12,9 +13,10 @@ import { PendingUpnWorkerService } from './services/pending-upn-worker.js';
 import { McWhitelistSyncJob } from './services/mc-whitelist/mc-whitelist-sync.job.js';
 
 const fastify = Fastify({
-    logger: true,
+    ...createFastifyLoggerOptions('azure-sync-service'),
     trustProxy: ['127.0.0.1', '10.0.0.0/8', '100.64.0.0/10']
 });
+registerFastifyCorrelation(fastify);
 
 fastify.register(redisPlugin);
 fastify.register(syncRoutes, { prefix: '/api/sync' });

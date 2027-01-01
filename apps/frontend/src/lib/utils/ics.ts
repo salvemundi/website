@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { amsterdamToUTC } from './date-utils';
 
+/** RFC 5545 §3.1: UTF-8-bytes per regel, zonder regeleinde maar met de spatie van een vervolgregel. */
+const MAX_LINE_BYTES = 75;
+
 export interface IcsEvent {
     uid: string;
     title: string;
@@ -38,15 +41,18 @@ function escapeIcsText(value: string): string {
 }
 
 function foldLine(line: string): string {
-    if (line.length <= 75) return line;
-    const chunks: string[] = [];
-    let rest = line;
-    while (rest.length > 75) {
-        chunks.push(rest.slice(0, 75));
-        rest = ' ' + rest.slice(75);
+    let folded = '';
+    let lineBytes = 0;
+    for (const char of line) {
+        const charBytes = Buffer.byteLength(char, 'utf8');
+        if (lineBytes + charBytes > MAX_LINE_BYTES) {
+            folded += '\r\n ';
+            lineBytes = 1;
+        }
+        folded += char;
+        lineBytes += charBytes;
     }
-    chunks.push(rest);
-    return chunks.join('\r\n');
+    return folded;
 }
 
 function buildIcsCalendar(events: IcsEvent[], calendarName: string): string {

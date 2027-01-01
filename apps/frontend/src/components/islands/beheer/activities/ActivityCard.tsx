@@ -35,6 +35,7 @@ const formatDate = (dateString: string) =>
 
 interface Props {
     event?: BeheerActivity;
+    canManage?: boolean;
     canEdit?: boolean;
     isPending?: boolean;
     onViewSignups?: (id: number) => void;
@@ -44,6 +45,7 @@ interface Props {
 
 export default function ActivityCard({
     event,
+    canManage = false,
     canEdit = false,
     onViewSignups = () => { },
     onViewAttendance = () => { },
@@ -158,22 +160,30 @@ export default function ActivityCard({
                 <Divider orientation="vertical" visibleFrom="md" />
 
                 <Stack justify="center" gap="xs" p="lg" w={{ base: '100%', md: 240 }} style={{ flexShrink: 0 }}>
-                    <Button
-                        type="button"
-                        onClick={() => onViewSignups(event.id)}
-                        leftSection={<Eye size={16} />}
-                    >
-                        Aanmeldingen
-                    </Button>
+                    {canManage ? (
+                        <>
+                            <Button
+                                type="button"
+                                onClick={() => onViewSignups(event.id)}
+                                leftSection={<Eye size={16} />}
+                            >
+                                Aanmeldingen
+                            </Button>
 
-                    <Button
-                        type="button"
-                        color="success"
-                        onClick={() => onViewAttendance(event.id)}
-                        leftSection={<Users size={16} />}
-                    >
-                        Aanwezigheid
-                    </Button>
+                            <Button
+                                type="button"
+                                color="success"
+                                onClick={() => onViewAttendance(event.id)}
+                                leftSection={<Users size={16} />}
+                            >
+                                Aanwezigheid
+                            </Button>
+                        </>
+                    ) : (
+                        <Text size="xs" c="dimmed" ta="center">
+                            Alleen de organiserende commissie kan deze activiteit beheren.
+                        </Text>
+                    )}
 
                     {canEdit && (
                         <Button

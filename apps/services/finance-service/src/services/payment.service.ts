@@ -6,7 +6,7 @@ import {
 } from '@salvemundi/validations';
 import { and, eq, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { schema } from '@salvemundi/db';
-import { createServiceLogger } from '@salvemundi/logging';
+import { createServiceLogger, getCorrelationId, resolveCorrelationId } from '@salvemundi/logging';
 import { RegistrationService } from './registration.service.js';
 import { CacheInvalidationService } from './cache-invalidation.js';
 
@@ -351,14 +351,11 @@ export class PaymentService {
                 idPayload = { registration_id: Number(registrationId) };
             }
 
-            const payerName =
-                `${transaction.first_name || metadata?.firstName || ''} ${transaction.last_name || metadata?.lastName || ''}`.trim() ||
-                'Onbekend';
             const effectiveResourceType = registrationType || (isContribution ? 'membership' : 'transaction');
             const effectiveResourceId =
                 registrationId !== undefined && registrationId !== null ? String(registrationId) : paymentId;
             const resourceLabel = transaction.product_name
-                ? `${transaction.product_name} - ${payerName}`
+                ? `${transaction.product_name} (${effectiveResourceId})`
                 : registrationId
                     ? `${contextStr} #${registrationId}`
                     : `${contextStr} ${paymentId}`;
@@ -376,8 +373,8 @@ export class PaymentService {
                 metadata: {
                     context: contextStr,
                     payment_id: paymentId,
+                    user_id: userId || null,
                     email: transaction.email || metadata?.email || null,
-                    naam: payerName,
                     product: transaction.product_name || null,
                     amount:
                         transaction.amount !== null && transaction.amount !== undefined
@@ -421,6 +418,7 @@ export class PaymentService {
 
         const eventData = {
             event: 'PAYMENT_SUCCESS',
+            correlationId: resolveCorrelationId(getCorrelationId()),
             userId: userId || null,
             paymentId,
             email: transaction.email || metadata?.email || null,

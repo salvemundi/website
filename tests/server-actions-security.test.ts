@@ -12,9 +12,9 @@ interface MockSession {
 let currentSession: MockSession | null = null;
 
 const mockGetEnrichedSession = mock(async () => currentSession);
-const mockServiceGetActivities = mock(async (_email?: string, _options?: unknown) => []);
+const mockServiceGetActivities = mock(async (_owner?: MockSession['user'], _options?: unknown) => []);
 const mockServiceCheckUserSignupStatus = mock(
-    async (_eventId: number, _email: string, _userId?: string | null) => ({
+    async (_eventId: number, _owner: MockSession['user']) => ({
         isSignedUp: true,
         id: 42,
         qrToken: 'qr-secret-token',
@@ -64,6 +64,7 @@ mock.module('@salvemundi/db', () => ({
             id: 'id',
             pub_crawl_event_id: 'pub_crawl_event_id',
             email: 'email',
+            directus_relations: 'directus_relations',
             payment_status: 'payment_status',
         },
         pub_crawl_events: {
@@ -143,7 +144,7 @@ describe('Public activity & kroegentocht Server Actions derive identity from ses
         mockDbSelect.mockClear();
     });
 
-    it('getActivities passes undefined email when unauthenticated', async () => {
+    it('getActivities passes no owner when unauthenticated', async () => {
         await getActivities({ includePast: true, forPublicList: true });
 
         expect(mockGetEnrichedSession).toHaveBeenCalledTimes(1);
@@ -153,12 +154,12 @@ describe('Public activity & kroegentocht Server Actions derive identity from ses
         });
     });
 
-    it('getActivities passes authenticated session email', async () => {
+    it('getActivities passes the authenticated session user', async () => {
         currentSession = { user: { id: 'user-1', email: 'lid@salvemundi.nl' } };
 
         await getActivities({ forPublicList: true });
 
-        expect(mockServiceGetActivities).toHaveBeenCalledWith('lid@salvemundi.nl', {
+        expect(mockServiceGetActivities).toHaveBeenCalledWith({ id: 'user-1', email: 'lid@salvemundi.nl' }, {
             forPublicList: true,
         });
     });
@@ -177,8 +178,7 @@ describe('Public activity & kroegentocht Server Actions derive identity from ses
 
         expect(mockServiceCheckUserSignupStatus).toHaveBeenCalledWith(
             99,
-            'member@salvemundi.nl',
-            'user-7'
+            { id: 'user-7', email: 'member@salvemundi.nl' }
         );
         expect(result.isSignedUp).toBe(true);
     });

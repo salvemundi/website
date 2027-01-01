@@ -1,3 +1,4 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { safeConsoleError, logInfo } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { DbService } from './db.service.js';
@@ -57,10 +58,10 @@ export class EventReminderJob {
                 if (!mailUrl || !token) return false;
                 const response = await fetch(`${mailUrl}/api/mail/send`, {
                     method: 'POST',
-                    headers: {
+                    headers: withCorrelationHeader({
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'application/json',
-                    },
+                    }),
                     body: JSON.stringify(payload),
                 });
                 return response.ok;

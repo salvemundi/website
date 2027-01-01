@@ -1,9 +1,10 @@
 import 'server-only';
 import { db, schema } from '@salvemundi/db';
 import { paidPubCrawlSignupWhere } from '@salvemundi/db/payment-visibility';
-import { and, eq, desc, asc, sql, inArray } from 'drizzle-orm';
+import { and, eq, desc, asc, inArray } from 'drizzle-orm';
 import { pubCrawlSignupSchema, enrichedPubCrawlSignupSchema, type PubCrawlSignup, type PubCrawlTicket } from '@salvemundi/validations/schema/pub-crawl.zod';
 import { type EnrichedPubCrawlSignup } from './kroegentocht-types';
+import { signupOwnerWhere, type SignupOwner } from '@/server/internal/leden/signup-owner';
 import { safeConsoleError } from '@/shared/lib/logger';
 
 function parseParticipants(nameInitials: unknown, context: string): { name: string; initial: string }[] {
@@ -139,13 +140,13 @@ export async function fetchPubCrawlSignupByIdDb(
     return toEnrichedPubCrawlSignup(signup, event, tickets);
 }
 
-export async function fetchUserPubCrawlSignupsDb(email: string): Promise<EnrichedPubCrawlSignup[]> {
+export async function fetchUserPubCrawlSignupsDb(owner: SignupOwner): Promise<EnrichedPubCrawlSignup[]> {
     const rows = await db.select({
         s: schema.pub_crawl_signups,
         e: schema.pub_crawl_events
     }).from(schema.pub_crawl_signups)
       .innerJoin(schema.pub_crawl_events, eq(schema.pub_crawl_signups.pub_crawl_event_id, schema.pub_crawl_events.id))
-      .where(and(sql`LOWER(${schema.pub_crawl_signups.email}) = LOWER(${email})`, paidPubCrawlSignupWhere()))
+      .where(and(signupOwnerWhere(schema.pub_crawl_signups, owner), paidPubCrawlSignupWhere()))
       .orderBy(desc(schema.pub_crawl_signups.created_at));
 
     if (rows.length === 0) return [];

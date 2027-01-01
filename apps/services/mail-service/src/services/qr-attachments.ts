@@ -1,3 +1,5 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
+
 interface GraphInlineAttachment {
     '@odata.type': '#microsoft.graph.fileAttachment';
     name: string;
@@ -40,7 +42,10 @@ async function fetchQrPngFromFrontend(token: string, size = 440): Promise<Buffer
 
     const response = await fetch(`${baseUrl}/api/internal/qr`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${serviceToken}` },
+        headers: withCorrelationHeader({
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${serviceToken}`,
+        }),
         body: JSON.stringify({ value: token, size }),
         signal: AbortSignal.timeout(10000),
     });

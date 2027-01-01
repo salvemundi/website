@@ -1,3 +1,4 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { safeConsoleError, logInfo, logWarn } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { DbService } from './db.service.js';
@@ -106,10 +107,10 @@ export class ExpiryCheckJob {
 
             const response = await fetch(`${mailUrl}/api/mail/send`, {
                 method: 'POST',
-                headers: {
+                headers: withCorrelationHeader({
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json'
-                },
+                }),
                 body: JSON.stringify({
                     to: member.email,
                     templateId,

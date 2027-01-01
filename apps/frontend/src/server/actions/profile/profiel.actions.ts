@@ -21,7 +21,7 @@ import { db, schema } from '@salvemundi/db';
 import { paidTransactionWhere } from '@salvemundi/db/payment-visibility';
 import { and, eq, or, desc } from 'drizzle-orm';
 import { fetchUserEventSignupsDb } from '@/server/internal/activiteiten/activiteiten-db.utils';
-import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';;
+import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
 import { safeConsoleError } from '@/shared/lib/logger';
 import { type z } from 'zod';
 
@@ -43,11 +43,9 @@ const isValidRelation = (val: unknown): val is { id: unknown } => {
 export async function getUserEventSignups(): Promise<ProfileEventSignup[]> {
     const session = await getEnrichedSession();
     const user = session?.user;
+    if (!user) return [];
 
-    const email = user?.email;
-    if (!email) return [];
-
-    const registrations = await fetchUserEventSignupsDb(email);
+    const registrations = await fetchUserEventSignupsDb(user);
     const { toLocalISOString } = await import('@/lib/utils/date-utils');
     const formatted = registrations.map(r => ({
         ...r,
@@ -68,11 +66,9 @@ export async function getUserEventSignups(): Promise<ProfileEventSignup[]> {
 export async function getUserPubCrawlSignups(): Promise<EnrichedPubCrawlSignup[]> {
     const session = await getEnrichedSession();
     const user = session?.user;
+    if (!user) return [];
 
-    const email = user?.email;
-    if (!email) return [];
-
-    const signups = await fetchUserPubCrawlSignupsDb(email);
+    const signups = await fetchUserPubCrawlSignupsDb(user);
     return safeParseArray<EnrichedPubCrawlSignup>(enrichedPubCrawlSignupSchema, signups, 'ProfielActions:PubCrawlSignups');
 }
 
