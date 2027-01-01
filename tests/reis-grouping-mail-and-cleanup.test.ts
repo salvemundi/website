@@ -216,7 +216,7 @@ describe('resolveRegistrationStatusUpdate voor trip_signup (zonder Directus)', (
         }
     });
 
-    test('update deposit_paid/full_payment_paid in Postgres zonder DirectusRetryService voor trip_signup', () => {
+    test('update deposit_paid/full_payment_paid direct in Postgres via @salvemundi/db voor trip_signup', () => {
         const nowIso = '2026-12-06T12:00:00.000Z';
 
         const depositRes = resolveRegistrationStatusUpdate({
