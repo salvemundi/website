@@ -8,6 +8,7 @@ import { getMollieClient } from '../services/mollie.service.js';
 import { PaymentService } from '../services/payment.service.js';
 import crypto from 'node:crypto';
 import { verifyInternalToken } from '../middleware/auth.js';
+import { getCorrelationId, resolveCorrelationId } from '@salvemundi/logging';
 import { getFinanceLogger } from '../utils/logger.js';
 import { schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
@@ -141,7 +142,7 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
                     ? `${process.env.PUBLIC_URL}/api/finance/webhook/mollie`
                     : undefined;
 
-                fastify.log.info(`[payments.routes.ts][paymentRoutes] Creating Mollie payment with webhookUrl: ${webhookUrl || 'undefined'}`);
+                request.log.info(`[payments.routes.ts][paymentRoutes] Creating Mollie payment with webhookUrl: ${webhookUrl || 'undefined'}`);
 
                 const payment = await mollie.payments.create({
                     amount: {
@@ -212,19 +213,19 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
                         pub_crawl_signups_id: Number(registrationId),
                         transactions_id: transactionDbId
                     });
-                fastify.log.info(`[payments.routes.ts][paymentRoutes] Linked transaction ${transactionDbId} to pub_crawl_signup ${registrationId}`);
+                request.log.info(`[payments.routes.ts][paymentRoutes] Linked transaction ${transactionDbId} to pub_crawl_signup ${registrationId}`);
             }
 
             if (isFree) {
                 await PaymentService.finalizePayment(fastify, molliePaymentId, 'paid', metadata, accessToken);
-                fastify.log.info(`[payments.routes.ts][paymentRoutes] Finalized free (coupon-covered) transaction ${transactionDbId} without Mollie checkout`);
+                request.log.info(`[payments.routes.ts][paymentRoutes] Finalized free (coupon-covered) transaction ${transactionDbId} without Mollie checkout`);
                 return { checkoutUrl: finalRedirectUrl, mollie_id: molliePaymentId, access_token: accessToken, free: true };
             }
 
             return { checkoutUrl, mollie_id: molliePaymentId, access_token: accessToken };
         } catch (error: unknown) {
             const err = error as { message?: string; code?: string; detail?: string };
-            fastify.log.error({ error, message: err.message, code: err.code, detail: err.detail }, '[payments.routes.ts][paymentRoutes] Error creating payment');
+            request.log.error({ error, message: err.message, code: err.code, detail: err.detail }, '[payments.routes.ts][paymentRoutes] Error creating payment');
             await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
                 resourceType: registrationType,
                 resourceId: String(registrationId),
@@ -278,6 +279,7 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
             const registrationType = resolveApproveRegistrationType(tx.product_type, tx, metadata.registrationType);
             const eventData = PaymentSuccessEventSchema.parse({
                 event: 'PAYMENT_SUCCESS',
+                correlationId: resolveCorrelationId(getCorrelationId()),
                 userId: tx.user_id,
                 paymentId: tx.mollie_id,
                 email: tx.email || metadata.email,
@@ -295,12 +297,12 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
             });
 
             await fastify.redis.xadd('v7:events', 'MAXLEN', '~', '10000', '*', 'payload', JSON.stringify(eventData));
-            fastify.log.info(`[payments.routes.ts][paymentRoutes] Manually approved and published success event for ${mollieId}`);
+            request.log.info({ paymentId: mollieId }, `[payments.routes.ts][paymentRoutes] Manually approved and published success event for ${mollieId}`);
 
             return { success: true };
         } catch (error: unknown) {
             const err = error as Error;
-            fastify.log.error(error as Error, `[payments.routes.ts][paymentRoutes] Approval failed for ${mollieId}`);
+            request.log.error({ err: error, paymentId: mollieId }, `[payments.routes.ts][paymentRoutes] Approval failed for ${mollieId}`);
             await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
                 resourceType: 'transaction',
                 resourceId: mollieId,

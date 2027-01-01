@@ -1,3 +1,4 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { financeLogger, safeConsoleError } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { z } from 'zod';
@@ -138,10 +139,10 @@ export class AzureRetryService {
 
         const res = await fetch(`${config.azureMgmtUrl}/api/users/${task.entraId}`, {
             method: 'PATCH',
-            headers: {
+            headers: withCorrelationHeader({
                 'Content-Type': 'application/json',
                 'Authorization': config.expectedHeader
-            },
+            }),
             body: JSON.stringify(task.data)
         });
 
@@ -156,9 +157,9 @@ export class AzureRetryService {
 
         const res = await fetch(`${config.azureSyncUrl}/api/sync/run/${entraId}`, {
             method: 'POST',
-            headers: {
+            headers: withCorrelationHeader({
                 'Authorization': config.expectedHeader
-            }
+            })
         });
 
         if (!res.ok) {

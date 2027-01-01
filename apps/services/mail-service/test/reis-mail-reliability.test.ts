@@ -19,6 +19,7 @@ mock.module('../src/utils/logger.js', () => ({
         info: async () => undefined,
         warn: async () => undefined,
         error: async () => undefined,
+        logInfo: () => undefined,
     },
 }));
 

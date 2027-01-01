@@ -1,3 +1,4 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { type SyncStatus, SYNC_REDIS_KEY, getInitialStatus } from './sync-types.js';
 import { safeConsoleError } from '../../utils/logger.js';
@@ -130,10 +131,10 @@ export async function revalidateFrontendCache(tags: string[]): Promise<void> {
     try {
         const res = await fetch(`${nextAppUrl}/api/revalidate`, {
             method: 'POST',
-            headers: {
+            headers: withCorrelationHeader({
                 Authorization: `Bearer ${internalToken}`,
                 'Content-Type': 'application/json',
-            },
+            }),
             body: JSON.stringify({ tags }),
             signal: AbortSignal.timeout(10000),
         });

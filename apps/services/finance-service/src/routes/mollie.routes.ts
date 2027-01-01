@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 async function verifyMollieWebhook(request: FastifyRequest<{ Querystring: { token?: string } }>, reply: FastifyReply) {
     const webhookSecret = process.env.MOLLIE_WEBHOOK_SECRET;
     if (!webhookSecret) {
-        request.server.log.error('[FINANCE] MOLLIE_WEBHOOK_SECRET is NOT SET. Webhook processing disabled for security.');
+        request.log.error('[FINANCE] MOLLIE_WEBHOOK_SECRET is NOT SET. Webhook processing disabled for security.');
         await getFinanceLogger(request.server.db).logEvent({
             action: 'finance.webhook.failed',
             severity: 'critical',
@@ -53,7 +53,7 @@ export default async function mollieRoutes(fastify: FastifyInstance) {
             return reply.status(400).send({ error: 'Missing payment ID' });
         }
 
-        fastify.log.info(`[FINANCE] Received Mollie webhook for payment ${id}`);
+        request.log.info({ paymentId: id }, `[FINANCE] Received Mollie webhook for payment ${id}`);
 
         try {
             const mollie = getMollieClient();
@@ -78,12 +78,12 @@ export default async function mollieRoutes(fastify: FastifyInstance) {
             );
 
             if (['failed', 'canceled', 'expired'].includes(payment.status)) {
-                fastify.log.info(`[FINANCE] Payment ${id} failed with status: ${payment.status}.`);
+                request.log.info({ paymentId: id, status: payment.status }, `[FINANCE] Payment ${id} failed with status: ${payment.status}.`);
             }
 
             return { success: true };
         } catch (error: unknown) {
-            fastify.log.error(error as Error, `[FINANCE] Error processing webhook ${id}`);
+            request.log.error({ err: error, paymentId: id }, `[FINANCE] Error processing webhook ${id}`);
             await getFinanceLogger(fastify.db).error('finance.webhook.failed', error, {
                 actorType: 'webhook',
                 actorLabel: 'Mollie Webhook',

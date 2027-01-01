@@ -108,6 +108,8 @@ async function createRouteHarness(options = {}) {
         'next/server': { NextResponse: MockNextResponse },
         zod: { z },
         '@salvemundi/logging': {
+            CORRELATION_ID_HEADER: 'x-correlation-id',
+            runWithCorrelationId: (_id, fn) => fn(),
             buildFingerprint: fpMod.namespace.buildFingerprint,
             async logEvent(input) {
                 if (options.throwOnLog) {

@@ -96,6 +96,7 @@ async function harness(t, layout, { sessionOwner = userID, sessionUser = userID,
     }
     synthetic('server-only', {});
     synthetic('node:crypto', crypto);
+    synthetic('@salvemundi/logging', { CORRELATION_ID_HEADER: 'x-correlation-id', runWithCorrelationId: (_id, fn) => fn() });
     synthetic(resolve(sourceRoot, 'server/auth/auth-pool.ts'), { pool });
     synthetic(resolve(sourceRoot, 'server/auth/redis-client.ts'), { getRedis: async () => redis });
     synthetic(resolve(sourceRoot, 'shared/lib/logger.ts'), { safeConsoleError: () => {} });

@@ -12,9 +12,34 @@ export {
   RETENTION_DAYS,
 } from './constants';
 export type { LogEnvironment } from './constants';
+export {
+  CORRELATION_ID_HEADER,
+  getCorrelationId,
+  isValidCorrelationId,
+  resolveCorrelationId,
+  runWithCorrelationId,
+  sanitizeCorrelationId,
+  withCorrelationHeader,
+} from './correlation';
 export { computeDiff } from './diff';
+export {
+  createFastifyLoggerOptions,
+  registerFastifyCorrelation,
+  type FastifyCorrelationApp,
+  type FastifyCorrelationReply,
+  type FastifyCorrelationRequest,
+  type FastifyLoggerOptions,
+  type FastifyServerLoggingOptions,
+} from './fastify';
 export { buildFingerprint, normalizeFingerprintMessage } from './fingerprint';
 export { createServiceLogger, inferDomainFromAction, logAction, logEvent } from './logger';
+export {
+  formatNdjsonLogLine,
+  writeNdjsonLog,
+  type NdjsonLogInput,
+  type NdjsonLogLevel,
+  type NdjsonLogRecord,
+} from './ndjson';
 export {
   EVENT_ACTIONS,
   EVENT_REGISTRY,

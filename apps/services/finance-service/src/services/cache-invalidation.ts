@@ -1,3 +1,4 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { financeLogger, safeConsoleError } from '../utils/logger.js';
 import { type Redis } from 'ioredis';
 import { z } from 'zod';
@@ -142,10 +143,10 @@ export class CacheInvalidationService {
 
         const res = await fetch(`${nextAppUrl}/api/revalidate`, {
             method: 'POST',
-            headers: {
+            headers: withCorrelationHeader({
                 'Content-Type': 'application/json',
                 'Authorization': expectedHeader
-            },
+            }),
             body: JSON.stringify({ tag: task.tag })
         });
 

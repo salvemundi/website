@@ -66,7 +66,7 @@ export default async function groupRoutes(fastify: FastifyInstance) {
                 return { success: true, message: 'User is already a member of this group' };
             }
 
-            fastify.log.error({ groupId, userId, error }, 'Failed to add group member');
+            request.log.error({ groupId, userId, error }, 'Failed to add group member');
             return reply.status(500).send({ error: 'Failed to add member to Azure group', details: msg });
         }
     });
@@ -85,7 +85,7 @@ export default async function groupRoutes(fastify: FastifyInstance) {
                 return { success: true, message: 'User was not a member of this group' };
             }
 
-            fastify.log.error({ groupId, userId, error }, 'Failed to remove group member');
+            request.log.error({ groupId, userId, error }, 'Failed to remove group member');
             return reply.status(500).send({ error: 'Failed to remove member from Azure group', details: msg });
         }
     });
@@ -104,7 +104,7 @@ export default async function groupRoutes(fastify: FastifyInstance) {
             if (msg.includes('already exist') || msg.includes('already exists')) {
                 return { success: true, message: 'User is already an owner of this group' };
             }
-            fastify.log.error({ groupId, userId, error }, 'Failed to add group owner');
+            request.log.error({ groupId, userId, error }, 'Failed to add group owner');
             return reply.status(500).send({ error: 'Failed to add owner', details: msg });
         }
     });
@@ -122,7 +122,7 @@ export default async function groupRoutes(fastify: FastifyInstance) {
             if (err.statusCode === 404 || msg.includes('does not exist')) {
                 return { success: true, message: 'User was not an owner of this group' };
             }
-            fastify.log.error({ groupId, userId, error }, 'Failed to remove owner');
+            request.log.error({ groupId, userId, error }, 'Failed to remove owner');
             return reply.status(500).send({ error: 'Failed to remove owner', details: msg });
         }
     });

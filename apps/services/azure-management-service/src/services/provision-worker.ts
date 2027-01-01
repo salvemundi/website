@@ -1,6 +1,6 @@
 import { safeConsoleError, logInfo } from '../utils/logger.js';
 import { db } from '@salvemundi/db';
-import { logEvent, redactString } from '@salvemundi/logging';
+import { logEvent, runWithCorrelationId, withCorrelationHeader } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { GraphService } from './graph.service.js';
 import { TokenService } from './token.service.js';
@@ -12,6 +12,8 @@ const ProvisionTaskSchema = z.object({
     lastName: z.string(),
     phoneNumber: z.string().optional(),
     dateOfBirth: z.string().optional(),
+    paymentId: z.string().optional(),
+    correlationId: z.string().optional(),
     retries: z.number(),
     maxRetries: z.number()
 });
@@ -67,6 +69,7 @@ export class ProvisionWorkerService {
 
                     const task = parsed.data;
 
+                    await runWithCorrelationId(task.correlationId, async () => {
                     try {
                         const normalize = (str: string) => {
                             return str
@@ -122,27 +125,27 @@ export class ProvisionWorkerService {
                         }
 
                         if (process.env.AZURE_SYNC_SERVICE_URL) {
-                            logInfo(`[provision-worker.ts][start] Triggering immediate sync for Entra ID ${result.id}...`);
+                            logInfo('[provision-worker.ts][start] Triggering immediate sync', { entraId: result.id, paymentId: task.paymentId ?? null });
                             const syncRes = await fetch(`${process.env.AZURE_SYNC_SERVICE_URL}/api/sync/run/${encodeURIComponent(result.id)}`, {
                                 method: 'POST',
-                                headers: { 'Authorization': `Bearer ${process.env.INTERNAL_SERVICE_TOKEN}` }
+                                headers: withCorrelationHeader({ 'Authorization': `Bearer ${process.env.INTERNAL_SERVICE_TOKEN}` })
                             });
 
                             if (!syncRes.ok) {
                                 const errorText = await syncRes.text();
                                 throw new Error(`Sync service failed: ${errorText}`);
                             }
-                            logInfo(`[provision-worker.ts][start] Sync completed for ${task.email}`);
+                            logInfo('[provision-worker.ts][start] Sync completed', { entraId: result.id, paymentId: task.paymentId ?? null });
                         }
 
-                        logInfo(`[provision-worker.ts][start] Sending combined welcome & payment email to ${task.email}...`);
+                        logInfo('[provision-worker.ts][start] Sending combined welcome & payment email', { entraId: result.id, paymentId: task.paymentId ?? null });
 
                         const mailRes = await fetch(`${process.env.MAIL_SERVICE_URL}/api/mail/send`, {
                             method: 'POST',
-                            headers: {
+                            headers: withCorrelationHeader({
                                 'Authorization': `Bearer ${process.env.INTERNAL_SERVICE_TOKEN}`,
                                 'Content-Type': 'application/json'
-                            },
+                            }),
                             body: JSON.stringify({
                                 to: task.email,
                                 templateId: 'welcome_payment',
@@ -166,9 +169,9 @@ export class ProvisionWorkerService {
                         safeConsoleError(`[provision-worker.ts][start] [${task.email}] Failed:`, errorMessage);
 
                         if (errorMessage.includes('already exists') || errorStatus === 409) {
-                            logInfo(`[provision-worker.ts][start] [${task.email}] User already exists. Removing task.`);
+                            logInfo('[provision-worker.ts][start] User already exists. Removing task.', { paymentId: task.paymentId ?? null });
                             await redis.zrem(this.QUEUE_KEY, taskJson);
-                            continue;
+                            return;
                         }
 
                         task.retries += 1;
@@ -178,20 +181,20 @@ export class ProvisionWorkerService {
                             const delay = 30000 * Math.pow(task.retries, 2);
                             await redis.zadd(this.QUEUE_KEY, Date.now() + delay, JSON.stringify(task));
                         } else {
-                            safeConsoleError(`[provision-worker.ts][start] [${task.email}] Max retries reached.`);
-                            const fullName = `${task.firstName} ${task.lastName}`.trim();
+                            safeConsoleError('[provision-worker.ts][start] Max retries reached.', { paymentId: task.paymentId ?? null });
                             await logEvent(
                                 {
                                     action: 'sync.membership.provisioning_failed',
                                     actorType: 'service',
                                     actorLabel: 'azure-management-service',
                                     resourceType: 'user',
-                                    resourceLabel: fullName ? redactString(fullName) : null,
+                                    resourceId: task.paymentId ?? null,
+                                    resourceLabel: task.paymentId ?? 'new_user',
                                     error,
                                     errorMessage,
                                     metadata: {
                                         email: task.email,
-                                        name: fullName,
+                                        payment_id: task.paymentId ?? null,
                                         retries: task.retries,
                                         max_retries: task.maxRetries
                                     }
@@ -200,6 +203,7 @@ export class ProvisionWorkerService {
                             );
                         }
                     }
+                    });
                 }
             } catch (loopErr: unknown) {
                 const loopErrorMessage = loopErr instanceof Error ? loopErr.message : String(loopErr);

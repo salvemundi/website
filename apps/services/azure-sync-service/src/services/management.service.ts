@@ -1,3 +1,4 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { logInfo, safeConsoleError } from '../utils/logger.js';
 
 const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
@@ -48,10 +49,10 @@ export class ManagementService {
             `${baseUrl}/api/groups/${encodeURIComponent(groupId)}/members`,
             {
                 method: 'POST',
-                headers: {
+                headers: withCorrelationHeader({
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
-                },
+                }),
                 body: JSON.stringify({ userId })
             },
             'addGroupMember'
@@ -72,9 +73,9 @@ export class ManagementService {
             `${baseUrl}/api/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`,
             {
                 method: 'DELETE',
-                headers: {
+                headers: withCorrelationHeader({
                     'Authorization': `Bearer ${token}`
-                }
+                })
             },
             'removeGroupMember'
         );
@@ -94,10 +95,10 @@ export class ManagementService {
             `${baseUrl}/api/users/${encodeURIComponent(userId)}`,
             {
                 method: 'PATCH',
-                headers: {
+                headers: withCorrelationHeader({
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
-                },
+                }),
                 body: JSON.stringify({ userPrincipalName: newUpn, mail: newUpn })
             },
             'updateUserPrincipalName'

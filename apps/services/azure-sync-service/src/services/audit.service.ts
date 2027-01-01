@@ -1,5 +1,5 @@
 import { db } from '@salvemundi/db';
-import { createServiceLogger, redactString } from '@salvemundi/logging';
+import { createServiceLogger } from '@salvemundi/logging';
 import { safeConsoleError } from '../utils/logger.js';
 
 const syncLogger = createServiceLogger('azure-sync-service', { domain: 'sync' }, db);
@@ -36,20 +36,17 @@ export class AuditService {
 
     static async logMembershipProvisioning(
         email: string,
-        firstName: string,
-        lastName: string,
+        _firstName: string,
+        _lastName: string,
         paymentId?: string
     ): Promise<void> {
         try {
-            const fullName = `${firstName} ${lastName}`.trim();
-            const safeFullName = fullName ? redactString(fullName) : null;
             await syncLogger.logEvent({
                 action: 'sync.membership.provisioned',
                 resourceType: 'user',
                 resourceId: paymentId ?? null,
-                resourceLabel: safeFullName || paymentId || null,
+                resourceLabel: paymentId ?? 'new_user',
                 metadata: {
-                    naam: fullName,
                     email,
                     payment_id: paymentId ?? null,
                 },

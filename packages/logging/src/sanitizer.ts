@@ -16,6 +16,11 @@ const SENSITIVE_KEYS = [
   'client_secret',
   'passphrase',
   'credential',
+  'date_of_birth',
+  'dateofbirth',
+  'geboortedatum',
+  'phone',
+  'telefoon',
 ] as const;
 
 const EMAIL_KEYS = new Set([
@@ -31,7 +36,9 @@ const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const DB_CONN_REGEX =
   /(?:postgres|postgresql|redis|mysql|mongodb\+srv|mongodb):\/\/[^\s@/]+@[^\s]+/gi;
 const INTERNAL_URL_REGEX =
-  /https?:\/\/(?:localhost|127\.0\.0\.1|v7-core-db|finance-service|azure-management-service|azure-sync-service|mail-service|directus)\b[^\s]*/gi;
+  /https?:\/\/(?:localhost|127\.0\.0\.1|v7-core-db|v7-core-redis|finance-service|azure-management-service|azure-sync-service|mail-service|mcp-service|mobile-notification-service|monitoring-service|directus)\b[^\s]*/gi;
+const SENSITIVE_QUERY_PARAM_REGEX =
+  /([?&](?:token|t|secret|access_token|code|key|signature)=)[^&#\s"'<>]+/gi;
 const JWT_REGEX =
   /(?<![a-zA-Z0-9\-_])ey[a-zA-Z0-9\-_]+={0,2}\.ey[a-zA-Z0-9\-_]+={0,2}\.[a-zA-Z0-9\-_+/=]*/g;
 const BEARER_REGEX = /bearer\s+[a-zA-Z0-9\-._~+/]+=*/gi;
@@ -49,6 +56,10 @@ export function redactString(value: string, options?: RedactStringOptions): stri
       result = result.replace(DB_CONN_REGEX, '[REDACTED_CONNECTION_STRING]');
     }
     result = result.replace(INTERNAL_URL_REGEX, '[REDACTED_INTERNAL_URL]');
+  }
+
+  if (result.includes('?') && result.includes('=')) {
+    result = result.replace(SENSITIVE_QUERY_PARAM_REGEX, '$1[REDACTED]');
   }
 
   if (result.includes('.ey')) {

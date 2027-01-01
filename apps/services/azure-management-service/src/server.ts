@@ -1,4 +1,5 @@
-import { safeConsoleError } from './utils/logger.js';
+import { logInfo, safeConsoleError } from './utils/logger.js';
+import { createFastifyLoggerOptions, registerFastifyCorrelation } from '@salvemundi/logging/fastify';
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
 import { client } from '@salvemundi/db';
@@ -10,8 +11,9 @@ import monitoringRoutes from './routes/monitoring.js';
 import { ProvisionWorkerService } from './services/provision-worker.js';
 
 const fastify = Fastify({
-    logger: true
+    ...createFastifyLoggerOptions('azure-management-service')
 });
+registerFastifyCorrelation(fastify);
 
 fastify.register(multipart, {
     limits: {
@@ -44,7 +46,7 @@ const start = async () => {
     try {
         const port = Number(process.env.PORT) || 3004;
         await fastify.listen({ port, host: '0.0.0.0' });
-        console.log(`Azure Management Service listening on port ${port}`);
+        logInfo(`[server.ts][start] Azure Management Service listening on port ${port}`, { port });
 
         ProvisionWorkerService.start(fastify.redis).catch((error: unknown) => {
             safeConsoleError('[server.ts][start] ', error);

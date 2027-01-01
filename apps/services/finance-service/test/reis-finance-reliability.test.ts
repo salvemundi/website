@@ -85,6 +85,12 @@ mock.module('@salvemundi/logging', () => ({
         error: async () => undefined,
         logEvent: async () => undefined,
     }),
+    getCorrelationId: () => undefined,
+    resolveCorrelationId: (raw?: string | null) => raw ?? 'test-correlation-id',
+    withCorrelationHeader: (headers?: Record<string, string>) => ({
+        ...(headers ?? {}),
+        'x-correlation-id': 'test-correlation-id',
+    }),
 }));
 
 const { calculateTripPaymentAmount, roundNonNegativeCents, default: tripRoutes } = await import(

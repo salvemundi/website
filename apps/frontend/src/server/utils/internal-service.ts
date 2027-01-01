@@ -1,4 +1,9 @@
 import 'server-only';
+import {
+    CORRELATION_ID_HEADER,
+    getCorrelationId,
+    resolveCorrelationId,
+} from '@salvemundi/logging';
 import { safeConsoleError } from '@/shared/lib/logger';
 
 type InternalServiceErrorCode = 'MISCONFIGURED' | 'TLS_ERROR' | 'TIMEOUT' | 'UNREACHABLE';
@@ -52,6 +57,9 @@ export async function fetchInternalService(
     const headers = new Headers(init.headers);
     if (!headers.has('Authorization')) {
         headers.set('Authorization', `Bearer ${internalToken}`);
+    }
+    if (!headers.has(CORRELATION_ID_HEADER)) {
+        headers.set(CORRELATION_ID_HEADER, resolveCorrelationId(getCorrelationId()));
     }
 
     try {

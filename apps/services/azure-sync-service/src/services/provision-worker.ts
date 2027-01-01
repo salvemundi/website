@@ -1,4 +1,5 @@
 import { safeConsoleError, logInfo } from '../utils/logger.js';
+import { runWithCorrelationId, withCorrelationHeader } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { SyncJob } from './sync/sync-job.js';
 import { TokenService } from './token.service.js';
@@ -11,6 +12,7 @@ import { z } from 'zod';
 const ProvisionTaskSchema = z.object({
     userId: z.string(),
     paymentId: z.string().optional(),
+    correlationId: z.string().optional(),
     retries: z.number(),
     maxRetries: z.number()
 });
@@ -25,10 +27,11 @@ export class ProvisionWorkerService {
         return this.shouldStop;
     }
 
-    static async queueProvisioning(redis: Redis, userId: string, paymentId?: string) {
+    static async queueProvisioning(redis: Redis, userId: string, paymentId?: string, correlationId?: string) {
         const task: ProvisionTask = {
             userId,
             paymentId,
+            correlationId,
             retries: 0,
             maxRetries: 10
         };
@@ -74,16 +77,17 @@ export class ProvisionWorkerService {
 
                     const task = parsed.data;
 
+                    await runWithCorrelationId(task.correlationId, async () => {
                     try {
-                        logInfo('[provision-worker.ts][start] ', `Provisioning user ${task.userId}...`);
+                        logInfo('[provision-worker.ts][start] Provisioning user', { userId: task.userId, paymentId: task.paymentId ?? null });
 
                         const user = await DbService.getUserById(task.userId) || await DbService.getUserByEntraId(task.userId);
                         if (user && task.paymentId) {
                             const alreadyProcessed = await DbService.hasPaymentBeenProcessed(task.paymentId);
                             if (alreadyProcessed) {
-                                logInfo('[provision-worker.ts][start] ', `Payment ${task.paymentId} has already been processed for user ${user.id}, skipping renewal.`);
+                                logInfo('[provision-worker.ts][start] Payment has already been processed, skipping renewal.', { userId: user.id, paymentId: task.paymentId });
                                 await redis.zrem(this.QUEUE_KEY, taskJson);
-                                continue;
+                                return;
                             }
 
                             const today = new Date();
@@ -116,10 +120,10 @@ export class ProvisionWorkerService {
                                 if (mgmtUrl && mgmtToken) {
                                     await fetch(`${mgmtUrl}/api/users/${encodeURIComponent(user.entra_id)}`, {
                                         method: 'PATCH',
-                                        headers: {
+                                        headers: withCorrelationHeader({
                                             'Authorization': `Bearer ${mgmtToken}`,
                                             'Content-Type': 'application/json'
-                                        },
+                                        }),
                                         body: JSON.stringify({ 
                                             membershipExpiry: newExpiryStr,
                                             originalPaymentDate: paymentDateStr
@@ -162,6 +166,7 @@ export class ProvisionWorkerService {
                             });
                         }
                     }
+                    });
                 }
             } catch (error: unknown) {
                 const typedError = error instanceof Error ? error : new Error(String(error));

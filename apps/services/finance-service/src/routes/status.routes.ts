@@ -58,7 +58,7 @@ export default async function statusRoutes(fastify: FastifyInstance) {
                     checkoutURL = livePayment._links.checkout?.href || null;
 
                     if (String(livePayment.status) !== dbStatus) {
-                        fastify.log.info(`[STATUS] Live status mismatch for ${mollieId}: DB=${dbStatus}, Mollie=${livePayment.status}. Triggering finalization.`);
+                        request.log.info({ paymentId: mollieId, dbStatus, liveStatus: livePayment.status }, `[STATUS] Live status mismatch for ${mollieId}: DB=${dbStatus}, Mollie=${livePayment.status}. Triggering finalization.`);
 
                         const { PaymentService } = await import('../services/payment.service.js');
                         await PaymentService.finalizePayment(
@@ -73,7 +73,7 @@ export default async function statusRoutes(fastify: FastifyInstance) {
                         (transaction as { updated_at?: string | null }).updated_at = new Date().toISOString();
                     }
                 } catch (mollieErr) {
-                    fastify.log.error(mollieErr, `[STATUS] Failed to fetch live Mollie status for ${mollieId}`);
+                    request.log.error({ err: mollieErr, paymentId: mollieId }, `[STATUS] Failed to fetch live Mollie status for ${mollieId}`);
                     await getFinanceLogger(fastify.db).error('finance.payment.failed', mollieErr, {
                         resourceType: 'transaction',
                         resourceId: mollieId,

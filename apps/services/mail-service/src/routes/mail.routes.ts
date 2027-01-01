@@ -36,7 +36,7 @@ export default async function mailRoutes(fastify: FastifyInstance) {
             return { success: true, message: 'Email queued for delivery' };
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
-            fastify.log.error(err, `[MAIL] Failed to queue email for template ${templateId}`);
+            request.log.error(err, `[MAIL] Failed to queue email for template ${templateId}`);
             await mailLogger.error('mail.message.failed', err, {
                 resourceType: 'email',
                 resourceId: templateId,
@@ -80,7 +80,7 @@ export default async function mailRoutes(fastify: FastifyInstance) {
             });
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
-            fastify.log.error(err, '[MAIL] Failed to queue bulk emails');
+            request.log.error(err, '[MAIL] Failed to queue bulk emails');
             await mailLogger.error('mail.message.failed', err, {
                 resourceType: 'email',
                 resourceId: template,
@@ -116,7 +116,7 @@ export default async function mailRoutes(fastify: FastifyInstance) {
             });
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
-            fastify.log.error(err, '[MAIL] Failed to queue trip grouping emails');
+            request.log.error(err, '[MAIL] Failed to queue trip grouping emails');
             await mailLogger.error('mail.message.failed', err, {
                 resourceType: 'trip',
                 resourceId: String(validation.data.tripId),

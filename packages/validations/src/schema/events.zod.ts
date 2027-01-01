@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const BaseEventSchema = z.object({
     event: z.string(),
     timestamp: z.string(),
+    correlationId: z.string().optional(),
 });
 
 export const TRIP_PAYMENT_EVENT_TYPES = ['deposit', 'final', 'full'] as const;

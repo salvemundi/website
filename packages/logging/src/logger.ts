@@ -1,7 +1,9 @@
 import { system_logs } from '@salvemundi/db/schema';
 import { DEFAULT_MAX_PAYLOAD_BYTES, normalizeLogEnvironment } from './constants';
+import { getCorrelationId } from './correlation';
 import { computeDiff } from './diff';
 import { buildFingerprint } from './fingerprint';
+import { writeNdjsonLog } from './ndjson';
 import { getEventDefinition, normalizeLegacyStatus } from './registry';
 import { redactString, sanitizePayload } from './sanitizer';
 import type {
@@ -17,13 +19,13 @@ import type {
 } from './types';
 
 function writeStderr(context: string, err: unknown): void {
-  const sanitized = sanitizePayload(err, { maxBytes: 2048, redactUuids: false });
-  const line = `[salvemundi/logging] ${context}: ${JSON.stringify(sanitized)}\n`;
-  process.stderr.write(line);
-}
-
-function writeStdout(message: string): void {
-  process.stdout.write(`${message}\n`);
+  writeNdjsonLog({
+    service: 'salvemundi-logging',
+    level: 'error',
+    msg: context,
+    meta: err,
+    maxMetaBytes: 2048,
+  });
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -157,9 +159,13 @@ export async function logEvent(input: LogEventInput, db?: DatabaseClient): Promi
     const resourceId = truncateField(input.resourceId ?? input.resource?.id, 255);
     const resourceLabel = truncateField(input.resourceLabel ?? input.resource?.label, 255);
 
+    const activeCorrelationId = getCorrelationId();
     const rawMetadata: Record<string, unknown> = {
       ...(input.metadata ?? {}),
     };
+    if (activeCorrelationId && !('correlationId' in rawMetadata)) {
+      rawMetadata.correlationId = activeCorrelationId;
+    }
     if (input.error !== undefined && !('error' in rawMetadata)) {
       rawMetadata.error = input.error;
     }
@@ -326,21 +332,22 @@ export function createServiceLogger(
       });
     },
     logInfo: (message, meta) => {
-      const safeMessage = redactString(message, { redactUuids: false });
-      const safeMeta = meta
-        ? ` ${JSON.stringify(sanitizePayload(meta, { maxBytes: 4096, redactUuids: false }))}`
-        : '';
-      writeStdout(`[${serviceName}] ${safeMessage}${safeMeta}`);
+      writeNdjsonLog({
+        service: serviceName,
+        level: 'info',
+        msg: message,
+        meta,
+      });
     },
     logWarn: (message, meta) => {
-      const safeMessage = redactString(message, { redactUuids: false });
-      const safeMeta = meta
-        ? ` ${JSON.stringify(sanitizePayload(meta, { maxBytes: 4096, redactUuids: false }))}`
-        : '';
-      process.stderr.write(`[${serviceName}][WARN] ${safeMessage}${safeMeta}\n`);
+      writeNdjsonLog({
+        service: serviceName,
+        level: 'warn',
+        msg: message,
+        meta,
+      });
     },
     safeConsoleError: (message, error, meta) => {
-      const safeMessage = redactString(message, { redactUuids: false });
       const parts: Record<string, unknown> = {};
       if (error !== undefined) {
         parts.error = error;
@@ -348,11 +355,12 @@ export function createServiceLogger(
       if (meta !== undefined) {
         parts.meta = meta;
       }
-      const suffix =
-        Object.keys(parts).length > 0
-          ? ` ${JSON.stringify(sanitizePayload(parts, { maxBytes: 4096, redactUuids: false }))}`
-          : '';
-      process.stderr.write(`[${serviceName}][ERROR] ${safeMessage}${suffix}\n`);
+      writeNdjsonLog({
+        service: serviceName,
+        level: 'error',
+        msg: message,
+        meta: Object.keys(parts).length > 0 ? parts : undefined,
+      });
     },
   };
 }
