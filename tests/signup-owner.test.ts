@@ -16,12 +16,12 @@ const db = drizzle(async (query: string, params: string[]) => ({ rows: sqlite.qu
 
 void mock.module('server-only', () => ({}));
 void mock.module('@salvemundi/db', () => ({ db, schema }));
-void mock.module(`${FRONTEND_SRC}/server/queries/activiteiten/beheer-activiteiten.queries`, () => ({
+void mock.module('@/server/queries/activiteiten/beheer-activiteiten.queries', () => ({
     getActivitiesInternal: async () => [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 1, type: 'pub_crawl' }, { id: 2, type: 'pub_crawl' }],
     getActivityByIdInternal: async () => null,
     getActivityBySlugInternal: async () => null,
 }));
-void mock.module(`${FRONTEND_SRC}/server/integrations/FinanceApiClient`, () => ({ financeApiClient: {} }));
+void mock.module('@/server/integrations/FinanceApiClient', () => ({ financeApiClient: {} }));
 
 const { getTicketsForOwner } = await import('../apps/frontend/src/server/services/member-tickets');
 const { getActivities } = await import('../apps/frontend/src/server/services/activity-registration');
