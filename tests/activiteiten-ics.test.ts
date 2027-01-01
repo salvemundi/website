@@ -12,7 +12,7 @@ const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 let receivedOwner: unknown;
 
 void mock.module('server-only', () => ({}));
-void mock.module(`${FRONTEND_SRC}/server/services/activity-registration`, () => ({
+void mock.module('@/server/services/activity-registration', () => ({
     getActivities: async (owner?: unknown) => {
         receivedOwner = owner;
         return [
@@ -21,12 +21,12 @@ void mock.module(`${FRONTEND_SRC}/server/services/activity-registration`, () => 
         ];
     },
 }));
-void mock.module(`${FRONTEND_SRC}/server/internal/leden/leden-db.utils`, () => ({
+void mock.module('@/server/internal/leden/leden-db.utils', () => ({
     fetchUserIdByEmailDb: async (email: string) => (email === 'lid@example.com' ? ACCOUNT_ID : null),
 }));
-void mock.module(`${FRONTEND_SRC}/server/auth/auth-utils`, () => ({ getEnrichedSession: async () => null }));
-void mock.module(`${FRONTEND_SRC}/server/utils/ratelimit`, () => ({ checkRateLimit: async () => ({ success: true }) }));
-void mock.module(`${FRONTEND_SRC}/server/utils/request-utils`, () => ({
+void mock.module('@/server/auth/auth-utils', () => ({ getEnrichedSession: async () => null }));
+void mock.module('@/server/utils/ratelimit', () => ({ checkRateLimit: async () => ({ success: true }) }));
+void mock.module('@/server/utils/request-utils', () => ({
     resolveRequestOrigin: () => 'https://salvemundi.nl',
 }));
 
