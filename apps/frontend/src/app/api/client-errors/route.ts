@@ -224,8 +224,7 @@ function resolveRequestOrigin(request: NextRequest): string {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-    const incomingCorrelationId =
-        request.headers instanceof Headers ? request.headers.get(CORRELATION_ID_HEADER) : null;
+    const incomingCorrelationId = request.headers.get(CORRELATION_ID_HEADER);
     return runWithCorrelationId(incomingCorrelationId, () => handlePost(request));
 }
 
