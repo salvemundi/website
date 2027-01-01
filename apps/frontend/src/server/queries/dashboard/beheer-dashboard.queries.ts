@@ -145,6 +145,7 @@ export async function getRecentActivitiesInternal(): Promise<RecentActivity[]> {
             id: events.id,
             name: events.name,
             event_date: events.event_date,
+            committee_id: events.committee_id,
             signups: sql<number>`(SELECT COUNT(*) FROM ${event_signups} es WHERE es.event_id = "events"."id" AND es.payment_status = 'paid')`.mapWith(Number)
         };
         const today = sql`CURRENT_DATE`;
@@ -171,6 +172,7 @@ export async function getRecentActivitiesInternal(): Promise<RecentActivity[]> {
             id: Number(r.id),
             name: typeof r.name === 'string' ? r.name : '',
             event_date: r.event_date ? new Date(r.event_date).toISOString() : null,
+            committee_id: r.committee_id !== null ? Number(r.committee_id) : null,
             signups: r.signups || 0
         }));
 

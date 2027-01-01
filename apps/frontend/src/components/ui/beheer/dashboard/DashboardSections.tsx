@@ -24,7 +24,7 @@ import { formatDate } from '@/shared/lib/utils/date';
 import {
     type DashboardStats,
     type Birthday,
-    type RecentActivity,
+    type DashboardActivity,
     type TopSticker,
 } from '@salvemundi/validations/schema/beheer-dashboard.zod';
 
@@ -168,7 +168,7 @@ export function TopStickersList({ data }: { data: TopSticker[] }) {
     );
 }
 
-export function ActivitySignupsList({ data }: { data: RecentActivity[] }) {
+export function ActivitySignupsList({ data }: { data: DashboardActivity[] }) {
     if (data.length === 0) return null;
     return (
         <Stack gap="sm">
@@ -180,7 +180,7 @@ export function ActivitySignupsList({ data }: { data: RecentActivity[] }) {
                         title={ev.name}
                         subtitle={ev.event_date ? formatDate(ev.event_date, 'd MMMM yyyy') : undefined}
                         value={ev.signups}
-                        href={`/beheer/activiteiten/${ev.id}/aanmeldingen`}
+                        href={ev.canViewSignups ? `/beheer/activiteiten/${ev.id}/aanmeldingen` : undefined}
                     />
                 ))}
             </Stack>

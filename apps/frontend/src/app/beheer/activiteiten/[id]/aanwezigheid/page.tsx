@@ -3,6 +3,7 @@ import { Container, Stack } from '@mantine/core';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { notFound } from 'next/navigation';
 import { getActivityById } from '@/server/queries/activiteiten/public-activiteiten.queries';
+import { verifyActivityBOLA } from '@/server/actions/events/activiteiten/activiteiten-write.actions';
 import { getActivitySignups } from '@/server/actions/beheer/activiteiten/beheer-activiteiten-core.actions';
 import AttendanceIsland from '@/components/islands/activiteiten/AttendanceIsland';
 import { checkBeheerAccess } from '@/server/actions/beheer/beheer-utils.actions';
@@ -25,7 +26,19 @@ export default async function AttendancePage({ params }: PageProps) {
 
     const permissions = getPermissions(user.committees);
     if (!permissions.includes('activiteiten')) {
-        return <BeheerUnauthorized title="Aanwezigheidsbeheer" backHref={`/beheer/activiteiten/${id}`} />;
+        return <BeheerUnauthorized title="Aanwezigheidsbeheer" backHref="/beheer/activiteiten" />;
+    }
+
+    try {
+        await verifyActivityBOLA(Number(id));
+    } catch {
+        return (
+            <BeheerUnauthorized
+                title="Aanwezigheidsbeheer"
+                description="Je mag alleen de aanwezigheid van activiteiten van je eigen commissie beheren."
+                backHref="/beheer/activiteiten"
+            />
+        );
     }
 
     const [activity, signups] = await Promise.all([
