@@ -52,6 +52,17 @@ function getPublicCdnCacheControl(pathname: string): string {
     return 'public, max-age=60, stale-while-revalidate=300';
 }
 
+const CORRELATION_ID_HEADER = 'x-correlation-id';
+const CORRELATION_ID_REGEX = /^[a-zA-Z0-9._:-]{1,128}$/;
+
+function resolveProxyCorrelationId(raw: string | null): string {
+    const trimmed = raw?.trim();
+    if (trimmed && CORRELATION_ID_REGEX.test(trimmed)) {
+        return trimmed;
+    }
+    return crypto.randomUUID();
+}
+
 function appendSetCookies(response: NextResponse, setCookieHeaders: readonly string[]): NextResponse {
     for (const cookieHeader of setCookieHeaders) {
         response.headers.append('set-cookie', cookieHeader);
@@ -84,9 +95,11 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
         !hasSessionOrPersonalizationCookie(request);
 
     const nonce = isCacheableAnonymousPublic ? undefined : generateCspNonce();
+    const correlationId = resolveProxyCorrelationId(request.headers.get(CORRELATION_ID_HEADER));
 
     const withSecurity = (res: NextResponse): NextResponse => {
         applySecurityHeaders(res, { nonce, origin });
+        res.headers.set(CORRELATION_ID_HEADER, correlationId);
         if (isCacheableAnonymousPublic) {
             const cdnCacheControl = getPublicCdnCacheControl(pathname);
             res.headers.set('CDN-Cache-Control', cdnCacheControl);
@@ -101,15 +114,14 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
     const clientIp = extractTrustedClientIp(request.headers);
 
     const nextWithNonce = (forceForward = false): NextResponse => {
-        const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method);
         const requestHeaders = new Headers(request.headers);
-        const hadIncomingTrustedIp = requestHeaders.has('x-trusted-ip');
 
         // Always strip client-supplied x-trusted-ip before optionally re-injecting a proxy-verified IP.
         requestHeaders.delete('x-trusted-ip');
         if (clientIp !== 'unknown') {
             requestHeaders.set('x-trusted-ip', clientIp);
         }
+        requestHeaders.set(CORRELATION_ID_HEADER, correlationId);
 
         if (nonce) {
             requestHeaders.set('x-nonce', nonce);
@@ -117,8 +129,7 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
             requestHeaders.delete('x-nonce');
         }
 
-        const mustForwardHeaders = forceForward || hadIncomingTrustedIp || clientIp !== 'unknown';
-        if (!mustForwardHeaders && (isMutation || isPrefetch || isDataRequest || isRscRequest)) {
+        if (!forceForward && isPrefetch) {
             return withSecurity(NextResponse.next());
         }
 

@@ -1,6 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { buildFingerprint, type LogImpersonator, type LogSeverity, type LogStream } from '@salvemundi/logging';
+import {
+    buildFingerprint,
+    CORRELATION_ID_HEADER,
+    runWithCorrelationId,
+    type LogImpersonator,
+    type LogSeverity,
+    type LogStream,
+} from '@salvemundi/logging';
 import { isChunkLoadError, isIgnorableClientError } from '@/lib/utils/client-error-reporting';
 import { getEnrichedSession } from '@/server/auth/auth-utils';
 import { resolveClientIpFromHeaders } from '@/server/security/client-ip';
@@ -217,6 +224,12 @@ function resolveRequestOrigin(request: NextRequest): string {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+    const incomingCorrelationId =
+        request.headers instanceof Headers ? request.headers.get(CORRELATION_ID_HEADER) : null;
+    return runWithCorrelationId(incomingCorrelationId, () => handlePost(request));
+}
+
+async function handlePost(request: NextRequest): Promise<NextResponse> {
     const origin = resolveRequestOrigin(request);
 
     const secFetchSite = request.headers.get('sec-fetch-site');

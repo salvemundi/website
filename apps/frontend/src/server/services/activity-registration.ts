@@ -22,6 +22,7 @@ import {
 import { fetchUserPubCrawlSignupsDb } from '@/server/internal/kroegentocht/kroegentocht-signup-db.utils';
 import { signupOwnerWhere, type SignupOwner } from '@/server/internal/leden/signup-owner';
 import { generateActivityQrToken, maskActivityQrToken } from '@/server/internal/activiteiten/activiteiten-checkin';
+import { getCorrelationId, resolveCorrelationId } from '@salvemundi/logging';
 import { financeApiClient } from '@/server/integrations/FinanceApiClient';
 import { requireActionOrigin } from '@/server/utils/request-utils';
 import { safeConsoleError } from '@/shared/lib/logger';
@@ -263,6 +264,7 @@ export async function signupForActivityForUser(data: EventSignupForm, session: {
             const eventPayload = {
                 event: 'ACTIVITY_SIGNUP_SUCCESS',
                 timestamp: new Date().toISOString(),
+                correlationId: resolveCorrelationId(getCorrelationId()),
                 email: parsed.data.email,
                 name: parsed.data.name,
                 eventName: activity.name,

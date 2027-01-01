@@ -2,10 +2,14 @@ import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import {
   createServiceLogger,
   formatDomainLabel,
+  getCorrelationId,
   inferDomainFromAction,
   logAction,
   logEvent,
+  resolveCorrelationId,
+  runWithCorrelationId,
   sanitizePayload,
+  withCorrelationHeader,
   type DatabaseClient,
 } from '../src/index';
 import vm from 'node:vm';
@@ -82,15 +86,22 @@ describe('logEvent, logAction & createServiceLogger', () => {
     });
   });
 
-  it('catches DB errors without throwing and writes a sanitized message to stderr', async () => {
+  it('catches DB errors without throwing and writes a sanitized NDJSON line to stderr', async () => {
     const { db } = createMockInsertDb(true);
     const stderrSpy = spyOn(process.stderr, 'write').mockImplementation(() => true);
 
-    const result = await logEvent({ action: 'sync.job.completed' }, db);
+    const result = await runWithCorrelationId('corr-db-fail-1', () =>
+      logEvent({ action: 'sync.job.completed' }, db)
+    );
     expect(result).toBe(false);
 
     expect(stderrSpy).toHaveBeenCalledTimes(1);
     const written = String(stderrSpy.mock.calls[0][0]);
+    const parsed = JSON.parse(written) as Record<string, unknown>;
+    expect(parsed.level).toBe('error');
+    expect(parsed.service).toBe('salvemundi-logging');
+    expect(parsed.correlationId).toBe('corr-db-fail-1');
+    expect(typeof parsed.ts).toBe('string');
     expect(written).toContain('[REDACTED_CONNECTION_STRING]');
     expect(written).not.toContain('secret');
   });
@@ -171,13 +182,62 @@ describe('logEvent, logAction & createServiceLogger', () => {
     expect(calls[1].values.status).toBe('FAILED');
     expect(calls[1].values.outcome).toBe('failure');
 
-    logger.logInfo('Processing payment for user@salvemundi.nl');
+    logger.logInfo('Processing payment for user@salvemundi.nl', { paymentId: 'tr_123' });
     logger.safeConsoleError('Payment failed', new Error('Bearer secret999'));
 
     expect(stdoutSpy).toHaveBeenCalledTimes(1);
-    expect(String(stdoutSpy.mock.calls[0][0])).toContain('[MASKED_EMAIL]');
+    const stdoutParsed = JSON.parse(String(stdoutSpy.mock.calls[0][0])) as Record<string, unknown>;
+    expect(stdoutParsed.level).toBe('info');
+    expect(stdoutParsed.service).toBe('finance-service');
+    expect(stdoutParsed.msg).toContain('[MASKED_EMAIL]');
+    expect(stdoutParsed.meta).toEqual({ paymentId: 'tr_123' });
+    expect(typeof stdoutParsed.ts).toBe('string');
+
     expect(stderrSpy).toHaveBeenCalledTimes(1);
-    expect(String(stderrSpy.mock.calls[0][0])).toContain('[REDACTED_BEARER]');
+    const stderrParsed = JSON.parse(String(stderrSpy.mock.calls[0][0])) as Record<string, unknown>;
+    expect(stderrParsed.level).toBe('error');
+    expect(stderrParsed.service).toBe('finance-service');
+    expect(JSON.stringify(stderrParsed)).toContain('[REDACTED_BEARER]');
+  });
+
+  it('propagates correlationId via AsyncLocalStorage into NDJSON logs and system_logs metadata', async () => {
+    const { db, calls } = createMockInsertDb();
+    const stdoutSpy = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const logger = createServiceLogger('mail-service', { domain: 'mail' }, db);
+
+    await runWithCorrelationId('req-trace-42', async () => {
+      await Promise.resolve();
+      expect(getCorrelationId()).toBe('req-trace-42');
+      logger.logInfo('Processing event', { paymentId: 'tr_42' });
+      await logger.info('mail.message.sent', { metadata: { template_id: 'payment_confirmed' } });
+      await logger.info('mail.message.sent', {
+        metadata: { correlationId: 'explicit-override', template_id: 'other' },
+      });
+    });
+
+    expect(getCorrelationId()).toBeUndefined();
+    const parsedLine = JSON.parse(String(stdoutSpy.mock.calls[0][0])) as Record<string, unknown>;
+    expect(parsedLine.correlationId).toBe('req-trace-42');
+    expect(parsedLine.service).toBe('mail-service');
+    expect(parsedLine.meta).toEqual({ paymentId: 'tr_42' });
+
+    expect(calls).toHaveLength(2);
+    expect((calls[0].values.metadata as Record<string, unknown>).correlationId).toBe('req-trace-42');
+    expect((calls[1].values.metadata as Record<string, unknown>).correlationId).toBe('explicit-override');
+  });
+
+  it('validates correlation headers and replaces invalid or overly long values with a UUID', () => {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    expect(resolveCorrelationId('valid_id-123:abc.1')).toBe('valid_id-123:abc.1');
+    expect(resolveCorrelationId('invalid\nid')).toMatch(uuidRegex);
+    expect(resolveCorrelationId('a'.repeat(129))).toMatch(uuidRegex);
+    expect(resolveCorrelationId('   ')).toMatch(uuidRegex);
+
+    const headers = runWithCorrelationId('ctx-99', () =>
+      withCorrelationHeader({ Authorization: 'Bearer tok' })
+    );
+    expect(headers['x-correlation-id']).toBe('ctx-99');
+    expect(headers.Authorization).toBe('Bearer tok');
   });
 
   it('routes failed logAction to alert stream and handles unknown actions gracefully', async () => {

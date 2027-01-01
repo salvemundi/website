@@ -1,4 +1,5 @@
 import { safeConsoleError, logInfo, logWarn } from '../utils/logger.js';
+import { getCorrelationId, runWithCorrelationId, withCorrelationHeader } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { ProvisionWorkerService } from './provision-worker.js';
 import { AuditService } from './audit.service.js';
@@ -58,59 +59,95 @@ export class EventListenerService {
     }
 
     private static async handleEvent(redis: Redis, message: { id: string; data: Record<string, string> }) {
+        const payloadStr = message.data.payload;
+        if (!payloadStr) return;
+
+        let rawData: Record<string, unknown>;
         try {
-            const payloadStr = message.data.payload;
-            if (!payloadStr) return;
-            const rawData = JSON.parse(payloadStr) as Record<string, unknown>;
-            logInfo('[event-listener.ts][handleEvent] ', `Received event: ${String(rawData.event)}`);
-
-            if (rawData.event === 'PAYMENT_SUCCESS') {
-                const data = PaymentSuccessEventSchema.parse(rawData);
-
-                if (data.registrationType === 'membership') {
-                    if (data.userId) {
-                        await ProvisionWorkerService.queueProvisioning(redis, data.userId, data.paymentId);
-                        logInfo('[event-listener.ts][handleEvent] ', `Queued renewal for user ${data.userId}`);
-                    } else {
-                        const { managementUrl, token } = this.getConfig();
-
-                        if (managementUrl && token) {
-                            const res = await fetch(`${managementUrl}/api/provisioning/user`, {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'Authorization': `Bearer ${token}`
-                                },
-                                body: JSON.stringify({
-                                    email: data.email,
-                                    firstName: data.firstName,
-                                    lastName: data.lastName,
-                                    phoneNumber: data.phoneNumber,
-                                    dateOfBirth: data.dateOfBirth,
-                                    paymentId: data.paymentId
-                                })
-                            });
-
-                            if (!res.ok) throw new Error(`Management service error: ${await res.text()}`);
-
-                            if (data.paymentId) {
-                                await DbService.markPaymentProcessed(data.paymentId);
-                            }
-                            await AuditService.logMembershipProvisioning(data.email, data.firstName || '', data.lastName || '', data.paymentId);
-                            logInfo('[event-listener.ts][handleEvent] ', `Triggered new user provisioning for ${data.email}`);
-                        } else {
-                            logWarn('[event-listener.ts][handleEvent] ', 'Skipping provisioning: AZURE_MANAGEMENT_SERVICE_URL or token missing');
-                        }
-                    }
-                } else {
-                    logInfo('[event-listener.ts][handleEvent] ', `Ignored PAYMENT_SUCCESS for non-membership type: ${data.registrationType}`);
-                }
-            }
+            rawData = JSON.parse(payloadStr) as Record<string, unknown>;
         } catch (error: unknown) {
             const typedError = error instanceof Error ? error : new Error(String(error));
-            safeConsoleError('[event-listener.ts][handleEvent] ', `Error handling event: ${typedError.message}`);
+            safeConsoleError('[event-listener.ts][handleEvent] Invalid JSON payload', { streamId: message.id, error: typedError.message });
             await AuditService.logEventProcessingFailed(message.id, typedError);
+            return;
         }
+
+        const incomingCorrelationId = typeof rawData.correlationId === 'string' ? rawData.correlationId : undefined;
+
+        await runWithCorrelationId(incomingCorrelationId, async () => {
+            try {
+                logInfo('[event-listener.ts][handleEvent] Received event', {
+                    event: String(rawData.event),
+                    streamId: message.id,
+                    paymentId: typeof rawData.paymentId === 'string' ? rawData.paymentId : null,
+                    userId: typeof rawData.userId === 'string' ? rawData.userId : null,
+                });
+
+                if (rawData.event === 'PAYMENT_SUCCESS') {
+                    const data = PaymentSuccessEventSchema.parse(rawData);
+
+                    if (data.registrationType === 'membership') {
+                        if (data.userId) {
+                            await ProvisionWorkerService.queueProvisioning(redis, data.userId, data.paymentId, getCorrelationId());
+                            logInfo('[event-listener.ts][handleEvent] Queued renewal', {
+                                streamId: message.id,
+                                userId: data.userId,
+                                paymentId: data.paymentId,
+                            });
+                        } else {
+                            const { managementUrl, token } = this.getConfig();
+
+                            if (managementUrl && token) {
+                                const res = await fetch(`${managementUrl}/api/provisioning/user`, {
+                                    method: 'POST',
+                                    headers: withCorrelationHeader({
+                                        'Content-Type': 'application/json',
+                                        'Authorization': `Bearer ${token}`
+                                    }),
+                                    body: JSON.stringify({
+                                        email: data.email,
+                                        firstName: data.firstName,
+                                        lastName: data.lastName,
+                                        phoneNumber: data.phoneNumber,
+                                        dateOfBirth: data.dateOfBirth,
+                                        paymentId: data.paymentId
+                                    })
+                                });
+
+                                if (!res.ok) throw new Error(`Management service error: ${await res.text()}`);
+
+                                if (data.paymentId) {
+                                    await DbService.markPaymentProcessed(data.paymentId);
+                                }
+                                await AuditService.logMembershipProvisioning(data.email, data.firstName || '', data.lastName || '', data.paymentId);
+                                logInfo('[event-listener.ts][handleEvent] Triggered new user provisioning', {
+                                    streamId: message.id,
+                                    paymentId: data.paymentId,
+                                });
+                            } else {
+                                logWarn('[event-listener.ts][handleEvent] Skipping provisioning: AZURE_MANAGEMENT_SERVICE_URL or token missing', {
+                                    streamId: message.id,
+                                    paymentId: data.paymentId,
+                                });
+                            }
+                        }
+                    } else {
+                        logInfo('[event-listener.ts][handleEvent] Ignored PAYMENT_SUCCESS for non-membership type', {
+                            streamId: message.id,
+                            paymentId: data.paymentId,
+                            registrationType: data.registrationType ?? null,
+                        });
+                    }
+                }
+            } catch (error: unknown) {
+                const typedError = error instanceof Error ? error : new Error(String(error));
+                safeConsoleError('[event-listener.ts][handleEvent] Error handling event', {
+                    streamId: message.id,
+                    error: typedError.message,
+                });
+                await AuditService.logEventProcessingFailed(message.id, typedError);
+            }
+        });
     }
 
     static stop() {

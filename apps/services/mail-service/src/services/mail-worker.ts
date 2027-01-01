@@ -1,6 +1,6 @@
 import { safeConsoleError } from '../utils/logger.js';
 import { db } from '@salvemundi/db';
-import { createServiceLogger } from '@salvemundi/logging';
+import { createServiceLogger, getCorrelationId, runWithCorrelationId } from '@salvemundi/logging';
 import { type Redis } from 'ioredis';
 import { MailerService } from './mailer.js';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ const MailTaskSchema = z.object({
     to: z.string(),
     templateId: z.string(),
     data: z.record(z.string(), z.unknown()),
+    correlationId: z.string().optional(),
     retries: z.number(),
     maxRetries: z.number()
 });
@@ -65,12 +66,14 @@ export class MailWorkerService {
         }
 
         const score = Date.now();
+        const activeCorrelationId = getCorrelationId();
         const zaddArgs: (number | string)[] = [];
         for (const item of items) {
             const task: MailTask = {
                 to: item.to,
                 templateId: item.templateId,
                 data: item.data,
+                ...(activeCorrelationId ? { correlationId: activeCorrelationId } : {}),
                 retries: 0,
                 maxRetries: 20,
             };
@@ -135,10 +138,17 @@ export class MailWorkerService {
 
                     const task = validated.data;
 
+                    await runWithCorrelationId(task.correlationId, async () => {
                     try {
                         const success = await MailerService.send(redis, task.to, task.templateId, task.data);
 
                         if (success) {
+                            workerLogger.logInfo('[mail-worker.ts][startWorker] Email sent', {
+                                templateId: task.templateId,
+                                paymentId: typeof task.data.paymentId === 'string' ? task.data.paymentId : null,
+                                signupId: task.data.signupId ?? task.data.registrationId ?? null,
+                                retries: task.retries,
+                            });
                             await workerLogger.info('mail.message.sent', {
                                 resourceType: 'email',
                                 resourceId: task.templateId,
@@ -172,6 +182,7 @@ export class MailWorkerService {
                             await redis.zadd(this.QUEUE_KEY, newScore, JSON.stringify(task));
                         }
                     }
+                    });
                 }
             } catch (error: unknown) {
                 const errorMessage = error instanceof Error ? error.message : String(error);

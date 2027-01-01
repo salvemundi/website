@@ -18,6 +18,7 @@ COPY packages/logging/package.json ./packages/logging/
 
 RUN --mount=type=cache,id=bun,target=/bun-cache bun install --production --frozen-lockfile --filter=@salvemundi/mcp-service...
 
+COPY packages/logging ./packages/logging
 COPY apps/services/mcp-service ./apps/services/mcp-service
 RUN bun run --filter=@salvemundi/mcp-service build
 

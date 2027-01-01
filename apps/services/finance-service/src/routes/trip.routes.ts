@@ -2,6 +2,7 @@ import { type FastifyInstance } from 'fastify';
 import { getMollieClient } from '../services/mollie.service.js';
 import crypto from 'node:crypto';
 import { verifyInternalToken } from '../middleware/auth.js';
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { getFinanceLogger } from '../utils/logger.js';
 import { schema } from '@salvemundi/db';
 import { eq } from 'drizzle-orm';
@@ -244,10 +245,10 @@ export default async function tripRoutes(fastify: FastifyInstance) {
 
                     const mailResponse = await fetch(`${mailServiceUrl}/api/mail/send`, {
                         method: 'POST',
-                        headers: {
+                        headers: withCorrelationHeader({
                             'Content-Type': 'application/json',
                             Authorization: `Bearer ${internalToken}`,
-                        },
+                        }),
                         body: JSON.stringify(mailPayload),
                     });
 
@@ -261,7 +262,7 @@ export default async function tripRoutes(fastify: FastifyInstance) {
                         .set({ [fieldToUpdate]: true })
                         .where(eq(schema.trip_signups.id, signupId));
                 } catch (error: unknown) {
-                    fastify.log.error(error, '[trip.routes.ts][tripRoutes] Betalingsherinnering e-mail mislukt');
+                    request.log.error({ err: error, signupId, tripId }, '[trip.routes.ts][tripRoutes] Betalingsherinnering e-mail mislukt');
                     await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
                         resourceType: 'trip_signup',
                         resourceId: String(signupId),
@@ -325,7 +326,7 @@ export default async function tripRoutes(fastify: FastifyInstance) {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
 
-            fastify.log.error(
+            request.log.error(
                 {
                     message,
                     signupId,

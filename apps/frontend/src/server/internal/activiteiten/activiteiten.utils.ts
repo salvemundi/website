@@ -1,12 +1,14 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
+
 export const getFinanceServiceUrl = () =>
     process.env.FINANCE_SERVICE_URL;
 
 export const getInternalHeaders = () => {
     const token = (process.env.INTERNAL_SERVICE_TOKEN || '').replace(/^"|"$/g, '').trim();
-    return {
+    return withCorrelationHeader({
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
+        'Authorization': `Bearer ${token}`,
+    });
 };
 
 export async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: number } = {}) {

@@ -1,3 +1,4 @@
+import { withCorrelationHeader } from '@salvemundi/logging';
 import { type AzureUser, GraphService } from '../graph.service.js';
 import crypto from 'crypto';
 import { DirectusService } from '../directus.service.js';
@@ -59,10 +60,10 @@ export class SyncProcessor {
                         logInfo(`[sync-processor.ts][syncUserOptimized] Sending immediate UPN change warning email to ${aUser.mail || currentUpn}...`);
                         await fetch(`${process.env.MAIL_SERVICE_URL}/api/mail/send`, {
                             method: 'POST',
-                            headers: {
+                            headers: withCorrelationHeader({
                                 'Authorization': `Bearer ${process.env.INTERNAL_SERVICE_TOKEN}`,
                                 'Content-Type': 'application/json'
-                            },
+                            }),
                             body: JSON.stringify({
                                 to: aUser.mail || currentUpn,
                                 templateId: 'upn_changed',

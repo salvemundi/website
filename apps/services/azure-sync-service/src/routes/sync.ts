@@ -21,13 +21,13 @@ export default async function syncRoutes(fastify: FastifyInstance) {
         try {
             SyncJob.run(fastify.redis, parsed.data).catch((error: unknown) => {
                 const message = error instanceof Error ? error.message : String(error);
-                fastify.log.error(`[SYNC] Full job failed: ${message}`);
+                request.log.error(`[SYNC] Full job failed: ${message}`);
             });
 
             return { message: 'Sync job started' };
         } catch (error: unknown) {
             const err = error as { stack?: string; message?: string };
-            fastify.log.error(`[SYNC] Failed to start job: ${err.stack || err.message || String(error)}`);
+            request.log.error(`[SYNC] Failed to start job: ${err.stack || err.message || String(error)}`);
             return reply.status(500).send({
                 error: 'Failed to start sync job',
                 details: err.message || String(error)
@@ -61,7 +61,7 @@ export default async function syncRoutes(fastify: FastifyInstance) {
             const err = error as { stack?: string; message?: string };
             const errMsg = err.message || (typeof error === 'string' ? error : 'Onbekende fout');
             const errStack = err.stack || errMsg;
-            fastify.log.error(`[SYNC] Failed to sync user ${parsedId.data}: ${errStack}`);
+            request.log.error(`[SYNC] Failed to sync user ${parsedId.data}: ${errStack}`);
             return reply.status(500).send({
                 error: 'Failed to sync user',
                 details: errMsg
@@ -69,7 +69,7 @@ export default async function syncRoutes(fastify: FastifyInstance) {
         }
     });
 
-    fastify.post('/reset', { preHandler: [verifyInternalToken] }, async (_request, reply) => {
+    fastify.post('/reset', { preHandler: [verifyInternalToken] }, async (request, reply) => {
         try {
             await Promise.all([
                 fastify.redis.set(SYNC_REDIS_KEY, JSON.stringify(DEFAULT_SYNC_STATUS), 'EX', 86400 * 7),
@@ -78,7 +78,7 @@ export default async function syncRoutes(fastify: FastifyInstance) {
             return { message: 'Sync status reset to idle' };
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
-            fastify.log.error(`[SYNC] Failed to reset status: ${message}`);
+            request.log.error(`[SYNC] Failed to reset status: ${message}`);
             return reply.status(500).send({ error: 'Failed to reset sync status' });
         }
     });

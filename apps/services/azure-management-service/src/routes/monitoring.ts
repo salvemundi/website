@@ -32,8 +32,9 @@ export default async function monitoringRoutes(fastify: FastifyInstance) {
                 timestamp: new Date().toISOString(),
                 uptime: process.uptime()
             };
-        } catch (error: any) {
-            fastify.log.error('[MONITORING] Failed to fetch queue status:', error.message);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            request.log.error({ err: message }, '[MONITORING] Failed to fetch queue status');
             return reply.status(500).send({ error: 'Internal Server Error' });
         }
     });
