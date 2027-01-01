@@ -1,3 +1,4 @@
+import '@salvemundi/validations/zod-nl';
 import { safeConsoleError } from './utils/logger.js';
 import { createFastifyLoggerOptions, registerFastifyCorrelation } from '@salvemundi/logging/fastify';
 import Fastify from 'fastify';

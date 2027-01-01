@@ -1,5 +1,7 @@
 import { getFinanceLogger, safeConsoleError } from '../utils/logger.js';
 import { type FastifyInstance } from 'fastify';
+import { financeStatusIdParamSchema } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { getMollieClient } from '../services/mollie.service.js';
 import { type FinanceMolliePaymentMetadata } from '../services/payment.service.js';
 import { verifyInternalToken } from '../middleware/auth.js';
@@ -7,18 +9,10 @@ import { verifyInternalToken } from '../middleware/auth.js';
 export default async function statusRoutes(fastify: FastifyInstance) {
     await Promise.resolve();
 
-    fastify.get<{ Params: { id: string } }>('/status/:id', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { id } = request.params;
-
-        if (!id) {
-            return reply.status(400).send({ error: 'Missing ID' });
-        }
-
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-
-        if (!isUuid) {
-            return reply.status(400).send({ error: 'Invalid ID format. Only UUID access tokens are allowed for status checks.' });
-        }
+    fastify.get('/status/:id', { preHandler: [verifyInternalToken] }, async (request, reply) => {
+        const parsedParams = parseOrReply400(financeStatusIdParamSchema, request.params, reply);
+        if (!parsedParams) return;
+        const { id } = parsedParams;
 
         try {
             const { schema } = await import('@salvemundi/db');

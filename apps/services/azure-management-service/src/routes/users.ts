@@ -1,31 +1,18 @@
 import { type FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { dateOfBirthSchema } from '@salvemundi/validations';
+import { azureEntraIdParamSchema, azureUpdateUserBodySchema } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { TokenService } from '../services/token.service.js';
 import { GraphService } from '../services/graph.service.js';
 import { verifyInternalToken } from '../middleware/auth.js';
 
-const updateUserBodySchema = z.object({
-    displayName: z.string().trim().min(1).optional(),
-    phoneNumber: z.string().trim().min(1).optional().nullable(),
-    dateOfBirth: dateOfBirthSchema.optional().nullable(),
-    onlyIfDateOfBirthEmpty: z.boolean().optional(),
-    membershipExpiry: z.string().trim().min(1).optional(),
-    originalPaymentDate: z.string().trim().min(1).optional(),
-    userPrincipalName: z.string().trim().min(1).optional(),
-    mail: z.string().trim().min(1).optional(),
-});
-
 export default async function userRoutes(fastify: FastifyInstance) {
     fastify.patch('/:entraId', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { entraId } = request.params as { entraId: string };
-        const parsedBody = updateUserBodySchema.safeParse(request.body ?? {});
-        if (!parsedBody.success) {
-            return reply.status(400).send({
-                error: 'Ongeldige gebruikersgegevens',
-                details: parsedBody.error.issues[0]?.message ?? 'Validatiefout',
-            });
-        }
+        const parsedParams = parseOrReply400(azureEntraIdParamSchema, request.params, reply);
+        if (!parsedParams) return;
+        const { entraId } = parsedParams;
+
+        const parsedBody = parseOrReply400(azureUpdateUserBodySchema, request.body, reply);
+        if (!parsedBody) return;
 
         const {
             displayName,
@@ -36,7 +23,7 @@ export default async function userRoutes(fastify: FastifyInstance) {
             originalPaymentDate,
             userPrincipalName,
             mail,
-        } = parsedBody.data;
+        } = parsedBody;
 
         try {
             const token = await TokenService.getAccessToken(fastify.redis);
@@ -69,7 +56,9 @@ export default async function userRoutes(fastify: FastifyInstance) {
     });
 
     fastify.get('/:entraId/groups', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { entraId } = request.params as { entraId: string };
+        const parsedParams = parseOrReply400(azureEntraIdParamSchema, request.params, reply);
+        if (!parsedParams) return;
+        const { entraId } = parsedParams;
 
         try {
             const token = await TokenService.getAccessToken(fastify.redis);
@@ -83,7 +72,9 @@ export default async function userRoutes(fastify: FastifyInstance) {
     });
 
     fastify.put('/:entraId/photo', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { entraId } = request.params as { entraId: string };
+        const parsedParams = parseOrReply400(azureEntraIdParamSchema, request.params, reply);
+        if (!parsedParams) return;
+        const { entraId } = parsedParams;
 
         try {
             const data = await request.file();

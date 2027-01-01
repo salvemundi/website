@@ -1,9 +1,12 @@
 import { type FastifyInstance } from 'fastify';
 import {
+    financeApprovePaymentSchema,
+    financeCreatePaymentSchema,
     PaymentSuccessEventSchema,
     type MolliePaymentMetadata,
     type TripPaymentEventType,
 } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { getMollieClient } from '../services/mollie.service.js';
 import { PaymentService } from '../services/payment.service.js';
 import crypto from 'node:crypto';
@@ -64,26 +67,10 @@ function normalizeApprovePaymentType(value: string | undefined): TripPaymentEven
 export default async function paymentsRoutes(fastify: FastifyInstance) {
     await Promise.resolve();
 
-    fastify.post<{
-        Body: {
-            amount: number;
-            description: string;
-            productName?: string;
-            registrationId: string | number;
-            registrationType: string;
-            email: string;
-            firstName: string;
-            lastName: string;
-            phoneNumber?: string;
-            dateOfBirth?: string;
-            isContribution?: boolean;
-            isNewMember?: boolean;
-            userId?: string | null;
-            redirectUrl: string;
-            couponCode?: string | null;
-            paymentType?: string;
-        }
-    }>('/create', { preHandler: [verifyInternalToken] }, async (request, reply) => {
+    fastify.post('/create', { preHandler: [verifyInternalToken] }, async (request, reply) => {
+        const parsed = parseOrReply400(financeCreatePaymentSchema, request.body, reply);
+        if (!parsed) return;
+
         const {
             amount,
             description,
@@ -100,11 +87,7 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
             redirectUrl,
             couponCode,
             paymentType
-        } = request.body;
-
-        if (!Number.isFinite(amount) || amount < 0 || !description || !redirectUrl) {
-            return reply.status(400).send({ error: 'Missing required fields (amount, description, redirectUrl)' });
-        }
+        } = parsed;
 
         // A coupon can discount a registration down to 0. Mollie doesn't support 0-value
         // payments, so we skip the checkout entirely and finalize the transaction as paid
@@ -123,8 +106,8 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
                 email,
                 firstName,
                 lastName,
-                phoneNumber,
-                dateOfBirth,
+                phoneNumber: phoneNumber ?? undefined,
+                dateOfBirth: dateOfBirth ?? undefined,
                 isContribution,
                 couponCode,
                 paymentType
@@ -224,25 +207,29 @@ export default async function paymentsRoutes(fastify: FastifyInstance) {
 
             return { checkoutUrl, mollie_id: molliePaymentId, access_token: accessToken };
         } catch (error: unknown) {
-            const err = error as { message?: string; code?: string; detail?: string };
-            request.log.error({ error, message: err.message, code: err.code, detail: err.detail }, '[payments.routes.ts][paymentRoutes] Error creating payment');
+            const err = error as { code?: string };
+            request.log.error(
+                { code: err.code ?? null, registrationType: registrationType ?? null, amount },
+                '[payments.routes.ts][paymentRoutes] Error creating payment'
+            );
             await getFinanceLogger(fastify.db).error('finance.payment.failed', error, {
-                resourceType: registrationType,
-                resourceId: String(registrationId),
+                resourceType: registrationType ?? 'payment',
+                resourceId: registrationId !== undefined ? String(registrationId) : undefined,
                 resourceLabel: productName || description,
                 metadata: {
                     stage: 'create_payment',
                     amount,
-                    registration_type: registrationType
+                    registration_type: registrationType ?? null
                 }
             });
-            return reply.status(500).send({ error: 'Failed to create payment', message: err.message || 'Unknown error' });
+            return reply.status(500).send({ error: 'Failed to create payment' });
         }
     });
 
-    fastify.post<{ Body: { mollieId: string } }>('/approve', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const { mollieId } = request.body;
-        if (!mollieId) return reply.status(400).send({ error: 'Missing mollieId' });
+    fastify.post('/approve', { preHandler: [verifyInternalToken] }, async (request, reply) => {
+        const parsed = parseOrReply400(financeApprovePaymentSchema, request.body, reply);
+        if (!parsed) return;
+        const { mollieId } = parsed;
 
         try {
             const txRows = await fastify.db

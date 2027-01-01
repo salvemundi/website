@@ -1,38 +1,22 @@
 import { type FastifyInstance } from 'fastify';
-import { MailRequestSchema, sendTripGroupingMailSchema } from '@salvemundi/validations';
+import { BulkMailRequestSchema, MailRequestSchema, sendTripGroupingMailSchema } from '@salvemundi/validations';
+import { parseOrReply400 } from '@salvemundi/validations/fastify';
 import { MailWorkerService } from '../services/mail-worker.js';
 import { queueTripGroupingMails } from '../services/trip-grouping-mail.service.js';
 import { verifyInternalToken } from '../middleware/auth.js';
 import { mailLogger } from '../utils/logger.js';
-import { z } from 'zod';
-
-const BulkMailRequestSchema = z.object({
-    to: z.array(z.object({
-        email: z.string().email(),
-        name: z.string()
-    })),
-    subject: z.string(),
-    template: z.string(),
-    data: z.record(z.string(), z.any()).optional()
-});
 
 export default async function mailRoutes(fastify: FastifyInstance) {
     await Promise.resolve();
 
     fastify.post('/send', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const validation = MailRequestSchema.safeParse(request.body);
+        const parsed = parseOrReply400(MailRequestSchema, request.body, reply);
+        if (!parsed) return;
 
-        if (!validation.success) {
-            return reply.status(400).send({
-                error: 'Invalid payload',
-                details: validation.error.format()
-            });
-        }
-
-        const { to, templateId, data } = validation.data;
+        const { to, templateId, data } = parsed;
 
         try {
-            await MailWorkerService.queueMail(fastify.redis, to, templateId, (data || {}) as Record<string, unknown>);
+            await MailWorkerService.queueMail(fastify.redis, to, templateId, data ?? {});
             return { success: true, message: 'Email queued for delivery' };
         } catch (error: unknown) {
             const err = error instanceof Error ? error : new Error(String(error));
@@ -48,16 +32,10 @@ export default async function mailRoutes(fastify: FastifyInstance) {
     });
 
     fastify.post('/send-bulk', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const validation = BulkMailRequestSchema.safeParse(request.body);
+        const parsed = parseOrReply400(BulkMailRequestSchema, request.body, reply);
+        if (!parsed) return;
 
-        if (!validation.success) {
-            return reply.status(400).send({
-                error: 'Invalid payload',
-                details: validation.error.format()
-            });
-        }
-
-        const { to, subject, template, data } = validation.data;
+        const { to, subject, template, data } = parsed;
 
         try {
             const items = to.map((recipient) => ({
@@ -92,17 +70,11 @@ export default async function mailRoutes(fastify: FastifyInstance) {
     });
 
     fastify.post('/trip-grouping', { preHandler: [verifyInternalToken] }, async (request, reply) => {
-        const validation = sendTripGroupingMailSchema.safeParse(request.body);
-
-        if (!validation.success) {
-            return reply.status(400).send({
-                error: 'Invalid payload',
-                details: validation.error.format()
-            });
-        }
+        const parsed = parseOrReply400(sendTripGroupingMailSchema, request.body, reply);
+        if (!parsed) return;
 
         try {
-            const result = await queueTripGroupingMails(fastify.redis, validation.data);
+            const result = await queueTripGroupingMails(fastify.redis, parsed);
             if (!result) {
                 return reply.status(404).send({ error: 'Reis niet gevonden.' });
             }
@@ -119,9 +91,9 @@ export default async function mailRoutes(fastify: FastifyInstance) {
             request.log.error(err, '[MAIL] Failed to queue trip grouping emails');
             await mailLogger.error('mail.message.failed', err, {
                 resourceType: 'trip',
-                resourceId: String(validation.data.tripId),
-                resourceLabel: `Reis #${validation.data.tripId}`,
-                metadata: { stage: 'enqueue_trip_grouping', audience: validation.data.audience }
+                resourceId: String(parsed.tripId),
+                resourceLabel: `Reis #${parsed.tripId}`,
+                metadata: { stage: 'enqueue_trip_grouping', audience: parsed.audience }
             });
             return reply.status(500).send({ error: 'Verzenden van indelingsmails mislukt.' });
         }

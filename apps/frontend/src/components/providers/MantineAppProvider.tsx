@@ -1,6 +1,7 @@
 'use client';
 
 import 'dayjs/locale/nl';
+import '@salvemundi/validations/zod-nl';
 import { useContext, type ReactNode } from 'react';
 import { MantineContext, MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
